@@ -220,19 +220,45 @@ function classTab(p) {
   let h = `<div class="t-now"><span class="small muted mono">${p.id}・${esc(p.time)}　${where}</span><span class="t">${esc(p.title)}</span><span class="small muted">投影和全班平板都在這一頁</span></div>`;
   h += st().classStart ? `<div class="pace" data-pace></div>`
     : `<div class="pace-start"><button class="btn gold" data-act="classstart" data-v="1">開始上課計時</button><span class="small muted">按下後，上方會顯示已經上了多久，每一頁再對照預估時間。從「上課前」頁按下一頁也會自動開始。</span></div>`;
-  h += `<div class="t-nav"><button class="btn" data-act="go" data-v="${prevP ? prevP.id : ""}" ${dis(!!prevP)}>上一頁</button><button class="btn primary" data-act="go" data-v="${nextP ? nextP.id : ""}" ${dis(!!nextP)}>下一頁</button></div>`;
-  h += controls(p, x);
-  if (answerable(p)) h += `<details class="box"><summary>重設這一頁</summary><div class="stack" style="margin-top:8px"><p class="small">清空這一頁所有作答${p.type === "sort" ? "和搶答次數" : ""}，頁面回到「還沒開始」。學生不用重新登入。</p><button class="btn stop" data-act="resetpage">重設 ${esc(p.id)}</button></div></details>`;
+  // 上課中最常看的是追問提示，放在頁名下面
   const notes = notesFor(p);
   if (notes) h += `<div class="t-notes"><b>老師限定</b>${notes}</div>`;
-  if (st().classStart) h += `<details class="box"><summary>上課計時</summary><div class="stack" style="margin-top:8px"><p class="small">從 ${fmtClock(st().classStart)} 開始計時。按錯或要重來時可以重新計時。</p><div class="row"><button class="btn" data-act="classstart" data-v="1">從現在重新計時</button><button class="btn ghost" data-act="classstart" data-v="0">停止計時</button></div></div></details>`;
-  h += `<div class="t-sec"><h3>計時</h3><div class="pillset">${[[30, "30 秒"], [45, "45 秒"], [60, "1 分"], [120, "2 分"], [180, "3 分"], [300, "5 分"], [360, "6 分"], [480, "8 分"]].map(([v, l]) => `<button data-act="timer" data-v="${v}">${l}</button>`).join("")}<button data-act="timer" data-v="0">清除</button></div></div>`;
+  h += controls(p, x);
   h += `<div class="t-sec"><h3>${p.scope === "g" ? "各組進度" : "作答進度"}</h3>${progress(p)}</div>`;
   if (p.scope === "g") h += repsBox(p);
+  // 倒數計時：先給這一頁預估時段的長度，其他時間收起來
+  const win = /(\d+)\s*[–-]\s*(\d+)\s*分/.exec(p.time || ""), sug = win ? (+win[2] - +win[1]) * 60 : 0;
+  const all = [[30, "30 秒"], [45, "45 秒"], [60, "1 分"], [120, "2 分"], [180, "3 分"], [300, "5 分"], [360, "6 分"], [480, "8 分"]];
+  const quick = sug ? [[sug, `${sug / 60} 分（這頁預估）`]] : [[60, "1 分"]];
+  h += `<div class="t-sec"><h3>倒數計時</h3><div class="pillset">${quick.map(([v, l]) => `<button data-act="timer" data-v="${v}">${l}</button>`).join("")}<button data-act="timer" data-v="0">清除</button></div>
+    <details><summary class="small">其他時間</summary><div class="pillset" style="margin-top:6px">${all.map(([v, l]) => `<button data-act="timer" data-v="${v}">${l}</button>`).join("")}</div></details></div>`;
   const plist = list => `<div class="plist">${list.map(q => `<button data-act="go" data-v="${q.id}" aria-current="${q.id === p.id}"><span class="n">${q.id}</span>${esc(q.title)}${PS(q.id).open ? ` <span class="chip ok">作答中</span>` : ""}</button>`).join("")}</div>`;
   h += `<div class="t-sec"><h3>跳到其他頁</h3>${plist(main)}</div>`;
   if (spare.length) h += `<div class="t-sec"><h3>備用頁</h3><p class="small muted">按「下一頁」不會經過這幾頁，時間夠再點進去。</p>${plist(spare)}</div>`;
+  // 很少用的放最後
+  if (answerable(p)) h += `<details class="box"><summary>重設這一頁</summary><div class="stack" style="margin-top:8px"><p class="small">清空這一頁所有作答${p.type === "sort" ? "和搶答次數" : ""}，頁面回到「還沒開始」。學生不用重新登入。</p><button class="btn stop" data-act="resetpage">重設 ${esc(p.id)}</button></div></details>`;
+  if (st().classStart) h += `<details class="box"><summary>上課計時</summary><div class="stack" style="margin-top:8px"><p class="small">從 ${fmtClock(st().classStart)} 開始計時。按錯或要重來時可以重新計時。</p><div class="row"><button class="btn" data-act="classstart" data-v="1">從現在重新計時</button><button class="btn ghost" data-act="classstart" data-v="0">停止計時</button></div></div></details>`;
+  h += bottomBar(p, x, prevP, nextP);
   return h;
+}
+// 底部固定列：上一頁｜這一頁現在最該按的那一個｜下一頁（寫出下一頁是什麼）
+function mainAction(p, x) {
+  const pub = ["vote", "sort", "judge", "tricolor"].includes(p.type);
+  if (p.type === "glove" || p.kinTask) return "";
+  if (answerable(p)) {
+    if (x.open) return `<button class="btn stop" data-act="end">結束作答</button>`;
+    if (!x.ended && !x.published) return `<button class="btn go" data-act="open">${p.type === "vote" ? "開始投票" : "開始作答"}</button>`;
+    if (pub && !x.published) return `<button class="btn gold" data-act="publish">${p.type === "sort" ? "公布答案" : "公布"}</button>`;
+    return "";
+  }
+  const lines = p.type === "reveal" ? p.rows : p.intro3 ? [...p.intro3, ...p.lines] : p.story ? p.lines.slice(1) : p.lines;
+  const n = x.step || 0;
+  if (lines && lines.length && n < lines.length) return `<button class="btn primary" data-act="step" data-v="${n + 1}">${p.type === "reveal" ? "揭曉下一列" : p.id === "2-1" && !n ? "揭曉" : "下一行"}（${n}/${lines.length}）</button>`;
+  return "";
+}
+function bottomBar(p, x, prevP, nextP) {
+  const main = mainAction(p, x);
+  return `<div class="t-bar ${main ? "" : "two"}"><button class="btn" data-act="go" data-v="${prevP ? prevP.id : ""}" ${dis(!!prevP)} aria-label="上一頁">‹ 上一頁</button>${main}<button class="btn primary nx" data-act="go" data-v="${nextP ? nextP.id : ""}" ${dis(!!nextP)}><span>下一頁 ›</span>${nextP ? `<small>${esc(nextP.id)} ${esc(nextP.title)}</small>` : ""}</button></div>`;
 }
 function controls(p, x) {
   let h = "";
@@ -267,7 +293,7 @@ function controls(p, x) {
     const label = p.type === "reveal" ? "揭曉下一列" : p.id === "2-1" ? (n ? "下一行" : "揭曉") : p.id === "2-4" ? "揭曉下一個調查線索" : "下一行";
     h += `<div class="row"><button class="btn primary" data-act="step" data-v="${Math.min(lines.length, n + 1)}" ${dis(n < lines.length)}>${label}（${n}/${lines.length}）</button><button class="btn" data-act="step" data-v="${lines.length}">全部揭曉</button>${n ? `<button class="btn ghost sm" data-act="step" data-v="0">收回</button>` : ""}</div>`;
   }
-  if (p.type === "cards") h += `<div class="row"><button class="btn ${(x.seg || 1) === 1 ? "primary" : ""}" data-act="seg" data-v="1">第一段：唸卡、選情境</button><button class="btn ${x.seg === 2 ? "primary" : ""}" data-act="seg" data-v="2">第二段：整理需求</button></div>`;
+  if (p.type === "cards") h += `<div class="row"><button class="btn ${(x.seg || 1) === 1 ? "primary" : ""}" data-act="seg" data-v="1">第一段：唸卡、抽角色卡</button><button class="btn ${x.seg === 2 ? "primary" : ""}" data-act="seg" data-v="2">第二段：整理需求</button></div>`;
   if (p.type === "aicompare") h += aiControls();
   if (p.type === "pickone" || p.type === "form") h += `<div class="t-sec"><h3>放大某一組到投影（再按一次收回）</h3><div class="pillset">${gids().map(g => `<button data-act="focus" data-v="${g}" aria-pressed="${x.focus === g}">第 ${g} 組</button>`).join("")}</div></div>`;
   if (p.type === "wall" || p.type === "voice") h += moderation(p);

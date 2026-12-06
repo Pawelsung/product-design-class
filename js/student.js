@@ -412,11 +412,16 @@ function feedbackView(p) {
   const v = val(p), ed = isEditor(p);
   const a = v.a || [];
   let h = `<div class="banner info">每人自己寫，只有老師看得到。你的想法可以跟小組不一樣，說得出理由就好。</div>`;
+  // 1-9：把 1-7 AI 寫的六列放在題目上方
+  if (p.ref === "1-7") {
+    const rp = pageById(S.session.lesson, "1-7");
+    h += `<div class="card stack"><b>AI 寫的應援棒計畫（1-7）</b>${rp.rows.map(([stage, text], i) => `<div class="small">第 ${i + 1} 列　<b>${esc(stage)}</b>：${esc(text)}</div>`).join("")}</div>`;
+  }
   // 2-13：把這組在 2-8 的 AI 條列和顏色放在題目上方，學生不用回想
-  if (p.ref) {
+  else if (p.ref) {
     const row = S.grp.find(r => r.page === p.ref), d = (row && (row.sent || row.data)) || {};
     const lines = (d.ai && d.ai.lines) || [], j = d.judge || {};
-    h += lines.length ? `<div class="card stack"><b>你們組在 ${esc(p.ref)} 的判斷</b>${lines.map((l, i) => { const c = j[l] && j[l].c; return `<div class="small">${i + 1}．${esc(l)}　${c ? `<span class="chip" style="background:var(--c-${c});color:#fff">${COLORS[c].label}</span>` : `<span class="chip">沒標</span>`}</div>`; }).join("")}</div>`
+    h += lines.length ? `<div class="card stack"><b>AI 幫你們組列的需求（${esc(p.ref)}），和你們當時標的顏色</b>${lines.map((l, i) => { const c = j[l] && j[l].c; return `<div class="small">${i + 1}．${esc(l)}　${c ? `<span class="chip" style="background:var(--c-${c});color:#fff">${COLORS[c].label}</span>` : `<span class="chip">沒標</span>`}</div>`; }).join("")}</div>`
       : `<p class="small muted">找不到你們組在 ${esc(p.ref)} 的紀錄，請回想 AI 列的需求來寫。</p>`;
   }
   h += p.questions.map((q, i) => `<div><label class="lab" for="fb-${i}">${i + 1}. ${esc(q)}</label><textarea id="fb-${i}" data-bind="fb" data-i="${i}" placeholder="${esc((p.hints && p.hints[i]) || "")}" ${dis(ed)}>${esc(a[i] || "")}</textarea></div>`).join("");
