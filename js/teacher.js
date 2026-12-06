@@ -74,11 +74,19 @@ async function patchState(fn) {
 }
 function pg(s, id) { s.pages[id] = s.pages[id] || {}; return s.pages[id]; }
 const act = {
-  go: id => patchState(s => { s.page = id; }),
+  // 從「上課前」頁按下一頁時，若還沒開始計時就自動開始
+  go: id => patchState(s => { const from = pageById(T.session.lesson, s.page); if (!s.classStart && from && from.type === "login" && id !== s.page) s.classStart = Clock.now(); s.page = id; }),
   open: id => patchState(s => { const x = pg(s, id); x.open = true; x.ended = false; x.openedAt = x.openedAt || Clock.now(); }),
   end: id => patchState(s => { const x = pg(s, id); x.open = false; x.ended = true; }),
   reopen: id => patchState(s => { const x = pg(s, id); x.open = true; x.ended = false; x.published = false; x.openedAt = x.openedAt || Clock.now(); }),
-  publish: id => patchState(s => { const x = pg(s, id); if (id === "2-2" && !x.published && !gloveCanPublish(x)) return; x.published = !x.published; if (x.published) { x.open = false; x.ended = true; } }),
+  publish: id => patchState(s => {
+    const x = pg(s, id); if (id === "2-2" && !x.published && !gloveCanPublish(x)) return;
+    x.published = !x.published; if (x.published) { x.open = false; x.ended = true; }
+    // 有標準答案的投票題（1-6）：答案平時放在老師限定資料，按公布才寫進課堂狀態，學生和投影才看得到
+    const key = T.priv && T.priv[id];
+    if (x.published && key && key.answer && pageById(s.lesson || T.session.lesson, id).type === "vote") { x.answer = key.answer; x.why = key.why || ""; }
+  }),
+  classStart: on => patchState(s => { s.classStart = on ? Clock.now() : null; }),
   step: (id, n) => patchState(s => { pg(s, id).step = n; }),
   timer: sec => patchState(s => { s.timer = sec ? { end: Clock.now() + sec * 1000, total: sec } : null; }),
   glove: phase => patchState(s => {
@@ -123,6 +131,28 @@ function renderLive() {
     const left = (t.end - Clock.now()) / 1000; el.hidden = left < -3; el.textContent = fmtLeft(left); el.classList.toggle("low", left <= 30);
   });
   const nb = document.getElementById("netbar"); if (nb) nb.hidden = T.net;
+  renderPace();
+}
+// 已上課時間，對照目前這一頁的預估時段（例如「20–24 分」）
+function renderPace() {
+  const start = T.session && st().classStart;
+  const el = document.querySelector("[data-elapsed]"), pe = document.querySelector("[data-pace]");
+  if (el) { el.hidden = !start; if (start) el.textContent = "已上 " + fmtLeft((Clock.now() - start) / 1000); }
+  if (!pe || !start) return;
+  const p = curP(), m = (Clock.now() - start) / 60000;
+  const r = /(\d+)\s*[–-]\s*(\d+)\s*分/.exec(p.time || "");
+  const now = `已上 <b>${Math.floor(m)}</b> 分`;
+  let cls = "", msg = "";
+  if (!r) { msg = `${now}・這一頁沒有預估時間`; }
+  else {
+    const a = +r[1], b = +r[2];
+    if (m < a - 0.5) { cls = "fast"; msg = `${now}・這頁預估 ${a}–${b} 分，比預估快 ${Math.round(a - m)} 分`; }
+    else if (m <= b) { const left = b - m; cls = left < 1 ? "near" : "ok"; msg = `${now}・這頁預估 ${a}–${b} 分，${left < 1 ? "這段快結束了" : `時間剛好，這段還有 ${Math.floor(left)} 分`}`; }
+    else { cls = "late"; msg = `${now}・這頁預估 ${a}–${b} 分，超過 ${Math.max(1, Math.round(m - b))} 分`; }
+  }
+  const html = msg;
+  if (pe.innerHTML !== html) pe.innerHTML = html;
+  pe.className = "pace " + cls;
 }
 setInterval(renderLive, 500);
 function toast(msg) { const d = document.createElement("div"); d.className = "toast"; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
@@ -164,7 +194,7 @@ function rosterText(map) { return Object.values(groupSeats(map)).map(a => a.join
 function consoleView() {
   if (!T.session) return `<div class="t-wrap"><p class="muted">連線中…</p></div>`;
   const p = curP(), s = T.session;
-  let h = `<div class="t-head"><span class="code">${s.code}</span><b>第 ${s.lesson} 節</b><span class="small">${esc(s.class_label)}</span><span class="spacer"></span><span class="mono" data-timer></span></div>
+  let h = `<div class="t-head"><span class="code">${s.code}</span><b>第 ${s.lesson} 節</b><span class="small">${esc(s.class_label)}</span><span class="spacer"></span><span class="mono t-elapsed" data-elapsed hidden></span><span class="mono" data-timer></span></div>
   <div id="netbar" class="banner bad" style="border-radius:0" ${T.net ? "hidden" : ""}>網路中斷，重新連線中…</div><div class="t-wrap">`;
   h += pendingAlerts();
   h += `<div class="t-tabs">${[["class", "上課"], ["groups", "分組"], ["login", "登入"], ["data", "資料"]].map(([k, l]) => `<button data-act="tab" data-v="${k}" aria-pressed="${T.tab === k}">${l}</button>`).join("")}</div>`;
@@ -187,11 +217,14 @@ function classTab(p) {
   const prevP = pages.slice(0, i).reverse().find(q => !q.optional), nextP = pages.slice(i + 1).find(q => !q.optional);
   const where = p.optional ? "備用頁" : `第 ${main.indexOf(p) + 1} / ${main.length} 頁`;
   let h = `<div class="t-now"><span class="small muted mono">${p.id}・${esc(p.time)}　${where}</span><span class="t">${esc(p.title)}</span><span class="small muted">投影和全班平板都在這一頁</span></div>`;
+  h += st().classStart ? `<div class="pace" data-pace></div>`
+    : `<div class="pace-start"><button class="btn gold" data-act="classstart" data-v="1">開始上課計時</button><span class="small muted">按下後，上方會顯示已經上了多久，每一頁再對照預估時間。從「上課前」頁按下一頁也會自動開始。</span></div>`;
   h += `<div class="t-nav"><button class="btn" data-act="go" data-v="${prevP ? prevP.id : ""}" ${dis(!!prevP)}>上一頁</button><button class="btn primary" data-act="go" data-v="${nextP ? nextP.id : ""}" ${dis(!!nextP)}>下一頁</button></div>`;
   h += controls(p, x);
   if (answerable(p)) h += `<details class="box"><summary>重設這一頁</summary><div class="stack" style="margin-top:8px"><p class="small">清空這一頁所有作答${p.type === "sort" ? "和搶答次數" : ""}，頁面回到「還沒開始」。學生不用重新登入。</p><button class="btn stop" data-act="resetpage">重設 ${esc(p.id)}</button></div></details>`;
   const notes = notesFor(p);
   if (notes) h += `<div class="t-notes"><b>老師限定</b>${notes}</div>`;
+  if (st().classStart) h += `<details class="box"><summary>上課計時</summary><div class="stack" style="margin-top:8px"><p class="small">從 ${fmtClock(st().classStart)} 開始計時。按錯或要重來時可以重新計時。</p><div class="row"><button class="btn" data-act="classstart" data-v="1">從現在重新計時</button><button class="btn ghost" data-act="classstart" data-v="0">停止計時</button></div></div></details>`;
   h += `<div class="t-sec"><h3>計時</h3><div class="pillset">${[[30, "30 秒"], [45, "45 秒"], [60, "1 分"], [120, "2 分"], [180, "3 分"], [300, "5 分"], [360, "6 分"], [480, "8 分"]].map(([v, l]) => `<button data-act="timer" data-v="${v}">${l}</button>`).join("")}<button data-act="timer" data-v="0">清除</button></div></div>`;
   h += `<div class="t-sec"><h3>${p.scope === "g" ? "各組進度" : "作答進度"}</h3>${progress(p)}</div>`;
   if (p.scope === "g") h += repsBox(p);
@@ -420,16 +453,16 @@ function loginScreen(p) {
   </div>
   <div class="sc-overlay err" id="netbar" ${T.net ? "hidden" : ""}>網路中斷，重新連線中…</div>`;
 }
-function bars(options, counts, n) {
+function bars(options, counts, n, answer) {
   const max = Math.max(1, ...counts);
-  return `<div class="sc-bars">${options.map((o, i) => `<div class="sc-bar"><span>${esc(o)}</span><div class="track"><div class="fill" style="width:${counts[i] / max * 100}%"></div></div><b>${counts[i]}</b></div>`).join("")}<div class="muted" style="font-size:1.2vw">共 ${n} 人投票</div></div>`;
+  return `<div class="sc-bars">${options.map((o, i) => `<div class="sc-bar ${answer === o ? "right" : ""}"><span>${answer === o ? "✓ " : ""}${esc(o)}</span><div class="track"><div class="fill" style="width:${counts[i] / max * 100}%"></div></div><b>${counts[i]}</b></div>`).join("")}<div class="muted" style="font-size:1.2vw">共 ${n} 人投票</div></div>`;
 }
 function screenBody(p, x) {
   const G = gids();
   switch (p.type) {
     case "vote": {
       const t = voteTally(T.responses, p.id, p.options);
-      const result = x.published ? bars(p.options, t.counts, t.n)
+      const result = x.published ? bars(p.options, t.counts, t.n, x.answer) + (x.answer ? `<div class="sc-answer"><b>答案：${esc(x.answer)}</b>${x.why ? `<span>${esc(x.why)}</span>` : ""}</div>` : "")
         : `<div class="sc-opts">${p.options.length <= 2 ? p.options.map(o => `<span>${esc(o)}</span>`).join("") : ""}</div><div class="sc-vcount"><b>${t.n}</b> / ${T.session.seats} 人已投票<span>${x.open ? "投票中，結果等老師公布" : "等老師開始投票"}</span></div>`;
       if (p.intro3) {
         return evidenceChart() + `<div class="sc-defs">${p.intro3.slice(0, x.step || 0).map(([a, b]) => `<div class="sc-def"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join("")}</div><div class="sc-hint">${esc(p.question)}</div>${result}${x.step ? `<ul class="sc-lines">${p.lines.slice(0, Math.max(0, x.step - p.intro3.length)).map(l => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}`;
@@ -604,6 +637,7 @@ document.addEventListener("click", async e => {
     case "sessions": location.href = location.pathname; break;
     case "tab": T.tab = t.dataset.v; render(true); break;
     case "go": if (t.dataset.v) act.go(t.dataset.v); break;
+    case "classstart": act.classStart(t.dataset.v === "1"); break;
     case "open": act.open(p.id); break;
     case "end": act.end(p.id); break;
     case "reopen": act.reopen(p.id); break;

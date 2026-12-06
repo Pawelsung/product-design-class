@@ -437,3 +437,20 @@ body.screen .sc:not(.sc-cover) { background-color: #FBFCFB; background-image: li
 .qr-dialog::backdrop { background:rgba(0,0,0,.5); }
 .qr-preview { width:min(65vw,280px); margin:12px auto; background:#fff; }
 .qr-preview svg { display:block; width:100%;height:auto; }
+
+/* 上課計時：老師手機標頭與每頁快慢提示 */
+.t-head .t-elapsed { background: rgba(255,255,255,.16); border-radius: 8px; padding: 0 8px; }
+.pace-start { display: flex; flex-direction: column; gap: 6px; }
+.pace { border-radius: 10px; padding: 8px 12px; background: var(--card); font-size: .95rem; }
+.pace.ok { background: var(--ok-soft); color: var(--ok); }
+.pace.fast { background: var(--blue-soft); color: var(--blue); }
+.pace.near { background: var(--gold-soft); color: #7A5400; }
+.pace.late { background: var(--red-soft); color: var(--red); font-weight: 700; }
+/* 有標準答案的投票題，公布後標出答案 */
+.sc-bar.right span { color: var(--ok); font-weight: 700; }
+.sc-bar.right .fill { background: var(--ok); }
+.sc-answer { margin-top: 1vw; background: var(--ok-soft); color: var(--ok); border-radius: 1vw; padding: 1vw 1.4vw; display: flex; flex-direction: column; gap: .4vw; font-size: 1.4vw; }
+.sc-answer b { font-size: 1.8vw; }
+.sc-answer span { color: var(--ink); }
+.big-choices button.right { border-color: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+.big-choices button.right[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); }

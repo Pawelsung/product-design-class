@@ -293,9 +293,11 @@ function voteView(p) {
   if (p.intro) h += `<div class="soft small">${esc(p.intro)}</div>`;
   if (p.intro3) h += `<div class="stack">${p.intro3.slice(0, ps(p).step || 0).map(([a, b]) => `<div class="soft"><b>${esc(a)}</b>　${esc(b)}</div>`).join("")}</div>`;
   if (p.question) h += `<h2 style="font-size:1.15rem">${esc(p.question)}</h2>`;
-  h += `<div class="big-choices">${p.options.map(o => `<button data-act="vote" data-v="${esc(o)}" aria-pressed="${v.choice === o}" ${dis(ed)}>${esc(o)}</button>`).join("")}</div>`;
+  const s = ps(p), ans = s.published && s.answer;
+  h += `<div class="big-choices">${p.options.map(o => `<button data-act="vote" data-v="${esc(o)}" aria-pressed="${v.choice === o}" ${ans && o === ans ? `class="right"` : ""} ${dis(ed)}>${ans && o === ans ? "✓ " : ""}${esc(o)}</button>`).join("")}</div>`;
   h += statusBox(p);
-  const s = ps(p);
+  // 有標準答案的題目（1-6）：老師按公布後才顯示答案和說明
+  if (ans) h += `<div class="banner ${v.choice === ans ? "ok" : "bad"}">答案：${esc(ans)}　${v.choice ? (v.choice === ans ? "你答對了！" : `你選的是「${esc(v.choice)}」`) : "你這題沒有作答"}</div>${s.why ? `<div class="soft">${esc(s.why)}</div>` : ""}`;
   if (p.lines && s.step) h += `<div class="stack">${p.lines.slice(0, p.intro3 ? Math.max(0, s.step - p.intro3.length) : s.step).map(l => `<div class="banner ok">${esc(l)}</div>`).join("")}</div>`;
 
   return h;
