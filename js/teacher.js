@@ -82,9 +82,10 @@ const act = {
   publish: id => patchState(s => {
     const x = pg(s, id); if (id === "2-2" && !x.published && !gloveCanPublish(x)) return;
     x.published = !x.published; if (x.published) { x.open = false; x.ended = true; }
-    // 有標準答案的投票題（1-6）：答案平時放在老師限定資料，按公布才寫進課堂狀態，學生和投影才看得到
-    const key = T.priv && T.priv[id];
-    if (x.published && key && key.answer && pageById(s.lesson || T.session.lesson, id).type === "vote") { x.answer = key.answer; x.why = key.why || ""; }
+    // 有標準答案的頁（1-6 投票、1-7 判斷）：答案平時放在老師限定資料，按公布才寫進課堂狀態，學生和投影才看得到
+    const key = T.priv && T.priv[id], type = pageById(T.session.lesson, id).type;
+    if (x.published && key && key.answer && type === "vote") { x.answer = key.answer; x.why = key.why || ""; }
+    if (x.published && key && key.answers && type === "judge") x.answers = key.answers;
   }),
   classStart: on => patchState(s => { s.classStart = on ? Clock.now() : null; }),
   step: (id, n) => patchState(s => { pg(s, id).step = n; }),
@@ -565,7 +566,7 @@ function errText(a, key) {
 }
 function judgeScreen(p, x) {
   const sent = gids().map(g => ({ g, r: groupResponse(T.responses, p.id, g) })).filter(o => o.r && o.r.sent);
-  const ans = T.priv && T.priv["1-7"] && T.priv["1-7"].answers;
+  const ans = x.answers || (T.priv && T.priv["1-7"] && T.priv["1-7"].answers);
   let h = `<table class="sc-table"><thead><tr><th>階段</th><th>AI 寫的</th>${x.published ? "<th>各組判斷</th><th>答案</th>" : ""}</tr></thead><tbody>`;
   p.rows.forEach(([stage, text], i) => {
     h += `<tr><td class="stage">${stage}</td><td>${esc(text)}</td>`;

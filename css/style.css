@@ -454,3 +454,9 @@ body.screen .sc:not(.sc-cover) { background-color: #FBFCFB; background-image: li
 .sc-answer span { color: var(--ink); }
 .big-choices button.right { border-color: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
 .big-choices button.right[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); }
+
+/* 1-7 公布後每列對答案 */
+.jans { border-radius: 10px; padding: 8px 12px; }
+.jans.right { background: var(--ok-soft); color: var(--ok); }
+.jans.wrong { background: var(--red-soft); color: var(--red); }
+.jans .small { color: var(--ink); font-weight: 400; margin-top: 2px; }

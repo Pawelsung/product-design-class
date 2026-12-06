@@ -361,10 +361,17 @@ function sortView(p) {
 function judgeView(p) {
   const v = val(p), ed = isEditor(p);
   if (!v.rows) v.rows = p.rows.map(() => ({}));
-  let h = memberNote(p) + `<p class="small muted">每一列選「放對／放錯／太籠統」，依據從課本定義（1-5 的說明）選一條。選放錯要再選應該在哪個階段；選太籠統要寫一句改寫。</p>`;
+  // 老師按公布後，對照答案：判斷一樣才算對；放錯的列，改去的階段也要對
+  const s = ps(p), ans = s.published && Array.isArray(s.answers) ? s.answers : null;
+  const label = a => a.v === "對" ? "放對" : a.v === "錯" ? `放錯 → ${a.to || "？"}` : a.v === "籠統" ? "太籠統" : "沒有作答";
+  const hit = (r, a) => r.v === a.v && (a.v !== "錯" || r.to === a.to);
+  let h = memberNote(p);
+  if (ans) { const n = p.rows.filter((_, i) => hit(v.rows[i] || {}, ans[i] || {})).length; h += `<div class="banner ${n === p.rows.length ? "ok" : "info"}">老師公布答案了：你們六列答對 ${n} 列</div>`; }
+  else h += `<p class="small muted">每一列選「放對／放錯／太籠統」，依據從課本定義（1-5 的說明）選一條。選放錯要再選應該在哪個階段；選太籠統要寫一句改寫。</p>`;
   h += p.rows.map(([stage, text], i) => {
-    const r = v.rows[i] || {};
-    return `<div class="jrow"><div><span class="stage">${i + 1}．${stage}</span>　${esc(text)}</div>
+    const r = v.rows[i] || {}, a = ans && ans[i];
+    const result = a ? `<div class="jans ${hit(r, a) ? "right" : "wrong"}"><b>${hit(r, a) ? "✓ 答對" : "✗ 再想想"}</b>　答案：${esc(label(a))}${hit(r, a) ? "" : `｜你們：${esc(label(r))}`}<div class="small">${esc(a.why || "")}</div></div>` : "";
+    return `<div class="jrow"><div><span class="stage">${i + 1}．${stage}</span>　${esc(text)}</div>${result}
       <div class="seg3">${[["對", "放對", "v-ok"], ["錯", "放錯", "v-bad"], ["籠統", "太籠統", "v-vague"]].map(([k, l, c]) => `<button class="${c}" data-act="jv" data-i="${i}" data-v="${k}" aria-pressed="${r.v === k}" ${dis(ed)}>${l}</button>`).join("")}</div>
       <select id="jb-${i}" data-bind="jbasis" data-i="${i}" ${dis(ed)} aria-label="依據"><option value="">依據：選一條課本定義…</option>${DESC_ORDER.map(c => `<option value="${c}" ${r.basis === c ? "selected" : ""}>${c}　${esc(DESC_CARDS[c])}</option>`).join("")}</select>
       ${r.v === "錯" ? `<select id="jt-${i}" data-bind="jto" data-i="${i}" ${dis(ed)} aria-label="應該在哪個階段"><option value="">應該放在哪個階段？</option>${STAGES.map(s => `<option ${r.to === s ? "selected" : ""}>${s}</option>`).join("")}</select>` : ""}
