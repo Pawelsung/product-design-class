@@ -401,6 +401,7 @@ function dataTab() {
   return `<div class="t-sec"><h3>投影</h3><a class="btn primary block" href="?s=${T.sid}&mode=screen" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">在這台開投影畫面</a>
     <p class="small muted">在教室電腦打開老師網址、登入後點這裡，按 F11 全螢幕。</p></div>
     <div class="t-sec"><h3>桌上的 QR Code</h3><button class="btn block" data-act="classqr">顯示班級 QR Code／下載桌卡 PDF</button><p class="small muted">一張 A4 六張，附裁切線。同一班可重複使用。</p></div>
+    <div class="t-sec"><h3>學習紀錄（第 1、2 節合併）</h3>${recPanel()}</div>
     <div class="t-sec"><h3>下載作答資料（CSV，可用 Excel 開）</h3><button class="btn" data-act="csv" data-v="${p.id}">下載這一頁（${p.id}）</button><button class="btn" data-act="csv" data-v="">下載這一節全部</button></div>
     <div class="t-sec"><h3>整堂課重來</h3><p class="small muted">清空這堂課所有作答，學生要重新輸入座號，頁面回到第一頁。分組、產品和課堂代碼保留。</p><button class="btn stop" data-act="resetall">整堂課重來</button></div>
     <div class="t-sec"><h3>課堂</h3><button class="btn ghost" data-act="sessions">回課堂清單</button><button class="btn stop" data-act="close">結束這堂課（學生不能再登入）</button></div>
@@ -665,6 +666,8 @@ document.addEventListener("click", async e => {
     case "tab": T.tab = t.dataset.v; render(true); break;
     case "go": if (t.dataset.v) act.go(t.dataset.v); break;
     case "classstart": act.classStart(t.dataset.v === "1"); break;
+    case "recsheet": recSheet(); break;
+    case "recgroups": recOpenGroups(t.dataset.v); break;
     case "open": act.open(p.id); break;
     case "end": act.end(p.id); break;
     case "reopen": act.reopen(p.id); break;
@@ -744,6 +747,7 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("change", async e => {
   const t = e.target;
+  if (t.dataset.bind === "recsel") { REC.sel[t.dataset.v] = t.value; REC.loading = true; render(true); try { await recFetch(); } finally { REC.loading = false; render(true); } return; }
   if (t.dataset.bind === "rep") {
     const reps = JSON.parse(JSON.stringify(T.session.reps || {})); reps[t.dataset.slot] = reps[t.dataset.slot] || {}; reps[t.dataset.slot][t.dataset.g] = +t.value;
     const r = await rpc("lesson_teacher_update", { p_token: T.token, p_id: T.sid, p_rev: null, p_state: null, p_reps: reps });

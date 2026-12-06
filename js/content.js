@@ -154,7 +154,7 @@ const LESSONS = {
       { id: "2-6", type: "voice", time: "12–15 分", title: "匿名心聲卡", sub: "投影只顯示內容，不顯示座號",
         used: ["我什麼時候會用〔產品〕？", "回想一次使用〔產品〕不方便的經驗：你當時要做什麼？哪個動作卡住？", "當時你希望能順利做到什麼？"],
         unused: ["我看過別人用〔產品〕的時候，遇到什麼麻煩？", "如果可以問使用者，我最想問什麼？", "我猜他們會在意什麼？"] },
-      { id: "2-7", type: "cards", time: "15–19 分", title: "唸心聲卡、選情境、整理需求", scope: "g", slot: "2-7a", slot2: "2-7b" },
+      { id: "2-7", type: "cards", time: "15–19 分", title: "唸心聲卡、抽角色卡、整理需求", scope: "g", slot: "2-7a", slot2: "2-7b" },
       { id: "2-8", type: "aicompare", time: "19–25 分", title: "AI 也列一份，比比看", scope: "g", slot: "2-8", linger: true,
         prompt: "我們想改良〔產品〕。不同的人使用〔產品〕時，各會有什麼需求？只列 6 條，每條格式是「誰：需要什麼」，不要開頭和結尾的說明。" },
       { id: "2-9a", type: "tricolor", time: "25–31 分", title: "三色牌・第 1 句", publish: true, sample: true,
