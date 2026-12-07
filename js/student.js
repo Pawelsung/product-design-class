@@ -259,8 +259,9 @@ function statusBox(p, part) { return `<div class="status-line" data-status data-
 function memberNote(p, slot) {
   if (p.scope !== "g") return "";
   const rs = repSeat(slot || p.slot);
-  if (rs === S.seat) return "";
-  return `<div class="banner info">組員畫面：同步顯示 ${rs || "代表"} 號的作答，一起討論，由代表送出。</div>`;
+  const others = (groupSeats(S.session.groups || {})[S.group] || []).filter(n => n !== S.seat);
+  if (rs === S.seat) return `<div class="banner rep"><b>這一題由你操作、送出</b>　你的畫面會同步到組員的平板。先問問${others.length ? " " + others.join("、") + " 號" : "組員"}的想法，大家同意再按送出。</div>`;
+  return `<div class="banner info"><b>你是組員：</b>畫面同步顯示 ${rs || "代表"} 號的作答，選項都看得到。把你的想法說給 ${rs || "代表"} 號聽，幫忙一起完成，由 ${rs || "代表"} 號送出。</div>`;
 }
 const dis = ok => ok ? "" : "disabled";
 /* 組員看不到下拉選單裡的選項：不能編輯時改成顯示已選的完整文字 */
@@ -508,7 +509,7 @@ function cardsView(p) {
   h += `<div class="card stack"><h2 style="font-size:1.1rem">需求清單（至少 3 條）</h2>`;
   if (seg < 2) { h += `<p class="muted small">等老師進到第二段，由 ${repB} 號整理需求。</p></div>`; return h; }
   const ed = isEditor(p, "needs");
-  if (!ed && repB !== S.seat) h += `<div class="banner info">同步顯示 ${repB} 號整理的需求清單。</div>`;
+  h += memberNote(p, p.slot2);
   const needs = val(p, "needs") || [];
   const list = needs.length ? needs : [{}, {}, {}];
   if (!needs.length && ed) setVal(p, "needs", list);

@@ -480,3 +480,4 @@ body.screen .sc:not(.sc-cover) { background-color: #FBFCFB; background-image: li
 .ro-field { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; background: #F0F3F1; line-height: 1.5; }
 .ro-field.empty { color: var(--muted); }
 details.ref .chip { margin-left: 6px; }
+.banner.rep { background: #FBF0CF; color: #5B4410; border: 1px solid #E3B544; }
