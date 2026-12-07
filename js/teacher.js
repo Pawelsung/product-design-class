@@ -493,6 +493,8 @@ function screenBody(p, x) {
       const result = x.published ? bars(p.options, t.counts, t.n, x.answer) + (x.answer ? `<div class="sc-answer"><b>答案：${esc(x.answer)}</b>${x.why ? `<span>${esc(x.why)}</span>` : ""}</div>` : "")
         : `<div class="sc-opts">${p.options.length <= 2 ? p.options.map(o => `<span>${esc(o)}</span>`).join("") : ""}</div><div class="sc-vcount"><b>${t.n}</b> / ${T.session.seats} 人已投票<span>${x.open ? "投票中，結果等老師公布" : "等老師開始投票"}</span></div>`;
       if (p.intro3) {
+        const concl = x.step ? p.lines.slice(0, Math.max(0, x.step - p.intro3.length)) : [];
+        if (concl.length) return `<div class="sc-hint">${esc(p.question)}</div>${result}<section class="sc-conclude"><h3>結論</h3><ol>${concl.map(l => `<li>${esc(l)}</li>`).join("")}</ol></section>`;
         return evidenceChart() + `<div class="sc-defs">${p.intro3.slice(0, x.step || 0).map(([a, b]) => `<div class="sc-def"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join("")}</div><div class="sc-hint">${esc(p.question)}</div>${result}${x.step ? `<ul class="sc-lines">${p.lines.slice(0, Math.max(0, x.step - p.intro3.length)).map(l => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}`;
       }
       const showReveal = p.revealImg && x.reveal2;
@@ -615,19 +617,19 @@ function gloveScreen(x) {
   let h = `<div style="display:grid;grid-template-columns:${x.published ? "minmax(0,.8fr) minmax(0,1.2fr)" : "1fr"};gap:calc(2 * var(--u));flex:1;min-height:0"><div class="stack" style="gap:calc(1 * var(--u))">`;
   h += `<div class="sc-hint"><b>${x.phase === "reset" ? "道具復位・準備第二輪（30 秒）" : round === 1 ? "第一輪：戴手套，45 秒" : "第二輪：換人，一樣戴手套，一隻手抓著椅背，只能用單手，45 秒"}</b></div>`;
   h += `<ul class="sc-lines" style="padding:0">${GLOVE_ACTIONS.map((a, i) => `<li>${i + 1}. ${esc(a)}</li>`).join("")}</ul>`;
-  if (x.phase === "reset") h += `<div class="sc-hint" style="font-size:calc(1.3 * var(--u))">先把水倒回瓶子，再轉緊瓶蓋；卡片放回夾鏈袋並壓緊、迴紋針放回桌上。讓兩輪從相同狀態開始。</div>`;
+  if (x.phase === "reset") h += `<div class="sc-hint" style="font-size:calc(1.3 * var(--u))">小卡插回卡套；卡片放回夾鏈袋並壓緊、迴紋針放回桌上。讓兩輪從相同狀態開始。</div>`;
   h += `</div>`;
   if (x.published) {
     const g = gloveStats(T.responses, groupsMap()); const max = Math.max(1, g.total);
     h += `<div class="stack"><div class="sc-hint" style="font-size:calc(1.1 * var(--u))">同組任一觀察員回報卡住或未完成，就計 1 組；未回報不代表順利。兩輪換人，結果只作討論線索，不能證明單手是唯一原因。</div><div class="sc-big">哪些操作讓使用者卡住？（組數，最多 ${g.total} 組）</div><div class="sc-legend"><span><i style="background:var(--green-2)"></i>第一輪：戴手套</span><span><i style="background:var(--gold)"></i>第二輪：戴手套＋單手</span></div>
-      <div class="sc-chart">${GLOVE_ACTIONS.map((a, i) => `<div class="col"><div class="bars2"><div class="b r1" style="height:${g.stats[1][i] / max * 100}%"><span>${g.stats[1][i]}</span></div><div class="b r2" style="height:${g.stats[2][i] / max * 100}%"><span>${g.stats[2][i]}</span></div></div><div class="cap">${["轉瓶蓋、倒水", "夾鏈袋拿卡片", "迴紋針夾卡片"][i]}</div></div>`).join("")}</div></div>`;
+      <div class="sc-chart">${GLOVE_ACTIONS.map((a, i) => `<div class="col"><div class="bars2"><div class="b r1" style="height:${g.stats[1][i] / max * 100}%"><span>${g.stats[1][i]}</span></div><div class="b r2" style="height:${g.stats[2][i] / max * 100}%"><span>${g.stats[2][i]}</span></div></div><div class="cap">${["卡套抽卡、插回", "夾鏈袋拿卡片", "迴紋針夾卡片"][i]}</div></div>`).join("")}</div></div>`;
   }
   return h + `</div>`;
 }
 function triScreen(p, x) {
   const ev = p.evidence;
   let evh = esc(ev.text);
-  if (ev.kind === "glove") { const g = gloveStats(T.responses, groupsMap()); evh += `<div class="sc-big" style="margin-top:calc(.6 * var(--u))">轉開瓶蓋：第一輪 ${g.stats[1][0]} 組卡住、第二輪 ${g.stats[2][0]} 組卡住（共 ${g.total} 組）</div>`; }
+  if (ev.kind === "glove") { const g = gloveStats(T.responses, groupsMap()); evh += `<div class="sc-big" style="margin-top:calc(.6 * var(--u))">卡套抽卡、插回：第一輪 ${g.stats[1][0]} 組卡住、第二輪 ${g.stats[2][0]} 組卡住（共 ${g.total} 組）</div>`; }
   if (ev.kind === "wall") {
     const texts = voiceTexts(T.responses).flat();
     const hits = texts.filter(t => ev.words.some(w => t.includes(w)));
@@ -771,5 +773,5 @@ function evidenceChart() {
   if (!gloveCanPublish(x) && !x.published) return `<div class="sc-hint">手套挑戰第二輪尚未結束：請先完成操作及觀察紀錄，再回來看統計。</div>`;
   const g = gloveStats(T.responses, groupsMap());
   if (!personResponses(T.responses, "2-2").some(r => r.sent && (r.sent.r1 || r.sent.r2))) return `<div class="sc-hint">尚未收到手套挑戰的觀察紀錄，暫無統計圖。請先送出兩輪紀錄。</div>`;
-  return `<section class="evidence-chart"><h3>本班手套挑戰｜卡住的組數（全班 ${g.total} 組）</h3><p>第一輪：戴手套　／　第二輪：戴手套＋單手</p>${GLOVE_ACTIONS.map((a, i) => `<div class="evidence-row"><b>${["轉瓶蓋、倒水", "夾鏈袋拿卡片", "迴紋針夾卡片"][i]}</b>${[1,2].map(n => `<div class="evidence-bar"><span>第 ${n} 輪</span><i style="width:${g.stats[n][i] / Math.max(1,g.total) * 65}%;background:${n === 1 ? "#2d6952" : "#e3ad34"}"></i><strong>${g.stats[n][i]} 組</strong></div>`).join("")}</div>`).join("")}<p>同組任一人回報卡住或未完成就計 1 組；未回報不等於順利。數字指出困難，原因還要觀察或詢問。</p></section>`;
+  return `<section class="evidence-chart"><h3>本班手套挑戰｜卡住的組數（全班 ${g.total} 組）</h3><p>第一輪：戴手套　／　第二輪：戴手套＋單手</p>${GLOVE_ACTIONS.map((a, i) => `<div class="evidence-row"><b>${["卡套抽卡、插回", "夾鏈袋拿卡片", "迴紋針夾卡片"][i]}</b>${[1,2].map(n => `<div class="evidence-bar"><span>第 ${n} 輪</span><i style="width:${g.stats[n][i] / Math.max(1,g.total) * 65}%;background:${n === 1 ? "#2d6952" : "#e3ad34"}"></i><strong>${g.stats[n][i]} 組</strong></div>`).join("")}</div>`).join("")}<p>同組任一人回報卡住或未完成就計 1 組；未回報不等於順利。數字指出困難，原因還要觀察或詢問。</p></section>`;
 }

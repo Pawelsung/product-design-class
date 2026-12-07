@@ -442,7 +442,7 @@ function feedbackView(p) {
 function gloveView(p) {
   const v = val(p), ed = isEditor(p), s = ps(p), round = s.round || 1;
   let h = `<div class="soft"><b>三個動作</b><ol style="margin:6px 0 0 1.2em;padding:0">${GLOVE_ACTIONS.map(a => `<li>${esc(a)}</li>`).join("")}</ol></div>`;
-  h += `<div class="banner info">${s.phase === "reset" ? "道具復位・準備第二輪（30 秒）：先把水倒回瓶子，再轉緊瓶蓋。其餘：瓶蓋轉緊、水倒回瓶子、卡片放回夾鏈袋並壓緊、迴紋針放回桌上" : round === 1 ? "第一輪：戴手套，45 秒" : "第二輪：換人，一樣戴手套，一隻手抓著椅背，只能用單手，45 秒"}</div>`;
+  h += `<div class="banner info">${s.phase === "reset" ? "道具復位・準備第二輪（30 秒）：小卡插回卡套、卡片放回夾鏈袋並壓緊、迴紋針放回桌上" : round === 1 ? "第一輪：戴手套，45 秒" : "第二輪：換人，一樣戴手套，一隻手抓著椅背，只能用單手，45 秒"}</div>`;
   h += `<p class="small muted">你是觀察員：每個動作都要選。卡住的寫一句怎麼卡住的。這一頁每個人都可以送出。</p>`;
   [1, 2].forEach(r => {
     if (r === 2 && round < 2) return;

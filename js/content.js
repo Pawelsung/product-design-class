@@ -29,7 +29,7 @@ const IMAGES = {
   meme11: "img/meme11.png", meme12: "img/meme12.png"
 };
 const GLOVE_ACTIONS = [
-  "轉開瓶蓋，倒水到刻度線，再把蓋子轉緊",
+  "從卡套抽出一張小卡，再把它插回卡套",
   "打開夾鏈袋拿出卡片，再把夾鏈壓緊",
   "撿起迴紋針，夾到卡片上"
 ];
@@ -137,9 +137,9 @@ const LESSONS = {
       { id: "2-2", type: "glove", time: "2–8 分", title: "手套挑戰", publish: true },
       { id: "2-3", type: "info", time: "2–8 分", title: "換到使用者的位置看", img: "meme10", panels: ["設計師看到的", "躺著的寶寶看到的"] },
       { id: "2-4", type: "vote", time: "8–11 分", title: "設計者怎麼知道使用者要什麼？", publish: true,
-        intro3: [["實地觀察", "看剛才卡住的動作：手怎麼握？瓶身有沒有滑動？"], ["訪談", "問操作的人：哪一步最吃力？當時想怎麼做？"], ["資料分析", "整理兩輪卡住的組數和觀察紀錄，找出常見困難。"]],
+        intro3: [["實地觀察", "看剛才卡住的動作：手指怎麼捏？卡片有沒有滑掉？"], ["訪談", "問操作的人：哪一步最吃力？當時想怎麼做？"], ["資料分析", "整理兩輪卡住的組數和觀察紀錄，找出常見困難。"]],
         foot: "課本 p.38–39",
-        question: "長條圖統計了卡住的組數。只看數字，就知道瓶蓋該怎麼修改嗎？", options: ["知道怎麼改", "還要觀察、問人"],
+        question: "長條圖統計了卡住的組數。只看數字，就知道卡套該怎麼修改嗎？", options: ["知道怎麼改", "還要觀察、問人"],
         lines: ["數字指出哪些操作常卡住，卻不能直接告訴我們原因或修改方法。", "綜合看到的動作、聽到的感受和紀錄，才能提出有根據的需求。"] },
       { id: "2-4-kin", type: "info", time: "備用案例", optional: true, title: "Microsoft Kin：有社群功能，為什麼還不夠？", kinTask: true },
       { id: "2-5", type: "info", time: "11–12 分", title: "想要的功能 ≠ 需求", story: true,
@@ -158,7 +158,7 @@ const LESSONS = {
       { id: "2-8", type: "aicompare", time: "19–25 分", title: "AI 也列一份，比比看", scope: "g", slot: "2-8", linger: true,
         prompt: "我們想改良〔產品〕。不同的人使用〔產品〕時，各會有什麼需求？只列 6 條，每條格式是「誰：需要什麼」，不要開頭和結尾的說明。" },
       { id: "2-9a", type: "tricolor", time: "25–31 分", title: "三色牌・第 1 句", publish: true, sample: true,
-        quote: "只能用一隻手時，使用者需要能自己打開水壺，不必請別人幫忙。", evidence: { kind: "glove", text: "本班手套挑戰的長條圖：「轉開瓶蓋」第一輪、第二輪各有幾組卡住" } },
+        quote: "只能用一隻手時，使用者需要能自己把小卡抽出、插回卡套，不必請別人幫忙。", evidence: { kind: "glove", text: "本班手套挑戰的長條圖：「卡套抽卡、插回」第一輪、第二輪各有幾組卡住" } },
       { id: "2-9b", type: "tricolor", time: "25–31 分", title: "三色牌・第 2 句", publish: true, sample: true,
         quote: "女生都喜歡粉紅色、有可愛圖案的水壺。", evidence: { kind: "wall", text: "本班心聲牆：有沒有人提到顏色、圖案？", words: ["顏色", "圖案", "粉", "可愛", "外觀", "樣式", "好看"] } },
       { id: "2-9c", type: "tricolor", time: "25–31 分", title: "三色牌・第 3 句", publish: true, sample: true,
