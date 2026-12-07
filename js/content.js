@@ -125,7 +125,7 @@ const LESSONS = {
       { id: "2-0", type: "login", time: "上課前", title: "為什麼會有人買這個？", sub: "九年級生活科技｜第二章 產品設計的流程・第 2 節 挑戰二（課本 p.37–41）" },
       { id: "2-1", type: "wall", time: "0–2 分", title: "迷你保溫瓶「喝２口就沒了」到底誰會買？",
         source: "食尚玩家（TVBS），〈迷你保溫瓶「喝２口就沒了」到底誰會買？過來人曝超強用途：在台灣用很適合〉，2025 年 10 月 27 日",
-        img: "miniBottle", sub: "只能裝 120 毫升（約半杯水）", prompt: "你覺得誰會買？寫一句", placeholder: "例如：要出門吃藥的人", max: 60,
+        img: "miniBottle", sub: "只能裝 120 毫升（約半杯水）", prompt: "你覺得誰會買？寫一句", placeholder: "＿＿＿的人，在＿＿＿的時候會用", max: 60,
         revealTitle: "揭曉：網友說的用途",
         lines: [
           "出國帶著用，旅館的杯子不知道乾不乾淨",
