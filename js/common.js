@@ -246,6 +246,12 @@ const VOICE_GUIDES = [
   ["你曾看過誰在什麼情況下使用？他當時在做什麼？", "你看到哪個動作不順利？如果沒看過，你最想問使用者什麼？", "你猜對方希望做到什麼？請把觀察到的事和猜測分開。"]
 ];
 
+/* 心聲卡每題的句型（學生平板的提示、投影的說明共用） */
+const VOICE_STARTERS = [
+  ["當時我在……，想要……", "操作到……時，發生……，讓我……", "我希望在這個情況下，能夠……"],
+  ["例：我看過同學在……", "例：我想問使用者……", "例：我猜他在意……，但還沒確認"]
+];
+
 function sessionSeatNumbers(session) {
   if (session && session.groups && Object.keys(session.groups).length) return Object.keys(session.groups).map(Number).sort((a,b)=>a-b);
   if (Array.isArray(session?.validSeats)) return session.validSeats.map(Number).sort((a,b)=>a-b);

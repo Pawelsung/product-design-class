@@ -472,7 +472,7 @@ function voiceView(p) {
   h += `<p>請寫自己的經驗，不要照抄例子。每題一句即可；投影不顯示座號。</p>`;
   if (example) h += `<details class="soft"><summary>看「${esc(prod)}」的完整填寫例子</summary><ol>${example.map(t => `<li>${esc(t)}</li>`).join("")}</ol></details>`;
   h += `<label class="row"><input type="checkbox" id="v-unused" data-act="unused" ${v.unused ? "checked" : ""} ${dis(ed)}> 我沒用過「${esc(prod)}」，改寫觀察或想問的問題</label>`;
-  h += qs2.map((q, i) => `<div><label class="lab" for="v-${i}">${i + 1}. ${esc(q)}${v.unused && i === 2 ? `<span class="chip warn">這一題是猜測，還要查證</span>` : ""}</label><textarea id="v-${i}" data-bind="voice" data-i="${i}" placeholder="${esc(v.unused ? ["例：我看過同學在……", "例：我想問使用者……", "例：我猜他在意……，但還沒確認"][i] : ["當時我在……，想要……", "操作到……時，發生……，讓我……", "我希望在這個情況下，能夠……"][i])}" ${dis(ed)}>${esc(a[i] || "")}</textarea></div>`).join("");
+  h += qs2.map((q, i) => `<div><label class="lab" for="v-${i}">${i + 1}. ${esc(q)}${v.unused && i === 2 ? `<span class="chip warn">這一題是猜測，還要查證</span>` : ""}</label><textarea id="v-${i}" data-bind="voice" data-i="${i}" placeholder="${esc(VOICE_STARTERS[v.unused ? 1 : 0][i])}" ${dis(ed)}>${esc(a[i] || "")}</textarea></div>`).join("");
   h += `<div class="row"><button class="btn go" data-act="send" ${dis(ed && [0, 1, 2].every(i => (a[i] || "").trim()))}>送出「${esc(prod)}」心聲卡</button>${statusBox(p)}</div>`;
   return h;
 }
