@@ -499,3 +499,6 @@ details.ref .chip { margin-left: 6px; }
 .vg-col li { font-size: calc(1.35 * var(--u)); line-height: 1.35; }
 .vg-col li b { display: block; font-weight: 700; }
 .vg-col li span { display: inline-block; margin-top: calc(.15 * var(--u)); background: #FBF0CF; color: #5B4410; border-radius: calc(.5 * var(--u)); padding: calc(.15 * var(--u)) calc(.7 * var(--u)); font-size: calc(1.35 * var(--u)); }
+.vg-choices { display: flex; flex-wrap: wrap; align-items: center; gap: calc(.7 * var(--u)); }
+.vg-choices b { font-size: calc(1.5 * var(--u)); margin-right: calc(.4 * var(--u)); }
+.vg-choices span { background: var(--green); color: #fff; border-radius: 999px; padding: calc(.35 * var(--u)) calc(1.2 * var(--u)); font-size: calc(1.5 * var(--u)); font-weight: 700; }

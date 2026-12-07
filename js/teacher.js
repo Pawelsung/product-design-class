@@ -540,7 +540,8 @@ function screenBody(p, x) {
     case "voice": {
       const v = personResponses(T.responses, p.id).filter(r => r.sent && !r.hidden).sort((a, b) => a.sent_ms - b.sent_ms);
       const col = (k, title, sub) => `<div class="vg-col"><h3>${title}</h3><p>${sub}</p><ol>${VOICE_GUIDES[k].map((q, i) => `<li><b>${esc(q)}</b><span>${esc(VOICE_STARTERS[k][i])}</span></li>`).join("")}</ol></div>`;
-      return `<div class="sc-hint vg-prod"><b>寫你們這組的產品</b>（未定的組在平板上選）　${G.map(g => `${g}組 ${esc(productOf(g) || "未定")}`).join("｜")}</div>
+      const undecided = G.some(g => !productOf(g));
+      return (undecided ? `<div class="vg-choices"><b>從這六種產品選一個</b>${PRODUCTS.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : "") + `<div class="sc-hint vg-prod"><b>寫你們這組的產品</b>${undecided ? "（未定的組由代表在平板上選）" : ""}　${G.map(g => `${g}組 ${esc(productOf(g) || "未定")}`).join("｜")}</div>
         <div class="vg-layout"><section class="voice-guide">${col(0, "用過這個產品", "回想一次自己用它的經驗，每題寫一句")}${col(1, "沒用過：勾「我沒用過」", "改寫看過別人用的情況，或想問的問題；第 3 題是猜的，網站會標「還要查證」")}</section>
         <section class="vg-wall"><div class="sc-hint">心聲牆・已交 ${v.length} 張・不顯示座號</div><div class="sc-notes">${v.slice(-8).reverse().map(r => `<div class="sc-note v"><b>${esc(r.sent.product || "未標示產品")}</b>${(r.sent.a || []).map(t => `<div>${esc(t)}</div>`).join("")}</div>`).join("") || `<p class="muted">寫自己的經驗，不要照抄別人。寫完按「送出心聲卡」，就會出現在這裡。</p>`}</div></section></div>`;
     }
