@@ -472,3 +472,11 @@ body.screen .sc:not(.sc-cover) { background-color: #FBFCFB; background-image: li
 .t-bar .nx small { font-size: .72rem; font-weight: 400; opacity: .85; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (min-width: 600px) { .t-bar { max-width: 560px; margin: 0 auto; border-radius: 14px 14px 0 0; } }
 .t-wrap { padding-bottom: 110px; }
+
+/* 組員畫面：不能按的選項保持清楚好讀，只是不能點 */
+.st-main button:disabled:not(.btn) { opacity: 1; cursor: default; }
+.st-main .namecard:disabled { color: var(--green); }
+.st-main input:disabled, .st-main textarea:disabled { color: var(--ink, #1f2a24); -webkit-text-fill-color: var(--ink, #1f2a24); }
+.ro-field { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; background: #F0F3F1; line-height: 1.5; }
+.ro-field.empty { color: var(--muted); }
+details.ref .chip { margin-left: 6px; }

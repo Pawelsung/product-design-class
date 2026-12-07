@@ -263,6 +263,12 @@ function memberNote(p, slot) {
   return `<div class="banner info">組員畫面：同步顯示 ${rs || "代表"} 號的作答，一起討論，由代表送出。</div>`;
 }
 const dis = ok => ok ? "" : "disabled";
+/* 組員看不到下拉選單裡的選項：不能編輯時改成顯示已選的完整文字 */
+function roField(text, empty) { return `<div class="ro-field ${text ? "" : "empty"}">${text ? esc(text) : esc(empty)}</div>`; }
+/* 組員畫面：把所有說明卡攤開，大家都能看、一起討論 */
+function descRef(codes, used, title) {
+  return `<details class="box ref" open><summary>${esc(title)}</summary><div class="stack" style="margin-top:8px">${codes.map(c => { const at = used ? used.indexOf(c) : -1; return `<div class="soft small"><b>${c}</b>　${esc(DESC_CARDS[c])}${at >= 0 ? `<span class="chip">放在第 ${at + 1} 格</span>` : ""}</div>`; }).join("")}</div></details>`;
+}
 
 function body(p) {
   switch (p.type) {
@@ -347,11 +353,12 @@ function sortView(p) {
   let h = `<p>${esc(p.help)}</p>` + memberNote(p);
   if (won) h += `<div class="banner ok">全部答對！看投影等老師公布排名。</div>`;
   else if (last) h += `<div class="banner ${last.orderOk && last.descOk ? "ok" : "bad"}">順序：${last.orderOk ? "對" : "錯"}｜說明：${last.descOk ? "對" : "錯"}${left > 0 ? `，還剩 ${left} 次機會` : "，兩次機會用完了，等老師公布答案"}</div>`;
-  h += `<div class="small muted">點名稱卡放進下一格；點已放好的卡可以拿回來。</div>`;
+  if (!ed && !won && left > 0) h += descRef(codes, v.desc, "六張說明卡（組員也看得到，幫代表一起想）");
+  h += `<div class="small muted">${ed ? "點名稱卡放進下一格；點已放好的卡可以拿回來。" : "下面是代表目前排的樣子，會自動同步。"}</div>`;
   h += `<div class="sort-pool">${pool.length ? pool.map(n => `<button class="namecard" data-act="pick" data-n="${n}" ${dis(ed)}>${n}</button>`).join("") : `<span class="muted small">名稱卡都放好了</span>`}</div>`;
   h += `<div class="sort-slots">${v.order.map((n, i) => `<div class="sort-slot"><span class="n">${i + 1}</span><div class="box">
     <button class="nm ${n ? "filled" : ""}" data-act="unpick" data-i="${i}" ${dis(ed && n)}>${n || `第 ${i + 1} 個階段`}</button>
-    <select id="sd-${i}" data-bind="sortdesc" data-i="${i}" ${dis(ed)} aria-label="第 ${i + 1} 格的說明"><option value="">選說明…</option>${codes.map(c => `<option value="${c}" ${v.desc[i] === c ? "selected" : ""}>${c}　${esc(DESC_CARDS[c])}</option>`).join("")}</select>
+    ${ed ? `<select id="sd-${i}" data-bind="sortdesc" data-i="${i}" aria-label="第 ${i + 1} 格的說明"><option value="">選說明…</option>${codes.map(c => `<option value="${c}" ${v.desc[i] === c ? "selected" : ""}>${c}　${esc(DESC_CARDS[c])}</option>`).join("")}</select>` : roField(v.desc[i] ? `${v.desc[i]}　${DESC_CARDS[v.desc[i]]}` : "", "還沒選說明")}
   </div></div>`).join("")}</div>`;
   if (!won && left > 0) h += `<button class="btn go block" data-act="sortsend" ${dis(ed && v.order.every(Boolean) && v.desc.every(Boolean))}>送出（第 ${att.length + 1} 次，共 2 次）</button>`;
   return h;
@@ -368,13 +375,14 @@ function judgeView(p) {
   let h = memberNote(p);
   if (ans) { const n = p.rows.filter((_, i) => hit(v.rows[i] || {}, ans[i] || {})).length; h += `<div class="banner ${n === p.rows.length ? "ok" : "info"}">老師公布答案了：你們六列答對 ${n} 列</div>`; }
   else h += `<p class="small muted">每一列選「放對／放錯／太籠統」，依據從課本定義（1-5 的說明）選一條。選放錯要再選應該在哪個階段；選太籠統要寫一句改寫。</p>`;
+  if (!ed && !ans) h += descRef(DESC_ORDER, null, "課本定義（判斷的依據）");
   h += p.rows.map(([stage, text], i) => {
     const r = v.rows[i] || {}, a = ans && ans[i];
     const result = a ? `<div class="jans ${hit(r, a) ? "right" : "wrong"}"><b>${hit(r, a) ? "✓ 答對" : "✗ 再想想"}</b>　答案：${esc(label(a))}${hit(r, a) ? "" : `｜你們：${esc(label(r))}`}<div class="small">${esc(a.why || "")}</div></div>` : "";
     return `<div class="jrow"><div><span class="stage">${i + 1}．${stage}</span>　${esc(text)}</div>${result}
       <div class="seg3">${[["對", "放對", "v-ok"], ["錯", "放錯", "v-bad"], ["籠統", "太籠統", "v-vague"]].map(([k, l, c]) => `<button class="${c}" data-act="jv" data-i="${i}" data-v="${k}" aria-pressed="${r.v === k}" ${dis(ed)}>${l}</button>`).join("")}</div>
-      <select id="jb-${i}" data-bind="jbasis" data-i="${i}" ${dis(ed)} aria-label="依據"><option value="">依據：選一條課本定義…</option>${DESC_ORDER.map(c => `<option value="${c}" ${r.basis === c ? "selected" : ""}>${c}　${esc(DESC_CARDS[c])}</option>`).join("")}</select>
-      ${r.v === "錯" ? `<select id="jt-${i}" data-bind="jto" data-i="${i}" ${dis(ed)} aria-label="應該在哪個階段"><option value="">應該放在哪個階段？</option>${STAGES.map(s => `<option ${r.to === s ? "selected" : ""}>${s}</option>`).join("")}</select>` : ""}
+      ${ed ? `<select id="jb-${i}" data-bind="jbasis" data-i="${i}" aria-label="依據"><option value="">依據：選一條課本定義…</option>${DESC_ORDER.map(c => `<option value="${c}" ${r.basis === c ? "selected" : ""}>${c}　${esc(DESC_CARDS[c])}</option>`).join("")}</select>` : roField(r.basis ? `依據 ${r.basis}　${DESC_CARDS[r.basis]}` : "", "依據：還沒選")}
+      ${r.v === "錯" ? (ed ? `<select id="jt-${i}" data-bind="jto" data-i="${i}" aria-label="應該在哪個階段"><option value="">應該放在哪個階段？</option>${STAGES.map(s => `<option ${r.to === s ? "selected" : ""}>${s}</option>`).join("")}</select>` : roField(r.to ? `應該放在：${r.to}` : "", "應該放在哪個階段：還沒選")) : ""}
       ${r.v === "籠統" ? `<input type="text" id="jr-${i}" data-bind="jrew" data-i="${i}" placeholder="改寫成具體的一句，例如寫出尺寸、材料" value="${esc(r.rewrite || "")}" ${dis(ed)}>` : ""}
     </div>`;
   }).join("");
