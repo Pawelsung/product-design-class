@@ -246,6 +246,9 @@ const VOICE_GUIDES = [
   ["你曾看過誰在什麼情況下使用？他當時在做什麼？", "你看到哪個動作不順利？如果沒看過，你最想問使用者什麼？", "你猜對方希望做到什麼？請把觀察到的事和猜測分開。"]
 ];
 
+/* 這組在 2-6 由代表替全組選定的產品（老師沒有先設定時才會用到） */
+function pickedProduct(list, g) { const r = (list || []).find(x => x.page === "2-6" && (x.owner === undefined || x.owner === "g" + g)); const d = r && (r.sent || r.data); return (d && d.groupProduct) || ""; }
+
 /* 心聲卡每題的句型（學生平板的提示、投影的說明共用） */
 const VOICE_STARTERS = [
   ["當時我在……，想要……", "操作到……時，發生……，讓我……", "我希望在這個情況下，能夠……"],

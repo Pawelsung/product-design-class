@@ -77,7 +77,7 @@ function repSeat(slot) { return S.session.reps && S.session.reps[slot] && S.sess
 function aiSeat() { return S.session.ai_ops && S.session.ai_ops[S.group]; }
 function iAmRep(slot) { return repSeat(slot) === S.seat; }
 function iAmAI() { return aiSeat() === S.seat; }
-function product() { const pr = S.session.state && S.session.state.products; const saved = (S.grp.find(r => r.page === "1-8") || {}); return (pr && pr[S.group]) || productText((saved.sent || saved.data || {}).product) || ""; }
+function product() { const pr = S.session.state && S.session.state.products; const saved = (S.grp.find(r => r.page === "1-8") || {}); return (pr && pr[S.group]) || pickedProduct(S.grp, S.group) || productText((saved.sent || saved.data || {}).product) || ""; }
 function server(p) { const list = p.scope === "g" ? S.grp : S.mine; return list.find(r => r.page === p.id); }
 function isOpen(p) { return !!ps(p).open; }
 
@@ -461,13 +461,17 @@ function gloveView(p) {
 
 /* 2-6 心聲卡 */
 function voiceView(p) {
-  // 心聲卡寫本組產品，2-7 整理需求時才對得上來源；老師還沒設定產品時，才讓學生從六種裡選
-  const v = val(p), gp = product(), prod = gp || v.product || "", ed = isEditor(p);
+  // 心聲卡寫本組產品，2-7 整理需求時才對得上來源；老師沒先設定時，由這組的代表替全組選一次，選好全組才開始寫
+  const v = val(p), gp = product(), prod = gp, ed = isEditor(p);
   const qs2 = VOICE_GUIDES[v.unused ? 1 : 0];
   const a = v.a || [], example = VOICE_EXAMPLES[prod];
   let h = "";
-  if (!gp) h += `<section class="card stack"><h2>你們這組要改造的產品是？</h2><div class="pillset">${PRODUCTS.map(name => `<button data-act="voiceproduct" data-v="${esc(name)}" aria-pressed="${prod === name}" ${dis(ed)}>${esc(name)}</button>`).join("")}</div></section>`;
-  if (!prod) return h + `<div class="banner wait">先選你們這組的產品，再開始寫。</div>`;
+  if (!gp) {
+    const rs = repSeat(p.slot);
+    if (!rs) return `<div class="banner wait"><b>等老師設定你們這組的產品</b>　設定好就可以開始寫。</div>`;
+    if (rs !== S.seat) return `<div class="banner info"><b>等 ${rs} 號替全組選產品</b>　先跟組員確認第 1 節選的是哪一個；${rs} 號選好後，全組一起開始寫。</div>`;
+    return `<section class="card stack"><div class="banner rep"><b>由你替全組選產品</b>　先問組員：第 1 節我們選的是哪一個？大家確認了再按。選好後全組都會寫這個產品，不能自己改。</div><div class="pillset">${PRODUCTS.map(name => `<button data-act="groupproduct" data-v="${esc(name)}" ${dis(isOpen(p))}>${esc(name)}</button>`).join("")}</div>${isOpen(p) ? "" : `<p class="small muted">老師按「開始」後才能選。</p>`}</section>`;
+  }
   h += `<div class="banner info"><b>這張心聲卡寫的是：${esc(prod)}</b></div>`;
   h += `<p>請寫自己的經驗，不要照抄例子。每題一句即可；投影不顯示座號。</p>`;
   if (example) h += `<details class="soft"><summary>看「${esc(prod)}」的完整填寫例子</summary><ol>${example.map(t => `<li>${esc(t)}</li>`).join("")}</ol></details>`;
@@ -668,7 +672,13 @@ document.addEventListener("click", async e => {
     case "jv": { v.rows = v.rows || []; v.rows[+t.dataset.i] = Object.assign({}, v.rows[+t.dataset.i], { v: t.dataset.v }); setVal(p, null, v); queueDraft(p); render(true); break; }
     case "prod": v.product = Object.assign({}, v.product, { choice: t.dataset.v }); setVal(p, null, v); queueDraft(p); render(true); break;
     case "glove": { const k = "r" + t.dataset.r; v[k] = Object.assign({}, v[k], { ["a" + t.dataset.i]: t.dataset.v }); setVal(p, null, v); queueDraft(p); render(true); break; }
-    case "voiceproduct": { const next = Object.assign({}, v, { product: t.dataset.v, customProduct: false }); setVal(p, null, next); queueDraft(p); render(true); break; }
+    case "groupproduct": {
+      if (!confirm(`確定全組都寫「${t.dataset.v}」嗎？選好後不能自己改。`)) break;
+      t.disabled = true;
+      const r = await rpc("lesson_save", { p_code: CODE, p_device: DEVICE, p_page: p.id, p_kind: "g", p_part: null, p_value: { groupProduct: t.dataset.v }, p_send: true, p_req: uid(), p_slot: p.slot });
+      if (!r || !r.ok) toast(r && r.error === "CLOSED" ? "老師還沒按開始。" : r && r.error === "NOT_REP" ? "產品要由代表選。" : "沒有選成功，請再按一次。");
+      poll(); break;
+    }
     case "unused": v.unused = t.checked; setVal(p, null, v); queueDraft(p); render(true); break;
     case "draw": {
       t.disabled = true;

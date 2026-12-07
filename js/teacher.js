@@ -22,7 +22,7 @@ const repOf = (slot, g) => T.session.reps && T.session.reps[slot] && T.session.r
 const aiOf = g => T.session.ai_ops && T.session.ai_ops[g];
 const activeSeats = () => [...new Set(T.devices.filter(d => d.status === "active" && sessionSeatNumbers(T.session).includes(d.seat)).map(d => d.seat))];
 const studentLink = () => st().classKey ? STUDENT_URL() + "?k=" + encodeURIComponent(st().classKey) : STUDENT_URL() + "?c=" + T.session.code;
-const productOf = g => (st().products && st().products[g]) || "";
+const productOf = g => (st().products && st().products[g]) || pickedProduct(T.responses, g) || "";
 
 /* ---------- 啟動 ---------- */
 async function boot() {
@@ -225,7 +225,7 @@ function classTab(p) {
   if (notes) h += `<div class="t-notes"><b>老師限定</b>${notes}</div>`;
   h += controls(p, x);
   h += `<div class="t-sec"><h3>${p.scope === "g" ? "各組進度" : "作答進度"}</h3>${progress(p)}</div>`;
-  if (p.scope === "g") h += repsBox(p);
+  if (p.scope === "g" || p.type === "voice") h += repsBox(p);
   // 倒數計時：先給這一頁預估時段的長度，其他時間收起來
   const win = /(\d+)\s*[–-]\s*(\d+)\s*分/.exec(p.time || ""), sug = win ? (+win[2] - +win[1]) * 60 : 0;
   const all = [[30, "30 秒"], [45, "45 秒"], [60, "1 分"], [120, "2 分"], [180, "3 分"], [300, "5 分"], [360, "6 分"], [480, "8 分"]];
@@ -419,7 +419,7 @@ function summarize(p, d) {
     case "form": return p.fields.map(f => f.kind === "product" ? productText(d.product) : Array.isArray(d[f.key]) ? d[f.key].join("／") : (d[f.key] || "")).join("｜");
     case "feedback": return (d.a || []).map((x, i) => `${i + 1}. ${x}`).join("｜");
     case "glove": return [1, 2].map(r => d["r" + r] ? `第${r}輪：` + [0, 1, 2].map(i => `${d["r" + r]["a" + i] || "未填"}${d["r" + r]["w" + i] ? "（" + d["r" + r]["w" + i] + "）" : ""}`).join("、") : "").filter(Boolean).join("｜");
-    case "voice": return (d.unused ? "［沒用過］" : "") + (d.a || []).join("｜");
+    case "voice": return d.groupProduct ? "全組選定產品：" + d.groupProduct : (d.unused ? "［沒用過］" : "") + (d.a || []).join("｜");
     case "cards": return `角色卡：${(d.cards || []).map(c => ROLE_CARDS[c].name).join("、")}${d.swap ? "（換卡：" + d.swap.reason + "）" : ""}｜需求：${(d.needs || []).map(n => `${n.who || ""}／${n.when || ""}／${n.need || ""}`).join("；")}`;
     case "aicompare": return `AI：${((d.ai || {}).lines || []).join("；")}｜判斷：${Object.entries(d.judge || {}).map(([k, v]) => `${k}=${v.t || ""}${v.c ? COLORS[v.c].label : ""}`).join("；")}`;
     case "tricolor": return `${d.c ? COLORS[d.c].label : ""}｜${d.why || ""}`;
