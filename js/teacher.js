@@ -562,7 +562,7 @@ function screenBody(p, x) {
     }
     case "cards": {
       const seg = x.seg || 1;
-      return activityGuide(seg === 1 ? "cards1" : "cards2") + `<div class="sc-hint">${seg === 1 ? "第一段：唸同組心聲卡，再抽兩張角色卡" : "第二段：整理需求清單，每條都要寫來源"}</div><div class="sc-groups">${G.map(g => { const r = groupResponse(T.responses, p.id, g); const d = (r && r.data) || {}; const needs = d.needs || [];
+      return `<div class="sc-seg"><span class="${seg === 1 ? "on" : ""}">第一段　唸卡、抽角色卡</span><span class="${seg === 2 ? "on" : ""}">第二段　整理需求</span></div>` + activityGuide(seg === 1 ? "cards1" : "cards2") + `<div class="sc-groups compact">${G.map(g => { const r = groupResponse(T.responses, p.id, g); const d = (r && r.data) || {}; const needs = d.needs || [];
         const onlyGuess = needs.filter(n => n.src && n.src.guess && !(n.src.voice || []).length && !(n.src.role || []).length && !n.src.glove).length;
         return `<div class="sc-g"><h3>第 ${g} 組 ${onlyGuess ? `<span class="sc-tag y">${onlyGuess} 條只靠猜</span>` : r && r.sent ? `<span class="sc-tag ok">需求 ${needs.length} 條</span>` : ""}</h3>${seg === 1 ? `<span>同組心聲卡 ${personResponses(T.responses, "2-6").filter(r => r.sent && !r.hidden && groupsMap()[r.owner.slice(1)] == g).length} 張</span><span>${(d.cards || []).length ? "角色卡：" + d.cards.map(c => esc(ROLE_CARDS[c].name)).join("、") : "還沒抽角色卡"}</span>` : (needs.length ? needs.map(n => `<span><b>${esc(n.who || "誰？")}</b>・${esc(n.when || "情境待補")}：${esc(n.need || "需求待補")}</span>`).join("") : `<span class="muted">等待整理代表填寫至少三條需求</span>`)}</div>`; }).join("")}</div>`;
     }

@@ -383,7 +383,7 @@ body.screen .sc:not(.sc-cover) { background-color: #FBFCFB; background-image: li
 .guide-example { margin-top:.8em; padding-top:.7em; border-top:1px solid #b8c8bd; }
 .screen .activity-guide { padding:calc(1.2 * var(--u)) calc(1.5 * var(--u)); font-size:calc(1.7 * var(--u)); }
 .screen .activity-guide h2 { font-size:calc(2.1 * var(--u)); }
-.screen .activity-guide ol { grid-template-columns:repeat(3,minmax(0,1fr)); gap:calc(2 * var(--u)); }
+
 .screen .guide-example { font-size:calc(1.5 * var(--u)); }
 .need-story { background:#f0f5f1; color:#203e32; padding:24px; border-radius:20px; }
 .need-story blockquote { margin:1em 0; font-size:1.8rem; font-weight:800; line-height:1.6; }
@@ -502,3 +502,24 @@ details.ref .chip { margin-left: 6px; }
 .vg-choices { display: flex; flex-wrap: wrap; align-items: center; gap: calc(.7 * var(--u)); }
 .vg-choices b { font-size: calc(1.5 * var(--u)); margin-right: calc(.4 * var(--u)); }
 .vg-choices span { background: var(--green); color: #fff; border-radius: 999px; padding: calc(.35 * var(--u)) calc(1.2 * var(--u)); font-size: calc(1.5 * var(--u)); font-weight: 700; }
+
+/* 活動步驟卡：誰做、做什麼 */
+.activity-guide ol.guide-steps { list-style:none; padding:0; margin:0; display:grid; gap:10px; }
+.guide-steps li { display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto 1fr; align-content:start; column-gap:10px; row-gap:2px; align-items:center; background:#fff; border:1px solid #cfdcd3; border-radius:12px; padding:10px 12px; }
+.gs-n { grid-row:1 / span 2; width:1.9em; height:1.9em; border-radius:50%; background:var(--green); color:#fff; font-weight:800; display:grid; place-items:center; }
+.gs-who { justify-self:start; background:#FBF0CF; color:#5B4410; font-weight:700; font-size:.85em; border-radius:999px; padding:1px 10px; }
+.gs-t { line-height:1.45; }
+.guide-example b { display:inline-block; margin-right:.6em; background:var(--green); color:#fff; border-radius:6px; padding:0 .5em; font-size:.85em; }
+.screen .activity-guide { padding:calc(1 * var(--u)) calc(1.4 * var(--u)); font-size:calc(1.55 * var(--u)); }
+.screen .activity-guide h2 { font-size:calc(2 * var(--u)); margin-bottom:calc(.6 * var(--u)); }
+.screen .guide-steps { grid-template-columns:repeat(3,minmax(0,1fr)); gap:calc(1.2 * var(--u)); }
+.screen .guide-steps li { padding:calc(.9 * var(--u)) calc(1.1 * var(--u)); border-radius:calc(1 * var(--u)); align-items:start; }
+.screen .gs-n { width:calc(3 * var(--u)); height:calc(3 * var(--u)); font-size:calc(1.7 * var(--u)); }
+.screen .gs-who { font-size:calc(1.3 * var(--u)); padding:0 calc(.9 * var(--u)); }
+.screen .guide-example { margin-top:calc(.7 * var(--u)); padding-top:calc(.6 * var(--u)); font-size:calc(1.35 * var(--u)); }
+.sc-seg { display:flex; gap:calc(.8 * var(--u)); }
+.sc-seg span { padding:calc(.3 * var(--u)) calc(1.2 * var(--u)); border-radius:999px; font-size:calc(1.3 * var(--u)); background:var(--card); color:var(--muted); font-weight:700; }
+.sc-seg span.on { background:var(--green); color:#fff; }
+.sc-groups.compact { grid-template-columns:repeat(4,minmax(0,1fr)); gap:calc(.8 * var(--u)); }
+.sc-groups.compact .sc-g { min-height:0; padding:calc(.7 * var(--u)) calc(1 * var(--u)); font-size:calc(1.25 * var(--u)); gap:calc(.25 * var(--u)); }
+.sc-groups.compact .sc-g h3 { font-size:calc(1.6 * var(--u)); }
