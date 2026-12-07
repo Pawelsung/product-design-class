@@ -53,6 +53,21 @@ async function refresh(withPrivate) {
   T.session = r.session; T.devices = r.devices || []; T.responses = r.responses || [];
   if (r.private) T.priv = r.private;
   render();
+  fillMissingReps();
+}
+/* 新增的送出活動（例如 2-6 選產品）在舊課堂沒有代表：只補缺的，不動已經排好或老師改過的 */
+let repFillTried = null;
+async function fillMissingReps() {
+  if (T.mode !== "console" || !T.session || repFillTried === T.sid) return;
+  const have = T.session.reps || {};
+  const missing = (L().slots || []).filter(slot => !have[slot] || gids().some(g => !have[slot][g]));
+  if (!missing.length) return;
+  repFillTried = T.sid;
+  const roles = buildRoles(groupsMap(), T.session.lesson);
+  const reps = JSON.parse(JSON.stringify(have));
+  missing.forEach(slot => { reps[slot] = Object.assign({}, roles.reps[slot], reps[slot]); });
+  const r = await rpc("lesson_teacher_update", { p_token: T.token, p_id: T.sid, p_rev: null, p_state: null, p_reps: reps });
+  if (r && r.ok) await refresh();
 }
 
 /* ---------- 寫入 ---------- */
@@ -332,7 +347,7 @@ function repsBox(p) {
   const slots = p.type === "cards" ? [p.slot, p.slot2] : [p.slot];
   return `<details class="box"><summary>送出代表（可以改）</summary>${slots.map(slot => `<div class="t-list">${slots.length > 1 ? `<div class="small muted" style="padding-top:6px">${slot === p.slot ? "第一段（唸卡、抽卡）" : "第二段（整理需求）"}</div>` : ""}${gids().map(g => {
     const S = groupSeats(groupsMap())[g];
-    return `<div class="it"><span>第 ${g} 組</span><select data-bind="rep" data-slot="${slot}" data-g="${g}" style="width:auto">${S.map(s => `<option value="${s}" ${repOf(slot, g) === s ? "selected" : ""}>${s} 號${aiOf(g) === s ? "（AI 操作員）" : ""}</option>`).join("")}</select></div>`;
+    return `<div class="it"><span>第 ${g} 組</span><select data-bind="rep" data-slot="${slot}" data-g="${g}" style="width:auto">${repOf(slot, g) ? "" : `<option value="" selected disabled>未指定</option>`}${S.map(s => `<option value="${s}" ${repOf(slot, g) === s ? "selected" : ""}>${s} 號${aiOf(g) === s ? "（AI 操作員）" : ""}</option>`).join("")}</select></div>`;
   }).join("")}</div>`).join("")}</details>`;
 }
 function progress(p) {
@@ -378,7 +393,7 @@ function missingList(a) {
 
 function groupsTab() {
   const G = groupSeats(groupsMap());
-  let h = `<div class="t-sec"><h3>目前分組</h3><div class="t-list">${Object.entries(G).map(([g, S]) => `<div class="it"><span><b>第 ${g} 組</b>　${S.join("、")} 號</span>${L().usesAI ? `<span class="small">AI 操作員 ${aiOf(g) || "—"} 號</span>` : ""}</div>`).join("")}</div></div>`;
+  let h = `<div class="t-sec"><h3>目前分組</h3><div class="t-list">${Object.entries(G).map(([g, S]) => `<div class="it"><span><b>第 ${g} 組</b>　${S.join("、")} 號</span>${L().usesAI ? `<label class="small row" style="gap:4px">AI 操作員<select data-bind="aiop" data-g="${g}" style="width:auto" aria-label="第 ${g} 組 AI 操作員">${aiOf(g) ? "" : `<option value="" selected disabled>未指定</option>`}${S.map(s => `<option value="${s}" ${aiOf(g) === s ? "selected" : ""}>${s} 號</option>`).join("")}</select></label>` : ""}</div>`).join("")}</div></div>`;
   if (T.session.lesson === 2) {
     h += `<div class="t-sec"><h3>各組產品（心聲卡、AI 問法會自動帶入）</h3>${Object.keys(G).map(g => `<div class="row"><span style="width:4.5em">第 ${g} 組</span><input type="text" id="prod-${g}" data-bind="prod" data-g="${g}" value="${esc(productOf(g))}" style="flex:1;min-width:0"></div>`).join("")}<button class="btn primary" data-act="saveprod">儲存產品</button></div>`;
   }
