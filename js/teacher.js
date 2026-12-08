@@ -526,7 +526,7 @@ function screenBody(p, x) {
       let h = "";
       const revealing = !!(p.lines && x.step);
       if (p.img && !revealing) h += `<img src="${IMAGES[p.img]}" alt="120 毫升迷你保溫瓶示意圖，非新聞商品照片" style="height:20vh;object-fit:contain">`;
-      if (p.source && !revealing) h += `<div class="sc-sub" style="margin-top:0">${esc(p.source)}</div>`;
+      if (p.source && !revealing) h += `<div class="sc-src">出處：${esc(p.source)}</div>`;
       if (p.sub) h += `<div class="sc-hint"><b>${esc(p.sub)}</b>　已貼上 ${notes.length} 張</div>`;
       if (p.lines && x.step) return h + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:calc(2 * var(--u));flex:1;min-height:0"><div class="sc-notes" data-pager>${notes.slice(-12).map(r => `<div class="sc-note">${esc(r.sent.text)}</div>`).join("")}</div><div class="sc-col"><div class="sc-big">${esc(p.revealTitle)}</div><ul class="sc-lines" data-pager="tail" style="padding:0">${p.lines.slice(0, x.step).map((l, i) => `<li>${i + 1}. ${esc(l)}</li>`).join("")}</ul></div></div>`;
       return h + `<div class="sc-notes" data-pager>${notes.length ? notes.slice(-30).map(r => `<div class="sc-note">${esc(r.sent.text)}</div>`).join("") : `<div class="muted">老師按「開始作答」後，大家寫的會貼在這裡（不顯示座號）。</div>`}</div>`;
