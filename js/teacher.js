@@ -524,8 +524,9 @@ function screenBody(p, x) {
     case "wall": {
       const notes = personResponses(T.responses, p.id).filter(r => r.sent && !r.hidden && (r.sent.text || "").trim()).sort((a, b) => a.sent_ms - b.sent_ms);
       let h = "";
-      if (p.img) h += `<img src="${IMAGES[p.img]}" alt="120 毫升迷你保溫瓶示意圖，非新聞商品照片" style="height:20vh;object-fit:contain">`;
-      if (p.source) h += `<div class="sc-sub" style="margin-top:0">${esc(p.source)}</div>`;
+      const revealing = !!(p.lines && x.step);
+      if (p.img && !revealing) h += `<img src="${IMAGES[p.img]}" alt="120 毫升迷你保溫瓶示意圖，非新聞商品照片" style="height:20vh;object-fit:contain">`;
+      if (p.source && !revealing) h += `<div class="sc-sub" style="margin-top:0">${esc(p.source)}</div>`;
       if (p.sub) h += `<div class="sc-hint"><b>${esc(p.sub)}</b>　已貼上 ${notes.length} 張</div>`;
       if (p.lines && x.step) return h + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:calc(2 * var(--u));flex:1;min-height:0"><div class="sc-notes">${notes.slice(-12).map(r => `<div class="sc-note">${esc(r.sent.text)}</div>`).join("")}</div><div><div class="sc-big">${esc(p.revealTitle)}</div><ul class="sc-lines" style="padding:0">${p.lines.slice(0, x.step).map((l, i) => `<li>${i + 1}. ${esc(l)}</li>`).join("")}</ul></div></div>`;
       return h + `<div class="sc-notes">${notes.length ? notes.slice(-30).map(r => `<div class="sc-note">${esc(r.sent.text)}</div>`).join("") : `<div class="muted">老師按「開始作答」後，大家寫的會貼在這裡（不顯示座號）。</div>`}</div>`;
@@ -569,9 +570,9 @@ function screenBody(p, x) {
       const seg = x.seg || 1;
       return `<div class="sc-seg"><span class="${seg === 1 ? "on" : ""}">第一段　唸卡、抽角色卡</span><span class="${seg === 2 ? "on" : ""}">第二段　整理需求</span></div>` + activityGuide(seg === 1 ? "cards1" : "cards2") + `<div class="sc-groups compact">${G.map(g => { const r = groupResponse(T.responses, p.id, g); const d = (r && r.data) || {}; const needs = d.needs || [];
         const onlyGuess = needs.filter(n => n.src && n.src.guess && !(n.src.voice || []).length && !(n.src.role || []).length && !n.src.glove).length;
-        return `<div class="sc-g"><h3>第 ${g} 組 ${onlyGuess ? `<span class="sc-tag y">${onlyGuess} 條只靠猜</span>` : r && r.sent ? `<span class="sc-tag ok">需求 ${needs.length} 條</span>` : ""}</h3>${seg === 1 ? `<span>同組心聲卡 ${personResponses(T.responses, "2-6").filter(r => r.sent && !r.hidden && groupsMap()[r.owner.slice(1)] == g).length} 張</span><span>${(d.cards || []).length ? "角色卡：" + d.cards.map(c => esc(ROLE_CARDS[c].name)).join("、") : "還沒抽角色卡"}</span>` : (needs.length ? needs.map(n => `<span><b>${esc(n.who || "誰？")}</b>・${esc(n.when || "情境待補")}：${esc(n.need || "需求待補")}</span>`).join("") : `<span class="muted">等待整理代表填寫至少三條需求</span>`)}</div>`; }).join("")}</div>`;
+        return `<div class="sc-g"><h3>第 ${g} 組 ${onlyGuess ? `<span class="sc-tag y">${onlyGuess} 條只靠猜</span>` : r && r.sent ? `<span class="sc-tag ok">需求 ${needs.length} 條</span>` : ""}</h3>${seg === 1 ? `<span>同組心聲卡 ${personResponses(T.responses, "2-6").filter(r => r.sent && !r.hidden && groupsMap()[r.owner.slice(1)] == g).length} 張</span><span>${(d.cards || []).length ? "角色卡：" + d.cards.map(c => esc(ROLE_CARDS[c].name)).join("、") : "還沒抽角色卡"}</span>` : (needs.length ? needs.slice(0, 2).map(n => `<span class="clip"><b>${esc(n.who || "誰？")}</b>・${esc(n.when || "情境待補")}：${esc(n.need || "需求待補")}</span>`).join("") + (needs.length > 2 ? `<span class="muted">…另 ${needs.length - 2} 條</span>` : "") : `<span class="muted">等待整理代表填寫至少三條需求</span>`)}</div>`; }).join("")}</div>`;
     }
-    case "aicompare": return activityGuide("ai") + `<div class="sc-hint">各組進度｜回到平板依上方三步驟完成</div><div class="sc-groups">${G.map(g => { const r = groupResponse(T.responses, p.id, g); const ai = (r && r.data && r.data.ai) || {}; const j = (r && r.data && r.data.judge) || {}; const lines = ai.lines || [];
+    case "aicompare": return activityGuide("ai") + `<div class="sc-groups compact">${G.map(g => { const r = groupResponse(T.responses, p.id, g); const ai = (r && r.data && r.data.ai) || {}; const j = (r && r.data && r.data.judge) || {}; const lines = ai.lines || [];
         const done = lines.filter(l => j[l] && j[l].t && j[l].c).length;
         const cs = { green: 0, yellow: 0, red: 0 }; lines.forEach(l => { if (j[l] && cs[j[l].c] !== undefined) cs[j[l].c]++; });
         return `<div class="sc-g ${r && r.sent ? "ok" : ""}"><h3>第 ${g} 組 <span class="sc-tag ${r && r.sent ? "ok" : ai.handed ? "y" : ""}">${r && r.sent ? "已送出" : ai.handed ? `判斷中 ${done}/${lines.length}` : lines.length ? "貼上中" : "問 AI 中"}</span></h3>${ai.handed ? `<span><span class="dot green"></span> ${cs.green}　<span class="dot yellow"></span> ${cs.yellow}　<span class="dot red"></span> ${cs.red}</span>` : ""}</div>`; }).join("")}</div>`;
@@ -579,7 +580,7 @@ function screenBody(p, x) {
     case "pickone": {
       const list = G.map(g => ({ g, r: groupResponse(T.responses, p.id, g) })).filter(o => o.r && o.r.sent);
       if (!list.length) return `<div class="sc-big muted">各組從 2-8 的條列挑一條最值得討論的，送到這裡。</div>`;
-      return `<div class="sc-groups">${list.map(({ g, r }) => { const d = r.sent; return `<div class="sc-g ${x.focus === g ? "focus" : ""}"><h3>第 ${g} 組 <span class="dot ${d.c}" style="width:calc(1.6 * var(--u));height:calc(1.6 * var(--u))"></span></h3><b>「${esc(d.line)}」</b><span>${COLORS[d.c] ? COLORS[d.c].label + "（" + COLORS[d.c].name + "）" : ""}：${esc(d.why)}</span></div>`; }).join("")}</div>`;
+      return `<div class="sc-groups compact">${list.map(({ g, r }) => { const d = r.sent; return `<div class="sc-g ${x.focus === g ? "focus" : ""}"><h3>第 ${g} 組 <span class="dot ${d.c}" style="width:calc(1.6 * var(--u));height:calc(1.6 * var(--u))"></span></h3><b class="clip2">「${esc(d.line)}」</b><span class="clip2">${COLORS[d.c] ? COLORS[d.c].label + "（" + COLORS[d.c].name + "）" : ""}：${esc(d.why)}</span></div>`; }).join("")}</div>`;
     }
   }
   return "";
