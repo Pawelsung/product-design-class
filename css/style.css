@@ -43,7 +43,7 @@ h1, h2, h3 { line-height: 1.3; text-wrap: balance; margin: 0; }
 .btn.primary { background: var(--green); color: #fff; }
 .btn.go { background: var(--ok); color: #fff; }
 .btn.stop { background: var(--red); color: #fff; }
-.btn.gold { background: var(--gold); color: #fff; }
+.btn.gold { background: var(--gold); color: #3B2600; }
 .btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--muted); font-weight: 500; }
 .btn.sm { padding: 6px 11px; border-radius: 9px; font-size: .88rem; }
 .btn.block { width: 100%; }
@@ -178,8 +178,8 @@ body.screen { background: var(--white); overflow: hidden; }
 .sc-top { display: flex; align-items: center; gap: calc(1.4 * var(--u)); }
 .sc-top h1 { font-size: calc(3 * var(--u)); font-weight: 700; flex: 1; }
 .sc-time { background: var(--chip); color: var(--green); border-radius: 999px; padding: calc(.3 * var(--u)) calc(1.4 * var(--u)); font-weight: 700; font-size: calc(1.3 * var(--u)); white-space: nowrap; }
-.sc-count { font-family: var(--mono); font-weight: 700; font-size: calc(2.6 * var(--u)); background: var(--gold); color: #fff; border-radius: calc(1 * var(--u)); padding: calc(.2 * var(--u)) calc(1.2 * var(--u)); }
-.sc-count.low { background: var(--red); }
+.sc-count { font-family: var(--mono); font-weight: 700; font-size: calc(2.6 * var(--u)); background: var(--gold); color: #3B2600; border-radius: calc(1 * var(--u)); padding: calc(.2 * var(--u)) calc(1.2 * var(--u)); }
+.sc-count.low { background: var(--red); color: #fff; }
 .sc-state { border-radius: 999px; padding: calc(.3 * var(--u)) calc(1.2 * var(--u)); font-size: calc(1.2 * var(--u)); background: var(--line); color: var(--muted); white-space: nowrap; }
 .sc-state.live { background: var(--ok); color: #fff; }
 .sc-sub { color: var(--muted); font-size: calc(1.6 * var(--u)); margin-top: calc(-.8 * var(--u)); }
@@ -232,7 +232,7 @@ body.screen { background: var(--white); overflow: hidden; }
 .sc-g.wait { background: var(--white); border: calc(.15 * var(--u)) dashed var(--line); color: var(--muted); }
 .sc-g.focus { grid-column: 1 / -1; font-size: calc(2 * var(--u)); }
 .sc-tag { font-size: calc(1.15 * var(--u)); border-radius: 999px; padding: calc(.15 * var(--u)) calc(.9 * var(--u)); background: var(--white); color: var(--muted); white-space: nowrap; font-weight: 500; }
-.sc-tag.ok { background: var(--ok); color: #fff; } .sc-tag.bad { background: var(--red); color: #fff; } .sc-tag.gold { background: var(--gold); color: #fff; } .sc-tag.y { background: var(--gold-soft); color: #8A5F0B; }
+.sc-tag.ok { background: var(--ok); color: #fff; } .sc-tag.bad { background: var(--red); color: #fff; } .sc-tag.gold { background: var(--gold); color: #3B2600; } .sc-tag.y { background: var(--gold-soft); color: #8A5F0B; }
 .sc-table { width: 100%; border-collapse: collapse; font-size: calc(1.4 * var(--u)); }
 .sc-table th, .sc-table td { text-align: left; padding: calc(.65 * var(--u)) calc(.9 * var(--u)); border-bottom: calc(.12 * var(--u)) solid var(--line); vertical-align: top; }
 .sc-table th { color: var(--muted); font-weight: 500; font-size: calc(1.2 * var(--u)); }
@@ -546,3 +546,6 @@ details.ref .chip { margin-left: 6px; }
   body:not(.screen) .guide-steps li { align-items:start; padding:8px 10px; }
   body:not(.screen) .guide-example { margin-top:.6em; padding-top:.5em; font-size:.92rem; }
 }
+
+/* 內容很長的卡片：最後的送出按鈕貼在畫面下緣，不用捲到底才按得到（2-8 AI 回答區） */
+.sticky-act { position:sticky; bottom:0; z-index:2; background:var(--white); padding:8px 0 10px; margin-bottom:-4px; box-shadow:0 -10px 10px -10px rgba(30, 43, 37, .18); }

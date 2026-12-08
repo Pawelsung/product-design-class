@@ -564,7 +564,7 @@ function aiView(p) {
       <p class="small muted">在 Gemini 貼上問法 → 複製回答 → 按上方分頁切回這裡，貼進下面。不要在 Gemini 輸入姓名、座號、照片。</p>
       <label class="lab" for="ai-raw">AI 回答區</label><textarea id="ai-raw" data-bind="airaw" style="min-height:140px" placeholder="把 Gemini 的回答貼在這裡" ${dis(isEditor(p, "ai"))}>${esc(ai.raw || "")}</textarea>
       ${lines.length ? `<div class="small muted">網站拆成 ${lines.length} 條。刪掉不是需求的行（例如開頭說明、總結句）：</div>${lines.map((l, i) => `<div class="ailine"><span>${esc(l)}</span><button class="btn ghost sm" data-act="aidel" data-i="${i}" ${dis(isEditor(p, "ai"))}>刪掉</button></div>`).join("")}` : ""}
-      <button class="btn go" data-act="hand" ${dis(isEditor(p, "ai") && lines.length)}>交給全組判斷</button>
+      <div class="sticky-act"><button class="btn go block" data-act="hand" ${dis(isEditor(p, "ai") && lines.length)}>交給全組判斷</button></div>
       ${statusBox(p, "ai")}</div>`;
   } else if (!sai.handed) {
     const lines = sai.lines || parseAILines(sai.raw);
