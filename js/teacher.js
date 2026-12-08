@@ -127,7 +127,7 @@ function render(force) {
   if (CM.dragging && !force) { renderLive(); return; }
   if (T.mode === "screen" && T.phase === "screen") {
     const html = screenView();
-    if (html !== lastHTML) { app.innerHTML = html; lastHTML = html; }
+    if (html !== lastHTML) { paintScreen(html); lastHTML = html; }
     renderLive(); return;
   }
   if (!force && isTyping()) { renderLive(); return; }
@@ -143,11 +143,51 @@ function render(force) {
   if (id) { const n = document.getElementById(id); if (n) n.focus({ preventScroll: true }); }
   renderLive();
 }
+/* 投影動畫：投影只要有變化就整頁重畫，所以要記住上一次畫面上有哪些項目。
+   同一頁裡只有新出現的項目加上 .enter（動畫寫在 style.css）；換頁時整頁淡入；長條從上一次的長度長到新的長度。 */
+const ENTER_SEL = ".sc-note, .sc-lines li, .sc-conclude, .sc-conclude li, .sc-def, .sc-g, .sc-map .r:not(.hid), .sc-pair > div:not(.muted), .sc-answer, .sc-focus, .sc-body img, .sc-seats span.on";
+const SIZE_SEL = ".sc-bar .fill, .sc-chart .b";
+let scPid = null, scKeys = new Map();
+function enterKey(el) {
+  if (el.tagName === "IMG") return "img|" + el.getAttribute("src");
+  // 各組的卡：內容常常在變（例如「判斷中 2/5」），只在狀態改變時才算新的
+  if (el.matches(".sc-g")) { const h = el.querySelector("h3"); return "g|" + el.className + "|" + (h && h.firstChild ? h.firstChild.textContent : ""); }
+  if (el.matches(".sc-focus")) { const t = el.querySelector(".sc-tag"); return "focus|" + (t ? t.textContent : ""); }
+  if (el.matches(".sc-conclude")) return "conclude";
+  return el.className + "|" + el.textContent;
+}
+function paintScreen(html) {
+  const pid = T.session ? curP().id : null;
+  const samePage = pid !== null && pid === scPid;
+  const sizes = samePage ? [...app.querySelectorAll(SIZE_SEL)].map(el => el.style.width || el.style.height) : [];
+  app.innerHTML = html;
+  const keys = new Map();
+  app.querySelectorAll(ENTER_SEL).forEach(el => {
+    // 放大某一組時，裡面的字會跟著那組打字一直變，不逐行動
+    if (!el.matches(".sc-focus") && el.closest(".sc-focus")) return;
+    const k = enterKey(el); keys.set(k, (keys.get(k) || 0) + 1);
+    if (!samePage) return;
+    const left = scKeys.get(k) || 0;
+    if (left > 0) scKeys.set(k, left - 1); else el.classList.add("enter");
+  });
+  const grow = [];
+  app.querySelectorAll(SIZE_SEL).forEach((el, i) => {
+    const prop = el.style.width ? "width" : "height", to = el.style[prop], from = sizes[i] !== undefined ? sizes[i] : "0%";
+    if (from === to) return;
+    el.style.transition = "none"; el.style[prop] = from; grow.push([el, prop, to]);
+  });
+  if (grow.length) { void app.offsetWidth; grow.forEach(([el, prop, to]) => { el.style.transition = ""; el.style[prop] = to; }); }
+  if (!samePage) { const sc = app.querySelector(".sc"); if (sc) sc.classList.add("page-in"); }
+  scPid = pid; scKeys = keys;
+}
 function renderLive() {
   const t = T.session && st().timer;
   document.querySelectorAll("[data-timer]").forEach(el => {
     if (!t || !t.end) { el.hidden = true; return; }
     const left = (t.end - Clock.now()) / 1000; el.hidden = left < -3; el.textContent = fmtLeft(left); el.classList.toggle("low", left <= 30);
+    // 最後 10 秒跳動提醒；重畫後接著同一個節拍跳，不會從頭開始
+    const last = left <= 10 && left > 0; el.classList.toggle("last", last);
+    if (last && !el.style.animationDelay) el.style.animationDelay = -(Date.now() % 1000) + "ms";
   });
   const nb = document.getElementById("netbar"); if (nb) nb.hidden = T.net;
   renderPace();
