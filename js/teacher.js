@@ -276,10 +276,10 @@ function mainAction(p, x) {
 }
 // 投影上一行一行揭曉的頁：共幾行、揭曉到第幾行、按鈕怎麼寫
 function stepInfo(p, x) {
-  const lines = p.type === "reveal" ? p.rows : p.intro3 ? [...p.intro3, ...p.lines] : p.story ? p.lines.slice(1) : p.lines;
+  const lines = p.type === "reveal" ? p.rows : p.intro3 ? [...p.intro3, ...p.lines] : p.story ? p.lines.slice(1) : p.pair ? p.pair : p.lines;
   if (!lines || !lines.length) return null;
   const n = x.step || 0;
-  const label = p.type === "reveal" ? "揭曉下一列" : p.id === "2-1" ? (n ? "下一行" : "揭曉") : p.id === "2-4" ? "揭曉下一個線索" : "下一行";
+  const label = p.type === "reveal" ? "揭曉下一列" : p.id === "2-1" ? (n ? "下一行" : "揭曉") : p.id === "2-4" ? "揭曉下一個線索" : p.pair ? "揭曉下一個名詞" : "下一行";
   return { total: lines.length, n, label };
 }
 // 頁名下面的一句話：這一頁現在的狀態，以及接下來按哪一個
@@ -583,7 +583,7 @@ function screenBody(p, x) {
       if (p.lines && !p.img) h += `<ul class="sc-lines">${p.lines.slice(0, x.step || 0).map(l => `<li>${esc(l)}</li>`).join("")}</ul>`;
       if (p.defs) h += `<div class="sc-defs">${STAGES.map((s, i) => `<div class="sc-def"><b><i>${i + 1}</i>${s}</b><span>${esc(DESC_CARDS[DESC_ORDER[i]])}</span></div>`).join("")}</div>`;
       if (p.img && p.lines) return `<div class="sc-imgwrap"><img src="${IMAGES[p.img]}" alt="" style="max-width:45%"><ul class="sc-lines" style="flex:1;padding:0">${p.lines.slice(0, x.step || 0).map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>`;
-      if (p.img && p.pair) return `<div class="sc-imgwrap"><img src="${IMAGES[p.img]}" alt="" style="max-width:50%"><div class="side" style="flex:1"><div class="sc-pair" style="grid-template-columns:1fr">${p.pair.map(([a, b]) => `<div><b>${esc(a)}</b>${esc(b)}</div>`).join("")}</div></div></div>`;
+      if (p.img && p.pair) { const n = x.step || 0; return `<div class="sc-imgwrap"><img src="${IMAGES[p.img]}" alt="" style="max-width:50%"><div class="side" style="flex:1">${p.ask ? `<div class="sc-quote" style="margin-bottom:calc(1 * var(--u))">${esc(p.ask)}</div>` : ""}<div class="sc-pair" style="grid-template-columns:1fr">${p.pair.map(([a, b], i) => i < n ? `<div><b>${esc(a)}</b>${esc(b)}</div>` : `<div class="muted"><b>${esc(a)}</b>？</div>`).join("")}</div></div></div>`; }
       if (p.img) h += `<div class="sc-imgwrap" style="justify-content:center"><img src="${IMAGES[p.img]}" alt=""></div>`;
       return h;
     }

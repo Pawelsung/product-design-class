@@ -167,6 +167,7 @@ const LESSONS = {
         quote: "長輩不太會用新東西，所以不用考慮他們。", evidence: { kind: "text", text: "2-1 的新聞：洗腎的長輩也在用小保溫瓶。" } },
       { id: "2-10", type: "pickone", time: "25–31 分（彈性）", title: "最值得討論的一條", scope: "g", slot: "2-10", optional: true },
       { id: "2-11", type: "info", time: "31–40 分", title: "使用者和目標客群", img: "meme6",
+        ask: "同一本卡冊，為什麼有人覺得是寶，有人覺得很貴？如果你們要改造卡冊，要做給誰？",
         pair: [["使用者", "範圍很廣，所有可能用到這個產品的人"], ["目標客群", "依年齡、使用情境、習慣等特性分類後，你最想服務的那一群"]], foot: "課本 p.41" },
       { id: "2-12", type: "form", time: "31–40 分", title: "我們的目標客群", scope: "g", slot: "2-12",
         fields: [
