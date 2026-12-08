@@ -21,7 +21,7 @@
   --c-green: #2E8B57;
   --c-yellow: #D9A21E;
   --c-red: #C9442F;
-  --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font: "ZevHeiTC-N Web", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
 }
 * { box-sizing: border-box; }
