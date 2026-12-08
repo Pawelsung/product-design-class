@@ -73,7 +73,7 @@ async function fillMissingReps() {
 /* ---------- 寫入 ---------- */
 async function patchState(fn) {
   if (T.busy) return false;
-  T.busy = true;
+  T.busy = true; document.body.classList.add("busy");
   try {
     for (let i = 0; i < 3; i++) {
       const s = JSON.parse(JSON.stringify(T.session.state || {}));
@@ -84,7 +84,7 @@ async function patchState(fn) {
       if (r && r.error === "CONFLICT") { await refresh(); continue; }
       toast("沒有成功，請再按一次（" + (r && r.error || "網路") + "）"); return false;
     }
-  } finally { T.busy = false; }
+  } finally { T.busy = false; document.body.classList.remove("busy"); }
   return false;
 }
 function pg(s, id) { s.pages[id] = s.pages[id] || {}; return s.pages[id]; }
@@ -786,6 +786,7 @@ document.addEventListener("click", async e => {
       await refresh(); break;
     }
     case "rerole": {
+      if (t.dataset.confirm !== "1") { const old = t.textContent; t.dataset.confirm = "1"; t.textContent = "再按一次確定重排"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = old; }, 4000); break; }
       const roles = buildRoles(groupsMap(), T.session.lesson);
       const r = await rpc("lesson_teacher_update", { p_token: T.token, p_id: T.sid, p_rev: null, p_state: null, p_reps: roles.reps, p_ai: roles.ai });
       toast(r && r.ok ? "已重新排代表" : "沒有成功"); await refresh(); break;
