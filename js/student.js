@@ -293,10 +293,14 @@ function body(p) {
 }
 function img(name) { return name ? `<img class="st-img" src="${IMAGES[name]}" alt="">` : ""; }
 
+/* 有圖的作答頁：寬螢幕時圖在左、題目和作答在右，第一屏就看得到按鈕；窄螢幕維持上下排 */
+function split(media, side) { return media ? `<div class="st-split"><div class="st-media">${media}</div><div class="st-side">${side}</div></div>` : side; }
+
 function voteView(p) {
   const v = val(p), ed = isEditor(p);
-  let h = p.panels ? panelImage(p, ps(p)) : img(ps(p).reveal2 && p.revealImg ? p.revealImg : p.img);
-  if (p.caption) h += `<p class="muted">${esc(p.caption)}</p>`;
+  let media = p.panels ? panelImage(p, ps(p)) : img(ps(p).reveal2 && p.revealImg ? p.revealImg : p.img);
+  if (media && p.caption) media += `<p class="muted">${esc(p.caption)}</p>`;
+  let h = !media && p.caption ? `<p class="muted">${esc(p.caption)}</p>` : "";
   if (p.intro) h += `<div class="soft small">${esc(p.intro)}</div>`;
   if (p.intro3) h += `<div class="stack">${p.intro3.slice(0, ps(p).step || 0).map(([a, b]) => `<div class="soft"><b>${esc(a)}</b>　${esc(b)}</div>`).join("")}</div>`;
   if (p.question) h += `<h2 style="font-size:1.15rem">${esc(p.question)}</h2>`;
@@ -307,18 +311,19 @@ function voteView(p) {
   if (ans) h += `<div class="banner ${v.choice === ans ? "ok" : "bad"}">答案：${esc(ans)}　${v.choice ? (v.choice === ans ? "你答對了！" : `你選的是「${esc(v.choice)}」`) : "你這題沒有作答"}</div>${s.why ? `<div class="soft">${esc(s.why)}</div>` : ""}`;
   if (p.lines && s.step) h += `<div class="stack">${p.lines.slice(0, p.intro3 ? Math.max(0, s.step - p.intro3.length) : s.step).map(l => `<div class="banner ok">${esc(l)}</div>`).join("")}</div>`;
 
-  return h;
+  return split(media, h);
 }
 function wallView(p) {
   const v = val(p), ed = isEditor(p);
-  let h = img(p.img);
-  if (p.source) h += `<p class="small muted">出處：${esc(p.source)}</p>`;
+  let media = img(p.img);
+  if (media && p.source) media += `<p class="small muted">出處：${esc(p.source)}</p>`;
+  let h = !media && p.source ? `<p class="small muted">出處：${esc(p.source)}</p>` : "";
   h += `<label class="lab" for="w-${p.id}">${esc(p.prompt)}</label><textarea id="w-${p.id}" data-bind="wall" maxlength="${p.max || 100}" placeholder="${esc(p.placeholder || "")}" ${dis(ed)}>${esc(v.text || "")}</textarea>`;
   h += `<div class="row"><button class="btn primary" data-act="send" ${dis(ed && (v.text || "").trim())}>貼到投影</button>${statusBox(p)}</div>`;
   h += `<p class="small muted">投影上不會顯示你的座號。</p>`;
   const s = ps(p);
   if (p.lines && s.step) h += `<div class="stack"><b>${esc(p.revealTitle || "")}</b>${p.lines.slice(0, s.step).map((l, i) => `<div class="soft">${i + 1}. ${esc(l)}</div>`).join("")}</div>`;
-  return h;
+  return split(media, h);
 }
 function revealView(p) {
   const n = ps(p).step || 0;
