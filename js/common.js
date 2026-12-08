@@ -161,6 +161,8 @@ function parseAILines(raw) {
     .trim()).filter(s => s.length > 0);
 }
 
+/* 2-8 的「開啟 Gemini」：老師可指定 Google Classroom 作業裡的 Gemini／Gem 連結 */
+function geminiLink(state) { const u = state && state.geminiUrl; return /^https:\/\/(gemini|classroom)\.google\.com\//.test(u || "") ? u : ""; }
 function fillProduct(text, product) { return String(text).replace(/〔產品〕/g, product || "你們的產品"); }
 
 function csvEscape(v) { const s = v === null || v === undefined ? "" : typeof v === "string" ? v : JSON.stringify(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }

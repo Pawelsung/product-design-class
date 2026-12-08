@@ -397,6 +397,11 @@ function groupsTab() {
   if (T.session.lesson === 2) {
     h += `<div class="t-sec"><h3>各組產品（心聲卡、AI 問法會自動帶入）</h3>${Object.keys(G).map(g => `<div class="row"><span style="width:4.5em">第 ${g} 組</span><input type="text" id="prod-${g}" data-bind="prod" data-g="${g}" value="${esc(productOf(g))}" style="flex:1;min-width:0"></div>`).join("")}<button class="btn primary" data-act="saveprod">儲存產品</button></div>`;
   }
+  if (L().usesAI) {
+    const cur = geminiLink(st());
+    let last = ""; try { last = localStorage.getItem("lesson-gemini-url") || ""; } catch (e) {}
+    h += `<div class="t-sec"><h3>2-8 的 Gemini 連結</h3><p class="small muted">貼上 Google Classroom 作業裡的 Gemini（或 Gem）網址，學生按「開啟 Gemini」就會開這個；空白則開一般的 Gemini。</p><input type="url" id="gemini-url" placeholder="https://gemini.google.com/… 或 https://classroom.google.com/…" value="${esc(cur || last)}"><div class="row"><button class="btn primary" data-act="savegemini">儲存連結</button>${cur ? `<span class="small">目前：已設定</span>` : `<span class="small muted">目前：一般 Gemini</span>`}</div></div>`;
+  }
   h += `<div class="t-sec"><h3>分組調整</h3>${CM.sessionEdit ? CM.grouping(CM.sessionEdit, 'session') + `<div class="row"><button class="btn primary" data-cm="sessionsave">儲存這堂課的分組並重新排代表</button><button class="btn ghost" data-cm="sessioncancel">取消</button></div>` : `<button class="btn" data-cm="sessionedit">自動分組／拖曳與點選調整</button>`}<p class="small muted">此處只修改目前課堂；固定班級分組請回「我的班級」設定。</p></div>`;
   h += `<div class="t-sec"><h3>班級 QR Code 與桌卡</h3><button class="btn primary" data-act="classqr">顯示 QR Code／下載桌卡 PDF</button><p class="small muted">直接產生 A4 裁切桌卡，不必輸入網址。</p></div>`;
   h += `<button class="btn ghost" data-act="rerole">只重新排送出代表和 AI 操作員</button>`;
@@ -716,6 +721,12 @@ document.addEventListener("click", async e => {
     case "aireopen": {
       const g = +t.dataset.g; const r = groupResponse(T.responses, "2-8", g); const ai = Object.assign({}, (r && r.data && r.data.ai) || {}, { handed: false });
       await teacherWrite("2-8", "g" + g, "ai", ai); toast(`第 ${g} 組的 AI 回答區已重新開放`); break;
+    }
+    case "savegemini": {
+      const u = (document.getElementById("gemini-url").value || "").trim();
+      if (u && !geminiLink({ geminiUrl: u })) { toast("請貼 gemini.google.com 或 classroom.google.com 開頭的網址"); break; }
+      try { localStorage.setItem("lesson-gemini-url", u); } catch (e) {}
+      if (await patchState(s => { s.geminiUrl = u; })) toast(u ? "已儲存 Gemini 連結" : "已改回一般 Gemini"); break;
     }
     case "saveprod": {
       const pr = Object.assign({}, st().products);

@@ -550,10 +550,12 @@ function aiView(p) {
   if (iAmAI() && !sai.handed) {
     const ai = val(p, "ai") || {};
     const prompt = fillProduct(p.prompt, prod);
+    const gurl = geminiLink(S.session.state);
+    if (!prod) h += `<div class="banner wait"><b>還不知道你們這組的產品</b>　問法裡的〔產品〕要先換成你們的產品。請舉手請老師在控制台設定，設定好這裡會自動更新。</div>`;
     const lines = ai.lines || parseAILines(ai.raw);
     h += `<div class="card stack"><h2 style="font-size:1.1rem">AI 操作員（你）</h2>
       <div class="soft" id="ai-prompt">${esc(prompt)}</div>
-      <div class="row"><button class="btn" data-act="copy" data-text="${esc(prompt)}">複製問法</button><a class="btn primary" href="https://gemini.google.com/app" target="_blank" rel="noopener" style="text-decoration:none">開啟 Gemini（新分頁）</a></div>
+      <div class="row"><button class="btn" data-act="copy" data-text="${esc(prompt)}" ${dis(!!prod)}>複製問法</button><a class="btn primary" href="${esc(gurl || "https://gemini.google.com/app")}" target="_blank" rel="noopener" style="text-decoration:none">${gurl ? "開啟老師指定的 Gemini" : "開啟 Gemini"}（新分頁）</a></div>
       <p class="small muted">在 Gemini 貼上問法 → 複製回答 → 按上方分頁切回這裡，貼進下面。不要在 Gemini 輸入姓名、座號、照片。</p>
       <label class="lab" for="ai-raw">AI 回答區</label><textarea id="ai-raw" data-bind="airaw" style="min-height:140px" placeholder="把 Gemini 的回答貼在這裡" ${dis(isEditor(p, "ai"))}>${esc(ai.raw || "")}</textarea>
       ${lines.length ? `<div class="small muted">網站拆成 ${lines.length} 條。刪掉不是需求的行（例如開頭說明、總結句）：</div>${lines.map((l, i) => `<div class="ailine"><span>${esc(l)}</span><button class="btn ghost sm" data-act="aidel" data-i="${i}" ${dis(isEditor(p, "ai"))}>刪掉</button></div>`).join("")}` : ""}
