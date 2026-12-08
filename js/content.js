@@ -158,7 +158,7 @@ const LESSONS = {
       { id: "2-8", type: "aicompare", time: "19–25 分", title: "AI 也列一份，比比看", scope: "g", slot: "2-8", linger: true,
         prompt: "我們想改良〔產品〕。不同的人使用〔產品〕時，各會有什麼需求？只列 6 條，每條格式是「誰：需要什麼」，不要開頭和結尾的說明。" },
       { id: "2-9a", type: "tricolor", time: "25–31 分", title: "三色牌・第 1 句", publish: true, sample: true,
-        quote: "只能用一隻手時，使用者需要能自己把小卡抽出、插回卡套，不必請別人幫忙。", evidence: { kind: "glove", text: "本班手套挑戰的長條圖：「卡套抽卡、插回」第一輪、第二輪各有幾組卡住" } },
+        quote: "只能用一隻手的人，需要不靠別人幫忙，就能把小卡從卡套抽出來、再插回去。", evidence: { kind: "glove", text: "本班手套挑戰的長條圖：「卡套抽卡、插回」第一輪、第二輪各有幾組卡住" } },
       { id: "2-9b", type: "tricolor", time: "25–31 分", title: "三色牌・第 2 句", publish: true, sample: true,
         quote: "女生都喜歡粉紅色、有可愛圖案的水壺。", evidence: { kind: "wall", text: "本班心聲牆：有沒有人提到顏色、圖案？", words: ["顏色", "圖案", "粉", "可愛", "外觀", "樣式", "好看"] } },
       { id: "2-9c", type: "tricolor", time: "25–31 分", title: "三色牌・第 3 句", publish: true, sample: true,
