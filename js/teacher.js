@@ -54,6 +54,10 @@ async function refresh(withPrivate) {
   Clock.sync(r.now);
   T.session = r.session; T.devices = r.devices || []; T.responses = r.responses || [];
   if (r.private) T.priv = r.private;
+  // 投影便條的文字放在老師限定資料裡：有人存過（memoRev 變了）就馬上重抓，投影不用等
+  const mr = st().memoRev || 0, seen = T.memoRev;
+  T.memoRev = mr;
+  if (seen !== undefined && mr !== seen && !r.private) return refresh(true);
   render();
   fillMissingReps();
 }
@@ -243,6 +247,7 @@ function classTab(p) {
     : `<div class="pace-start"><button class="btn gold" data-act="classstart" data-v="1">開始上課計時</button><span class="small muted">按下後，上方會顯示已經上了多久，每一頁再對照預估時間。從「上課前」頁按下一頁也會自動開始。</span></div>`;
   // 上課中最常看的是追問提示，放在頁名下面
   h += notesBox(p);
+  h += memoBox(p, x);
   h += controls(p, x);
   h += `<div class="t-sec"><h3>${p.scope === "g" ? "各組進度" : "作答進度"}</h3>${progress(p)}</div>`;
   if (p.scope === "g" || p.type === "voice") h += repsBox(p);
@@ -380,6 +385,24 @@ function notesBox(p) {
   h += `<div class="row"><button class="btn primary" data-act="notesave">儲存</button><button class="btn ghost" data-act="notecancel">取消</button><span class="spacer"></span>${customNotes(p.id) ? `<button class="btn ghost sm" data-act="notereset">還原成原本內容</button>` : ""}</div>`;
   h += `<div class="small muted">只有老師控制台看得到，投影和學生平板不會顯示。</div>`;
   return h + `</div>`;
+}
+/* 投影便條：老師打一段字、選顏色，疊在這一頁的投影上（學生平板不顯示）。
+   文字存在 my_notes 的 "memo-頁面代號"，每個班共用；要不要顯示記在這堂課的頁面狀態 memo。 */
+function memoOf(id) { const l = customNotes("memo-" + id); return l && l[0] && String(l[0].t || "").trim() ? { t: String(l[0].t), c: noteColor(l[0].c) } : null; }
+function memoBox(p, x) {
+  if (!T.priv || p.type === "login") return "";
+  const ed = T.memoEdit && T.memoEdit.page === p.id ? T.memoEdit : null, m = memoOf(p.id);
+  if (ed) {
+    return `<div class="t-memo editing"><div class="t-notes-head"><b>投影便條・編輯中</b></div>
+      <textarea id="memo-text" class="nc-${ed.c}" data-bind="memo" rows="2" maxlength="120" aria-label="投影便條的文字" placeholder="打上要給全班看的一句話">${esc(ed.t)}</textarea>
+      <div class="note-colors" role="group" aria-label="便條的顏色">${NOTE_COLORS.map(([c, n]) => `<button class="sw sw-${c}" data-act="memocolor" data-v="${c}" aria-pressed="${ed.c === c}" aria-label="${n}" title="${n}"></button>`).join("")}</div>
+      <div class="row"><button class="btn primary" data-act="memosave" data-v="1">儲存並顯示</button><button class="btn" data-act="memosave" data-v="0">只儲存</button><button class="btn ghost" data-act="memocancel">取消</button><span class="spacer"></span>${m ? `<button class="btn ghost sm" data-act="memodel">刪除便條</button>` : ""}</div>
+      <div class="small muted">最多 120 字。只會疊在這一頁的投影上，學生平板不會顯示；其他班上到這一頁也能用同一張。</div></div>`;
+  }
+  if (!m) return `<div class="t-memo empty"><button class="btn sm" data-act="memoedit">＋ 寫一張投影便條</button><span class="small muted">打一段字疊在這一頁的投影上，學生平板不會顯示。</span></div>`;
+  return `<div class="t-memo"><div class="t-notes-head"><b>投影便條</b>${x.memo ? `<span class="chip ok">投影顯示中</span>` : `<span class="small muted">還沒顯示</span>`}</div>
+    <div class="note-line nc-${m.c}">${esc(m.t)}</div>
+    <div class="row"><button class="btn ${x.memo ? "" : "gold"}" data-act="memoshow" data-v="${x.memo ? 0 : 1}">${x.memo ? "從投影收起" : "顯示在投影"}</button><button class="btn ghost sm" data-act="memoedit">編輯</button></div></div>`;
 }
 function notesFor(p) {
   if (!T.priv) return "";
@@ -543,6 +566,8 @@ function screenView() {
   if (answerable(p)) h += `<span class="sc-state ${x.open ? "live" : ""}">${x.open ? "作答中" : x.published ? "已公布" : x.ended ? "已結束" : "尚未開始"}</span>`;
   h += `<span class="sc-count" data-timer hidden></span><span class="sc-time">${esc(p.time)}</span></div>`;
   if (p.sub && p.type !== "wall") h += `<div class="sc-sub">${esc(p.sub)}</div>`;
+  const memo = x.memo && memoOf(p.id);
+  if (memo) h += `<div class="sc-memo nc-${memo.c}">${esc(memo.t)}</div>`;
   h += `<div class="sc-body">${screenBody(p, x)}</div>`;
   h += `<div class="sc-foot"><span>${esc(L().title)}　${esc(L().book)}</span><span>${esc(T.session.class_label)}　${todayZh()}</span></div></div>`;
   h += `<div class="sc-overlay err" id="netbar" ${T.net ? "hidden" : ""}>網路中斷，重新連線中…</div>`;
@@ -860,6 +885,23 @@ document.addEventListener("click", async e => {
       else toast(r && r.error === "TOO_LARGE" ? "內容太長，請刪掉一些再儲存" : "沒有存成功，請再按一次");
       render(true); break;
     }
+    case "memoedit": { const m = memoOf(p.id); T.memoEdit = { page: p.id, t: m ? m.t : "", c: m ? m.c : "" }; render(true); const el = document.getElementById("memo-text"); if (el) el.focus(); break; }
+    case "memocancel": T.memoEdit = null; render(true); break;
+    case "memocolor": if (T.memoEdit) { T.memoEdit.c = noteColor(t.dataset.v); render(true); } break;
+    case "memoshow": patchState(s => { pg(s, p.id).memo = t.dataset.v === "1"; }); break;
+    case "memosave": case "memodel": {
+      if (!T.memoEdit) break;
+      if (a === "memodel" && t.dataset.confirm !== "1") { const old = t.textContent; t.dataset.confirm = "1"; t.textContent = "再按一次確定刪除"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = old; }, 4000); break; }
+      const page = T.memoEdit.page, text = T.memoEdit.t.trim(), del = a === "memodel" || !text, show = !del && t.dataset.v === "1";
+      t.disabled = true;
+      const r = await rpc("lesson_teacher_set_notes", { p_token: T.token, p_page: "memo-" + page, p_lines: del ? null : [{ t: text, c: T.memoEdit.c }] });
+      if (!r || !r.ok) { toast("沒有存成功，請再按一次"); render(true); break; }
+      T.priv.my_notes = r.notes || {}; T.memoEdit = null;
+      // memoRev 讓投影那一台馬上重抓文字；刪掉就一併收起，「儲存並顯示」就一併顯示
+      const ok = await patchState(s => { s.memoRev = Clock.now(); if (del) pg(s, page).memo = false; else if (show) pg(s, page).memo = true; });
+      toast(del ? "已刪除便條" : !ok ? "便條已儲存，但投影還沒更新，請再按一次顯示" : show ? "已顯示在投影" : "已儲存");
+      render(true); break;
+    }
     case "setpin": {
       const v = document.getElementById("newpin").value;
       const r = await rpc("lesson_teacher_set_pin", { p_token: T.token, p_new: v });
@@ -872,6 +914,7 @@ document.addEventListener("input", e => {
   if (b === "pin") T.pin = t.value;
   if (b === "form") { T.form[t.dataset.k] = t.value; if (t.tagName === "SELECT") render(true); else { const el = document.querySelector('[data-act="create"]'); const ok = !parseRoster(T.form.groupsText, +T.form.seats).error; if (el) el.disabled = !ok; } }
   if (b === "note" && T.noteEdit && T.noteEdit.lines[+t.dataset.i]) T.noteEdit.lines[+t.dataset.i].t = t.value;
+  if (b === "memo" && T.memoEdit) T.memoEdit.t = t.value;
   if (b === "bkprod") T.backupProduct[t.dataset.g] = t.value;
 });
 document.addEventListener("change", async e => {
