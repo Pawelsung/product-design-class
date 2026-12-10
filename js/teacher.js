@@ -41,8 +41,10 @@ function logout() { LS.del("lesson-teacher-token"); T.token = null; T.phase = "l
 
 let pollT = null;
 function startPoll() { clearTimeout(pollT); pollT = setTimeout(async () => { await refresh(); startPoll(); }, document.hidden ? 4000 : 1000); }
+let pollN = 0;
 async function refresh(withPrivate) {
-  const r = await rpc("lesson_teacher_poll", { p_token: T.token, p_id: T.sid, p_with_private: !!withPrivate || !T.priv });
+  // 老師限定的內容每 15 次輪詢重抓一次：在手機改完筆記，教室電腦也會跟上
+  const r = await rpc("lesson_teacher_poll", { p_token: T.token, p_id: T.sid, p_with_private: !!withPrivate || !T.priv || ++pollN % 15 === 0 });
   if (!r || r.ok === false) {
     if (r && r.error === "TEACHER_AUTH") { logout(); return; }
     if (r && r.error === "NO_SESSION") { T.sid = null; await loadSessions(); return; }
@@ -240,8 +242,7 @@ function classTab(p) {
   h += st().classStart ? `<div class="pace" data-pace></div>`
     : `<div class="pace-start"><button class="btn gold" data-act="classstart" data-v="1">開始上課計時</button><span class="small muted">按下後，上方會顯示已經上了多久，每一頁再對照預估時間。從「上課前」頁按下一頁也會自動開始。</span></div>`;
   // 上課中最常看的是追問提示，放在頁名下面
-  const notes = notesFor(p);
-  if (notes) h += `<div class="t-notes"><b>老師限定</b>${notes}</div>`;
+  h += notesBox(p);
   h += controls(p, x);
   h += `<div class="t-sec"><h3>${p.scope === "g" ? "各組進度" : "作答進度"}</h3>${progress(p)}</div>`;
   if (p.scope === "g" || p.type === "voice") h += repsBox(p);
@@ -353,10 +354,36 @@ function controls(p, x) {
   if (p.type === "wall" || p.type === "voice") h += moderation(p);
   return h;
 }
+/* 老師限定：每一句可以改字、換顏色，也能加自己的話。
+   改過的存在 lesson_private 的 my_notes[頁面]，原本的 notes 不動，隨時可以還原。 */
+const NOTE_COLORS = [["", "黑"], ["red", "紅"], ["green", "綠"], ["blue", "藍"], ["mark", "螢光"]];
+const noteColor = c => NOTE_COLORS.some(x => x[0] === c) ? c : "";
+function customNotes(id) { const m = T.priv && T.priv.my_notes; return m && Array.isArray(m[id]) ? m[id] : null; }
+function noteLines(id) {
+  const mine = customNotes(id);
+  if (mine) return mine.map(l => ({ t: String((l && l.t) || ""), c: noteColor(l && l.c) }));
+  return ((T.priv.notes && T.priv.notes[id]) || []).map(t => ({ t: String(t), c: "" }));
+}
+function notesBox(p) {
+  if (!T.priv) return "";
+  const ed = T.noteEdit && T.noteEdit.page === p.id ? T.noteEdit : null;
+  if (!ed) {
+    const body = notesFor(p);
+    return `<div class="t-notes"><div class="t-notes-head"><b>老師限定</b><button class="btn ghost sm" data-act="noteedit">編輯</button></div>${body || `<div class="small muted">這一頁還沒有筆記。按「編輯」可以加上自己的話。</div>`}</div>`;
+  }
+  let h = `<div class="t-notes editing"><div class="t-notes-head"><b>老師限定・編輯中</b></div>`;
+  h += ed.lines.map((l, i) => `<div class="note-row">
+      <textarea id="note-${i}" class="nc-${l.c}" data-bind="note" data-i="${i}" rows="2" maxlength="400" aria-label="第 ${i + 1} 句" placeholder="打上要提醒自己的話">${esc(l.t)}</textarea>
+      <div class="note-tools"><div class="note-colors" role="group" aria-label="第 ${i + 1} 句的顏色">${NOTE_COLORS.map(([c, n]) => `<button class="sw sw-${c}" data-act="notecolor" data-i="${i}" data-v="${c}" aria-pressed="${l.c === c}" aria-label="${n}" title="${n}"></button>`).join("")}</div>
+      <button class="btn ghost sm" data-act="notedel" data-i="${i}">刪除這句</button></div></div>`).join("");
+  h += `<button class="btn sm" data-act="noteadd" ${dis(ed.lines.length < 40)}>＋ 加一句</button>`;
+  h += `<div class="row"><button class="btn primary" data-act="notesave">儲存</button><button class="btn ghost" data-act="notecancel">取消</button><span class="spacer"></span>${customNotes(p.id) ? `<button class="btn ghost sm" data-act="notereset">還原成原本內容</button>` : ""}</div>`;
+  h += `<div class="small muted">只有老師控制台看得到，投影和學生平板不會顯示。</div>`;
+  return h + `</div>`;
+}
 function notesFor(p) {
   if (!T.priv) return "";
-  const n = (T.priv.notes && T.priv.notes[p.id]) || [];
-  let h = n.map(t => `<div>${esc(t)}</div>`).join("");
+  let h = noteLines(p.id).map(l => `<div class="note-line nc-${l.c}">${esc(l.t)}</div>`).join("");
   if (p.id === "1-7" && T.priv["1-7"]) h += `<div class="t-list">${T.priv["1-7"].answers.map((a, i) => `<div class="it"><span>${i + 1}．${p.rows[i][0]}</span><span class="small">${a.v === "對" ? "放對" : a.v === "錯" ? "放錯 → " + a.to : "太籠統"}</span></div>`).join("")}</div>`;
   if (p.sample) h += `<div class="small">※ 這是範例內容，上課前換成自己用 Gemini 問到的版本。</div>`;
   return h;
@@ -809,6 +836,30 @@ document.addEventListener("click", async e => {
       const r = await rpc("lesson_teacher_close", { p_token: T.token, p_id: T.sid, p_active: false });
       toast(r && r.ok ? "這堂課已結束" : "沒有成功"); break;
     }
+    case "noteedit": {
+      const lines = noteLines(p.id);
+      T.noteEdit = { page: p.id, lines: lines.length ? lines : [{ t: "", c: "" }] }; render(true); break;
+    }
+    case "notecancel": T.noteEdit = null; render(true); break;
+    case "noteadd": {
+      if (!T.noteEdit) break;
+      T.noteEdit.lines.push({ t: "", c: "" }); render(true);
+      const el = document.getElementById("note-" + (T.noteEdit.lines.length - 1)); if (el) el.focus();
+      break;
+    }
+    case "notedel": if (T.noteEdit) { T.noteEdit.lines.splice(+t.dataset.i, 1); render(true); } break;
+    case "notecolor": if (T.noteEdit && T.noteEdit.lines[+t.dataset.i]) { T.noteEdit.lines[+t.dataset.i].c = noteColor(t.dataset.v); render(true); } break;
+    case "notesave": case "notereset": {
+      if (!T.noteEdit) break;
+      if (a === "notereset" && t.dataset.confirm !== "1") { const old = t.textContent; t.dataset.confirm = "1"; t.textContent = "再按一次確定還原"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = old; }, 4000); break; }
+      const page = T.noteEdit.page;
+      const lines = a === "notereset" ? null : T.noteEdit.lines.map(l => ({ t: l.t.trim(), c: l.c })).filter(l => l.t);
+      t.disabled = true;
+      const r = await rpc("lesson_teacher_set_notes", { p_token: T.token, p_page: page, p_lines: lines });
+      if (r && r.ok) { T.priv.my_notes = r.notes || {}; T.noteEdit = null; toast(a === "notereset" ? "已還原成原本內容" : "已儲存"); }
+      else toast(r && r.error === "TOO_LARGE" ? "內容太長，請刪掉一些再儲存" : "沒有存成功，請再按一次");
+      render(true); break;
+    }
     case "setpin": {
       const v = document.getElementById("newpin").value;
       const r = await rpc("lesson_teacher_set_pin", { p_token: T.token, p_new: v });
@@ -820,6 +871,7 @@ document.addEventListener("input", e => {
   const t = e.target, b = t.dataset.bind;
   if (b === "pin") T.pin = t.value;
   if (b === "form") { T.form[t.dataset.k] = t.value; if (t.tagName === "SELECT") render(true); else { const el = document.querySelector('[data-act="create"]'); const ok = !parseRoster(T.form.groupsText, +T.form.seats).error; if (el) el.disabled = !ok; } }
+  if (b === "note" && T.noteEdit && T.noteEdit.lines[+t.dataset.i]) T.noteEdit.lines[+t.dataset.i].t = t.value;
   if (b === "bkprod") T.backupProduct[t.dataset.g] = t.value;
 });
 document.addEventListener("change", async e => {
