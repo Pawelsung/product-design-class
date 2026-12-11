@@ -660,7 +660,7 @@ function screenBody(p, x) {
       const v = personResponses(T.responses, p.id).filter(r => r.sent && !r.hidden).sort((a, b) => a.sent_ms - b.sent_ms);
       const col = (k, title, sub) => `<div class="vg-col"><h3>${title}</h3><p>${sub}</p><ol>${VOICE_GUIDES[k].map((q, i) => `<li><b>${esc(q)}</b><span>${esc(VOICE_STARTERS[k][i])}</span></li>`).join("")}</ol></div>`;
       const undecided = G.some(g => !productOf(g));
-      return (undecided ? `<div class="vg-choices"><b>從這六種產品選一個</b>${PRODUCTS.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : "") + `<div class="vg-layout"><section class="voice-guide" data-pager data-pager-ms="12000">${col(0, "用過這個產品", "回想一次自己用它的經驗，每題寫一句")}${col(1, "沒用過：勾「我沒用過」", "改寫看過別人用的情況，或想問的問題；第 3 題是猜的，網站會標「還要查證」")}<div class="vg-col"><h3>寫你們這組的產品</h3><p>${undecided ? "未定的組由代表在平板上選" : "每個人寫自己的經驗，不要照抄別人"}</p><div class="vg-prods">${G.map(g => `<span><b>${g} 組</b>${esc(productOf(g) || "未定")}</span>`).join("")}</div></div></section>
+      return (undecided ? `<div class="vg-choices"><b>從這六種產品選一個</b>${PRODUCTS.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : "") + `<div class="vg-layout"><section class="voice-guide" data-pager data-pager-fit data-pager-ms="12000">${col(0, "用過這個產品", "回想一次自己用它的經驗，每題寫一句")}${col(1, "沒用過：勾「我沒用過」", "改寫看過別人用的情況，或想問的問題；第 3 題是猜的，網站會標「還要查證」")}<div class="vg-col"><h3>寫你們這組的產品</h3><p>${undecided ? "未定的組由代表在平板上選" : "每個人寫自己的經驗，不要照抄別人"}</p><div class="vg-prods">${G.map(g => `<span><b>${g} 組</b>${esc(productOf(g) || "未定")}</span>`).join("")}</div></div></section>
         <section class="vg-wall"><div class="sc-hint">心聲牆・已交 ${v.length} 張・不顯示座號</div><div class="sc-notes" data-pager>${v.slice(-12).reverse().map(r => `<div class="sc-note v"><b>${esc(r.sent.product || "未標示產品")}</b>${(r.sent.a || []).map(t => `<div>${esc(t)}</div>`).join("")}</div>`).join("") || `<p class="muted">寫完按「送出心聲卡」，就會出現在這裡。</p>`}</div></section></div>`;
     }
     case "cards": {
@@ -815,7 +815,18 @@ function runPagers(flip) {
     const key = bi, sel = box.dataset.pagerItems;
     const items = sel ? [...box.querySelectorAll(sel)] : [...box.children].filter(c => !c.classList.contains("pg-dots"));
     let dots = box.querySelector(":scope > .pg-dots");
-    items.forEach(c => { c.hidden = false; c.removeAttribute("data-pager-hidden"); c.classList.remove("pg-in"); });
+    items.forEach(c => { c.hidden = false; c.removeAttribute("data-pager-hidden"); c.classList.remove("pg-in"); c.style.zoom = ""; });
+    // 單獨一項就比框還高（加了投影便條後的 2-6 說明卡）：分頁救不了，把那一項等比縮小到放得下。
+    // 只在標了 data-pager-fit 的清單做，其他頁維持原本的排法
+    const fitOne = (c, reserve) => {
+      if (!("pagerFit" in box.dataset)) return;
+      const r = c.getBoundingClientRect(), room = box.getBoundingClientRect().bottom - reserve - r.top;
+      if (r.height <= room + 1 || room <= 0) return;
+      // 縮小後每行能放的字變多，高度掉得比比例快，所以往回找放得下的最大倍率
+      let lo = Math.max(.55, room / r.height), hi = 1;
+      for (let k = 0; k < 5; k++) { const mid = (lo + hi) / 2; c.style.zoom = mid.toFixed(3); if (c.getBoundingClientRect().height <= room) lo = mid; else hi = mid; }
+      c.style.zoom = lo.toFixed(3);
+    };
     if (dots) dots.hidden = true;
     if (!items.length) { box.dataset.pages = 1; return; }
     const split = reserve => {
@@ -826,12 +837,13 @@ function runPagers(flip) {
     let pages = split(0);
     if (pages.length > 1) { const u = parseFloat(getComputedStyle(box).fontSize) * 1.5; pages = split(u); }
     box.dataset.pages = pages.length;
-    if (pages.length < 2) return;
+    if (pages.length < 2) { if (items.length === 1) fitOne(items[0], 0); return; }
     const tail = box.dataset.pager === "tail";
     const due = flip && !tail && PAGER.t % (+box.dataset.pagerMs || PAGER.every) < 1000;
     if (due) PAGER.idx[key] = (PAGER.idx[key] || 0) + 1;
     const i = tail ? pages.length - 1 : (PAGER.idx[key] || 0) % pages.length;
     pages.forEach((pg, n) => pg.forEach(c => { if (n !== i) { c.hidden = true; c.setAttribute("data-pager-hidden", ""); } else if (due) c.classList.add("pg-in"); }));
+    if (pages[i].length === 1) fitOne(pages[i][0], parseFloat(getComputedStyle(box).fontSize) * 1.5);
     if (!dots) { dots = document.createElement("div"); dots.className = "pg-dots"; box.appendChild(dots); }
     dots.hidden = false;
     dots.innerHTML = tail ? `<span>只顯示最新的幾行</span>` : pages.map((_, n) => `<i class="${n === i ? "on" : ""}"></i>`).join("") + `<span>${i + 1} / ${pages.length}</span>`;
