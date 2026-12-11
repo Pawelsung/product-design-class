@@ -293,10 +293,14 @@ function body(p) {
 }
 function img(name) { return name ? `<img class="st-img" src="${IMAGES[name]}" alt="">` : ""; }
 
+/* 有圖的作答頁：寬螢幕時圖在左、題目和作答在右，第一屏就看得到按鈕；窄螢幕維持上下排 */
+function split(media, side) { return media ? `<div class="st-split"><div class="st-media">${media}</div><div class="st-side">${side}</div></div>` : side; }
+
 function voteView(p) {
   const v = val(p), ed = isEditor(p);
-  let h = p.panels ? panelImage(p, ps(p)) : img(ps(p).reveal2 && p.revealImg ? p.revealImg : p.img);
-  if (p.caption) h += `<p class="muted">${esc(p.caption)}</p>`;
+  let media = p.panels ? panelImage(p, ps(p)) : img(ps(p).reveal2 && p.revealImg ? p.revealImg : p.img);
+  if (media && p.caption) media += `<p class="muted">${esc(p.caption)}</p>`;
+  let h = !media && p.caption ? `<p class="muted">${esc(p.caption)}</p>` : "";
   if (p.intro) h += `<div class="soft small">${esc(p.intro)}</div>`;
   if (p.intro3) h += `<div class="stack">${p.intro3.slice(0, ps(p).step || 0).map(([a, b]) => `<div class="soft"><b>${esc(a)}</b>　${esc(b)}</div>`).join("")}</div>`;
   if (p.question) h += `<h2 style="font-size:1.15rem">${esc(p.question)}</h2>`;
@@ -307,18 +311,19 @@ function voteView(p) {
   if (ans) h += `<div class="banner ${v.choice === ans ? "ok" : "bad"}">答案：${esc(ans)}　${v.choice ? (v.choice === ans ? "你答對了！" : `你選的是「${esc(v.choice)}」`) : "你這題沒有作答"}</div>${s.why ? `<div class="soft">${esc(s.why)}</div>` : ""}`;
   if (p.lines && s.step) h += `<div class="stack">${p.lines.slice(0, p.intro3 ? Math.max(0, s.step - p.intro3.length) : s.step).map(l => `<div class="banner ok">${esc(l)}</div>`).join("")}</div>`;
 
-  return h;
+  return split(media, h);
 }
 function wallView(p) {
   const v = val(p), ed = isEditor(p);
-  let h = img(p.img);
-  if (p.source) h += `<p class="small muted">出處：${esc(p.source)}</p>`;
+  let media = img(p.img);
+  if (media && p.source) media += `<p class="small muted">出處：${esc(p.source)}</p>`;
+  let h = !media && p.source ? `<p class="small muted">出處：${esc(p.source)}</p>` : "";
   h += `<label class="lab" for="w-${p.id}">${esc(p.prompt)}</label><textarea id="w-${p.id}" data-bind="wall" maxlength="${p.max || 100}" placeholder="${esc(p.placeholder || "")}" ${dis(ed)}>${esc(v.text || "")}</textarea>`;
   h += `<div class="row"><button class="btn primary" data-act="send" ${dis(ed && (v.text || "").trim())}>貼到投影</button>${statusBox(p)}</div>`;
   h += `<p class="small muted">投影上不會顯示你的座號。</p>`;
   const s = ps(p);
   if (p.lines && s.step) h += `<div class="stack"><b>${esc(p.revealTitle || "")}</b>${p.lines.slice(0, s.step).map((l, i) => `<div class="soft">${i + 1}. ${esc(l)}</div>`).join("")}</div>`;
-  return h;
+  return split(media, h);
 }
 function revealView(p) {
   const n = ps(p).step || 0;
@@ -560,7 +565,7 @@ function aiView(p) {
       <p class="small muted">在 Gemini 貼上問法 → 複製回答 → 按上方分頁切回這裡，貼進下面。不要在 Gemini 輸入姓名、座號、照片。</p>
       <label class="lab" for="ai-raw">AI 回答區</label><textarea id="ai-raw" data-bind="airaw" style="min-height:140px" placeholder="把 Gemini 的回答貼在這裡" ${dis(isEditor(p, "ai"))}>${esc(ai.raw || "")}</textarea>
       ${lines.length ? `<div class="small muted">網站拆成 ${lines.length} 條。刪掉不是需求的行（例如開頭說明、總結句）：</div>${lines.map((l, i) => `<div class="ailine"><span>${esc(l)}</span><button class="btn ghost sm" data-act="aidel" data-i="${i}" ${dis(isEditor(p, "ai"))}>刪掉</button></div>`).join("")}` : ""}
-      <button class="btn go" data-act="hand" ${dis(isEditor(p, "ai") && lines.length)}>交給全組判斷</button>
+      <div class="sticky-act"><button class="btn go block" data-act="hand" ${dis(isEditor(p, "ai") && lines.length)}>交給全組判斷</button></div>
       ${statusBox(p, "ai")}</div>`;
   } else if (!sai.handed) {
     const lines = sai.lines || parseAILines(sai.raw);
