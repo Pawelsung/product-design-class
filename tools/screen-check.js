@@ -37,7 +37,7 @@
 
   function states(p) {
     const s = [["open", { open: true }]];
-    const stepMax = p.intro3 ? p.intro3.length + (p.lines || []).length : p.lines ? p.lines.length : p.rows && p.type === "reveal" ? p.rows.length : 0;
+    const stepMax = p.intro3 ? p.intro3.length + (p.lines || []).length : p.lines ? p.lines.length : p.rows && p.type === "reveal" ? p.rows.length : p.pair ? p.pair.length + (p.imgFirst ? 1 : 0) : 0;
     if (stepMax) { s.push(["step-mid", { open: true, step: Math.ceil(stepMax / 2) }]); s.push(["step-all", { ended: true, step: stepMax }]); }
     if (p.intro3) s.push(["step-intro", { open: true, step: p.intro3.length }]);
     if (["vote", "sort", "judge", "tricolor"].includes(p.type)) s.push(["published", { published: true, ended: true, answer: p.options && p.options[1], why: "做出原型試用後發現問題再修改，這是測試修正階段要做的事。", step: stepMax, answers: p.rows && p.type === "judge" ? p.rows.map((_, i) => ({ v: ["對", "錯", "籠統"][i % 3], to: "概念發展", why: "這是在比較不同的想法，不是在決定尺寸" })) : undefined }]);

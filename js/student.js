@@ -335,9 +335,9 @@ function infoView(p) {
   if (p.story) return needStory(p, ps(p));
   let h = "";
   if (p.defs) h += defsHTML();
-  h += p.panels ? panelImage(p, ps(p)) : img(p.img);
+  h += p.panels ? panelImage(p, ps(p)) : img(p.imgFirst && !ps(p).step ? p.imgFirst : p.img);
   if (p.ask) h += `<div class="banner info"><b>想一想　</b>${esc(p.ask)}</div>`;
-  if (p.pair) { const k = ps(p).step || 0; h += `<div class="stack">${p.pair.map(([a, b], i) => `<div class="soft"><b style="color:var(--green)">${esc(a)}</b><br>${i < k ? esc(b) : `<span class="muted">等老師揭曉</span>`}</div>`).join("")}</div>`; }
+  if (p.pair) { const k = (ps(p).step || 0) - (p.imgFirst ? 1 : 0); h += `<div class="stack">${p.pair.map(([a, b], i) => `<div class="soft"><b style="color:var(--green)">${esc(a)}</b><br>${i < k ? esc(b) : `<span class="muted">等老師揭曉</span>`}</div>`).join("")}</div>`; }
   const n = ps(p).step || 0;
   if (p.lines && n) h += `<div class="stack">${p.lines.slice(0, n).map(l => `<div class="soft">${esc(l)}</div>`).join("")}</div>`;
   if (p.foot) h += `<p class="small muted">${esc(p.foot)}</p>`;

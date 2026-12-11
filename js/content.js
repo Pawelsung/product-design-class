@@ -24,7 +24,7 @@ const ROLE_CARDS = [
 ];
 const ROLE_NOTE = "這是設想的情境，幫我們想出要再確認的需求，不代表這類人都這樣。";
 const IMAGES = {
-  miniBottle: "img/mini-bottle.svg", meme1: "img/meme1.png", meme2: "img/meme2.png", meme3: "img/meme3.png", meme6: "img/meme6.png",
+  miniBottle: "img/mini-bottle.svg", meme1: "img/meme1.png", meme2: "img/meme2.png", meme3: "img/meme3.png", meme6: "img/meme6.png", meme6a: "img/meme6a.png",
   meme7: "img/meme7.png", meme8: "img/usb3.svg", usbc: "img/usbc.svg", meme9: "img/meme9.png", meme10: "img/meme10.png",
   meme11: "img/meme11.png", meme12: "img/meme12.png"
 };
@@ -166,7 +166,7 @@ const LESSONS = {
       { id: "2-9d", type: "tricolor", time: "備用句", title: "三色牌・備用句", publish: true, sample: true, optional: true,
         quote: "長輩不太會用新東西，所以不用考慮他們。", evidence: { kind: "text", text: "2-1 的新聞：洗腎的長輩也在用小保溫瓶。" } },
       { id: "2-10", type: "pickone", time: "25–31 分（彈性）", title: "最值得討論的一條", scope: "g", slot: "2-10", optional: true },
-      { id: "2-11", type: "info", time: "31–40 分", title: "使用者和目標客群", img: "meme6",
+      { id: "2-11", type: "info", time: "31–40 分", title: "使用者和目標客群", img: "meme6", imgFirst: "meme6a",   // imgFirst：還沒揭曉前先放沒有標籤的圖，第一步才換成有標籤的
         ask: "同一本卡冊，為什麼有人覺得是寶，有人覺得很貴？如果你們要改造卡冊，要做給誰？",
         pair: [["使用者", "範圍很廣，所有可能用到這個產品的人"], ["目標客群", "依年齡、使用情境、習慣等特性分類後，你最想服務的那一群"]], foot: "課本 p.41" },
       { id: "2-12", type: "form", time: "31–40 分", title: "我們的目標客群", scope: "g", slot: "2-12",
