@@ -1,9 +1,14 @@
 /* A4 desk cards: local generation, fixed class URL, four-module QR quiet zone. */
 const QRDesk = {
-  profile:null, copies:1, busy:false,
+  profile:null, copies:1, busy:false, pdfLoading:null,
   url(c) { return new URL('index.html',location.href).href.split('?')[0]+'?k='+encodeURIComponent(c.class_key || c.classKey); },
   groups(c) { return groupIds(c.groups || c.map || {}).length ? groupIds(c.groups || c.map) : [1]; },
-  open(c) { QRDesk.profile=c;QRDesk.copies=1;QRDesk.show(); },
+  open(c) { QRDesk.profile=c;QRDesk.copies=1;QRDesk.show();QRDesk.loadPdfLib().catch(()=>{}); },
+  // pdf-lib 很大（約 500 KB），打開 QR Code 視窗時才下載，平常開控制台不必等它
+  loadPdfLib() {
+    if(window.PDFLib)return Promise.resolve();
+    return QRDesk.pdfLoading||(QRDesk.pdfLoading=new Promise((ok,fail)=>{const s=document.createElement('script');s.src='js/vendor/pdf-lib-1.17.1.min.js';s.onload=()=>ok();s.onerror=()=>{QRDesk.pdfLoading=null;s.remove();fail(Error('PDF 元件下載失敗，請確認網路後再按一次。'));};document.head.appendChild(s);}));
+  },
   show() {
     document.getElementById('qr-dialog')?.remove();
     const c=QRDesk.profile;if(!c)return;
@@ -29,7 +34,7 @@ const QRDesk = {
     }return list;
   },
   async pdfBytes(c) {
-    if(!window.PDFLib)throw Error('PDF 元件尚未載入，請重新整理後再試。');
+    await QRDesk.loadPdfLib();
     const doc=await PDFLib.PDFDocument.create();doc.setTitle(c.label+' QR Code 桌卡');doc.setCreator('產品設計課堂');
     const cards=await QRDesk.canvases(c),mm=72/25.4,w=210*mm,h=297*mm,margin=10*mm,cw=95*mm,ch=(277/3)*mm;
     for(let start=0;start<cards.length;start+=6){const page=doc.addPage([w,h]);for(let k=0;k<6 && start+k<cards.length;k++){

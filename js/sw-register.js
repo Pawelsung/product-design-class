@@ -1,0 +1,25 @@
+/* 啟用離線快取（sw.js），並在有新版本時提示重新整理 */
+(function () {
+  if (!("serviceWorker" in navigator)) return;
+  const sw = navigator.serviceWorker;
+
+  sw.addEventListener("message", e => {
+    if (!e.data || e.data.type !== "pdc-update") return;
+    // 投影畫面不顯示提示，下次打開就是新版
+    if (document.body.classList.contains("screen") || document.getElementById("sw-update")) return;
+    const b = document.createElement("button");
+    b.id = "sw-update"; b.type = "button"; b.className = "toast";
+    b.style.cssText = "border:0;font-family:inherit;cursor:pointer";
+    b.textContent = "有新版本，點這裡更新";
+    b.addEventListener("click", () => location.reload());
+    document.body.appendChild(b);
+  });
+
+  window.addEventListener("load", () => {
+    sw.register("sw.js").then(() => sw.ready).then(reg => {
+      if (!reg.active) return;
+      const urls = [location.href.split(/[?#]/)[0]].concat(performance.getEntriesByType("resource").map(r => r.name));
+      reg.active.postMessage({ type: "pdc-precache", urls });
+    }).catch(() => {});
+  });
+})();
