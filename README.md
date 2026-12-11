@@ -55,7 +55,7 @@ PDF 在瀏覽器本機產生：A4 直式、每頁 2×3 張、有組別標籤與�
 
 - `node tests/class-manager.test.cjs`：不連號名單、缺席、均衡／隨機分組、人數上限、貼上名單檢查、進度座號格與設定畫面。
 - 資料庫：`db/class_profiles.sql` 為此次已套用的變更來源。資料表不直接開放讀寫，RPC 使用既有老師 token 與版本號避免覆蓋。
-- 修改 JS／CSS 後同步更新 `index.html`、`teacher.html` 的資源版本，並確認 GitHub Pages 實際部署完成。
+- 修改 JS／CSS 後執行 `bash tools/bump-version.sh`，一次更新 `index.html`、`teacher.html` 的資源版本，並確認 GitHub Pages 實際部署完成。
 
 ## 離線快取
 

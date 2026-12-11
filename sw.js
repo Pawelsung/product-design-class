@@ -2,6 +2,8 @@
    資料庫（Supabase）的請求完全不經過這裡。 */
 const CACHE = "pdc-static-v1";
 const FONT_CSS = "fonts.googleapis.com", FONT_FILES = "fonts.gstatic.com";
+// 宙黑體固定在 jsDelivr 的 0.0.8 版，網址含版本號，內容不會變
+const PINNED = "cdn.jsdelivr.net";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil((async () => {
@@ -11,9 +13,9 @@ self.addEventListener("activate", e => e.waitUntil((async () => {
 })()));
 
 const isPage = u => u.origin === location.origin && (u.pathname.endsWith(".html") || u.pathname.endsWith("/"));
-const isAsset = u => (u.origin === location.origin && !isPage(u) && !u.pathname.endsWith("/sw.js")) || u.hostname === FONT_CSS || u.hostname === FONT_FILES;
+const isAsset = u => (u.origin === location.origin && !isPage(u) && !u.pathname.endsWith("/sw.js")) || u.hostname === FONT_CSS || u.hostname === FONT_FILES || u.hostname === PINNED;
 // 網址帶版本號（?v=）的檔案和字型檔內容不會變，快取到就不必再問
-const isFixed = u => u.hostname === FONT_FILES || (u.origin === location.origin && u.searchParams.has("v"));
+const isFixed = u => u.hostname === FONT_FILES || u.hostname === PINNED || (u.origin === location.origin && u.searchParams.has("v"));
 const pageKey = u => u.origin + u.pathname;
 const storable = r => r && (r.ok || r.type === "opaque") && !r.redirected;
 

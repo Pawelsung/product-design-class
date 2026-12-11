@@ -133,7 +133,7 @@ function render(force) {
   if (CM.dragging && !force) { renderLive(); return; }
   if (T.mode === "screen" && T.phase === "screen") {
     const html = screenView();
-    if (html !== lastHTML) { app.innerHTML = html; lastHTML = html; }
+    if (html !== lastHTML) { screenSwap(html); lastHTML = html; }
     renderLive(); return;
   }
   if (!force && isTyping()) { renderLive(); return; }
@@ -154,6 +154,9 @@ function renderLive() {
   document.querySelectorAll("[data-timer]").forEach(el => {
     if (!t || !t.end) { el.hidden = true; return; }
     const left = (t.end - Clock.now()) / 1000; el.hidden = left < -3; el.textContent = fmtLeft(left); el.classList.toggle("low", left <= 30);
+    // 最後 10 秒跳動提醒；重畫後接著同一個節拍跳，不會從頭開始
+    const last = left <= 10 && left > 0; el.classList.toggle("last", last);
+    if (last && !el.style.animationDelay) el.style.animationDelay = -(Date.now() % 1000) + "ms";
   });
   const nb = document.getElementById("netbar"); if (nb) nb.hidden = T.net;
   renderPace();
@@ -598,7 +601,7 @@ function loginScreen(p) {
 }
 function bars(options, counts, n, answer) {
   const max = Math.max(1, ...counts);
-  return `<div class="sc-bars">${options.map((o, i) => `<div class="sc-bar ${answer === o ? "right" : ""}"><span>${answer === o ? "✓ " : ""}${esc(o)}</span><div class="track"><div class="fill" style="width:${counts[i] / max * 100}%"></div></div><b>${counts[i]}</b></div>`).join("")}<div class="muted" style="font-size:calc(1.2 * var(--u))">共 ${n} 人投票</div></div>`;
+  return `<div class="sc-bars">${options.map((o, i) => `<div class="sc-bar ${answer === o ? "right" : ""}"><span>${answer === o ? "✓ " : ""}${esc(o)}</span><div class="track"><div class="fill" style="width:${counts[i] / max * 100}%"></div></div><b>${counts[i]}</b></div>`).join("")}<div class="muted">共 ${n} 人投票</div></div>`;
 }
 function screenBody(p, x) {
   const G = gids();
@@ -610,21 +613,21 @@ function screenBody(p, x) {
       if (p.intro3) {
         const concl = x.step ? p.lines.slice(0, Math.max(0, x.step - p.intro3.length)) : [];
         if (concl.length) return `<div class="sc-hint">${esc(p.question)}</div>${result}<section class="sc-conclude"><h3>結論</h3><ol>${concl.map(l => `<li>${esc(l)}</li>`).join("")}</ol></section>`;
-        return evidenceChart() + `<div class="sc-defs">${p.intro3.slice(0, x.step || 0).map(([a, b]) => `<div class="sc-def"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join("")}</div><div class="sc-hint">${esc(p.question)}</div>${result}${x.step ? `<ul class="sc-lines">${p.lines.slice(0, Math.max(0, x.step - p.intro3.length)).map(l => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}`;
+        return evidenceChart() + `<div class="sc-defs">${p.intro3.slice(0, x.step || 0).map(([a, b]) => `<div class="sc-def"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join("")}</div><div class="sc-hint">${esc(p.question)}</div>${result}${x.step ? `<ul class="sc-lines" data-pager="tail">${p.lines.slice(0, Math.max(0, x.step - p.intro3.length)).map(l => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}`;
       }
       const showReveal = p.revealImg && x.reveal2;
       const mainImg = showReveal ? p.revealImg : p.img;
-      return `<div class="sc-imgwrap">${p.panels ? panelImage(p, x) : mainImg ? `<img src="${IMAGES[mainImg]}" alt="">` : ""}<div class="side">${p.caption ? `<div class="sc-big">${esc(showReveal ? p.revealCaption : p.caption)}</div>` : ""}${p.intro ? `<div class="sc-hint" style="font-size:calc(1.25 * var(--u))">${esc(p.intro)}</div>` : ""}${p.question ? `<div class="sc-big" style="font-size:calc(1.7 * var(--u))">${esc(p.question)}</div>` : ""}${result}</div></div>`;
+      return `<div class="sc-imgwrap">${p.panels ? panelImage(p, x) : mainImg ? `<img src="${IMAGES[mainImg]}" alt="">` : ""}<div class="side">${p.caption ? `<div class="sc-big">${esc(showReveal ? p.revealCaption : p.caption)}</div>` : ""}${p.intro && !x.published ? `<div class="sc-hint">${esc(p.intro)}</div>` : ""}${p.question ? `<div class="sc-big">${esc(p.question)}</div>` : ""}${result}</div></div>`;
     }
     case "wall": {
       const notes = personResponses(T.responses, p.id).filter(r => r.sent && !r.hidden && (r.sent.text || "").trim()).sort((a, b) => a.sent_ms - b.sent_ms);
       let h = "";
       const revealing = !!(p.lines && x.step);
       if (p.img && !revealing) h += `<img src="${IMAGES[p.img]}" alt="120 毫升迷你保溫瓶示意圖，非新聞商品照片" style="height:20vh;object-fit:contain">`;
-      if (p.source && !revealing) h += `<div class="sc-sub" style="margin-top:0">${esc(p.source)}</div>`;
+      if (p.source && !revealing) h += `<div class="sc-src">出處：${esc(p.source)}</div>`;
       if (p.sub) h += `<div class="sc-hint"><b>${esc(p.sub)}</b>　已貼上 ${notes.length} 張</div>`;
-      if (p.lines && x.step) return h + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:calc(2 * var(--u));flex:1;min-height:0"><div class="sc-notes">${notes.slice(-12).map(r => `<div class="sc-note">${esc(r.sent.text)}</div>`).join("")}</div><div><div class="sc-big">${esc(p.revealTitle)}</div><ul class="sc-lines" style="padding:0">${p.lines.slice(0, x.step).map((l, i) => `<li>${i + 1}. ${esc(l)}</li>`).join("")}</ul></div></div>`;
-      return h + `<div class="sc-notes">${notes.length ? notes.slice(-30).map(r => `<div class="sc-note">${esc(r.sent.text)}</div>`).join("") : `<div class="muted">老師按「開始作答」後，大家寫的會貼在這裡（不顯示座號）。</div>`}</div>`;
+      if (p.lines && x.step) return h + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:calc(2 * var(--u));flex:1;min-height:0"><div class="sc-notes" data-pager>${notes.slice(-12).map(r => `<div class="sc-note">${esc(r.sent.text)}</div>`).join("")}</div><div class="sc-col"><div class="sc-big">${esc(p.revealTitle)}</div><ul class="sc-lines" data-pager="tail" style="padding:0">${p.lines.slice(0, x.step).map((l, i) => `<li>${i + 1}. ${esc(l)}</li>`).join("")}</ul></div></div>`;
+      return h + `<div class="sc-notes" data-pager>${notes.length ? notes.slice(-30).map(r => `<div class="sc-note">${esc(r.sent.text)}</div>`).join("") : `<div class="muted">老師按「開始作答」後，大家寫的會貼在這裡（不顯示座號）。</div>`}</div>`;
     }
     case "reveal": return `<div class="sc-map"><b class="muted">${esc(p.left)}</b><span></span><b class="muted">${esc(p.right)}</b>${p.rows.map(([a, b], i) => `<span class="l">${esc(a)}</span><span class="arr">→</span><span class="r ${i < (x.step || 0) ? "" : "hid"}">${i < (x.step || 0) ? `${i + 1}　${esc(b)}` : "？"}</span>`).join("")}</div>`;
     case "info": {
@@ -632,9 +635,9 @@ function screenBody(p, x) {
       if (p.kinTask) return kinTask(x);
       if (p.story) return needStory(p, x);
       if (p.panels) return `<div class="sc-imgwrap">${panelImage(p, x)}</div>`;
-      if (p.lines && !p.img) h += `<ul class="sc-lines">${p.lines.slice(0, x.step || 0).map(l => `<li>${esc(l)}</li>`).join("")}</ul>`;
+      if (p.lines && !p.img) h += `<ul class="sc-lines" data-pager="tail">${p.lines.slice(0, x.step || 0).map(l => `<li>${esc(l)}</li>`).join("")}</ul>`;
       if (p.defs) h += `<div class="sc-defs">${STAGES.map((s, i) => `<div class="sc-def"><b><i>${i + 1}</i>${s}</b><span>${esc(DESC_CARDS[DESC_ORDER[i]])}</span></div>`).join("")}</div>`;
-      if (p.img && p.lines) return `<div class="sc-imgwrap"><img src="${IMAGES[p.img]}" alt="" style="max-width:45%"><ul class="sc-lines" style="flex:1;padding:0">${p.lines.slice(0, x.step || 0).map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>`;
+      if (p.img && p.lines) return `<div class="sc-imgwrap"><img src="${IMAGES[p.img]}" alt="" style="max-width:45%"><ul class="sc-lines" data-pager="tail" style="flex:1;padding:0">${p.lines.slice(0, x.step || 0).map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>`;
       if (p.img && p.pair) { const n = x.step || 0; return `<div class="sc-imgwrap"><img src="${IMAGES[p.img]}" alt="" style="max-width:50%"><div class="side" style="flex:1">${p.ask ? `<div class="sc-quote" style="margin-bottom:calc(1 * var(--u))">${esc(p.ask)}</div>` : ""}<div class="sc-pair" style="grid-template-columns:1fr">${p.pair.map(([a, b], i) => i < n ? `<div><b>${esc(a)}</b>${esc(b)}</div>` : `<div class="muted"><b>${esc(a)}</b>？</div>`).join("")}</div></div></div>`; }
       if (p.img) h += `<div class="sc-imgwrap" style="justify-content:center"><img src="${IMAGES[p.img]}" alt=""></div>`;
       return h;
@@ -643,31 +646,30 @@ function screenBody(p, x) {
     case "judge": return judgeScreen(p, x);
     case "form": {
       if (x.focus) return formFocus(p, x.focus);
-      return `<div class="sc-groups">${G.map(g => { const r = groupResponse(T.responses, p.id, g); const d = r && r.sent;
+      return `<div class="sc-groups" data-pager>${G.map(g => { const r = groupResponse(T.responses, p.id, g); const d = r && r.sent;
         if (!d) return `<div class="sc-g wait"><h3>第 ${g} 組</h3><span>${PS(p.id).open ? "討論中…" : "等待開始"}</span></div>`;
-        if (p.id === "1-8") return `<div class="sc-g"><h3>第 ${g} 組</h3><b style="font-size:calc(2 * var(--u))">${esc(productText(d.product))}</b><span>${esc(d.pain || "")}</span><span class="muted" style="font-size:calc(1.15 * var(--u))">六個階段已寫 ${(d.stages || []).filter(x => (x || "").trim()).length} / 6 格</span></div>`;
-        return `<div class="sc-g"><h3>第 ${g} 組</h3><b style="font-size:calc(1.7 * var(--u))">${esc(d.target || "")}</b><span class="muted">依 ${esc(d.basis || "")}</span><span>${(d.needs || []).filter(Boolean).map((n, i) => `${i + 1}. ${esc(n)}`).join("<br>")}</span></div>`; }).join("")}</div>`;
+        if (p.id === "1-8") return `<div class="sc-g"><h3>第 ${g} 組</h3><b style="font-size:calc(2 * var(--u))">${esc(productText(d.product))}</b><span>${esc(d.pain || "")}</span><span class="muted">六個階段已寫 ${(d.stages || []).filter(x => (x || "").trim()).length} / 6 格</span></div>`;
+        return `<div class="sc-g"><h3>第 ${g} 組</h3><b>${esc(d.target || "")}</b><span class="muted">依 ${esc(d.basis || "")}</span><span>${(d.needs || []).filter(Boolean).map((n, i) => `${i + 1}. ${esc(n)}`).join("<br>")}</span></div>`; }).join("")}</div>`;
     }
     case "feedback": {
       const n = personResponses(T.responses, p.id).filter(r => r.sent).length;
-      return `<ol style="font-size:calc(1.8 * var(--u));display:flex;flex-direction:column;gap:calc(1 * var(--u))">${p.questions.map(q => `<li>${esc(q)}</li>`).join("")}</ol><div class="sc-big" style="margin-top:auto">已交 ${n} / ${T.session.seats}　<span class="muted" style="font-weight:400">內容只有老師看得到</span></div>`;
+      return `<ol style="display:flex;flex-direction:column;gap:calc(1 * var(--u))">${p.questions.map(q => `<li>${esc(q)}</li>`).join("")}</ol><div class="sc-big" style="margin-top:auto">已交 ${n} / ${T.session.seats}　<span class="muted" style="font-weight:400">內容只有老師看得到</span></div>`;
     }
     case "glove": return gloveScreen(x);
     case "voice": {
       const v = personResponses(T.responses, p.id).filter(r => r.sent && !r.hidden).sort((a, b) => a.sent_ms - b.sent_ms);
       const col = (k, title, sub) => `<div class="vg-col"><h3>${title}</h3><p>${sub}</p><ol>${VOICE_GUIDES[k].map((q, i) => `<li><b>${esc(q)}</b><span>${esc(VOICE_STARTERS[k][i])}</span></li>`).join("")}</ol></div>`;
       const undecided = G.some(g => !productOf(g));
-      return (undecided ? `<div class="vg-choices"><b>從這六種產品選一個</b>${PRODUCTS.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : "") + `<div class="sc-hint vg-prod"><b>寫你們這組的產品</b>${undecided ? "（未定的組由代表在平板上選）" : ""}　${G.map(g => `${g}組 ${esc(productOf(g) || "未定")}`).join("｜")}</div>
-        <div class="vg-layout"><section class="voice-guide">${col(0, "用過這個產品", "回想一次自己用它的經驗，每題寫一句")}${col(1, "沒用過：勾「我沒用過」", "改寫看過別人用的情況，或想問的問題；第 3 題是猜的，網站會標「還要查證」")}</section>
-        <section class="vg-wall"><div class="sc-hint">心聲牆・已交 ${v.length} 張・不顯示座號</div><div class="sc-notes">${v.slice(-8).reverse().map(r => `<div class="sc-note v"><b>${esc(r.sent.product || "未標示產品")}</b>${(r.sent.a || []).map(t => `<div>${esc(t)}</div>`).join("")}</div>`).join("") || `<p class="muted">寫自己的經驗，不要照抄別人。寫完按「送出心聲卡」，就會出現在這裡。</p>`}</div></section></div>`;
+      return (undecided ? `<div class="vg-choices"><b>從這六種產品選一個</b>${PRODUCTS.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : "") + `<div class="vg-layout"><section class="voice-guide" data-pager data-pager-ms="12000">${col(0, "用過這個產品", "回想一次自己用它的經驗，每題寫一句")}${col(1, "沒用過：勾「我沒用過」", "改寫看過別人用的情況，或想問的問題；第 3 題是猜的，網站會標「還要查證」")}<div class="vg-col"><h3>寫你們這組的產品</h3><p>${undecided ? "未定的組由代表在平板上選" : "每個人寫自己的經驗，不要照抄別人"}</p><div class="vg-prods">${G.map(g => `<span><b>${g} 組</b>${esc(productOf(g) || "未定")}</span>`).join("")}</div></div></section>
+        <section class="vg-wall"><div class="sc-hint">心聲牆・已交 ${v.length} 張・不顯示座號</div><div class="sc-notes" data-pager>${v.slice(-12).reverse().map(r => `<div class="sc-note v"><b>${esc(r.sent.product || "未標示產品")}</b>${(r.sent.a || []).map(t => `<div>${esc(t)}</div>`).join("")}</div>`).join("") || `<p class="muted">寫完按「送出心聲卡」，就會出現在這裡。</p>`}</div></section></div>`;
     }
     case "cards": {
       const seg = x.seg || 1;
-      return `<div class="sc-seg"><span class="${seg === 1 ? "on" : ""}">第一段　唸卡、抽角色卡</span><span class="${seg === 2 ? "on" : ""}">第二段　整理需求</span></div>` + activityGuide(seg === 1 ? "cards1" : "cards2") + `<div class="sc-groups compact">${G.map(g => { const r = groupResponse(T.responses, p.id, g); const d = (r && r.data) || {}; const needs = d.needs || [];
+      return `<div class="sc-seg"><span class="${seg === 1 ? "on" : ""}">第一段　唸卡、抽角色卡</span><span class="${seg === 2 ? "on" : ""}">第二段　整理需求</span></div>` + activityGuide(seg === 1 ? "cards1" : "cards2") + `<div class="sc-groups compact" data-pager>${G.map(g => { const r = groupResponse(T.responses, p.id, g); const d = (r && r.data) || {}; const needs = d.needs || [];
         const onlyGuess = needs.filter(n => n.src && n.src.guess && !(n.src.voice || []).length && !(n.src.role || []).length && !n.src.glove).length;
         return `<div class="sc-g"><h3>第 ${g} 組 ${onlyGuess ? `<span class="sc-tag y">${onlyGuess} 條只靠猜</span>` : r && r.sent ? `<span class="sc-tag ok">需求 ${needs.length} 條</span>` : ""}</h3>${seg === 1 ? `<span>同組心聲卡 ${personResponses(T.responses, "2-6").filter(r => r.sent && !r.hidden && groupsMap()[r.owner.slice(1)] == g).length} 張</span><span>${(d.cards || []).length ? "角色卡：" + d.cards.map(c => esc(ROLE_CARDS[c].name)).join("、") : "還沒抽角色卡"}</span>` : (needs.length ? needs.slice(0, 2).map(n => `<span class="clip"><b>${esc(n.who || "誰？")}</b>・${esc(n.when || "情境待補")}：${esc(n.need || "需求待補")}</span>`).join("") + (needs.length > 2 ? `<span class="muted">…另 ${needs.length - 2} 條</span>` : "") : `<span class="muted">等待整理代表填寫至少三條需求</span>`)}</div>`; }).join("")}</div>`;
     }
-    case "aicompare": return activityGuide("ai") + `<div class="sc-groups compact">${G.map(g => { const r = groupResponse(T.responses, p.id, g); const ai = (r && r.data && r.data.ai) || {}; const j = (r && r.data && r.data.judge) || {}; const lines = ai.lines || [];
+    case "aicompare": return activityGuide("ai") + `<div class="sc-groups compact tight" data-pager>${G.map(g => { const r = groupResponse(T.responses, p.id, g); const ai = (r && r.data && r.data.ai) || {}; const j = (r && r.data && r.data.judge) || {}; const lines = ai.lines || [];
         const done = lines.filter(l => j[l] && j[l].t && j[l].c).length;
         const cs = { green: 0, yellow: 0, red: 0 }; lines.forEach(l => { if (j[l] && cs[j[l].c] !== undefined) cs[j[l].c]++; });
         return `<div class="sc-g ${r && r.sent ? "ok" : ""}"><h3>第 ${g} 組 <span class="sc-tag ${r && r.sent ? "ok" : ai.handed ? "y" : ""}">${r && r.sent ? "已送出" : ai.handed ? `判斷中 ${done}/${lines.length}` : lines.length ? "貼上中" : "問 AI 中"}</span></h3>${ai.handed ? `<span><span class="dot green"></span> ${cs.green}　<span class="dot yellow"></span> ${cs.yellow}　<span class="dot red"></span> ${cs.red}</span>` : ""}</div>`; }).join("")}</div>`;
@@ -675,7 +677,7 @@ function screenBody(p, x) {
     case "pickone": {
       const list = G.map(g => ({ g, r: groupResponse(T.responses, p.id, g) })).filter(o => o.r && o.r.sent);
       if (!list.length) return `<div class="sc-big muted">各組從 2-8 的條列挑一條最值得討論的，送到這裡。</div>`;
-      return `<div class="sc-groups compact">${list.map(({ g, r }) => { const d = r.sent; return `<div class="sc-g ${x.focus === g ? "focus" : ""}"><h3>第 ${g} 組 <span class="dot ${d.c}" style="width:calc(1.6 * var(--u));height:calc(1.6 * var(--u))"></span></h3><b class="clip2">「${esc(d.line)}」</b><span class="clip2">${COLORS[d.c] ? COLORS[d.c].label + "（" + COLORS[d.c].name + "）" : ""}：${esc(d.why)}</span></div>`; }).join("")}</div>`;
+      return `<div class="sc-groups compact" data-pager>${list.map(({ g, r }) => { const d = r.sent; return `<div class="sc-g ${x.focus === g ? "focus" : ""}"><h3>第 ${g} 組 <span class="dot ${d.c}" style="width:calc(1.6 * var(--u));height:calc(1.6 * var(--u))"></span></h3><b class="clip2">「${esc(d.line)}」</b><span class="clip2">${COLORS[d.c] ? COLORS[d.c].label + "（" + COLORS[d.c].name + "）" : ""}：${esc(d.why)}</span></div>`; }).join("")}</div>`;
     }
   }
   return "";
@@ -689,20 +691,20 @@ function formFocus(p, g) {
   }
   return `<div class="sc-focus"><div class="sc-focus-head"><span class="sc-tag gold">第 ${g} 組</span><b>${esc(d.target || "（還沒寫）")}</b></div>
     <div class="sc-hint"><b>依什麼特性分　</b>${esc(d.basis || "")}</div>
-    <ul class="sc-lines" style="padding:0">${(d.needs || []).filter(Boolean).map((n, i) => `<li>下節想確認的需求 ${i + 1}：${esc(n)}</li>`).join("")}</ul></div>`;
+    <ul class="sc-lines" data-pager="tail" style="padding:0">${(d.needs || []).filter(Boolean).map((n, i) => `<li>下節想確認的需求 ${i + 1}：${esc(n)}</li>`).join("")}</ul></div>`;
 }
 function sortScreen(x) {
   const sm = sortSummary(T.responses, groupsMap());
   const key = T.priv && T.priv["1-5"] && T.priv["1-5"].key;
   if (!x.published) {
-    return `<div class="sc-hint">把六個階段排好，再把說明配到對的階段。每組兩次機會，送出後只會知道對或錯。</div><div class="sc-groups">${sm.map(s => {
+    return `<div class="sc-hint">把六個階段排好，再把說明配到對的階段。每組兩次機會，送出後只會知道對或錯。</div><div class="sc-groups" data-pager>${sm.map(s => {
       const r = groupResponse(T.responses, "1-5", s.g); const working = r && r.data && r.data.order && r.data.order.some(Boolean);
       let tag = s.okTry ? `<span class="sc-tag ok">答對</span>` : s.att.length >= 2 ? `<span class="sc-tag bad">兩次都沒對</span>` : s.att.length ? `<span class="sc-tag bad">錯，還有 1 次</span>` : working ? `<span class="sc-tag y">作答中</span>` : `<span class="sc-tag">${x.open ? "作答中" : "等待開始"}</span>`;
       return `<div class="sc-g ${s.okTry ? "ok" : s.att.length >= 2 ? "bad" : ""}"><h3>第 ${s.g} 組 ${tag}</h3><span>送出 ${s.att.length} 次</span></div>`; }).join("")}</div>`;
   }
   const ranked = sm.filter(s => s.okTry).sort((a, b) => a.rank - b.rank), others = sm.filter(s => !s.okTry);
   return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:calc(2 * var(--u));flex:1;min-height:0">
-    <div class="stack" style="gap:calc(.8 * var(--u))">${ranked.map(s => `<div class="sc-g ${s.rank <= 2 ? "first" : "ok"}" style="min-height:0"><h3>第 ${s.rank} 名・第 ${s.g} 組 <span class="sc-tag">${s.okTry === 1 ? "一次就對" : "第二次答對"}・${fmtSec(s.ms)}</span></h3>${s.okTry === 2 ? `<span>第一次：${errText(s.att[0], key)}</span>` : ""}</div>`).join("")}
+    <div class="stack sc-rank" data-pager style="gap:calc(.8 * var(--u))">${ranked.map(s => `<div class="sc-g ${s.rank <= 2 ? "first" : "ok"}" style="min-height:0"><h3>第 ${s.rank} 名・第 ${s.g} 組 <span class="sc-tag">${s.okTry === 1 ? "一次就對" : "第二次答對"}・${fmtSec(s.ms)}</span></h3>${s.okTry === 2 ? `<span>第一次：${errText(s.att[0], key)}</span>` : ""}</div>`).join("")}
       ${others.map(s => `<div class="sc-g bad" style="min-height:0"><h3>第 ${s.g} 組 <span class="sc-tag bad">${s.att.length ? "再看一次正確答案" : "沒有送出"}</span></h3>${s.att.map((a, i) => `<span>第 ${i + 1} 次：${errText(a, key)}</span>`).join("")}</div>`).join("")}</div>
     <div class="sc-defs" style="grid-template-columns:1fr 1fr;align-content:start">${STAGES.map((s, i) => `<div class="sc-def"><b><i>${i + 1}</i>${s}</b><span>${key ? key.desc[i] + "　" : ""}${esc(DESC_CARDS[key ? key.desc[i] : DESC_ORDER[i]])}</span></div>`).join("")}</div></div>`;
 }
@@ -716,7 +718,7 @@ function errText(a, key) {
 function judgeScreen(p, x) {
   const sent = gids().map(g => ({ g, r: groupResponse(T.responses, p.id, g) })).filter(o => o.r && o.r.sent);
   const ans = x.answers || (T.priv && T.priv["1-7"] && T.priv["1-7"].answers);
-  let h = `<table class="sc-table"><thead><tr><th>階段</th><th>AI 寫的</th>${x.published ? "<th>各組判斷</th><th>答案</th>" : ""}</tr></thead><tbody>`;
+  let h = `<div class="sc-tablewrap" data-pager data-pager-items="tbody tr"><table class="sc-table"><thead><tr><th>階段</th><th>AI 寫的</th>${x.published ? "<th>各組判斷</th><th>答案</th>" : ""}</tr></thead><tbody>`;
   p.rows.forEach(([stage, text], i) => {
     h += `<tr><td class="stage">${stage}</td><td>${esc(text)}</td>`;
     if (x.published) {
@@ -724,11 +726,11 @@ function judgeScreen(p, x) {
       sent.forEach(({ g, r }) => { const v = r.sent.rows && r.sent.rows[i] && r.sent.rows[i].v; if (c[v]) c[v].push(g); });
       h += `<td><div class="sc-mini"><span class="ok">放對 ${c.對.length}</span><span class="bad">放錯 ${c.錯.length}</span><span class="vague">太籠統 ${c.籠統.length}</span></div></td>`;
       const a = ans && ans[i];
-      h += `<td>${a ? `<span class="${a.v === "對" ? "v-ok" : a.v === "錯" ? "v-bad" : "v-vague"}">${a.v === "對" ? "放對" : a.v === "錯" ? "放錯 → " + a.to : "太籠統"}</span><br><span style="font-size:calc(1.15 * var(--u))">${esc(a.why)}</span>` : ""}</td>`;
+      h += `<td>${a ? `<span class="${a.v === "對" ? "v-ok" : a.v === "錯" ? "v-bad" : "v-vague"}">${a.v === "對" ? "放對" : a.v === "錯" ? "放錯 → " + a.to : "太籠統"}</span><br><span>${esc(a.why)}</span>` : ""}</td>`;
     }
     h += `</tr>`;
   });
-  h += `</tbody></table>`;
+  h += `</tbody></table></div>`;
   if (!x.published) h += `<div class="sc-big" style="margin-top:auto">${sent.length} / ${gids().length} 組已送出　<span class="muted" style="font-weight:400">每個判斷都要說出依據的課本定義</span></div>`;
   return h;
 }
@@ -736,12 +738,12 @@ function gloveScreen(x) {
   const round = x.round || 1;
   let h = `<div style="display:grid;grid-template-columns:${x.published ? "minmax(0,.8fr) minmax(0,1.2fr)" : "1fr"};gap:calc(2 * var(--u));flex:1;min-height:0"><div class="stack" style="gap:calc(1 * var(--u))">`;
   h += `<div class="sc-hint"><b>${x.phase === "reset" ? "道具復位・準備第二輪（30 秒）" : round === 1 ? "第一輪：戴手套，45 秒" : "第二輪：換人，一樣戴手套，一隻手抓著椅背，只能用單手，45 秒"}</b></div>`;
-  h += `<ul class="sc-lines" style="padding:0">${GLOVE_ACTIONS.map((a, i) => `<li>${i + 1}. ${esc(a)}</li>`).join("")}</ul>`;
-  if (x.phase === "reset") h += `<div class="sc-hint" style="font-size:calc(1.3 * var(--u))">小卡插回卡套；卡片放回夾鏈袋並壓緊、迴紋針放回桌上。讓兩輪從相同狀態開始。</div>`;
+  h += `<ul class="sc-lines" data-pager="tail" style="padding:0">${GLOVE_ACTIONS.map((a, i) => `<li>${i + 1}. ${esc(a)}</li>`).join("")}</ul>`;
+  if (x.phase === "reset") h += `<div class="sc-hint">小卡插回卡套；卡片放回夾鏈袋並壓緊、迴紋針放回桌上。讓兩輪從相同狀態開始。</div>`;
   h += `</div>`;
   if (x.published) {
     const g = gloveStats(T.responses, groupsMap()); const max = Math.max(1, g.total);
-    h += `<div class="stack"><div class="sc-hint" style="font-size:calc(1.1 * var(--u))">同組任一觀察員回報卡住或未完成，就計 1 組；未回報不代表順利。兩輪換人，結果只作討論線索，不能證明單手是唯一原因。</div><div class="sc-big">哪些操作讓使用者卡住？（組數，最多 ${g.total} 組）</div><div class="sc-legend"><span><i style="background:var(--green-2)"></i>第一輪：戴手套</span><span><i style="background:var(--gold)"></i>第二輪：戴手套＋單手</span></div>
+    h += `<div class="stack"><div class="sc-hint">同組任一觀察員回報卡住或未完成，就計 1 組；未回報不代表順利。兩輪換人，結果只作討論線索，不能證明單手是唯一原因。</div><div class="sc-big">哪些操作讓使用者卡住？（組數，最多 ${g.total} 組）</div><div class="sc-legend"><span><i style="background:var(--green-2)"></i>第一輪：戴手套</span><span><i style="background:var(--gold)"></i>第二輪：戴手套＋單手</span></div>
       <div class="sc-chart">${GLOVE_ACTIONS.map((a, i) => `<div class="col"><div class="bars2"><div class="b r1" style="height:${g.stats[1][i] / max * 100}%"><span>${g.stats[1][i]}</span></div><div class="b r2" style="height:${g.stats[2][i] / max * 100}%"><span>${g.stats[2][i]}</span></div></div><div class="cap">${["卡套抽卡、插回", "夾鏈袋拿卡片", "迴紋針夾卡片"][i]}</div></div>`).join("")}</div></div>`;
   }
   return h + `</div>`;
@@ -759,8 +761,86 @@ function triScreen(p, x) {
   h += `<div class="sc-colors">${Object.entries(COLORS).map(([k, c]) => `<div style="background:var(--c-${k})"><b>${c.label}（${c.name}）</b>　${esc(c.desc)}</div>`).join("")}</div>`;
   const sent = personResponses(T.responses, p.id).filter(r => r.sent && !r.hidden);
   if (!x.published) h += `<div class="sc-big">每人作答：${sent.length} / ${T.session.seats} 人已送出。選一色，寫一句理由。</div>`;
-  else h += `<div class="sc-groups">${Object.keys(COLORS).map(k => `<div class="sc-g"><h3>${COLORS[k].label}・${sent.filter(r => r.sent.c === k).length} 人</h3>${sent.filter(r => r.sent.c === k).slice(0, 4).map(r => `<span>${esc(r.sent.why || "")}</span>`).join("")}</div>`).join("")}</div>`;
+  else h += `<div class="sc-groups fill">${Object.keys(COLORS).map(k => `<div class="sc-g"><h3>${COLORS[k].label}・${sent.filter(r => r.sent.c === k).length} 人</h3><div class="sc-reasons" data-pager>${sent.filter(r => r.sent.c === k && (r.sent.why || "").trim()).slice(0, 12).map(r => `<span>${esc(r.sent.why)}</span>`).join("")}</div></div>`).join("")}</div>`;
   return h;
+}
+
+/* ---------- 投影：換頁轉場、新內容進場、長條伸長、放不下時自動分頁輪播 ----------
+   投影只要有變化就整頁重畫，所以要記住上一次畫面上有哪些項目（scKeys）。
+   換頁：整頁加 .sc-enter，內容依序進場。同一頁：只有新出現的項目加 .is-new；長條從上一次的長度長到新的長度。
+   動畫都寫在 style.css。 */
+const SC_ANIM = ".sc-memo, .sc-note, .sc-lines li, .sc-conclude, .sc-conclude li, .sc-answer, .sc-bar.right, .sc-bar b, .sc-vcount b, .sc-map .r:not(.hid), .sc-pair > div:not(.muted), .sc-tag, .sc-def, .sc-g, .sc-focus, .sc-body img, .sc-seats span.on, .kin-cards article, .need-story blockquote";
+const PAGER = { idx: {}, timer: null, every: 7000 };
+let scPage = null, scKeys = new Map();
+function enterKey(el) {
+  // 同一張圖換一格（迷因圖逐格揭曉）也算新的
+  if (el.tagName === "IMG") return "img|" + el.getAttribute("src") + "|" + el.parentElement.className;
+  // 各組的卡：內容常常在變（例如「判斷中 2/5」），只在狀態改變時才算新的
+  if (el.matches(".sc-g")) { const h = el.querySelector("h3"); return "g|" + el.className + "|" + (h && h.firstChild ? h.firstChild.textContent : ""); }
+  if (el.matches(".sc-focus")) { const t = el.querySelector(".sc-tag"); return "focus|" + (t ? t.textContent : ""); }
+  if (el.matches(".sc-conclude")) return "conclude";
+  return el.tagName + "|" + el.className + "|" + el.textContent;
+}
+function screenSwap(html) {
+  const growSel = ".sc-bar .fill, .sc-chart .b, .evidence-row i";
+  const grow = [...app.querySelectorAll(growSel)].map(e => e.style.width || e.style.height);
+  const page = T.session ? st().page : null, entering = page !== scPage; scPage = page;
+  app.innerHTML = html;
+  const sc = app.querySelector(".sc");
+  if (sc && entering) { sc.classList.add("sc-enter"); PAGER.idx = {}; }
+  // 先算完所有項目的 key 再加 class（class 會改到 key）；同樣內容的項目用數量比對，第二張一樣的便利貼也會動
+  const keys = new Map(), fresh = [];
+  app.querySelectorAll(SC_ANIM).forEach(el => {
+    // 放大某一組時，裡面的字會跟著那組打字一直變，不逐項動
+    if (!el.matches(".sc-focus") && el.closest(".sc-focus")) return;
+    const k = enterKey(el); keys.set(k, (keys.get(k) || 0) + 1);
+    if (entering) return;
+    const left = scKeys.get(k) || 0;
+    if (left > 0) scKeys.set(k, left - 1); else fresh.push(el);
+  });
+  scKeys = keys;
+  // 整張卡是新的時，卡裡面的小項目不再各自動一次
+  fresh.forEach(el => { if (!fresh.some(o => o !== el && o.contains(el))) el.classList.add("is-new"); });
+  const bars = [...app.querySelectorAll(growSel)];
+  bars.forEach((e, i) => {
+    const prop = e.style.height ? "height" : "width", to = e.style[prop], from = entering || grow.length !== bars.length ? "0%" : grow[i];
+    if (!to || from === to) return;
+    e.style.transition = "none"; e.style[prop] = from; void e.offsetWidth; e.style.transition = ""; e.style[prop] = to;
+  });
+  runPagers();
+}
+// 清單放不下時：一次只顯示放得下的幾項，每隔幾秒換下一批；data-pager="tail" 只顯示最後一批（逐行揭示用）
+function runPagers(flip) {
+  document.querySelectorAll(".sc [data-pager]").forEach((box, bi) => {
+    const key = bi, sel = box.dataset.pagerItems;
+    const items = sel ? [...box.querySelectorAll(sel)] : [...box.children].filter(c => !c.classList.contains("pg-dots"));
+    let dots = box.querySelector(":scope > .pg-dots");
+    items.forEach(c => { c.hidden = false; c.removeAttribute("data-pager-hidden"); c.classList.remove("pg-in"); });
+    if (dots) dots.hidden = true;
+    if (!items.length) { box.dataset.pages = 1; return; }
+    const split = reserve => {
+      const bottom = box.getBoundingClientRect().bottom - reserve, pages = []; let cur = [], start = null;
+      items.forEach(c => { const r = c.getBoundingClientRect(); if (start === null) start = r.top; if (cur.length && r.bottom - start > bottom - items[0].getBoundingClientRect().top + 1) { pages.push(cur); cur = []; start = r.top; } cur.push(c); });
+      if (cur.length) pages.push(cur); return pages;
+    };
+    let pages = split(0);
+    if (pages.length > 1) { const u = parseFloat(getComputedStyle(box).fontSize) * 1.5; pages = split(u); }
+    box.dataset.pages = pages.length;
+    if (pages.length < 2) return;
+    const tail = box.dataset.pager === "tail";
+    const due = flip && !tail && PAGER.t % (+box.dataset.pagerMs || PAGER.every) < 1000;
+    if (due) PAGER.idx[key] = (PAGER.idx[key] || 0) + 1;
+    const i = tail ? pages.length - 1 : (PAGER.idx[key] || 0) % pages.length;
+    pages.forEach((pg, n) => pg.forEach(c => { if (n !== i) { c.hidden = true; c.setAttribute("data-pager-hidden", ""); } else if (due) c.classList.add("pg-in"); }));
+    if (!dots) { dots = document.createElement("div"); dots.className = "pg-dots"; box.appendChild(dots); }
+    dots.hidden = false;
+    dots.innerHTML = tail ? `<span>只顯示最新的幾行</span>` : pages.map((_, n) => `<i class="${n === i ? "on" : ""}"></i>`).join("") + `<span>${i + 1} / ${pages.length}</span>`;
+  });
+}
+if (T.mode === "screen") {
+  PAGER.timer = setInterval(() => { PAGER.t = (PAGER.t || 0) + 1000; if (document.querySelector('.sc [data-pager]:not([data-pages="1"])')) runPagers(true); }, 1000);
+  addEventListener("resize", () => runPagers());
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => runPagers());
 }
 
 /* ---------- 事件 ---------- */
