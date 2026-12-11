@@ -154,6 +154,9 @@ function renderLive() {
   document.querySelectorAll("[data-timer]").forEach(el => {
     if (!t || !t.end) { el.hidden = true; return; }
     const left = (t.end - Clock.now()) / 1000; el.hidden = left < -3; el.textContent = fmtLeft(left); el.classList.toggle("low", left <= 30);
+    // 最後 10 秒跳動提醒；重畫後接著同一個節拍跳，不會從頭開始
+    const last = left <= 10 && left > 0; el.classList.toggle("last", last);
+    if (last && !el.style.animationDelay) el.style.animationDelay = -(Date.now() % 1000) + "ms";
   });
   const nb = document.getElementById("netbar"); if (nb) nb.hidden = T.net;
   renderPace();
@@ -762,20 +765,42 @@ function triScreen(p, x) {
   return h;
 }
 
-/* ---------- 投影：換頁轉場、新內容進場、長條伸長、放不下時自動分頁輪播 ---------- */
-const SC_ANIM = ".sc-note, .sc-lines li, .sc-conclude li, .sc-answer, .sc-bar.right, .sc-bar b, .sc-vcount b, .sc-map .r:not(.hid), .sc-tag, .sc-def, .kin-cards article, .need-story blockquote";
+/* ---------- 投影：換頁轉場、新內容進場、長條伸長、放不下時自動分頁輪播 ----------
+   投影只要有變化就整頁重畫，所以要記住上一次畫面上有哪些項目（scKeys）。
+   換頁：整頁加 .sc-enter，內容依序進場。同一頁：只有新出現的項目加 .is-new；長條從上一次的長度長到新的長度。
+   動畫都寫在 style.css。 */
+const SC_ANIM = ".sc-memo, .sc-note, .sc-lines li, .sc-conclude, .sc-conclude li, .sc-answer, .sc-bar.right, .sc-bar b, .sc-vcount b, .sc-map .r:not(.hid), .sc-pair > div:not(.muted), .sc-tag, .sc-def, .sc-g, .sc-focus, .sc-body img, .sc-seats span.on, .kin-cards article, .need-story blockquote";
 const PAGER = { idx: {}, timer: null, every: 7000 };
-let scPage = null;
+let scPage = null, scKeys = new Map();
+function enterKey(el) {
+  // 同一張圖換一格（迷因圖逐格揭曉）也算新的
+  if (el.tagName === "IMG") return "img|" + el.getAttribute("src") + "|" + el.parentElement.className;
+  // 各組的卡：內容常常在變（例如「判斷中 2/5」），只在狀態改變時才算新的
+  if (el.matches(".sc-g")) { const h = el.querySelector("h3"); return "g|" + el.className + "|" + (h && h.firstChild ? h.firstChild.textContent : ""); }
+  if (el.matches(".sc-focus")) { const t = el.querySelector(".sc-tag"); return "focus|" + (t ? t.textContent : ""); }
+  if (el.matches(".sc-conclude")) return "conclude";
+  return el.tagName + "|" + el.className + "|" + el.textContent;
+}
 function screenSwap(html) {
-  const keyOf = el => el.tagName + "|" + el.className.replace(/\s*(is-new|pg-in)/g, "") + "|" + el.textContent;
-  const old = new Set([...app.querySelectorAll(SC_ANIM)].map(keyOf));
   const growSel = ".sc-bar .fill, .sc-chart .b, .evidence-row i";
   const grow = [...app.querySelectorAll(growSel)].map(e => e.style.width || e.style.height);
   const page = T.session ? st().page : null, entering = page !== scPage; scPage = page;
   app.innerHTML = html;
   const sc = app.querySelector(".sc");
   if (sc && entering) { sc.classList.add("sc-enter"); PAGER.idx = {}; }
-  else app.querySelectorAll(SC_ANIM).forEach(el => { if (!old.has(keyOf(el))) el.classList.add("is-new"); });
+  // 先算完所有項目的 key 再加 class（class 會改到 key）；同樣內容的項目用數量比對，第二張一樣的便利貼也會動
+  const keys = new Map(), fresh = [];
+  app.querySelectorAll(SC_ANIM).forEach(el => {
+    // 放大某一組時，裡面的字會跟著那組打字一直變，不逐項動
+    if (!el.matches(".sc-focus") && el.closest(".sc-focus")) return;
+    const k = enterKey(el); keys.set(k, (keys.get(k) || 0) + 1);
+    if (entering) return;
+    const left = scKeys.get(k) || 0;
+    if (left > 0) scKeys.set(k, left - 1); else fresh.push(el);
+  });
+  scKeys = keys;
+  // 整張卡是新的時，卡裡面的小項目不再各自動一次
+  fresh.forEach(el => { if (!fresh.some(o => o !== el && o.contains(el))) el.classList.add("is-new"); });
   const bars = [...app.querySelectorAll(growSel)];
   bars.forEach((e, i) => {
     const prop = e.style.height ? "height" : "width", to = e.style[prop], from = entering || grow.length !== bars.length ? "0%" : grow[i];
