@@ -110,6 +110,7 @@ PDF 在瀏覽器本機產生：A4 直式、每頁 2×3 張、有組別標籤與�
 
 - `node tests/class-manager.test.cjs`：不連號名單、缺席、均衡／隨機分組、人數上限、貼上名單檢查、進度座號格與設定畫面。
 - `node tests/class-live.test.cjs`：固定學生網址接到哪一堂（自動接、有人在用不搶、強制改接、結束後退回），以及控制台提醒和投影 QR code。
+- 全課程畫面檢查 `tools/ui-check.js`（只在本機示範模式用）：每一堂課、每一頁、每個狀態都用 30 人 8 組的示範資料畫一次，檢查文字重疊、超出畫面、被切字、投影字小於 18pt、按鈕太小。投影量 1920×1080、1366×768、1024×768，老師手機量 390×844，學生 Chromebook 量 1366×768。用法寫在檔案開頭；改了版面或加新課之後跑一次，結果應該是 0 個問題。
 - 資料庫：`db/class_profiles.sql` 為此次已套用的變更來源。資料表不直接開放讀寫，RPC 使用既有老師 token 與版本號避免覆蓋。
 - 修改 JS／CSS 後執行 `bash tools/bump-version.sh`，一次更新 `index.html`、`teacher.html` 的資源版本，並確認 GitHub Pages 實際部署完成。
 - 忘了更新版本號的防呆：`bash tools/check-version.sh` 會在「改了 `css/`、`js/` 卻沒換 `?v=`」時擋下。每份 clone 執行一次 `git config core.hooksPath .githooks`，之後每次 commit 都會自動檢查；GitHub 上的 PR 與 push 到 main 也會跑同樣的檢查和 `class-manager` 測試（`.github/workflows/check-version.yml`）。
