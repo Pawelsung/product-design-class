@@ -1,0 +1,300 @@
+/* 示範模式：只在本機預覽（localhost／127.0.0.1）時啟用，正式網站（GitHub Pages）不會啟用。
+   把資料庫函式換成存在這台電腦瀏覽器裡的假資料庫，不連 Supabase、不用老師 PIN。
+   同一個瀏覽器開的老師控制台、投影、學生分頁共用同一份資料，可以完整走一遍上課流程。
+   網址加 ?demo=0 可改回連正式資料庫（仍在本機），?demo=1 再切回示範。 */
+(function () {
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  if (!local) return;
+  const q = new URLSearchParams(location.search);
+  try {
+    if (q.get("demo") === "0") localStorage.setItem("pdc-demo", "0");
+    if (q.get("demo") === "1") localStorage.setItem("pdc-demo", "1");
+    if (localStorage.getItem("pdc-demo") === "0") return;
+  } catch (e) { return; }
+  window.DEMO = true;
+  const KEY = "pdc-demo-db";
+
+  /* 每個分頁是一台「平板」：裝置代號放 sessionStorage，開多個學生分頁才不會互相搶 */
+  const lsGet = LS.get, lsSet = LS.set, lsDel = LS.del;
+  LS.get = (k, d) => { if (k === "lesson-device") { try { const v = sessionStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } } return lsGet(k, d); };
+  LS.set = (k, v) => { if (k === "lesson-device") { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} return; } lsSet(k, v); };
+  LS.del = k => { if (k === "lesson-device") { try { sessionStorage.removeItem(k); } catch (e) {} return; } lsDel(k); };
+  if (!lsGet("lesson-teacher-token", null)) lsSet("lesson-teacher-token", "demo");
+
+  const now = () => Date.now();
+  const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+  function seed() {
+    const roster = Array.from({ length: 28 }, (_, i) => i + 1), groups = {};
+    [5, 5, 5, 5, 4, 4].reduce((s, n, gi) => { for (let k = 0; k < n; k++) groups[s + k] = gi + 1; return s + n; }, 1);
+    return {
+      sessions: [], devices: [], responses: [],
+      classes: [{ id: "demo-class", label: "示範班（九年 1 班）", grade: 9, class_no: 1, max_seat: 28, roster, groups, class_key: "DEMO01", rev: 1, updated_at: new Date().toISOString() }],
+      my_notes: {}
+    };
+  }
+  function load() { try { return JSON.parse(localStorage.getItem(KEY)) || seed(); } catch (e) { return seed(); } }
+  function save(db) { localStorage.setItem(KEY, JSON.stringify(db)); }
+  function code(db) { let c; do c = String(1000 + Math.floor(Math.random() * 9000)); while (db.sessions.some(s => s.active && s.code === c)); return c; }
+  const ms = d => d ? new Date(d).getTime() : null;
+  function ctx(db, c, dev) {
+    const s = db.sessions.filter(x => x.code === c && x.active).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+    if (!s) return { err: "NO_SESSION" };
+    const d = db.devices.find(x => x.session_id === s.id && x.device === dev && x.status === "active");
+    if (!d) return { err: "NO_DEVICE", s };
+    return { s, seat: d.seat, g: +s.groups[d.seat] };
+  }
+  function can(s, page, kind, part, slot, seat, g) {
+    if (!(s.state.pages && s.state.pages[page] && s.state.pages[page].open)) return "CLOSED";
+    if (kind === "g") {
+      if (part === "ai") { if (+(s.ai_ops || {})[g] !== seat) return "NOT_AI"; }
+      else {
+        if (!slot || !(slot.startsWith(page) || page.startsWith(slot))) return "BAD_SLOT";
+        if (+((s.reps || {})[slot] || {})[g] !== seat) return "NOT_REP";
+      }
+    }
+    return null;
+  }
+  function row(db, sid, page, owner, create) {
+    let r = db.responses.find(x => x.session_id === sid && x.page === page && x.owner === owner);
+    if (!r && create) { r = { session_id: sid, page, owner, data: {}, sent: null, sent_ms: null, attempts: null, hidden: false, updated_ms: now(), updated_by: null, last_req: null }; db.responses.push(r); }
+    return r;
+  }
+  const pub = r => ({ page: r.page, owner: r.owner, data: r.data, sent: r.sent, sent_ms: r.sent_ms, attempts: r.attempts, hidden: r.hidden, updated_ms: r.updated_ms, by: r.updated_by });
+  const sessionRow = s => clone(s);
+
+  const H = {
+    lesson_teacher_login: () => ({ ok: true, token: "demo" }),
+    lesson_teacher_set_pin: () => ({ ok: true }),
+    lesson_teacher_sessions: db => db.sessions.filter(s => !s.archived).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(s => ({ id: s.id, code: s.code, lesson: s.lesson, label: s.class_label, created_at: s.created_at, active: s.active, classKey: s.state.classKey, profileId: s.state.profileId })),
+    lesson_classes: db => clone(db.classes),
+    lesson_class_save: (db, a) => {
+      const p = a.p_profile; let c = db.classes.find(x => x.id === p.id);
+      if (c && a.p_rev && c.rev !== a.p_rev) return { ok: false, error: "CONFLICT" };
+      if (!c) { c = { id: "demo-" + uid().slice(0, 8), class_key: "D" + Math.random().toString(36).slice(2, 7).toUpperCase(), rev: 0 }; db.classes.push(c); }
+      Object.assign(c, { label: p.label, grade: p.grade, class_no: p.class_no, max_seat: p.max_seat, roster: p.roster, groups: p.groups, rev: (c.rev || 0) + 1, updated_at: new Date().toISOString() });
+      return { ok: true, profile: clone(c) };
+    },
+    lesson_create: (db, a) => {
+      const s = { id: uid(), code: code(db), lesson: a.p_lesson, class_label: a.p_label || "", seats: a.p_seats, groups: a.p_groups, reps: a.p_reps || {}, ai_ops: a.p_ai || {}, state: a.p_state || {}, rev: 1, active: true, created_at: new Date().toISOString() };
+      db.sessions.push(s); return { ok: true, id: s.id, code: s.code };
+    },
+    lesson_teacher_poll: (db, a) => {
+      const s = db.sessions.find(x => x.id === a.p_id); if (!s) return { ok: false, error: "NO_SESSION" };
+      return { ok: true, now: now(), session: sessionRow(s),
+        devices: db.devices.filter(d => d.session_id === s.id).map(d => ({ device: d.device, seat: d.seat, status: d.status, created_ms: d.created_ms, seen_ms: d.seen_ms })),
+        responses: db.responses.filter(r => r.session_id === s.id && !r.page.includes("~")).map(pub),
+        private: a.p_with_private ? Object.assign(clone(DEMO_PRIVATE), { my_notes: clone(db.my_notes || {}) }) : null };
+    },
+    lesson_teacher_update: (db, a) => {
+      const s = db.sessions.find(x => x.id === a.p_id); if (!s || (a.p_rev != null && s.rev !== a.p_rev)) return { ok: false, error: "CONFLICT" };
+      if (a.p_state) s.state = a.p_state; if (a.p_reps) s.reps = a.p_reps; if (a.p_ai) s.ai_ops = a.p_ai; if (a.p_groups) s.groups = a.p_groups; if (a.p_seats) s.seats = a.p_seats;
+      s.rev++; return { ok: true, rev: s.rev };
+    },
+    lesson_teacher_write: (db, a) => {
+      const r = row(db, a.p_id, a.p_page, a.p_owner, true);
+      if (a.p_value != null) r.data = a.p_part ? Object.assign({}, r.data, { [a.p_part]: a.p_value }) : a.p_value;
+      if (a.p_set_sent) { r.sent = clone(r.data); r.sent_ms = now(); }
+      if (a.p_hidden != null) r.hidden = a.p_hidden;
+      r.updated_ms = now(); r.updated_by = 0; return { ok: true };
+    },
+    lesson_teacher_reset: (db, a) => {
+      const tag = "~" + now();
+      db.responses.forEach(r => { if (r.session_id === a.p_id && !r.page.includes("~") && (!a.p_page || r.page === a.p_page)) r.page += tag; });
+      if (a.p_logout) db.devices.forEach(d => { if (d.session_id === a.p_id && d.status !== "revoked") d.status = "revoked"; });
+      const s = db.sessions.find(x => x.id === a.p_id); if (s) { if (a.p_state) s.state = a.p_state; s.rev++; }
+      return { ok: true };
+    },
+    lesson_teacher_close: (db, a) => { const s = db.sessions.find(x => x.id === a.p_id); if (s) s.active = !!a.p_active; return { ok: true }; },
+    lesson_teacher_archive: (db, a) => { const s = db.sessions.find(x => x.id === a.p_id); if (s) { s.archived = true; s.active = false; } return { ok: true }; },
+    lesson_teacher_device: (db, a) => {
+      const d = db.devices.find(x => x.session_id === a.p_id && x.device === a.p_device); if (!d) return { ok: false };
+      if (a.p_action === "allow") { db.devices.forEach(o => { if (o.session_id === a.p_id && o.seat === d.seat && o.status === "active") o.status = "revoked"; }); d.status = "active"; }
+      else d.status = "revoked";
+      return { ok: true };
+    },
+    lesson_teacher_set_notes: (db, a) => { db.my_notes = db.my_notes || {}; if (a.p_lines) db.my_notes[a.p_page] = a.p_lines; else delete db.my_notes[a.p_page]; return { ok: true, notes: clone(db.my_notes) }; },
+    lesson_find: (db, a) => { const s = db.sessions.filter(x => x.active && x.state.classKey === a.p_key).sort((x, y) => y.created_at.localeCompare(x.created_at))[0]; return { ok: true, code: s ? s.code : null }; },
+    lesson_join: (db, a) => {
+      const s = db.sessions.filter(x => x.code === a.p_code && x.active)[0]; if (!s) return { ok: false, error: "NO_SESSION" };
+      if (!(String(a.p_seat) in s.groups)) return { ok: false, error: "BAD_SEAT" };
+      let d = db.devices.find(x => x.session_id === s.id && x.device === a.p_device);
+      // 示範：座號被「全班平板登入」的模擬平板佔著，就直接讓給真的分頁，不必老師按允許
+      db.devices.forEach(x => { if (x.session_id === s.id && x.seat === a.p_seat && x.status === "active" && /^sim-/.test(x.device)) x.status = "revoked"; });
+      if (d && d.status === "pending" && d.seat === a.p_seat && !db.devices.some(x => x.session_id === s.id && x.seat === a.p_seat && x.status === "active")) d.status = "active";
+      if (d && (d.status === "active" || d.status === "pending")) { d.seen_ms = now(); return { ok: true, status: d.status, seat: d.seat }; }
+      const taken = db.devices.some(x => x.session_id === s.id && x.seat === a.p_seat && x.status === "active" && x.device !== a.p_device);
+      if (!d) { d = { session_id: s.id, device: a.p_device }; db.devices.push(d); }
+      Object.assign(d, { seat: a.p_seat, status: taken ? "pending" : "active", created_ms: now(), seen_ms: now() });
+      return { ok: true, status: d.status, seat: d.seat };
+    },
+    lesson_poll: (db, a) => {
+      const s = db.sessions.filter(x => x.code === a.p_code && x.active)[0]; if (!s) return { ok: false, error: "NO_SESSION" };
+      const d = db.devices.find(x => x.session_id === s.id && x.device === a.p_device);
+      // 示範：等待中的分頁如果是被模擬平板擋住，直接換它上
+      if (d && d.status === "pending") {
+        const holder = db.devices.find(x => x.session_id === s.id && x.seat === d.seat && x.status === "active");
+        if (!holder || /^sim-/.test(holder.device)) { if (holder) holder.status = "revoked"; d.status = "active"; }
+      }
+      const valid = Object.keys(s.groups).map(Number).sort((x, y) => x - y);
+      if (!d || d.status !== "active") return { ok: true, now: now(), status: d ? d.status : "none", seat: d && d.seat, session: { lesson: s.lesson, label: s.class_label, seats: s.seats, validSeats: valid } };
+      d.seen_ms = now();
+      const g = +s.groups[d.seat];
+      const mine = db.responses.filter(r => r.session_id === s.id && r.owner === "p" + d.seat).map(pub);
+      const grp = db.responses.filter(r => r.session_id === s.id && r.owner === "g" + g).map(pub);
+      const voices = db.responses.filter(r => r.session_id === s.id && r.page === "2-6" && !r.hidden && r.owner[0] === "p" && +s.groups[r.owner.slice(1)] === g && JSON.stringify(r.sent || r.data || {}) !== "{}").map(r => r.sent || r.data);
+      return { ok: true, now: now(), status: "active", seat: d.seat, group: g,
+        session: { lesson: s.lesson, label: s.class_label, seats: s.seats, groups: s.groups, reps: s.reps, ai_ops: s.ai_ops, state: s.state, rev: s.rev }, mine, grp, voices };
+    },
+    lesson_save: (db, a) => {
+      const c = ctx(db, a.p_code, a.p_device); if (c.err) return { ok: false, error: c.err };
+      const err = can(c.s, a.p_page, a.p_kind, a.p_part, a.p_slot, c.seat, c.g); if (err) return { ok: false, error: err };
+      const r = row(db, c.s.id, a.p_page, a.p_kind === "g" ? "g" + c.g : "p" + c.seat, true);
+      if (a.p_req && r.last_req === a.p_req) return { ok: true, dup: true, sent_ms: r.sent_ms };
+      if (a.p_part === "ai" && r.data && r.data.ai && r.data.ai.handed) return { ok: false, error: "AI_LOCKED" };
+      r.data = a.p_part ? Object.assign({}, r.data, { [a.p_part]: a.p_value }) : (a.p_value || {});
+      if (a.p_send) { r.sent = clone(r.data); r.sent_ms = now(); }
+      r.updated_ms = now(); r.updated_by = c.seat; r.last_req = a.p_req;
+      return { ok: true, sent_ms: r.sent_ms };
+    },
+    lesson_sort_submit: (db, a) => {
+      const c = ctx(db, a.p_code, a.p_device); if (c.err) return { ok: false, error: c.err };
+      const err = can(c.s, "1-5", "g", null, "1-5", c.seat, c.g); if (err) return { ok: false, error: err };
+      const r = row(db, c.s.id, "1-5", "g" + c.g, true), att = r.attempts || [];
+      if (att.length >= 2 || att.some(x => x.orderOk && x.descOk)) return { ok: false, error: "NO_TRIES" };
+      const k = DEMO_PRIVATE["1-5"].key, opened = (c.s.state.pages["1-5"] || {}).openedAt || now();
+      const at = { order: a.p_order, desc: a.p_desc, orderOk: JSON.stringify(a.p_order) === JSON.stringify(k.order), descOk: JSON.stringify(a.p_desc) === JSON.stringify(k.desc), ms: now() - opened, n: att.length + 1, by: c.seat };
+      r.attempts = att.concat([at]); r.data = { order: a.p_order, desc: a.p_desc }; r.sent = clone(r.data); r.sent_ms = now(); r.last_req = a.p_req;
+      return { ok: true, orderOk: at.orderOk, descOk: at.descOk, left: 2 - r.attempts.length };
+    },
+    lesson_draw_cards: (db, a) => {
+      const c = ctx(db, a.p_code, a.p_device); if (c.err) return { ok: false, error: c.err };
+      const err = can(c.s, "2-7", "g", null, "2-7a", c.seat, c.g); if (err) return { ok: false, error: err };
+      const r = row(db, c.s.id, "2-7", "g" + c.g, true), d = r.data || {};
+      if (a.p_swap == null) { if (!(d.cards && d.cards.length === 2)) d.cards = seededShuffle([1, 2, 3, 4, 5, 6], uid()).slice(0, 2); }
+      else {
+        if (d.swap) return { ok: false, error: "NO_SWAP" };
+        const pick = [1, 2, 3, 4, 5, 6].filter(x => !d.cards.includes(x))[Math.floor(Math.random() * 4)];
+        d.cards = d.cards.map(x => x === a.p_swap ? pick : x); d.swap = { from: a.p_swap, to: pick, reason: a.p_reason || "" };
+      }
+      r.data = d; r.updated_ms = now(); r.updated_by = c.seat; return { ok: true, cards: d.cards };
+    }
+  };
+
+  rpc = async function (fn, args) {
+    await new Promise(r => setTimeout(r, 60));
+    const h = H[fn]; if (!h) return { ok: false, error: "SERVER", detail: "示範模式沒有 " + fn };
+    const db = load(); const out = h(db, args || {}); save(db); return clone(out);
+  };
+
+  /* ---------- 學生分頁：網址帶 &seat=座號 就直接用那個座號登入（方便一次開好幾台） ---------- */
+  const seatQ = +q.get("seat"), codeQ = (q.get("c") || "").replace(/\D/g, "");
+  if (seatQ && codeQ && !/teacher\.html$/.test(location.pathname)) {
+    let dev = LS.get("lesson-device", null); if (!dev) { dev = uid(); LS.set("lesson-device", dev); }
+    const db = load();
+    // 這個座號被「全班平板登入」的模擬平板佔著，就直接讓給這個分頁，不必老師再按允許
+    const s = db.sessions.filter(x => x.code === codeQ && x.active)[0];
+    if (s) db.devices.forEach(d => { if (d.session_id === s.id && d.seat === seatQ && d.status === "active" && /^sim-/.test(d.device) || d.session_id === s.id && d.device === dev && d.status === "pending") d.status = "revoked"; });
+    H.lesson_join(db, { p_code: codeQ, p_seat: seatQ, p_device: dev }); save(db);
+  }
+
+  /* ---------- 老師控制台的示範工具：全班登入、模擬這一頁的作答、開學生平板 ---------- */
+  window.DEMO_TOOLS = {
+    panel(p) {
+      const s = T.session; if (!s) return "";
+      const seats = sessionSeatNumbers(s), base = new URL("index.html", location.href).href.split("?")[0];
+      const G = groupSeats(s.groups || {});
+      return `<details class="box demo-box" id="d-demo" open><summary>示範工具（只在本機預覽）</summary><div class="stack" style="margin-top:8px">
+        <div class="row"><button class="btn" data-demo="login">全班平板登入</button><button class="btn gold" data-demo="sim" ${answerable(p) ? "" : "disabled"}>模擬全班作答這一頁</button><button class="btn ghost sm" data-demo="wipe">清空示範資料</button></div>
+        <p class="small muted">「模擬全班作答」會替每個人或每組填一份範例答案並送出，投影就看得到結果。要自己操作學生畫面，點下面的座號開一台平板（新分頁）。</p>
+        <div class="demo-seats">${Object.entries(G).map(([g, S]) => `<span><b>第 ${g} 組</b>${S.map(n => `<a href="${base}?c=${s.code}&seat=${n}" target="_blank" rel="noopener">${n}</a>`).join("")}</span>`).join("")}</div></div></details>`;
+    }
+  };
+  document.addEventListener("click", async e => {
+    const t = e.target.closest("[data-demo]"); if (!t) return;
+    const a = t.dataset.demo;
+    if (a === "wipe") { if (!confirm("清空所有示範資料（課堂、作答），回到剛開始的樣子？")) return; localStorage.removeItem(KEY); location.href = location.pathname; return; }
+    const db = load(), s = db.sessions.find(x => x.id === T.sid); if (!s) return;
+    if (a === "login") {
+      Object.keys(s.groups).map(Number).forEach(seat => { if (!db.devices.some(d => d.session_id === s.id && d.seat === seat && d.status === "active")) db.devices.push({ session_id: s.id, device: "sim-" + seat + "-" + uid().slice(0, 6), seat, status: "active", created_ms: now(), seen_ms: now() }); });
+      save(db); toast("全班已登入（模擬）"); refresh(); return;
+    }
+    if (a === "sim") { const p = curP(); const n = simulate(db, s, p); save(db); toast(n ? `已模擬 ${n} 份作答` : "這一頁沒有可以模擬的作答"); refresh(); }
+  });
+
+  /* ---------- 模擬作答 ---------- */
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const PRODUCT_PAINS = { "手搖飲杯": "走路時還拿著課本，飲料很難拿穩", "無線耳機（含充電盒）": "收進充電盒時常掉一隻到座位底下", "水壺": "下午水喝完了，又不方便離開座位裝水", "書包": "要找悠遊卡時得把東西全部翻出來", "小卡卡冊": "卡片放進卡套時一直卡在袋口", "遊戲手把": "手比較小，有一個鍵要換握法才按得到" };
+  function simulate(db, s, p) {
+    const G = groupSeats(s.groups), seats = Object.keys(s.groups).map(Number), t0 = now() - 60000;
+    let n = 0;
+    const put = (owner, data, extra) => { const r = row(db, s.id, p.id, owner, true); r.data = data; r.sent = clone(data); r.sent_ms = t0 + Math.floor(Math.random() * 55000); r.updated_ms = now(); Object.assign(r, extra || {}); n++; return r; };
+    const prodOf = g => (s.state.products && s.state.products[g]) || PRODUCTS[(g - 1) % PRODUCTS.length];
+    const ownRow = (page, g) => row(db, s.id, page, "g" + g, false);
+    if (p.scope !== "g") {
+      seats.forEach(seat => {
+        const g = +s.groups[seat];
+        switch (p.type) {
+          case "vote": put("p" + seat, { choice: p.options.length === 2 ? (Math.random() < .8 ? p.options[1] : p.options[0]) : (Math.random() < .6 ? p.options[0] : pick(p.options)) }); break;
+          case "wall": put("p" + seat, { text: pick(p.id === "2-1" ? ["出國旅行的人，在飯店想喝熱水的時候會用", "上班族，在辦公室泡茶時會用", "爬山的人，想少背一點重量的時候", "小學生，在午休時喝一點水", "長輩出門散步，口渴時喝一點"] : ["珍珠卡在吸管，吸到臉都紅了", "耳機掉進捷運月台縫", "書包拉鍊卡住，上課遲到", "水壺打翻在課本上", "卡冊放卡時把卡片折到", "手把按鍵太遠按不到"]) }); break;
+          case "presort": { const ok = Math.random() < .55; const o = STAGES.slice(); if (!ok) { const i = Math.floor(Math.random() * 5); [o[i], o[i + 1]] = [o[i + 1], o[i]]; } put("p" + seat, { order: o }); break; }
+          case "wsq": put("p" + seat, simWSQ(p)); break;
+          case "feedback": put("p" + seat, { a: p.questions.map((_, i) => pick(["我覺得是測試修正，因為大家急著上線，結果 bug 很多。", "第 3 列放錯，調查困擾應該在規劃，因為規劃要先找出使用者的問題。", "單手的人需要一手就能打開蓋子，我是從手套挑戰第二輪知道的。", "我相信第 2 條，因為心聲卡有人寫過；我還不相信第 5 條，因為沒有資料。", "我們請 AI 列需求，然後用心聲卡逐條檢查。"])) }); break;
+          case "survey": put("p" + seat, { conf: pick(p.items[0].options), verify: pick(["問家人", "上網找兩個來源比對", "自己觀察使用的人"]), how: [pick(p.items[2].options)], role: pick(p.items[3].options) }); break;
+          case "glove": { const r = () => Math.random() < .55 ? "順利完成" : Math.random() < .7 ? "卡住了" : "時間到沒做完"; put("p" + seat, { r1: { a0: r(), a1: r(), a2: r() }, r2: { a0: Math.random() < .3 ? "順利完成" : "卡住了", a1: r(), a2: r() } }); break; }
+          case "voice": { const pr = prodOf(g); const ex = VOICE_EXAMPLES[pr] || ["上課時要用", "某個動作卡住了", "希望能順利做到"]; put("p" + seat, { product: pr, a: ex.slice(), unused: Math.random() < .2 }); break; }
+          case "tricolor": { const c = p.id === "2-9a" ? pick(["green", "green", "yellow"]) : p.id === "2-9b" ? pick(["red", "red", "yellow"]) : pick(["yellow", "red", "yellow"]); put("p" + seat, { c, why: { green: "長條圖第二輪真的比較多組卡住，對得到資料。", yellow: "聽起來有可能，但我們班沒有資料，要再問人。", red: "把一群人說成都一樣，沒有證據。" }[c] }); break; }
+        }
+      });
+      if (p.type === "voice") Object.keys(G).forEach(g => { if (!(s.state.products || {})[g]) { const r = row(db, s.id, "2-6", "g" + g, true); r.data = { groupProduct: prodOf(+g) }; r.sent = clone(r.data); r.sent_ms = now(); } });
+      return n;
+    }
+    Object.keys(G).forEach(gs => {
+      const g = +gs, og = "g" + g, pr = prodOf(g);
+      switch (p.type) {
+        case "sort": {
+          const k = DEMO_PRIVATE["1-5"].key, wrong = Math.random() < .4;
+          const bad = { order: k.order.slice(), desc: k.desc.slice() }; if (wrong) { [bad.desc[2], bad.desc[3]] = [bad.desc[3], bad.desc[2]]; }
+          const att = [{ order: bad.order, desc: bad.desc, orderOk: true, descOk: !wrong, ms: 60000 + g * 9000, n: 1 }];
+          if (wrong && Math.random() < .8) att.push({ order: k.order, desc: k.desc, orderOk: true, descOk: true, ms: 150000 + g * 7000, n: 2 });
+          put(og, { order: att[att.length - 1].order, desc: att[att.length - 1].desc }, { attempts: att }); break;
+        }
+        case "judge": { const ans = (DEMO_PRIVATE["1-7"] || {}).answers || p.rows.map(() => ({ v: "對" })); put(og, { rows: ans.map((a, i) => Math.random() < .7 ? { v: a.v, to: a.to, basis: DESC_ORDER[i], rewrite: a.v === "籠統" ? "選握起來不滑手的材質，重量控制在 100 公克內" : "" } : { v: "對", basis: DESC_ORDER[i] }) }); break; }
+        case "form":
+          if (p.id === "1-8") put(og, { product: { choice: pr }, pain: PRODUCT_PAINS[pr] || "用起來不方便", stages: ["訪問同學什麼時候最不方便", "畫 3 種改法的草圖，查市面產品", "想要搭配什麼配件", "決定尺寸和材料", "請同學試用一週，看哪裡還卡", "先做 10 個給班上試用"] });
+          else { const own = ownRow("2-7", g); const needs = ((own && own.data && own.data.needs) || []).map(x => `${x.who}在${x.when}，需要${x.need}`); put(og, { target: pick(["每天搭公車上學的國中生", "下午有體育課的學生", "放學要去補習的學生"]), basis: pick(["使用情境", "通勤方式", "每天用多久"]), needs: needs.length >= 3 ? needs.slice(0, 3) : ["一手就能打開", "放進書包不會漏", "下午也有水喝"], needSrc: [1, 2, 3] }); }
+          break;
+        case "rubric": put(og, { stars: p.items.map(() => 1 + Math.floor(Math.random() * 3)), suggest: pick(["如果是我，我會把「試產」改成先做 5 個給班上試用一週。", "如果是我，我會把規劃寫得更具體：要問誰、問什麼。", "如果是我，我會把細部設計補上尺寸和材料。"]) }); break;
+        case "cards": put(og, { cards: [1 + (g % 6), 1 + ((g + 2) % 6)], needs: [
+          { who: "上課一整天的學生", when: "下午在座位上", need: "不用離開座位也有水喝", src: { voice: [1], glove: false } },
+          { who: "只能用一隻手的人", when: "在公車上抓吊環時", need: "單手就能打開和蓋好", src: { role: [1 + (g % 6)], glove: true } },
+          { who: "手指沒什麼力氣的人", when: "要轉開蓋子時", need: "不用很大力也能打開", src: { role: [2], guess: Math.random() < .3 } }] }); break;
+        case "needcheck": put(og, { pick: Math.floor(Math.random() * 3), check: { c: [true, Math.random() < .7, Math.random() < .6], suggest: pick(["「在什麼情況下」可以寫得更具體，例如哪一節課。", "這條比較像做法（加大容量），可以改成要達成什麼。", "建議標出是哪一張心聲卡說的。"]) } }); break;
+        case "aicompare": { const lines = ["通勤族：需要單手就能打開", "長輩：需要不用很大力就能轉開", "學生：需要放進書包不會漏水", "運動的人：需要手濕也能拿穩", "上班族：需要大容量", "女生：需要粉紅色的外觀"]; const j = {}; lines.forEach((l, i) => { j[l] = { t: i < 3 ? "有" : "沒有", c: i < 2 ? "green" : i < 4 ? "yellow" : "red" }; }); put(og, { ai: { raw: lines.join("\n"), lines, handed: true }, judge: j }); break; }
+        case "pickone": put(og, { line: "女生：需要粉紅色的外觀", c: "red", why: "把所有女生說成一樣，我們的心聲卡也沒有人提到顏色。" }); break;
+      }
+    });
+    return n;
+  }
+  function simWSQ(p) {
+    const d = {};
+    p.sections.forEach(sec => sec.items.forEach(it => {
+      if (it.kind === "order6") d[it.key] = Math.random() < .7 ? STAGES.slice() : STAGES.slice(0, 4).concat([STAGES[5], STAGES[4]]);
+      else if (it.kind === "choice") d[it.key] = Math.random() < .75 ? (p.id === "1-3w" ? "測試修正" : it.key === "w2" ? "實地觀察" : "資料分析") : pick(it.options);
+      else if (it.kind === "stagepair") { const i = Math.floor(Math.random() * 6); d[it.key] = { stage: STAGES[i], text: DESC_CARDS[DESC_ORDER[i]] }; }
+      else if (it.qwall) d[it.key] = pick(p.id === "1-3w" ? ["試產和測試修正差在哪裡？", "為什麼不能直接量產？", "概念發展和系統整體設計怎麼分？", "如果測試發現大問題，要回到哪一個階段？", "細部設計的公差是什麼意思？", "遊戲上線後還能更新，產品可以嗎？"] : ["如果使用者自己也說不清楚，要怎麼訪談？", "資料分析一定要有很多人嗎？", "觀察的時候要不要讓對方知道？", "同理心和猜測差在哪裡？"]);
+      else d[it.key] = pick(["因為量產後很難改，先少量試產可以找出問題。", "站在使用者的角度想他會遇到什麼困難。", "還要訪談，問操作的人為什麼卡住。", "做產品做好就很難改，遊戲可以一直更新。"]);
+    }));
+    return d;
+  }
+
+  /* 老師限定資料（答案、追問提示）放在本機的 js/demo-private.js（不進 git、不上線）。
+     沒有那個檔案時，示範一樣能跑，只是沒有答案和提示；排序賽的對錯用公開的階段順序判斷。 */
+  const DEMO_PRIVATE = window.DEMO_PRIVATE || { "1-5": { key: { order: STAGES.slice(), desc: DESC_ORDER.slice() } }, notes: {} };
+
+  /* 頁面角落的示範標記 */
+  addEventListener("load", () => {
+    const b = document.createElement("div"); b.className = "demo-badge";
+    b.innerHTML = `示範模式・資料只存在這台電腦，不會上線`;
+    document.body.appendChild(b);
+  });
+})();

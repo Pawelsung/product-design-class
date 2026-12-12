@@ -3,6 +3,13 @@
   if (!("serviceWorker" in navigator)) return;
   const sw = navigator.serviceWorker;
 
+  // 本機預覽不用離線快取，改了檔案重新整理就看得到；之前留下的快取一併清掉
+  if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+    sw.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
+    if (window.caches) caches.keys().then(ks => ks.filter(k => k.startsWith("pdc-")).forEach(k => caches.delete(k))).catch(() => {});
+    return;
+  }
+
   sw.addEventListener("message", e => {
     if (!e.data || e.data.type !== "pdc-update") return;
     // 投影畫面不顯示提示，下次打開就是新版

@@ -287,7 +287,7 @@ function classTab(p) {
   const main = pages.filter(q => !q.optional), spare = pages.filter(q => q.optional);
   const prevP = pages.slice(0, i).reverse().find(q => !q.optional), nextP = pages.slice(i + 1).find(q => !q.optional);
   const where = p.optional ? "備用頁" : `第 ${main.indexOf(p) + 1} / ${main.length} 頁`;
-  let h = `<div class="t-now"><span class="small muted mono">${p.id}・${esc(p.time)}　${where}</span><span class="t">${esc(p.title)}</span><span class="small muted">投影和全班平板都在這一頁</span></div>`;
+  let h = `<div class="t-now"><span class="small muted mono">${p.id}・${esc(p.time)}　${where}</span><span class="t">${esc(p.title)}</span>${p.mode ? `<span class="t-mode"><span class="mode m-${MODES[p.mode].key}">${esc(p.mode)}</span>${p.cycle && L().cycles ? `<span class="small muted">${esc(L().cycles[p.cycle - 1])}</span>` : ""}</span>` : ""}<span class="small muted">投影和全班平板都在這一頁</span></div>`;
   h += nextHint(p, x);
   h += st().classStart ? `<div class="pace" data-pace></div>`
     : `<div class="pace-start"><button class="btn gold" data-act="classstart" data-v="1">開始上課計時</button><span class="small muted">按下後，上方會顯示已經上了多久，每一頁再對照預估時間。從「上課前」頁按下一頁也會自動開始。</span></div>`;
@@ -295,7 +295,9 @@ function classTab(p) {
   h += notesBox(p);
   h += memoBox(p, x);
   h += controls(p, x);
+  h += pickBox(p, x);
   h += `<div class="t-sec"><h3>${p.scope === "g" ? "各組進度" : "作答進度"}</h3>${progress(p)}</div>`;
+  if (window.DEMO_TOOLS) h += DEMO_TOOLS.panel(p);
   if (p.scope === "g" || p.type === "voice") h += repsBox(p);
   // 倒數計時：先給這一頁預估時段的長度，其他時間收起來
   const win = /(\d+)\s*[–-]\s*(\d+)\s*分/.exec(p.time || ""), sug = win ? (+win[2] - +win[1]) * 60 : 0;
@@ -303,8 +305,8 @@ function classTab(p) {
   const quick = sug ? [[sug, `${sug / 60} 分（這頁預估）`]] : [[60, "1 分"]];
   h += `<div class="t-sec"><h3>倒數計時</h3><div class="pillset">${quick.map(([v, l]) => `<button data-act="timer" data-v="${v}">${l}</button>`).join("")}<button data-act="timer" data-v="0">清除</button></div>
     <details id="d-timer"><summary class="small">其他時間</summary><div class="pillset" style="margin-top:6px">${all.map(([v, l]) => `<button data-act="timer" data-v="${v}">${l}</button>`).join("")}</div></details></div>`;
-  const plist = list => `<div class="plist">${list.map(q => `<button data-act="go" data-v="${q.id}" aria-current="${q.id === p.id}"><span class="n">${q.id}</span>${esc(q.title)}${PS(q.id).open ? ` <span class="chip ok">作答中</span>` : ""}</button>`).join("")}</div>`;
-  h += `<div class="t-sec"><h3>跳到其他頁</h3>${plist(main)}</div>`;
+  const plist = (list, cyc) => `<div class="plist">${list.map((q, i) => `${cyc && q.cycle && L().cycles && q.cycle !== (list[i - 1] || {}).cycle ? `<div class="plist-cyc">${esc(L().cycles[q.cycle - 1])}</div>` : ""}<button data-act="go" data-v="${q.id}" aria-current="${q.id === p.id}"><span class="n">${q.id}</span>${q.mode ? `<span class="mode sm m-${MODES[q.mode].key}">${esc(q.mode)}</span>` : ""}${esc(q.title)}${PS(q.id).open ? ` <span class="chip ok">作答中</span>` : ""}</button>`).join("")}</div>`;
+  h += `<div class="t-sec"><h3>跳到其他頁</h3>${plist(main, true)}</div>`;
   if (spare.length) h += `<div class="t-sec"><h3>備用頁</h3><p class="small muted">按「下一頁」不會經過這幾頁，時間夠再點進去。</p>${plist(spare)}</div>`;
   // 很少用的放最後
   if (answerable(p)) h += `<details class="box" id="d-reset-${p.id}"><summary>重設這一頁</summary><div class="stack" style="margin-top:8px"><p class="small">清空這一頁所有作答${p.type === "sort" ? "和搶答次數" : ""}，頁面回到「還沒開始」。學生不用重新登入。</p><button class="btn stop" data-act="resetpage">重設 ${esc(p.id)}</button></div></details>`;
@@ -314,7 +316,7 @@ function classTab(p) {
 }
 // 底部固定列：上一頁｜這一頁現在最該按的那一個｜下一頁（寫出下一頁是什麼）
 function mainAction(p, x) {
-  const pub = ["vote", "sort", "judge", "tricolor"].includes(p.type);
+  const pub = ["vote", "sort", "judge", "tricolor", "rubric", "needcheck"].includes(p.type);
   if (p.type === "glove" || p.kinTask) return "";
   if (answerable(p)) {
     if (x.open) return `<button class="btn stop" data-act="end">結束作答</button>`;
@@ -348,7 +350,7 @@ function nextHint(p, x) {
     return box("info", "已結束作答。按「公布長條圖」，投影才會顯示統計。");
   }
   if (answerable(p)) {
-    const pub = ["vote", "sort", "judge", "tricolor"].includes(p.type);
+    const pub = ["vote", "sort", "judge", "tricolor", "rubric", "needcheck"].includes(p.type);
     const start = p.type === "vote" ? "開始投票" : "開始作答";
     if (x.open) return box("wait", "作答中。大家寫完後，按下方「結束作答」。");
     if (!x.ended && !x.published) return box("info", `學生還不能寫。按下方「${start}」。`);
@@ -371,7 +373,7 @@ function controls(p, x) {
     const labels = ["認識產品", "限制與成本", "討論任務", "揭曉結果", "帶回自己的產品"];
     return `<div class="t-sec"><h3>Kin 完整案例｜${n + 1}/5</h3><p>先介紹背景與限制，讓學生討論，再揭曉結果。</p><div class="row">${labels.map((label, i) => `<button class="btn ${n === i ? "primary" : ""}" data-act="step" data-v="${i}">${i + 1}. ${label}</button>`).join("")}</div><div class="row"><button class="btn" data-act="step" data-v="${n - 1}" ${dis(n > 0)}>上一步</button><button class="btn primary" data-act="step" data-v="${n + 1}" ${dis(n < 4)}>下一步</button></div></div>`;
   }
-  const pub = ["vote", "sort", "judge", "glove", "tricolor"].includes(p.type);
+  const pub = ["vote", "sort", "judge", "glove", "tricolor", "rubric", "needcheck"].includes(p.type);
   if (p.type === "glove") {
     h += `<div class="t-sec"><h3>手套挑戰</h3><div class="row">
       <button class="btn ${x.phase === "r1" ? "primary" : ""}" data-act="glove" data-v="r1">第一輪（45 秒）</button>
@@ -403,7 +405,42 @@ function controls(p, x) {
   if (p.type === "aicompare") h += aiControls();
   if (p.type === "pickone" || p.type === "form") h += `<div class="t-sec"><h3>放大某一組到投影（再按一次收回）</h3><div class="pillset">${gids().map(g => `<button data-act="focus" data-v="${g}" aria-pressed="${x.focus === g}">第 ${g} 組</button>`).join("")}</div></div>`;
   if (p.type === "wall" || p.type === "voice") h += moderation(p);
+  if (p.type === "qwall") h += qwallControls(p, x);
+  if (p.type === "rubric" || p.type === "needcheck") h += `<div class="t-sec"><h3>互評配對</h3><p class="small">${Object.entries(partnerGroups(gids())).map(([g, to]) => `第 ${g} 組 → 評第 ${to} 組`).join("、")}</p></div>`;
   return h;
+}
+/* Q 牆：點一題放大到投影，回答過的打勾 */
+function qwallControls(p, x) {
+  const items = qwallItems(T.responses, pageById(T.session.lesson, p.from)), done = x.done || [];
+  if (!items.length) return `<div class="t-sec"><h3>Q 牆</h3><p class="small muted">${esc(p.from)} 還沒有人送出提問。</p></div>`;
+  return `<div class="t-sec"><h3>Q 牆（${items.length} 題，問的人多的排前面）</h3><div class="t-list">${qByCount(items).map(q => { const id = q.id; return `<div class="it"><span class="small">${done.includes(id) ? "✓ " : ""}${q.n > 1 ? `<b>${q.n} 人問</b>　` : ""}${esc(q.text)}<br><span class="muted">${q.seats.slice().sort((a, b) => a - b).join("、")} 號</span></span><span class="row"><button class="btn sm ${x.focusQ === id ? "gold" : ""}" data-act="qfocus" data-v="${esc(id)}">${x.focusQ === id ? "收回" : "放大"}</button><button class="btn sm ghost" data-act="qdone" data-v="${esc(id)}">${done.includes(id) ? "取消打勾" : "回答過"}</button></span></div>`; }).join("")}</div></div>`;
+}
+/* 隨機點將：從已登入的座號抽一位；投影顯示，被抽到的平板跳提示 */
+function pickBox(p, x) {
+  if (p.type === "login") return "";
+  const k = st().pick, on = k && k.page === p.id;
+  let h = `<details class="box" id="d-pick-${p.id}" ${on ? "open" : ""}><summary>隨機點將${on ? `：第 ${k.g} 組 ${k.seat} 號${k.help ? "（求救中）" : ""}` : ""}</summary><div class="stack" style="margin-top:8px">`;
+  h += `<div class="pillset">${gids().map(g => `<button data-act="pick" data-g="${g}">第 ${g} 組</button>`).join("")}<button data-act="pick" data-g="0">全班</button></div>`;
+  if (p.type === "tricolor" && x.published) h += `<div class="pillset">${Object.entries(COLORS).map(([c, o]) => `<button class="c-${c}" data-act="pick" data-c="${c}">從選${o.label}的人抽</button>`).join("")}</div>`;
+  if (p.type === "sort" && x.published) h += `<div class="pillset"><button data-act="pick" data-f="wrong">從排錯過的組抽</button><button data-act="pick" data-f="right">從一次就對的組抽</button></div>`;
+  if (on) h += `<div class="row"><button class="btn ${k.help ? "" : "gold"}" data-act="pickhelp" ${dis(!k.help)}>求救：組員補充 30 秒</button><button class="btn ghost" data-act="pickclear">從投影收起</button></div>`;
+  h += `<p class="small muted">優先從已登入的座號抽，連續抽不會抽到同一位。組員不能代答，被抽到的人可以喊一次「求救」。</p></div></details>`;
+  return h;
+}
+function doPick(t) {
+  const p = curP(), x = PS(p.id), G = groupSeats(groupsMap()), live = activeSeats(), last = st().pick;
+  let cand;
+  if (t.dataset.c) cand = personResponses(T.responses, p.id).filter(r => r.sent && r.sent.c === t.dataset.c).map(r => +r.owner.slice(1));
+  else if (t.dataset.f) {
+    const sm = sortSummary(T.responses, groupsMap());
+    const gs = sm.filter(s2 => t.dataset.f === "right" ? s2.okTry === 1 : s2.att.some(a => !(a.orderOk && a.descOk))).map(s2 => s2.g);
+    cand = gs.flatMap(g => G[g] || []);
+  } else cand = +t.dataset.g ? (G[t.dataset.g] || []) : sessionSeatNumbers(T.session);
+  let pool = cand.filter(s2 => live.includes(s2)); if (!pool.length) pool = cand.slice();
+  if (pool.length > 1 && last && last.page === p.id) pool = pool.filter(s2 => s2 !== last.seat);
+  if (!pool.length) { toast("沒有符合的人可以抽"); return; }
+  const seat = pool[Math.floor(Math.random() * pool.length)];
+  patchState(s2 => { s2.pick = { page: p.id, g: +groupsMap()[seat], seat, at: Clock.now(), color: t.dataset.c || null }; });
 }
 /* 老師限定：每一句可以改字、換顏色，也能加自己的話。
    改過的存在 lesson_private 的 my_notes[頁面]，原本的 notes 不動，隨時可以還原。 */
@@ -495,7 +532,7 @@ function progress(p) {
       let tag = `<span class="chip">還沒送出</span>`;
       if (p.type === "sort") {
         const sm = sortSummary(T.responses, groupsMap()).find(x => x.g === g);
-        if (sm.okTry) tag = `<span class="chip ok">第 ${sm.rank} 名・${fmtSec(sm.ms)}</span>`;
+        if (sm.okTry) tag = p.noSpeed ? `<span class="chip ok">${sm.okTry === 1 ? "一次就對" : "第二次答對"}</span>` : `<span class="chip ok">第 ${sm.rank} 名・${fmtSec(sm.ms)}</span>`;
         else if (sm.att.length >= 2) tag = `<span class="chip bad">兩次都沒對</span>`;
         else if (sm.att.length) tag = `<span class="chip bad">錯 1 次</span>`;
         else if (r && r.data && r.data.order && r.data.order.some(Boolean)) tag = `<span class="chip warn">作答中</span>`;
@@ -513,7 +550,7 @@ function progress(p) {
   const done = rows.filter(r => r.sent).map(r => +r.owner.slice(1));
   if (p.type === "glove") {
     const round = PS(p.id).round || 1;
-    const d2 = rows.filter(r => r.sent && r.sent["r" + round] && [0, 1, 2].every(i => r.sent["r" + round]["a" + i])).map(r => +r.owner.slice(1));
+    const d2 = rows.filter(r => r.sent && r.sent["r" + round] && (p.assign ? true : [0, 1, 2].every(i => r.sent["r" + round]["a" + i]))).map(r => +r.owner.slice(1));
     return `<div class="banner info">第${round === 1 ? "一" : "二"}輪已送出 ${d2.length} 人</div>`;
   }
   const all = sessionSeatNumbers(T.session);
@@ -587,7 +624,7 @@ function summarize(p, d) {
     case "wall": return d.text || "";
     case "sort": return `順序：${(d.order || []).join("→")}｜說明：${(d.desc || []).join("")}`;
     case "judge": return (d.rows || []).map((r, i) => `${i + 1}.${r.v === "對" ? "放對" : r.v === "錯" ? "放錯→" + (r.to || "") : r.v === "籠統" ? "太籠統" : ""}（依據 ${r.basis || ""}）${r.rewrite ? "改寫：" + r.rewrite : ""}`).join("；");
-    case "form": return p.fields.map(f => f.kind === "product" ? productText(d.product) : Array.isArray(d[f.key]) ? d[f.key].join("／") : (d[f.key] || "")).join("｜");
+    case "form": return p.fields.map(f => f.kind === "product" ? productText(d.product) : f.kind === "list3src" && Array.isArray(d[f.key]) ? d[f.key].map((x, i) => x + ((d.needSrc || [])[i] ? `（${srcText(d.needSrc[i])}）` : "")).join("／") : Array.isArray(d[f.key]) ? d[f.key].join("／") : (d[f.key] || "")).join("｜");
     case "feedback": return (d.a || []).map((x, i) => `${i + 1}. ${x}`).join("｜");
     case "glove": return [1, 2].map(r => d["r" + r] ? `第${r}輪：` + [0, 1, 2].map(i => `${d["r" + r]["a" + i] || "未填"}${d["r" + r]["w" + i] ? "（" + d["r" + r]["w" + i] + "）" : ""}`).join("、") : "").filter(Boolean).join("｜");
     case "voice": return d.groupProduct ? "全組選定產品：" + d.groupProduct : (d.unused ? "［沒用過］" : "") + (d.a || []).join("｜");
@@ -595,6 +632,11 @@ function summarize(p, d) {
     case "aicompare": return `AI：${((d.ai || {}).lines || []).join("；")}｜判斷：${Object.entries(d.judge || {}).map(([k, v]) => `${k}=${v.t || ""}${v.c ? COLORS[v.c].label : ""}`).join("；")}`;
     case "tricolor": return `${d.c ? COLORS[d.c].label : ""}｜${d.why || ""}`;
     case "pickone": return `${d.line || ""}｜${d.c ? COLORS[d.c].label : ""}｜${d.why || ""}`;
+    case "presort": return (d.order || []).join("→");
+    case "wsq": return p.sections.flatMap(sec => sec.items.map(it => { const v = d[it.key]; const t = it.kind === "order6" ? (v || []).join("→") : it.kind === "stagepair" ? (v ? `${v.stage || ""}：${v.text || ""}` : "") : (v || ""); return `${sec.tag}${it.key.slice(1)} ${t}`; })).join("｜");
+    case "survey": return p.items.map((it, i) => `${i + 1}. ${Array.isArray(d[it.key]) ? d[it.key].join("／") : (d[it.key] || "")}`).join("｜");
+    case "rubric": return p.items.map((it, i) => `${it} ${(d.stars || [])[i] || 0} 星`).join("、") + `｜${d.suggest || ""}`;
+    case "needcheck": return `選第 ${typeof d.pick === "number" ? d.pick + 1 : "？"} 條｜檢查：${p.checks.map((c, i) => (((d.check || {}).c || [])[i] ? "✓" : "✗") + c).join("、")}｜${(d.check || {}).suggest || ""}`;
   }
   return JSON.stringify(d);
 }
@@ -622,11 +664,13 @@ function screenView() {
   if (p.type === "login") return loginScreen(p);
   let h = `<div class="sc"><div class="sc-top"><span class="sc-pid">${esc(p.id)}</span><h1>${esc(p.title)}</h1>`;
   if (answerable(p)) h += `<span class="sc-state ${x.open ? "live" : ""}">${x.open ? "作答中" : x.published ? "已公布" : x.ended ? "已結束" : "尚未開始"}</span>`;
-  h += `<span class="sc-count" data-timer hidden></span><span class="sc-time">${esc(p.time)}</span></div>`;
+  h += `<span class="sc-count" data-timer hidden></span>${p.mode ? `<span class="mode m-${MODES[p.mode].key}">${esc(p.mode)}</span>` : ""}<span class="sc-time">${esc(p.time)}</span></div>`;
   if (p.sub && p.type !== "wall") h += `<div class="sc-sub">${esc(p.sub)}</div>`;
   const memo = x.memo && memoOf(p.id);
   if (memo) h += `<div class="sc-memo nc-${memo.c}">${esc(memo.t)}</div>`;
   h += `<div class="sc-body">${screenBody(p, x)}</div>`;
+  const k = st().pick;
+  if (k && k.page === p.id) h += `<div class="sc-pick ${k.help ? "help" : ""}"><span>隨機點將${k.color && COLORS[k.color] ? `・選${COLORS[k.color].label}的人` : ""}</span><b>第 ${k.g} 組　${k.seat} 號</b><small>${k.help ? "求救中：組員可以補充 30 秒" : "組員不能代答，可以喊一次「求救」"}</small></div>`;
   h += `<div class="sc-foot"><span>${esc(L().title)}　${esc(L().book)}</span><span>${esc(T.session.class_label)}　${todayZh()}</span></div></div>`;
   h += `<div class="sc-overlay err" id="netbar" ${T.net ? "hidden" : ""}>網路中斷，重新連線中…</div>`;
   return h;
@@ -697,7 +741,14 @@ function screenBody(p, x) {
       if (p.img) h += `<div class="sc-imgwrap" style="justify-content:center"><img src="${IMAGES[p.img]}" alt=""></div>`;
       return h;
     }
-    case "sort": return sortScreen(x);
+    case "sort": return sortScreen(x, p);
+    case "roles": return rolesScreen(p);
+    case "wsq": return wsqScreen(p, x);
+    case "qwall": return qwallScreen(p, x);
+    case "presort": return presortScreen(p, x);
+    case "rubric": return rubricScreen(p, x);
+    case "needcheck": return needcheckScreen(p, x);
+    case "survey": { const n = personResponses(T.responses, p.id).filter(r => r.sent).length; return `<ol style="display:flex;flex-direction:column;gap:calc(1 * var(--u))">${p.items.map(it => `<li>${esc(it.label.replace(/^\d+\.\s*/, ""))}</li>`).join("")}</ol><div class="sc-big" style="margin-top:auto">已交 ${n} / ${T.session.seats}　<span class="muted" style="font-weight:400">內容只有老師看得到</span></div>`; }
     case "judge": return judgeScreen(p, x);
     case "form": {
       if (x.focus) return formFocus(p, x.focus);
@@ -737,6 +788,42 @@ function screenBody(p, x) {
   }
   return "";
 }
+/* ---------- 投影：四學版新增的頁面 ---------- */
+function rolesScreen(p) {
+  const G = groupSeats(groupsMap()), lesson = T.session.lesson;
+  const keys = ["host", "ai", "check", "ask", "rep"];
+  return `<div class="sc-rolelegend">${keys.map(k => `<div><b>${esc(roleInfo(k, lesson).name)}</b><span>${esc(roleInfo(k, lesson).job)}</span></div>`).join("")}</div>
+    <div class="sc-groups compact" data-pager>${Object.entries(G).map(([g, S]) => { const m = sessionGroupRoles(T.session, g); return `<div class="sc-g sc-role-g"><h3>第 ${g} 組</h3>${S.map(s => `<span><b>${s} 號</b>　${esc(roleNames(m[s], lesson))}</span>`).join("")}</div>`; }).join("")}</div>`;
+}
+function wsqScreen(p, x) {
+  const n = personResponses(T.responses, p.id).filter(r => r.sent).length;
+  const qs = qwallItems(T.responses, p);
+  const tasks = `<section class="sc-wsq">${p.cards ? `<div class="sc-hint"><b>先翻平板上的六張卡</b>　對照${esc(p.book || "課本")}，自己找答案</div>` : `<div class="sc-hint"><b>自己讀${esc(p.book || "課本")}</b>，在平板上寫</div>`}${p.sections.map(sec => `<div class="sc-wsq-row"><span class="wsq-tag t-${sec.tag}">${sec.tag}</span><div><b>${esc(sec.title)}</b><span>${esc(sec.task)}</span></div></div>`).join("")}<div class="sc-big">已交 ${n} / ${T.session.seats}</div></section>`;
+  return `<div class="sc-two">${tasks}<section class="sc-col"><div class="sc-hint">Q 牆・${qs.length} 題・不顯示座號</div><div class="sc-notes" data-pager>${qs.length ? qs.slice(-12).map(q => `<div class="sc-note q">${esc(q.text)}</div>`).join("") : `<div class="muted">寫在 Q 欄的提問會貼在這裡。</div>`}</div></section></div>`;
+}
+function qwallScreen(p, x) {
+  const items = qwallItems(T.responses, pageById(T.session.lesson, p.from)), done = x.done || [];
+  const f = x.focusQ && items.find(q => q.id === x.focusQ);
+  if (f) return `<div class="sc-qfocus"><span class="sc-tag gold">大家想問</span><b>${esc(f.text)}</b></div><div class="sc-notes small" data-pager>${items.filter(q => q !== f).slice(-8).map(q => `<div class="sc-note q ${done.includes(q.id) ? "done" : ""}">${esc(q.text)}</div>`).join("")}</div>`;
+  return `<div class="sc-hint">${items.length} 題・問的人多的排前面・回答過的會打勾</div><div class="sc-notes" data-pager>${items.length ? qByCount(items).map(q => `<div class="sc-note q ${done.includes(q.id) ? "done" : ""}">${done.includes(q.id) ? "✓ " : ""}${esc(q.text)}${q.n > 1 ? `<span class="q-n">${q.n} 人問</span>` : ""}</div>`).join("") : `<div class="muted">${esc(p.from)} 還沒有人送出提問。</div>`}</div>`;
+}
+function presortScreen(p, x) {
+  const G = groupSeats(groupsMap()), rows = personResponses(T.responses, p.id).filter(r => r.sent);
+  return `<div class="sc-hint">已排好 ${rows.length} / ${T.session.seats} 人・只有自己和老師看得到，不公布對錯</div><div class="sc-groups compact" data-pager>${Object.entries(G).map(([g, S]) => { const d = S.filter(s => rows.some(r => +r.owner.slice(1) === s)); return `<div class="sc-g ${d.length === S.length ? "ok" : ""}"><h3>第 ${g} 組 <span class="sc-tag ${d.length === S.length ? "ok" : ""}">${d.length} / ${S.length}</span></h3><span>${S.map(s => `<i class="seatdot ${d.includes(s) ? "on" : ""}">${s}</i>`).join("")}</span></div>`; }).join("")}</div>`;
+}
+function rubricScreen(p, x) {
+  const P = partnerGroups(gids());
+  if (!x.published) return `<div class="sc-hint">兩組交換看 ${esc(p.target)} 的計畫：${p.items.map(esc).join("、")}，各給 1～3 顆星，再留一句「${esc(p.suggest)}」。</div><div class="sc-groups compact" data-pager>${gids().map(g => { const r = groupResponse(T.responses, p.id, g); return `<div class="sc-g ${r && r.sent ? "ok" : ""}"><h3>第 ${g} 組 → 評第 ${P[g] || "—"} 組 <span class="sc-tag ${r && r.sent ? "ok" : ""}">${r && r.sent ? "已送出" : PS(p.id).open ? "討論中" : "等待開始"}</span></h3></div>`; }).join("")}</div>`;
+  return `<div class="sc-groups" data-pager>${gids().map(to => { const from = reviewedBy(gids(), to), r = from && groupResponse(T.responses, p.id, from), d = r && r.sent; return `<div class="sc-g"><h3>第 ${to} 組收到</h3><span class="muted">第 ${from || "—"} 組給的</span>${d ? `${p.items.map((it, i) => `<span class="sc-stars"><b>${STARS((d.stars || [])[i])}</b> ${esc(it)}</span>`).join("")}<span class="clip2">${esc(d.suggest || "")}</span>` : `<span class="muted">還沒收到</span>`}</div>`; }).join("")}</div>`;
+}
+function needcheckScreen(p, x) {
+  const G = gids(), P = partnerGroups(G);
+  return `<div class="sc-hint">每組選一條最有把握的需求，隔壁組用三個勾檢查：${p.checks.map(esc).join("・")}</div><div class="sc-groups" data-pager>${G.map(g => {
+    const r = groupResponse(T.responses, p.id, g), d = (r && (r.sent || {})) || {};
+    const need = typeof d.pick === "number" ? (((groupResponse(T.responses, "2-7", g) || {}).sent || (groupResponse(T.responses, "2-7", g) || {}).data || {}).needs || [])[d.pick] : null;
+    const by = reviewedBy(G, g), cr = by && groupResponse(T.responses, p.id, by), ck = cr && cr.sent && cr.sent.check;
+    return `<div class="sc-g ${need ? "ok" : ""}"><h3>第 ${g} 組的需求句</h3><span class="muted">第 ${by || "—"} 組檢查</span>${need ? `<b class="clip2">${esc(need.who || "")}・${esc(need.when || "")}：${esc(need.need || "")}</b>` : `<span class="muted">還沒選</span>`}${x.published && ck ? `<span>${p.checks.map((c, i) => `${(ck.c || [])[i] ? "✓" : "✗"} ${esc(c)}`).join("　")}</span><span class="clip2">建議：${esc(ck.suggest || "")}</span>` : ""}</div>`; }).join("")}</div>`;
+}
 function formFocus(p, g) {
   const r = groupResponse(T.responses, p.id, g); const d = (r && (r.sent || r.data)) || {};
   if (p.id === "1-8") {
@@ -748,18 +835,19 @@ function formFocus(p, g) {
     <div class="sc-hint"><b>依什麼特性分　</b>${esc(d.basis || "")}</div>
     <ul class="sc-lines" data-pager="tail" style="padding:0">${(d.needs || []).filter(Boolean).map((n, i) => `<li>下節想確認的需求 ${i + 1}：${esc(n)}</li>`).join("")}</ul></div>`;
 }
-function sortScreen(x) {
+function sortScreen(x, p) {
+  const noSpeed = p && p.noSpeed;
   const sm = sortSummary(T.responses, groupsMap());
   const key = T.priv && T.priv["1-5"] && T.priv["1-5"].key;
   if (!x.published) {
-    return `<div class="sc-hint">把六個階段排好，再把說明配到對的階段。每組兩次機會，送出後只會知道對或錯。</div><div class="sc-groups" data-pager>${sm.map(s => {
+    return `<div class="sc-hint">${noSpeed ? "先比對每個人排的，排得不一樣的位置要說出課本依據。不比速度，比對；每組兩次機會。" : "把六個階段排好，再把說明配到對的階段。每組兩次機會，送出後只會知道對或錯。"}</div><div class="sc-groups" data-pager>${sm.map(s => {
       const r = groupResponse(T.responses, "1-5", s.g); const working = r && r.data && r.data.order && r.data.order.some(Boolean);
       let tag = s.okTry ? `<span class="sc-tag ok">答對</span>` : s.att.length >= 2 ? `<span class="sc-tag bad">兩次都沒對</span>` : s.att.length ? `<span class="sc-tag bad">錯，還有 1 次</span>` : working ? `<span class="sc-tag y">作答中</span>` : `<span class="sc-tag">${x.open ? "作答中" : "等待開始"}</span>`;
       return `<div class="sc-g ${s.okTry ? "ok" : s.att.length >= 2 ? "bad" : ""}"><h3>第 ${s.g} 組 ${tag}</h3><span>送出 ${s.att.length} 次</span></div>`; }).join("")}</div>`;
   }
-  const ranked = sm.filter(s => s.okTry).sort((a, b) => a.rank - b.rank), others = sm.filter(s => !s.okTry);
+  const ranked = sm.filter(s => s.okTry).sort((a, b) => noSpeed ? a.okTry - b.okTry || a.g - b.g : a.rank - b.rank), others = sm.filter(s => !s.okTry);
   return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:calc(2 * var(--u));flex:1;min-height:0">
-    <div class="stack sc-rank" data-pager style="gap:calc(.8 * var(--u))">${ranked.map(s => `<div class="sc-g ${s.rank <= 2 ? "first" : "ok"}" style="min-height:0"><h3>第 ${s.rank} 名・第 ${s.g} 組 <span class="sc-tag">${s.okTry === 1 ? "一次就對" : "第二次答對"}・${fmtSec(s.ms)}</span></h3>${s.okTry === 2 ? `<span>第一次：${errText(s.att[0], key)}</span>` : ""}</div>`).join("")}
+    <div class="stack sc-rank" data-pager style="gap:calc(.8 * var(--u))">${ranked.map(s => `<div class="sc-g ${s.rank <= 2 ? "first" : "ok"}" style="min-height:0"><h3>${noSpeed ? "" : `第 ${s.rank} 名・`}第 ${s.g} 組 <span class="sc-tag">${s.okTry === 1 ? "一次就對" : "第二次答對"}${noSpeed ? "" : "・" + fmtSec(s.ms)}</span></h3>${s.okTry === 2 ? `<span>第一次：${errText(s.att[0], key)}</span>` : ""}</div>`).join("")}
       ${others.map(s => `<div class="sc-g bad" style="min-height:0"><h3>第 ${s.g} 組 <span class="sc-tag bad">${s.att.length ? "再看一次正確答案" : "沒有送出"}</span></h3>${s.att.map((a, i) => `<span>第 ${i + 1} 次：${errText(a, key)}</span>`).join("")}</div>`).join("")}</div>
     <div class="sc-defs" style="grid-template-columns:1fr 1fr;align-content:start">${STAGES.map((s, i) => `<div class="sc-def"><b><i>${i + 1}</i>${s}</b><span>${key ? key.desc[i] + "　" : ""}${esc(DESC_CARDS[key ? key.desc[i] : DESC_ORDER[i]])}</span></div>`).join("")}</div></div>`;
 }
@@ -824,7 +912,7 @@ function triScreen(p, x) {
    投影只要有變化就整頁重畫，所以要記住上一次畫面上有哪些項目（scKeys）。
    換頁：整頁加 .sc-enter，內容依序進場。同一頁：只有新出現的項目加 .is-new；長條從上一次的長度長到新的長度。
    動畫都寫在 style.css。 */
-const SC_ANIM = ".sc-memo, .sc-note, .sc-lines li, .sc-conclude, .sc-conclude li, .sc-answer, .sc-bar.right, .sc-bar b, .sc-vcount b, .sc-map .r:not(.hid), .sc-pair > div:not(.muted), .sc-tag, .sc-def, .sc-g, .sc-focus, .sc-body img, .sc-seats span.on, .kin-cards article, .need-story blockquote";
+const SC_ANIM = ".sc-memo, .sc-pick, .sc-qfocus, .sc-role-g, .sc-note, .sc-lines li, .sc-conclude, .sc-conclude li, .sc-answer, .sc-bar.right, .sc-bar b, .sc-vcount b, .sc-map .r:not(.hid), .sc-pair > div:not(.muted), .sc-tag, .sc-def, .sc-g, .sc-focus, .sc-body img, .sc-seats span.on, .kin-cards article, .need-story blockquote";
 const PAGER = { idx: {}, timer: null, every: 7000 };
 let scPage = null, scKeys = new Map();
 function enterKey(el) {
@@ -948,6 +1036,11 @@ document.addEventListener("click", async e => {
     case "glove": act.glove(t.dataset.v); break;
     case "seg": act.seg(+t.dataset.v); break;
     case "focus": act.focus(p.id, +t.dataset.v); break;
+    case "pick": doPick(t); break;
+    case "pickhelp": patchState(s => { if (s.pick) s.pick.help = true; if (!(s.timer && s.timer.end > Clock.now())) s.timer = { end: Clock.now() + 30000, total: 30 }; }); break;
+    case "pickclear": patchState(s => { s.pick = null; }); break;
+    case "qfocus": patchState(s => { const x = pg(s, p.id); x.focusQ = x.focusQ === t.dataset.v ? null : t.dataset.v; }); break;
+    case "qdone": patchState(s => { const x = pg(s, p.id), d = (x.done || []).filter(v => v !== t.dataset.v); if (d.length === (x.done || []).length) d.push(t.dataset.v); x.done = d; }); break;
     case "hold": { const g = +t.dataset.g; act.hold(g, st().hold && st().hold[g] ? null : "2-8"); break; }
     case "dev": {
       const r = await rpc("lesson_teacher_device", { p_token: T.token, p_id: T.sid, p_device: t.dataset.d, p_action: t.dataset.v });

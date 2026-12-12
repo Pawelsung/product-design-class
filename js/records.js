@@ -130,7 +130,7 @@ function recDetail(p, d, r, showAns = true) {
     case "form": return draft + p.fields.map(f => {
       if (f.kind === "product") return `<p><b>${esc(f.label)}</b>：${esc(productText(d.product))}</p>`;
       if (f.kind === "stages") return `<p><b>${esc(f.label)}</b></p><ol>${STAGES.map((s, i) => `<li>${esc(s)}：${esc((d[f.key] || [])[i] || "")}</li>`).join("")}</ol>`;
-      if (Array.isArray(d[f.key])) return `<p><b>${esc(f.label)}</b></p><ol>${d[f.key].map(x => `<li>${esc(x)}</li>`).join("")}</ol>`;
+      if (Array.isArray(d[f.key])) return `<p><b>${esc(f.label)}</b></p><ol>${d[f.key].map((x, i) => `<li>${esc(x)}${f.kind === "list3src" && (d.needSrc || [])[i] ? `（${esc(srcText(d.needSrc[i]))}）` : ""}</li>`).join("")}</ol>`;
       return `<p><b>${esc(f.label)}</b>：${esc(d[f.key] || "")}</p>`;
     }).join("");
     case "cards": return draft + `<p><b>角色卡</b>：${esc((d.cards || []).map(c => ROLE_CARDS[c].name).join("、") || "沒有抽")}${d.swap ? `（換過一次：${esc(d.swap.reason)}）` : ""}</p><ol>${(d.needs || []).map(n => { const s = n.src || {}; const src = [(s.voice || []).map(v => "心聲卡 " + v).join("、"), (s.role || []).map(c => ROLE_CARDS[c].name).join("、"), s.glove ? "手套挑戰" : "", s.guess ? "自己猜的" : ""].filter(Boolean).join("、");
