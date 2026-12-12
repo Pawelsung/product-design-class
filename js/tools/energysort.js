@@ -11,6 +11,10 @@
   const card = (p, id) => p.cards.find(c => c.id === id);
   const cell = c => !c.primary ? "sec" : c.renewable ? "pr" : "pn";
   const fmtS = ms => (ms / 1000).toFixed(1) + " 秒";
+  /* 活動說明：課程給 rulesHTML（網頁版四格圖＋規則）就用它；否則退回原簡報圖 */
+  const rulesBox = (p, big) => p.rulesHTML
+    ? `<div class="es-rules es-rules-html${big ? " big" : ""}">${p.rulesHTML}</div>`
+    : `<img class="es-rules" src="${TT.slide(p.rulesSlide)}" alt="分類表">`;
 
   function board(p, g) {
     const chips = k => g.placed.filter(id => cell(card(p, id)) === k).map(id => { const c = card(p, id); return `<span class="es-chip">${c.icon} ${esc(c.en)}</span>`; }).join("");
@@ -27,7 +31,7 @@
       const mine = api.val(p) || {}, open = api.isOpen(p);
       let g = G[p.id];
       const best = mine.best ? `<div class="es-best">最佳成績 Best：<b>${mine.best.score} / ${mine.best.total}</b>（${fmtS(mine.best.ms)}）・玩了 ${mine.tries || 0} 次${mine.challenge ? `・挑戰關 ${mine.challenge.score} / ${mine.challenge.total}` : ""}</div>` : "";
-      if (!g) return `${best}<div class="es-intro"><img class="es-rules" src="${TT.slide(p.rulesSlide)}" alt="分類表"><button class="btn primary block" data-act="tool" data-op="start" ${open ? "" : "disabled"}>開始 Start</button>${p.cards.some(c => c.challenge) && mine.best ? `<button class="btn block" data-act="tool" data-op="challenge" ${open ? "" : "disabled"}>挑戰關 Challenge（${p.cards.filter(c => c.challenge).length} 張）</button>` : ""}</div>${statusBoxSafe(api, p)}`;
+      if (!g) return `${best}<div class="es-intro">${rulesBox(p)}<button class="btn primary block" data-act="tool" data-op="start" ${open ? "" : "disabled"}>開始 Start</button>${p.cards.some(c => c.challenge) && mine.best ? `<button class="btn block" data-act="tool" data-op="challenge" ${open ? "" : "disabled"}>挑戰關 Challenge（${p.cards.filter(c => c.challenge).length} 張）</button>` : ""}</div>${statusBoxSafe(api, p)}`;
       if (g.done) {
         return `<div class="es-done"><h2>${g.challenge ? "挑戰關完成！" : "完成！"} ${g.score} / ${g.order.length}</h2><p class="muted">${g.challenge ? "" : "用時 " + fmtS(g.ms) + "・"}一次就對的張數就是分數</p>${board(p, g)}${best}
           <div class="row"><button class="btn primary" data-act="tool" data-op="start" ${open ? "" : "disabled"}>再玩一次 Play again</button>${!g.challenge && p.cards.some(c => c.challenge) ? `<button class="btn" data-act="tool" data-op="challenge" ${open ? "" : "disabled"}>挑戰關 Challenge</button>` : ""}</div>${statusBoxSafe(api, p)}</div>`;
@@ -70,7 +74,7 @@
       const rows = api.people(p.id).filter(r => r.sent && r.sent.best);
       const total = (p.cards.filter(c => !c.challenge)).length;
       const board = TT.rankBoard(TT.groupAvg(rows, api.groupsMap(), r => r.sent.best.score), "/ " + total);
-      return `<div class="es-sc"><img class="es-rules" src="${TT.slide(p.rulesSlide)}" alt="活動說明"><div class="es-sc-side"><div class="sc-hint">各組平均最佳成績（一次就對的張數）・已完成 ${rows.length} / ${api.T.session.seats} 人</div>${board}</div></div>`;
+      return `<div class="es-sc">${rulesBox(p, true)}<div class="es-sc-side"><div class="sc-hint">各組平均最佳成績（一次就對的張數）・已完成 ${rows.length} / ${api.T.session.seats} 人</div>${board}</div></div>`;
     },
     controls(p, x) {
       if (x.open) return "";
@@ -101,6 +105,10 @@
 .es-sc { display: grid; grid-template-columns: 1fr 1fr; gap: calc(2 * var(--u)); flex: 1; min-height: 0; align-items: start; }
 .es-rules { width: 100%; border-radius: calc(.6 * var(--u)); }
 .es-sc-side { display: grid; gap: calc(1 * var(--u)); }
+.es-rules-html { background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: .9rem; }
+.es-rules-html.big { font-size: calc(1.5 * var(--u)); border-radius: calc(1.2 * var(--u)); padding: calc(1.6 * var(--u)); }
+.es-rules-html .es-score { margin: .8em 0 0; display: flex; flex-wrap: wrap; gap: .4em .8em; color: var(--muted); }
+.es-rules-html .es-score b { color: var(--green); }
 `
   });
   function statusBoxSafe(api, p) { return api.statusBox ? api.statusBox(p) : ""; }
