@@ -9,11 +9,35 @@
 | 課程 | 版本 | 年級 | 節次 |
 |---|---|---|---|
 | 產品設計的流程（九上第二章） | 翰林 | 九 | 舊版第 1、2 節，四學新版第 1、2 節 |
+| Spin to Win: The Energy Challenge（雙語・能源與齒輪・逆風車） | 翰林 | 八 | 第 1–6 節（課程編號 801–806） |
 
 - 目錄寫在 `js/catalog.js`：每門課一筆，記錄版本、年級、是否雙語、包含哪幾節（`LESSONS` 的編號）。
 - 雙語課加 `bilingual: true`，課程卡上會顯示「雙語」標籤。
 - **課程名稱可以在網站上改**：在開課畫面的課程卡上按「改名稱」。改過的名稱存在資料庫的 `lesson_private` 的 `course_names`（資料庫函式 `lesson_course_names`，來源 `db/course_names.sql`），所有裝置共用；按「還原原名」就回到 `catalog.js` 的名稱。
 - 新增一門課：在 `COURSES` 加一筆，課程內容放在 `js/courses/` 下的檔案，並在 `index.html`、`teacher.html` 載入。
+
+### 雙語小工具（工具外掛）
+
+Spin to Win 的互動頁是「工具外掛」：每個新頁面類型一個檔案，放在 `js/tools/`，用 `registerTool(type, {...})` 登記學生畫面、投影畫面、老師控制台按鈕、CSV 摘要與示範資料。介面說明寫在 `js/tools.js` 開頭。學生端與老師端遇到不認得的頁面類型才交給外掛，所以舊課程不受影響；新頁面類型也不需要改資料庫。
+
+| 節 | 工具 | 類型 | 作答 |
+|---|---|---|---|
+| 1 | 能源分類快打 Energy Sort | `energysort` | 個人，取最佳成績 |
+| 1 | 例句朗讀 Read Aloud | `readaloud` | 個人；老師三色計分 |
+| 2 | 電費猜猜看 Which Costs More? | `elecbill` | 個人（每度 2 元） |
+| 2 | 家電能量轉換 Household Energy | `household` | 個人（6 種家電） |
+| 3 | 能量接力 Energy Arcade | `arcade` | 個人；兩台平板對戰、投影賽跑 |
+| 3 | 齒輪實驗室 Gear Lab | `gearlab` | 個人，三個任務 |
+| 4 | 組裝闖關 Assembly Quest | `assembly` | 小組代表按完成 |
+| 5 | 扇葉設計師 Fan Designer | `fandesign` | 小組 |
+| 6 | 競賽計分板 Contest Board | `contest` | 老師登錄成績 |
+| 6 | Show Time 提詞卡 | `showtime` | 小組 |
+
+- 講解頁（`slides`）直接放原簡報的圖：`img/energy/s001.webp`～`s121.webp`（由簡報 PDF 轉出，寬 1280）。老師按「下一張投影片」換頁，學生平板同步顯示，頁面上的英文句子可以點來聽。
+- 題目資料（能源卡、家電、組裝步驟、扇葉因素、評分標準、課室英語）都在 `js/courses/g8-energy.js`，改內容只要改這個檔。
+- 念英文用瀏覽器內建語音；錄音只存在那台平板，不上傳。
+- 第 6 節開課時可以選「帶入第 5 節的扇葉設計」，競賽計分板和 Show Time 會自動帶入各組的設計。
+- 雙語課的老師控制台多一個「課室英語」抽屜，可以點來聽。
 
 以下說明的是「產品設計的流程」這門課。
 

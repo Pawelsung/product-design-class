@@ -1,7 +1,8 @@
 const vm=require('vm'),fs=require('fs'),assert=require('assert');
 const root=require('path').join(__dirname,'../');
 const ctx=vm.createContext({URLSearchParams,URL,location:{search:'',href:'https://pawelsung.github.io/product-design-class/teacher.html'},localStorage:{getItem:()=>null},document:{getElementById:()=>null,addEventListener:()=>{},body:{classList:{add:()=>{}}}},window:{addEventListener:()=>{}},setTimeout,clearTimeout,setInterval:()=>{},console});
-for(const f of ['content','catalog','common','class-manager','qr-desk','teacher'])vm.runInContext(fs.readFileSync(root+'js/'+f+'.js','utf8').replace(/\nboot\(\);/,''),ctx);
+for(const f of ['content','catalog','courses/g8-energy','common','tools','class-manager','qr-desk','teacher'])vm.runInContext(fs.readFileSync(root+'js/'+f+'.js','utf8').replace(/\nboot\(\);/,''),ctx);
+for(const f of fs.readdirSync(root+'js/tools'))vm.runInContext(fs.readFileSync(root+'js/tools/'+f,'utf8'),ctx);
 vm.runInContext(`
 const f=CM.form(); f.roster=f.roster.filter(n=>![4,6].includes(n)); f.absent=[8]; f.groupValue=6;CM.auto(f);
 if(f.roster.length!==28||CM.present(f).length!==27)throw Error('attendance count');
@@ -20,12 +21,21 @@ if(!CM.view(f).includes('班級 QR Code 自動建立'))throw Error('new form mis
 f.grade=9;delete f.cgrade;f.lesson=11;
 if(!CM.courseStep(f).includes('產品設計的流程')||!CM.courseStep(f).includes('data-v="12"'))throw Error('course step missing lessons');
 f.cgrade='8';if(CM.courseStep(f).includes('data-v="11"'))throw Error('grade filter ignored');
-f.cgrade='';f.cbi=true;if(!CM.courseStep(f).includes('還沒有雙語課'))throw Error('bilingual filter ignored');
+f.cgrade='9';f.cbi=true;if(!CM.courseStep(f).includes('這個年級還沒有雙語課'))throw Error('bilingual filter ignored');
+f.cgrade='';if(!CM.courseStep(f).includes('Spin to Win')||CM.courseStep(f).includes('產品設計的流程'))throw Error('bilingual filter wrong');
 f.cbi=false;
 setCourseNames({'g9-design':'九上・產品設計'});if(lessonFull(11)!=='九上・產品設計｜第 1 節（新版）')throw Error('rename not applied: '+lessonFull(11));
 if(!CM.courseStep(f).includes('原名：產品設計的流程'))throw Error('original name hint missing');
 setCourseNames({});if(lessonFull(2)!=='產品設計的流程｜第 2 節')throw Error('reset failed');
 if(COURSES.some(c=>c.lessons.some(n=>!LESSONS[n])))throw Error('catalog points to missing lesson');
+// Spin to Win 雙語課：6 節都在、頁面代號不重複、每個頁面類型都有人處理（內建或工具外掛）
+{const en=courseById('g8-energy');if(!en||!en.bilingual||en.lessons.length!==6)throw Error('energy course missing');
+ const builtin=['login','vote','wall','reveal','info','sort','judge','form','rubric','feedback','survey','wsq','qwall','presort','glove','voice','cards','needcheck','aicompare','tricolor','pickone','roles'];
+ en.lessons.forEach(n=>{const ids=LESSONS[n].pages.map(p=>p.id);if(new Set(ids).size!==ids.length)throw Error('dup page id '+n);
+  LESSONS[n].pages.forEach(p=>{if(p.id.length>64)throw Error('page id too long');if(p.type==='slides'&&!(p.slides||[]).every(k=>k>=1&&k<=121))throw Error('bad slide '+p.id);
+   if(!builtin.includes(p.type)&&!TOOLS[p.type])throw Error('no handler for '+p.type);if(p.scope==='g'&&!(LESSONS[n].slots||[]).includes(p.slot))throw Error('slot not listed '+p.id);});
+  if(lessonFull(n).indexOf('第 '+LESSONS[n].period+' 節')<0)throw Error('period name '+n);});
+ if(!answerable(pageById(801,'e1-sort'))||answerable(pageById(801,'e1-what')))throw Error('tool answerable');}
 if(Object.keys(LESSONS).some(n=>!courseOfLesson(n)))throw Error('lesson not in any course');
 `,ctx);
 console.log('Passed: sparse roster, absence, balanced random and sequential groups, max group size, import validation, teacher grids and class setup');
