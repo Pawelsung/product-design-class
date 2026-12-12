@@ -18,7 +18,8 @@ const T = {
   sid: tq.get("s") || null,
   phase: "login", tab: "class", msg: "",
   sessions: [], session: null, devices: [], responses: [], priv: null,
-  net: true, pin: "", form: null, backupProduct: {}, busy: false
+  net: true, pin: "", form: null, backupProduct: {}, busy: false,
+  tokens: null, tokensAt: 0
 };
 const app = document.getElementById("app");
 if (T.mode === "screen") document.body.classList.add("screen");
@@ -49,11 +50,39 @@ async function loadSessions() {
   await CM.load();
   T.phase = "sessions"; render();
 }
-function logout() { TeacherToken.del(); T.token = null; T.phase = "login"; render(); }
+// 登出時一併停掉輪詢，不然登入畫面背後還會每秒拿空的憑證去問伺服器
+function logout() { clearTimeout(pollT); TeacherToken.del(); T.token = null; T.tokens = null; T.phase = "login"; render(); }
+
+/* 老師登入裝置：登入時附上裝置說明，方便在清單裡認出是哪一台 */
+function deviceLabel() {
+  const ua = navigator.userAgent || "";
+  const os = /iPad|Macintosh.*Mobile/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "iPad"
+    : /iPhone/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android" : /CrOS/.test(ua) ? "Chromebook"
+    : /Windows/.test(ua) ? "Windows" : /Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "其他裝置";
+  const br = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox"
+    : /Chrome\/|CriOS\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "瀏覽器";
+  return os + "・" + br;
+}
+function fmtWhen(ms) {
+  if (!ms) return "";
+  const d = new Date(ms), now = new Date();
+  const day = d.toDateString() === now.toDateString() ? "今天" : `${d.getMonth() + 1}/${d.getDate()}`;
+  return day + " " + fmtClock(ms);
+}
+async function loadTokens(force) {
+  if (T.tokensLoading || (!force && T.tokens && Date.now() - T.tokensAt < 30000)) return;
+  T.tokensLoading = true; T.tokensAt = Date.now();
+  const r = await rpc("lesson_teacher_tokens_list", { p_token: T.token });
+  T.tokensLoading = false;
+  if (r && r.error === "TEACHER_AUTH") { logout(); return; }
+  T.tokens = r && r.ok ? r.items : [];
+  T.tokensErr = !(r && r.ok);
+  render(true);
+}
 
 let pollT = null;
 let pollFails = 0;
-function startPoll() { clearTimeout(pollT); pollT = setTimeout(async () => { await refresh(); startPoll(); }, pollFails ? retryDelay(pollFails) : document.hidden ? 4000 : 1000); }
+function startPoll() { clearTimeout(pollT); if (!T.token) return; pollT = setTimeout(async () => { await refresh(); startPoll(); }, pollFails ? retryDelay(pollFails) : document.hidden ? 4000 : 1000); }
 let pollN = 0;
 async function refresh(withPrivate) {
   // 老師限定的內容每 15 次輪詢重抓一次：在手機改完筆記，教室電腦也會跟上
@@ -524,6 +553,17 @@ function loginTab() {
   h += `<div class="soft small">學生網址：<span class="mono">${esc(studentLink())}</span><br>也可以打開學生網址，輸入課堂代碼 <b class="mono">${T.session.code}</b>。</div>`;
   return h;
 }
+function tokensBox() {
+  const list = T.tokens;
+  const others = list ? list.filter(x => !x.me).length : 0;
+  let body;
+  if (!list) body = `<p class="small muted">讀取中…</p>`;
+  else if (T.tokensErr) body = `<p class="small muted">讀不到清單，請收起再打開一次。</p>`;
+  else body = `<div class="t-list">${list.map(x => `<div class="it"><span><b>${esc(x.label || "舊的登入（不明裝置）")}</b>${x.me ? ` <span class="chip ok">這台</span>` : ""}${x.shared ? ` <span class="chip warn">公用電腦</span>` : ""}<br><span class="small muted">登入 ${fmtWhen(x.created_ms)}${x.seen_ms ? "・最後使用 " + fmtWhen(x.seen_ms) : ""}</span></span>
+    <span class="row"><button class="btn ghost sm" data-act="tokrevoke" data-id="${esc(x.id)}" data-me="${x.me ? 1 : ""}">登出這台</button></span></div>`).join("")}</div>
+    ${others ? `<button class="btn stop" data-act="tokrevoke" data-id="">登出這台以外的 ${others} 台裝置</button>` : `<p class="small muted">只有這台登入。</p>`}`;
+  return `<details class="box" id="d-devices"><summary>老師登入裝置${list ? `（${list.length}）` : ""}</summary><div class="stack" style="margin-top:8px"><p class="small">用老師 PIN 登入過、還沒失效的裝置。看到不認得的，按「登出這台」。</p>${body}</div></details>`;
+}
 function dataTab() {
   const p = curP();
   return `<div class="t-sec"><h3>上課前準備</h3><a class="btn primary block" href="?s=${encodeURIComponent(T.sid)}&mode=screen" target="_blank" rel="opener" style="text-align:center;text-decoration:none">在這台開投影畫面</a>
@@ -532,7 +572,8 @@ function dataTab() {
     <div class="t-sec"><h3>下課後：學習紀錄（第 1、2 節合併）</h3>${recPanel()}</div>
     <div class="t-sec"><h3>下課後：下載作答資料（CSV，可用 Excel 開）</h3><div class="row"><button class="btn" data-act="csv" data-v="${p.id}">這一頁（${p.id}）</button><button class="btn" data-act="csv" data-v="">這一節全部</button></div></div>
     <button class="btn ghost block" data-act="sessions">回課堂清單</button>
-    <details class="box" id="d-pin"><summary>更改老師 PIN</summary><div class="row" style="margin-top:8px"><input type="password" id="newpin" inputmode="numeric" placeholder="新 PIN（至少 6 碼）" style="flex:1;min-width:0"><button class="btn" data-act="setpin">更改</button></div></details>
+    ${tokensBox()}
+    <details class="box" id="d-pin"><summary>更改老師 PIN</summary><div class="row" style="margin-top:8px"><input type="password" id="newpin" inputmode="numeric" placeholder="新 PIN（至少 6 碼）" style="flex:1;min-width:0"><button class="btn" data-act="setpin">更改</button></div><p class="small muted">改了之後，這台以外的老師裝置都會登出，要用新 PIN 重新登入。</p></details>
     <details class="box" id="d-danger"><summary>重來或結束這堂課</summary><div class="stack" style="margin-top:8px">
       <p class="small">整堂課重來：清空這堂課所有作答，學生要重新輸入座號，頁面回到第一頁。分組、產品和課堂代碼保留。</p><button class="btn stop" data-act="resetall">整堂課重來</button>
       <p class="small">結束這堂課：學生不能再登入，作答資料保留。</p><button class="btn stop" data-act="close">結束這堂課（學生不能再登入）</button></div></details>`;
@@ -876,7 +917,7 @@ document.addEventListener("click", async e => {
   const a = t.dataset.act, p = T.session ? curP() : null;
   switch (a) {
     case "login": {
-      const r = await rpc("lesson_teacher_login", { p_pin: T.pin });
+      const r = await rpc("lesson_teacher_login", { p_pin: T.pin, p_label: deviceLabel(), p_shared: !!T.sharedPc });
       if (r && r.ok) { T.token = r.token; TeacherToken.set(r.token, T.sharedPc); T.msg = ""; boot(); }
       else { T.msg = r && r.error === "LOCKED" ? "錯太多次，請 5 分鐘後再試。" : "PIN 不對。"; render(true); }
       break;
@@ -1011,10 +1052,22 @@ document.addEventListener("click", async e => {
     case "setpin": {
       const v = document.getElementById("newpin").value;
       const r = await rpc("lesson_teacher_set_pin", { p_token: T.token, p_new: v });
-      toast(r && r.ok ? "已更改 PIN" : r && r.error === "SHORT" ? "PIN 至少 6 碼" : "沒有成功"); break;
+      toast(r && r.ok ? (r.revoked ? `已更改 PIN，其他 ${r.revoked} 台裝置已登出` : "已更改 PIN") : r && r.error === "SHORT" ? "PIN 至少 6 碼" : "沒有成功");
+      if (r && r.ok) await loadTokens(true);
+      break;
+    }
+    case "tokrevoke": {
+      const id = t.dataset.id || null, me = !!t.dataset.me;
+      const r = await rpc("lesson_teacher_tokens_revoke", { p_token: T.token, p_id: id });
+      if (!r || !r.ok) { toast("沒有成功，請再按一次"); break; }
+      if (me) { logout(); break; }
+      toast(id ? "已登出那台裝置" : `已登出其他 ${r.count} 台裝置`);
+      await loadTokens(true); break;
     }
   }
 });
+// 打開「老師登入裝置」才去抓清單（重畫時維持打開也會觸發，loadTokens 會略過 30 秒內的重複讀取）
+document.addEventListener("toggle", e => { if (e.target.id === "d-devices" && e.target.open) loadTokens(); }, true);
 document.addEventListener("input", e => {
   const t = e.target, b = t.dataset.bind;
   if (b === "pin") T.pin = t.value;
