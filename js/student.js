@@ -358,7 +358,7 @@ function wallView(p) {
   let h = !media && p.source ? `<p class="small muted">出處：${esc(p.source)}</p>` : "";
   h += `<label class="lab" for="w-${p.id}">${esc(p.prompt)}</label><textarea id="w-${p.id}" data-bind="wall" maxlength="${p.max || 100}" placeholder="${esc(p.placeholder || "")}" ${dis(ed)}>${esc(v.text || "")}</textarea>`;
   h += `<div class="row"><button class="btn primary" data-act="send" ${dis(ed && (v.text || "").trim())}>貼到投影</button>${statusBox(p)}</div>`;
-  h += `<p class="small muted">投影上不會顯示你的座號。</p>`;
+  h += `<p class="small muted">投影上不會顯示你的座號，但是老師看得到。</p>`;
   const s = ps(p);
   if (p.lines && s.step) h += `<div class="stack"><b>${esc(p.revealTitle || "")}</b>${p.lines.slice(0, s.step).map((l, i) => `<div class="soft">${i + 1}. ${esc(l)}</div>`).join("")}</div>`;
   return split(media, h);
