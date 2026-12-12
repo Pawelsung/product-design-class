@@ -75,13 +75,34 @@ const CM = {
   grouping(f,ctx='form') {
     return `<div class="row"><label>分組方式 <select data-cm-bind="groupMode" data-ctx="${ctx}"><option value="count" ${f.groupMode==='count'?'selected':''}>分成幾組</option><option value="size" ${f.groupMode==='size'?'selected':''}>每組最多幾人</option></select></label><input aria-label="分組數值" type="number" min="1" max="120" data-cm-bind="groupValue" data-ctx="${ctx}" value="${f.groupValue}" style="width:85px"><button class="btn" data-cm="auto" data-ctx="${ctx}">依座號平均分組</button><button class="btn" data-cm="random" data-ctx="${ctx}">隨機分組</button></div>${CM.board(f,ctx)}`;
   },
+  /* 第 5 步：先依年級／雙語篩選課程，再選第幾節。課程卡上可以改名稱（存在資料庫，所有裝置共用）。 */
+  courseStep(f) {
+    if(f.cgrade===undefined) f.cgrade=String(f.grade||'');
+    const list=coursesFor({grade:f.cgrade,bilingual:f.cbi}), cur=courseOfLesson(f.lesson);
+    const gradeBtn=(v,label)=>`<button data-cm="cgrade" data-v="${v}" aria-pressed="${String(f.cgrade)===String(v)}">${label}</button>`;
+    let h=`<div class="row course-filter"><div class="pillset">${gradeBtn('', '全部年級')}${[7,8,9].map(n=>gradeBtn(n,GRADE_ZH[n])).join('')}</div><button class="btn ghost sm" data-cm="cbi" aria-pressed="${!!f.cbi}">${f.cbi?'✓ ':''}只看雙語課</button></div>`;
+    h+=list.length?`<div class="course-list">${list.map(c=>{
+      const on=cur&&cur.id===c.id, editing=CM.renaming===c.id;
+      return `<article class="course-card${on?' on':''}"><button class="course-pick" data-cm="course" data-id="${c.id}" aria-pressed="${on}"><b>${esc(courseTitle(c))}</b><span class="small">${esc(c.publisher)}・${esc(GRADE_ZH[c.grade]||'')}${c.unit?'・'+esc(c.unit):''}・${c.lessons.length} 節</span>${c.bilingual?'<span class="tag bi">雙語</span>':''}${COURSE_NAMES[c.id]?`<span class="small muted">原名：${esc(c.title)}</span>`:''}</button>${editing?`<div class="row course-rename"><input maxlength="40" data-cm-bind="renameText" data-ctx="rename" value="${esc(CM.renameText||'')}" aria-label="新的課程名稱"><button class="btn sm primary" data-cm="renamesave" data-id="${c.id}" ${dis(!CM.renamingBusy)}>儲存名稱</button>${COURSE_NAMES[c.id]?`<button class="btn sm" data-cm="renamereset" data-id="${c.id}" ${dis(!CM.renamingBusy)}>還原原名</button>`:''}<button class="btn sm ghost" data-cm="renamecancel">取消</button></div>`:`<button class="btn sm ghost" data-cm="rename" data-id="${c.id}">改名稱</button>`}</article>`;}).join('')}</div>`
+      :`<p class="muted small">${f.cgrade?(f.cbi?'這個年級還沒有雙語課。':'這個年級還沒有課程。')+'按「全部年級」可以看所有課程。':'還沒有雙語課。'}</p>`;
+    if(cur && list.some(c=>c.id===cur.id)) h+=`<p class="small muted" style="margin:10px 0 4px">選節次</p><div class="pillset">${cur.lessons.map(n=>`<button data-act="flesson" data-v="${n}" aria-pressed="${f.lesson===n}">${esc(LESSONS[n].title)}</button>`).join('')}</div>`;
+    return h;
+  },
+  async rename(id,name) {
+    if(CM.renamingBusy) return; CM.renamingBusy=true; render(true);
+    try {
+      const r=await rpc('lesson_course_names',{p_token:T.token,p_id:id,p_name:name});
+      if(r?.ok){ setCourseNames(r.names); CM.renaming=null; toast(name?'課程名稱已更新。':'已還原成原本的名稱。'); }
+      else toast(r?.error==='TOO_LONG'?'名稱最多 40 個字。':'沒有成功，請稍後再試。');
+    } finally { CM.renamingBusy=false; render(true); }
+  },
   view(f) {
     const absent=new Set(f.absent), names=['七','八','九'];
     return `<h2>${f.id?'班級設定與開課':'建立班級'}</h2><section class="t-sec"><h3>1. 選班級</h3><div class="row"><label>年級<select data-cm-bind="grade">${[7,8,9].map(n=>`<option value="${n}" ${+f.grade===n?'selected':''}>${names[n-7]}年級</option>`).join('')}</select></label><label>班級<select data-cm-bind="classNo">${Array.from({length:40},(_,i)=>i+1).map(n=>`<option value="${n}" ${+f.classNo===n?'selected':''}>${n} 班</option>`).join('')}</select></label></div><label class="lab" for="cm-label">顯示名稱（可自訂）</label><input id="cm-label" maxlength="80" data-cm-bind="label" value="${esc(f.label)}"><p class="small muted">班級 QR Code 自動建立，不需要輸入網址或代號。</p></section>
     <section class="t-sec"><h3>2. 實際座號名單｜${f.roster.length} 人</h3><div class="row"><label>最大座號 <input type="number" min="1" max="120" data-cm-bind="maxSeat" value="${f.maxSeat}" style="width:85px"></label><button class="btn" data-cm="range">調整座號範圍</button><button class="btn ghost" data-cm="allseats">全選 1～${f.maxSeat}</button></div><p class="small muted">點掉沒有人的座號，例如 4、6 號。灰色表示班上沒有這個座號，不是今天請假。</p><div class="roster-grid">${Array.from({length:Math.min(120,Math.max(...f.roster,Number(f.maxSeat)||1))},(_,i)=>i+1).map(n=>`<button data-cm="roster" data-seat="${n}" aria-pressed="${f.roster.includes(n)}">${n}</button>`).join('')}</div><details class="box"><summary>從 Excel 貼上座號欄</summary><textarea data-cm-bind="importText" placeholder="只貼座號，例如：1、2、3、5、7……">${esc(f.importText)}</textarea><button class="btn" data-cm="import">套用這份名單</button></details></section>
     <section class="t-sec"><h3>3. 今天誰請假？｜出席 ${CM.present(f).length} 人</h3><p class="small muted">點選今天缺席的座號；只影響這堂課，不刪除班級名單。未標缺席的人會列入分組。</p><div class="roster-grid attendance">${f.roster.map(n=>`<button data-cm="absent" data-seat="${n}" aria-pressed="${absent.has(n)}">${n}${absent.has(n)?' 缺席':''}</button>`).join('')}</div></section>
     <section class="t-sec"><h3>4. 分組與微調</h3>${f.id?`<button class="btn ghost" data-cm="reuse">沿用已儲存分組</button>`:''}${CM.grouping(f)}</section>
-    <section class="t-sec"><h3>5. 儲存或直接開課</h3><div class="pillset">${LESSON_LIST.map(n=>`<button data-act="flesson" data-v="${n}" aria-pressed="${f.lesson===n}">${esc(LESSONS[n].title)}</button>`).join('')}</div>${lessonCh(f.lesson)===2?`<label class="lab">帶入第 1 節的產品<select data-cm-bind="from"><option value="">不帶入</option>${T.sessions.filter(s=>lessonCh(s.lesson)===1 && (s.profileId===f.id || s.classKey===f.classKey)).map(s=>`<option value="${s.id}" ${f.from===s.id?'selected':''}>${esc(s.label)}${lessonV2(s.lesson)?'（新版）':''} · ${new Date(s.created_at).toLocaleDateString('zh-TW')}</option>`).join('')}</select></label>`:''}${f.error?`<div class="banner bad">${esc(f.error)}</div>`:''}<p class="small muted">儲存會保留完整班級名單與分組；今天的缺席名單只記在這堂課。PDF 一張 A4 六張，附裁切線，可重複使用。</p><div class="row"><button class="btn" data-cm="save" ${dis(!CM.saving && !CM.launching)}>儲存班級名單與分組</button><button class="btn" data-cm="saveqr" ${dis(!CM.saving && !CM.launching)}>儲存並產生 QR 桌卡 PDF</button><button class="btn primary" data-cm="create" ${dis(!CM.saving && !CM.launching)}>儲存並開始上課</button><button class="btn ghost" data-act="cancelform">取消</button></div></section>`;
+    <section class="t-sec"><h3>5. 選課程與節次，儲存或直接開課</h3>${CM.courseStep(f)}${lessonCh(f.lesson)===2?`<label class="lab">帶入第 1 節的產品<select data-cm-bind="from"><option value="">不帶入</option>${T.sessions.filter(s=>lessonCh(s.lesson)===1 && (s.profileId===f.id || s.classKey===f.classKey)).map(s=>`<option value="${s.id}" ${f.from===s.id?'selected':''}>${esc(s.label)}${lessonV2(s.lesson)?'（新版）':''} · ${new Date(s.created_at).toLocaleDateString('zh-TW')}</option>`).join('')}</select></label>`:''}${f.error?`<div class="banner bad">${esc(f.error)}</div>`:''}<p class="small muted">儲存會保留完整班級名單與分組；今天的缺席名單只記在這堂課。PDF 一張 A4 六張，附裁切線，可重複使用。</p><div class="row"><button class="btn" data-cm="save" ${dis(!CM.saving && !CM.launching)}>儲存班級名單與分組</button><button class="btn" data-cm="saveqr" ${dis(!CM.saving && !CM.launching)}>儲存並產生 QR 桌卡 PDF</button><button class="btn primary" data-cm="create" ${dis(!CM.saving && !CM.launching)}>儲存並開始上課</button><button class="btn ghost" data-act="cancelform">取消</button></div></section>`;
   },
   async create(f) {
     if(CM.launching)return;CM.launching=true;
@@ -115,8 +136,15 @@ document.addEventListener('click', async e=>{
   if(act==='qr'){const c=CM.classes.find(c=>c.id===t.dataset.id);if(c)QRDesk.open(c);return;}
   if(act==='sessionedit'){CM.beginSessionEdit();return;}if(act==='sessionsave'){await CM.saveSession();return;}
   if(act==='sessioncancel'){CM.sessionEdit=null;render(true);return;}
+  if(act==='rename'){const c=courseById(t.dataset.id);CM.renaming=t.dataset.id;CM.renameText=courseTitle(c);render(true);return;}
+  if(act==='renamecancel'){CM.renaming=null;render(true);return;}
+  if(act==='renamesave'){const v=(CM.renameText||'').trim();if(!v){toast('請輸入課程名稱。');return;}const c=courseById(t.dataset.id);await CM.rename(t.dataset.id,v===c.title?null:v);return;}
+  if(act==='renamereset'){await CM.rename(t.dataset.id,null);return;}
   if(!f)return;
   switch(act){
+    case 'cgrade': f.cgrade=t.dataset.v; break;
+    case 'cbi': f.cbi=!f.cbi; break;
+    case 'course': {const c=courseById(t.dataset.id);if(c&&!c.lessons.includes(f.lesson)){f.lesson=c.lessons[0];if(f.id)f.from=CM.defaultFrom(f);}break;}
     case 'range':case 'allseats':{const max=Number(f.maxSeat);if(!Number.isInteger(max)||max<1||max>120){f.error='最大座號須為 1～120。';break;}const old=Math.max(...f.roster,0);f.roster=act==='allseats'?Array.from({length:max},(_,i)=>i+1):[...f.roster.filter(n=>n<=max),...Array.from({length:Math.max(0,max-old)},(_,i)=>old+i+1)];f.absent=f.absent.filter(n=>f.roster.includes(n));f.map=Object.fromEntries(f.roster.map(n=>[n,f.map[n]||1]));break;}
     case 'roster': if(f.roster.includes(n)){f.roster=f.roster.filter(x=>x!==n);delete f.map[n];f.absent=f.absent.filter(x=>x!==n);}else{f.roster.push(n);f.roster.sort((a,b)=>a-b);f.map[n]=1;}break;
     case 'absent': f.absent=f.absent.includes(n)?f.absent.filter(x=>x!==n):[...f.absent,n];f.selected=null;break;
@@ -131,10 +159,10 @@ document.addEventListener('click', async e=>{
   }render(true);
 });
 document.addEventListener('input',e=>{
- const t=e.target,k=t.dataset.cmBind;if(!k)return;const f=t.dataset.ctx==='session'?CM.sessionEdit:T.form;if(!f)return;f[k]=t.value;f.error='';
+ const t=e.target,k=t.dataset.cmBind;if(!k)return;if(t.dataset.ctx==='rename'){CM.renameText=t.value;return;}const f=t.dataset.ctx==='session'?CM.sessionEdit:T.form;if(!f)return;f[k]=t.value;f.error='';
 });
 document.addEventListener('change',e=>{
- const t=e.target,k=t.dataset.cmBind;if(!k)return;const f=t.dataset.ctx==='session'?CM.sessionEdit:T.form;if(!f)return;f[k]=t.value;
+ const t=e.target,k=t.dataset.cmBind;if(!k||t.dataset.ctx==='rename')return;const f=t.dataset.ctx==='session'?CM.sessionEdit:T.form;if(!f)return;f[k]=t.value;
  if(k==='grade'||k==='classNo')f.label=({7:'七',8:'八',9:'九'}[f.grade]||f.grade)+'年 '+f.classNo+' 班';
  render(true);
 });

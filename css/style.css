@@ -457,6 +457,16 @@ body.screen .sc:not(.sc-cover) { background-color: #FBFCFB; background-image: li
 .class-tiles { display:grid; gap:12px; margin-bottom:16px; }
 .class-tile { border:1px solid var(--line); background:var(--card); border-radius:14px; padding:16px; }
 .class-tile h3 { margin:0; }
+/* 開課第 5 步：課程目錄 */
+.course-filter { justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.course-list { display: grid; gap: 10px; }
+.course-card { border: 1px solid var(--line); background: var(--white); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.course-card.on { border-color: var(--green); box-shadow: 0 0 0 2px var(--green) inset; }
+.course-card > .btn { align-self: flex-start; }
+.course-pick { border: 0; background: transparent; text-align: left; padding: 4px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; color: var(--ink); }
+.course-pick b { font-size: 1.1rem; width: 100%; }
+.course-pick .tag.bi { background: var(--blue-soft); color: var(--blue); border-radius: 999px; padding: 1px 10px; font-size: .8rem; font-weight: 700; }
+.course-rename input { flex: 1; min-width: 180px; }
 .roster-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(48px,1fr)); gap:6px; margin:12px 0; }
 .roster-grid button { min-height:44px; background:#eef0ee; color:#68726c; border:1px solid #cbd4ce; border-radius:8px; font:inherit; cursor:pointer; }
 .roster-grid button[aria-pressed="true"] { background:#2d6952; color:#fff; border-color:#2d6952; }
