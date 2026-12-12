@@ -44,9 +44,14 @@ const CM = {
     if(nums.some(n=>n<1||n>120)||new Set(nums).size!==nums.length) throw Error('座號須為 1～120，且不能重複。');
     return nums.sort((a,b)=>a-b);
   },
+  // 第 2 節預設帶入的第 1 節：同一班最近的一堂，優先選同版本（舊版配舊版、新版配新版）
+  defaultFrom(f) {
+    const mine=T.sessions.filter(s=>lessonCh(s.lesson)===1 && (s.profileId===f.id || s.classKey===f.classKey));
+    return (mine.find(s=>lessonV2(s.lesson)===lessonV2(f.lesson)) || mine[0])?.id || '';
+  },
   open(id) {
     const c=CM.classes.find(c=>c.id===id); T.form=CM.form(c);
-    if(c) T.form.from=T.sessions.find(s=>s.lesson===1 && (s.profileId===c.id || s.classKey===c.class_key))?.id || '';
+    if(c) T.form.from=CM.defaultFrom(T.form);
     render(true);
   },
   async save(f) {
@@ -76,14 +81,14 @@ const CM = {
     <section class="t-sec"><h3>2. 實際座號名單｜${f.roster.length} 人</h3><div class="row"><label>最大座號 <input type="number" min="1" max="120" data-cm-bind="maxSeat" value="${f.maxSeat}" style="width:85px"></label><button class="btn" data-cm="range">調整座號範圍</button><button class="btn ghost" data-cm="allseats">全選 1～${f.maxSeat}</button></div><p class="small muted">點掉沒有人的座號，例如 4、6 號。灰色表示班上沒有這個座號，不是今天請假。</p><div class="roster-grid">${Array.from({length:Math.min(120,Math.max(...f.roster,Number(f.maxSeat)||1))},(_,i)=>i+1).map(n=>`<button data-cm="roster" data-seat="${n}" aria-pressed="${f.roster.includes(n)}">${n}</button>`).join('')}</div><details class="box"><summary>從 Excel 貼上座號欄</summary><textarea data-cm-bind="importText" placeholder="只貼座號，例如：1、2、3、5、7……">${esc(f.importText)}</textarea><button class="btn" data-cm="import">套用這份名單</button></details></section>
     <section class="t-sec"><h3>3. 今天誰請假？｜出席 ${CM.present(f).length} 人</h3><p class="small muted">點選今天缺席的座號；只影響這堂課，不刪除班級名單。未標缺席的人會列入分組。</p><div class="roster-grid attendance">${f.roster.map(n=>`<button data-cm="absent" data-seat="${n}" aria-pressed="${absent.has(n)}">${n}${absent.has(n)?' 缺席':''}</button>`).join('')}</div></section>
     <section class="t-sec"><h3>4. 分組與微調</h3>${f.id?`<button class="btn ghost" data-cm="reuse">沿用已儲存分組</button>`:''}${CM.grouping(f)}</section>
-    <section class="t-sec"><h3>5. 儲存或直接開課</h3><div class="pillset">${[1,2].map(n=>`<button data-act="flesson" data-v="${n}" aria-pressed="${f.lesson===n}">${esc(LESSONS[n].title)}</button>`).join('')}</div>${f.lesson===2?`<label class="lab">帶入第 1 節的產品<select data-cm-bind="from"><option value="">不帶入</option>${T.sessions.filter(s=>s.lesson===1 && (s.profileId===f.id || s.classKey===f.classKey)).map(s=>`<option value="${s.id}" ${f.from===s.id?'selected':''}>${esc(s.label)} · ${new Date(s.created_at).toLocaleDateString('zh-TW')}</option>`).join('')}</select></label>`:''}${f.error?`<div class="banner bad">${esc(f.error)}</div>`:''}<p class="small muted">儲存會保留完整班級名單與分組；今天的缺席名單只記在這堂課。PDF 一張 A4 六張，附裁切線，可重複使用。</p><div class="row"><button class="btn" data-cm="save" ${dis(!CM.saving && !CM.launching)}>儲存班級名單與分組</button><button class="btn" data-cm="saveqr" ${dis(!CM.saving && !CM.launching)}>儲存並產生 QR 桌卡 PDF</button><button class="btn primary" data-cm="create" ${dis(!CM.saving && !CM.launching)}>儲存並開始上課</button><button class="btn ghost" data-act="cancelform">取消</button></div></section>`;
+    <section class="t-sec"><h3>5. 儲存或直接開課</h3><div class="pillset">${LESSON_LIST.map(n=>`<button data-act="flesson" data-v="${n}" aria-pressed="${f.lesson===n}">${esc(LESSONS[n].title)}</button>`).join('')}</div>${lessonCh(f.lesson)===2?`<label class="lab">帶入第 1 節的產品<select data-cm-bind="from"><option value="">不帶入</option>${T.sessions.filter(s=>lessonCh(s.lesson)===1 && (s.profileId===f.id || s.classKey===f.classKey)).map(s=>`<option value="${s.id}" ${f.from===s.id?'selected':''}>${esc(s.label)}${lessonV2(s.lesson)?'（新版）':''} · ${new Date(s.created_at).toLocaleDateString('zh-TW')}</option>`).join('')}</select></label>`:''}${f.error?`<div class="banner bad">${esc(f.error)}</div>`:''}<p class="small muted">儲存會保留完整班級名單與分組；今天的缺席名單只記在這堂課。PDF 一張 A4 六張，附裁切線，可重複使用。</p><div class="row"><button class="btn" data-cm="save" ${dis(!CM.saving && !CM.launching)}>儲存班級名單與分組</button><button class="btn" data-cm="saveqr" ${dis(!CM.saving && !CM.launching)}>儲存並產生 QR 桌卡 PDF</button><button class="btn primary" data-cm="create" ${dis(!CM.saving && !CM.launching)}>儲存並開始上課</button><button class="btn ghost" data-act="cancelform">取消</button></div></section>`;
   },
   async create(f) {
     if(CM.launching)return;CM.launching=true;
     try {
     const c=await CM.save(f); if(!c) return;
     const map=CM.activeMap(f), roles=buildRoles(map,f.lesson), state={page:LESSONS[f.lesson].pages[0].id,pages:{},classKey:c.class_key,profileId:c.id,roster:[...f.roster],absent:[...f.absent],baseGroups:{...f.map}};
-    if(f.lesson===2 && f.from) { const r=await rpc('lesson_teacher_poll',{p_token:T.token,p_id:f.from,p_with_private:false});if(!r?.ok){f.error='無法讀取第 1 節產品，請稍後再試或改選「不帶入」。';render(true);return;}
+    if(lessonCh(f.lesson)===2 && f.from) { const r=await rpc('lesson_teacher_poll',{p_token:T.token,p_id:f.from,p_with_private:false});if(!r?.ok){f.error='無法讀取第 1 節產品，請稍後再試或改選「不帶入」。';render(true);return;}
       state.products={};(r.responses||[]).filter(x=>x.page==='1-8' && x.owner[0]==='g').forEach(x=>{const d=x.sent||x.data;if(d?.product)state.products[x.owner.slice(1)]=productText(d.product);}); }
     if(CM.saving) return;CM.saving=true;render(true);
     const r=await rpc('lesson_create',{p_token:T.token,p_lesson:f.lesson,p_label:f.label,p_seats:CM.present(f).length,p_groups:map,p_reps:roles.reps,p_ai:roles.ai,p_state:state});
