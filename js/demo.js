@@ -61,6 +61,11 @@
   }
   const pub = r => ({ page: r.page, owner: r.owner, data: r.data, sent: r.sent, sent_ms: r.sent_ms, attempts: r.attempts, hidden: r.hidden, updated_ms: r.updated_ms, by: r.updated_by });
   const sessionRow = s => clone(s);
+  // 和 db/class_live.sql 的 lesson__class_current 同一套規則
+  const classCurrent = (db, key) => {
+    const p = db.live && db.live[key] && db.sessions.find(x => x.id === db.live[key] && x.active);
+    return p || db.sessions.filter(x => x.active && x.state.classKey === key).sort((x, y) => y.created_at.localeCompare(x.created_at))[0] || null;
+  };
 
   const H = {
     lesson_teacher_login: () => ({ ok: true, token: "demo" }),
@@ -113,7 +118,17 @@
       return { ok: true };
     },
     lesson_teacher_set_notes: (db, a) => { db.my_notes = db.my_notes || {}; if (a.p_lines) db.my_notes[a.p_page] = a.p_lines; else delete db.my_notes[a.p_page]; return { ok: true, notes: clone(db.my_notes) }; },
-    lesson_find: (db, a) => { const s = db.sessions.filter(x => x.active && x.state.classKey === a.p_key).sort((x, y) => y.created_at.localeCompare(x.created_at))[0]; return { ok: true, code: s ? s.code : null }; },
+    lesson_find: (db, a) => { const s = classCurrent(db, a.p_key); return { ok: true, code: s ? s.code : null }; },
+    lesson_teacher_live: (db, a) => {
+      const s = db.sessions.find(x => x.id === a.p_id); if (!s) return { ok: false, error: "NO_SESSION" };
+      const k = s.state.classKey; if (!k) return { ok: true, key: null, active: s.active };
+      let cur = classCurrent(db, k), n = 0, claimed = false;
+      if (cur && cur.id !== s.id) n = new Set(db.devices.filter(d => d.session_id === cur.id && d.status === "active" && now() - (d.seen_ms || 0) < 15 * 60000).map(d => d.seat)).size;
+      if (s.active && (a.p_mode === "auto" || a.p_mode === "force") && (!cur || cur.id === s.id || a.p_mode === "force" || !n)) {
+        db.live = db.live || {}; claimed = !cur || cur.id !== s.id; db.live[k] = s.id; cur = s; n = 0;
+      }
+      return { ok: true, key: k, active: s.active, claimed, mine: !!cur && cur.id === s.id, code: cur && cur.code, lesson: cur && cur.lesson, label: cur && cur.class_label, busy: n > 0, online: n };
+    },
     lesson_join: (db, a) => {
       const s = db.sessions.filter(x => x.code === a.p_code && x.active)[0]; if (!s) return { ok: false, error: "NO_SESSION" };
       if (!(String(a.p_seat) in s.groups)) return { ok: false, error: "BAD_SEAT" };
