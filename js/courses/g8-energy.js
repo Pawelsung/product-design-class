@@ -1,6 +1,6 @@
 /* 課程：Spin to Win: The Energy Challenge（八年級雙語・能源與齒輪・逆風車）
    依〈Spin to Win － The Energy Challenge〉簡報與〈114雙語教案〉。設計者：宋沛寰、何欣怡。
-   - 講解頁（type: "slides"）直接放原簡報的圖：img/energy/sNNN.webp。
+   - 講解頁（type: "lesson"）是網頁卡，每節寫在 g8-energy-l1.js～l6.js；照片放在 img/energy/l2～l5/。
    - 互動頁的工具寫在 js/tools/，題目資料都放在這個檔案，改內容只要改這裡。
    - 課程編號 801–806（第 1–6 節），period 是顯示用的節次。 */
 

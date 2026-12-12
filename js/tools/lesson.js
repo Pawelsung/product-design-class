@@ -319,7 +319,7 @@
 .ls-photo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: calc(2.4 * var(--u)); align-items: center; }
 .ls-photo:not(:has(.side)) { grid-template-columns: 1fr; justify-items: center; }
 .ls-photo figure, .ls-gallery figure { margin: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: calc(.6 * var(--u)); }
-.ls-photo img { max-width: 100%; max-height: calc(60 * var(--u)); border-radius: calc(1.2 * var(--u)); object-fit: contain; box-shadow: 0 calc(.3 * var(--u)) calc(1.2 * var(--u)) rgba(0,0,0,.15); }
+.ls-photo img { max-width: 100%; max-height: calc(34 * var(--u)); border-radius: calc(1.2 * var(--u)); object-fit: contain; box-shadow: 0 calc(.3 * var(--u)) calc(1.2 * var(--u)) rgba(0,0,0,.15); }
 .ls-photo figcaption, .ls-gallery figcaption { font-size: calc(1.8 * var(--u)); text-align: center; }
 .ls-steps { margin: 0; padding-left: calc(3 * var(--u)); display: grid; gap: calc(1.2 * var(--u)); font-size: calc(2.2 * var(--u)); }
 .ls-steps li::marker { color: var(--red); font-weight: 800; }
