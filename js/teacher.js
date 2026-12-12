@@ -609,11 +609,17 @@ function progress(p) {
   if (p.type === "glove") {
     const round = PS(p.id).round || 1;
     const d2 = rows.filter(r => r.sent && r.sent["r" + round] && (p.assign ? true : [0, 1, 2].every(i => r.sent["r" + round]["a" + i]))).map(r => +r.owner.slice(1));
-    return `<div class="banner info">第${round === 1 ? "一" : "二"}輪已送出 ${d2.length} 人</div>`;
+    return `<div class="banner info">第${round === 1 ? "一" : "二"}輪已送出 ${d2.length} 人</div>${seatProgress(d2, null)}`;
   }
+  const draft = rows.filter(r => !r.sent && hasData(r.data)).map(r => +r.owner.slice(1));
+  return `<div class="banner info">已送出 ${done.length} / ${T.session.seats}</div>${seatProgress(done, draft)}`;
+}
+/* 個人作答的座號格子：綠＝已送出、黃＝作答中、灰＝還沒動（格式和「登入」分頁的座號格一樣） */
+function seatProgress(done, draft) {
   const all = sessionSeatNumbers(T.session);
-  const miss = all.filter(s => !done.includes(s));
-  return `<div class="banner info">已送出 ${done.length} / ${T.session.seats}</div>${miss.length && miss.length <= 12 ? `<div class="small">還沒送出：${miss.map(s => s + " 號").join("、")}</div>` : ""}`;
+  const cell = s => done.includes(s) ? ["on", "已送出"] : draft && draft.includes(s) ? ["warn", "作答中"] : ["", draft ? "還沒動" : "還沒送出"];
+  return `<div class="seatgrid-t" style="margin-top:6px">${all.map(s => { const [c, t] = cell(s); return `<span class="${c}" title="${s} 號・${t}" aria-label="${s} 號，${t}">${s}</span>`; }).join("")}</div>
+    <p class="small muted" style="margin-top:4px">${draft ? "綠：已送出・黃：作答中・灰：還沒動" : "綠：已送出・灰：還沒送出"}</p>`;
 }
 function hasData(d) { return d && JSON.stringify(d) !== "{}"; }
 function missingList(a) {
