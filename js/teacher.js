@@ -1,7 +1,19 @@
 /* 老師手機（控制台）與投影畫面 */
 const tq = new URLSearchParams(location.search);
+/* 老師登入憑證：一般裝置存在 localStorage（下次打開還在）；勾「教室公用電腦」就只存在
+   sessionStorage，關掉瀏覽器就失效，下一位使用者拿不到老師權限。 */
+const TOKEN_KEY = "lesson-teacher-token";
+const TeacherToken = {
+  get() { try { const v = sessionStorage.getItem(TOKEN_KEY); if (v !== null) return JSON.parse(v); } catch (e) {} return LS.get(TOKEN_KEY, null); },
+  set(tok, shared) {
+    try { if (shared) sessionStorage.setItem(TOKEN_KEY, JSON.stringify(tok)); else sessionStorage.removeItem(TOKEN_KEY); } catch (e) {}
+    if (shared) LS.del(TOKEN_KEY); else LS.set(TOKEN_KEY, tok);
+  },
+  del() { try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) {} LS.del(TOKEN_KEY); }
+};
 const T = {
-  token: LS.get("lesson-teacher-token", null),
+  token: TeacherToken.get(),
+  sharedPc: LS.get("lesson-shared-pc", false),
   mode: tq.get("mode") === "screen" ? "screen" : "console",
   sid: tq.get("s") || null,
   phase: "login", tab: "class", msg: "",
@@ -37,10 +49,11 @@ async function loadSessions() {
   await CM.load();
   T.phase = "sessions"; render();
 }
-function logout() { LS.del("lesson-teacher-token"); T.token = null; T.phase = "login"; render(); }
+function logout() { TeacherToken.del(); T.token = null; T.phase = "login"; render(); }
 
 let pollT = null;
-function startPoll() { clearTimeout(pollT); pollT = setTimeout(async () => { await refresh(); startPoll(); }, document.hidden ? 4000 : 1000); }
+let pollFails = 0;
+function startPoll() { clearTimeout(pollT); pollT = setTimeout(async () => { await refresh(); startPoll(); }, pollFails ? retryDelay(pollFails) : document.hidden ? 4000 : 1000); }
 let pollN = 0;
 async function refresh(withPrivate) {
   // 老師限定的內容每 15 次輪詢重抓一次：在手機改完筆記，教室電腦也會跟上
@@ -48,9 +61,9 @@ async function refresh(withPrivate) {
   if (!r || r.ok === false) {
     if (r && r.error === "TEACHER_AUTH") { logout(); return; }
     if (r && r.error === "NO_SESSION") { T.sid = null; await loadSessions(); return; }
-    T.net = false; renderLive(); return;
+    T.net = false; pollFails++; renderLive(); return;
   }
-  T.net = true;
+  T.net = true; pollFails = 0;
   Clock.sync(r.now);
   T.session = r.session; T.devices = r.devices || []; T.responses = r.responses || [];
   if (r.private) T.priv = r.private;
@@ -190,6 +203,7 @@ const dis = ok => ok ? "" : "disabled";
 function loginView() {
   return `<div class="t-wrap" style="padding-top:40px"><h1>老師登入</h1><p class="muted">產品設計的流程｜課堂網站</p>
     <input type="password" inputmode="numeric" id="pin" data-bind="pin" placeholder="老師 PIN" autocomplete="current-password">
+    <label class="row small"><input type="checkbox" data-bind="sharedpc" ${T.sharedPc ? "checked" : ""}> 這是教室公用電腦（關掉瀏覽器就自動登出）</label>
     ${T.msg ? `<div class="banner bad">${esc(T.msg)}</div>` : ""}
     <button class="btn primary block" data-act="login">登入</button></div>`;
 }
@@ -197,7 +211,7 @@ function sessionsView() {
   let h = `<div class="t-head"><b>課堂網站</b><span class="spacer"></span><button class="btn ghost sm" data-act="logout">登出</button></div><div class="t-wrap">`;
   if (T.form) return h + CM.view(T.form) + `</div>`;
   h += CM.tiles();
-  h += `<section class="t-sec"><h3>最近的課堂</h3><div class="t-list">${T.sessions.length ? T.sessions.map(s => `<div class="it"><span><b class="mono">${s.code}</b>　第 ${s.lesson} 節　${esc(s.label)}<br><span class="small muted">${new Date(s.created_at).toLocaleString("zh-TW")}${s.active ? "" : "・已結束"}</span></span><span class="row"><a class="btn sm" href="?s=${s.id}">控制台</a><a class="btn sm ghost" href="?s=${s.id}&mode=screen" target="_blank" rel="noopener">投影</a><button class="btn sm ghost" data-act="archive" data-id="${s.id}">移除</button></span></div>`).join("") : `<p class="muted small">還沒有課堂。</p>`}</div></section>`;
+  h += `<section class="t-sec"><h3>最近的課堂</h3><div class="t-list">${T.sessions.length ? T.sessions.map(s => `<div class="it"><span><b class="mono">${s.code}</b>　第 ${s.lesson} 節　${esc(s.label)}<br><span class="small muted">${new Date(s.created_at).toLocaleString("zh-TW")}${s.active ? "" : "・已結束"}</span></span><span class="row"><a class="btn sm" href="?s=${s.id}">控制台</a><a class="btn sm ghost" href="?s=${s.id}&mode=screen" target="_blank" rel="opener">投影</a><button class="btn sm ghost" data-act="archive" data-id="${s.id}">移除</button></span></div>`).join("") : `<p class="muted small">還沒有課堂。</p>`}</div></section>`;
   return h + `</div>`;
 }
 function parseRoster(text, seats) {
@@ -235,8 +249,8 @@ function consoleView() {
 function pendingAlerts() {
   const pend = T.devices.filter(d => d.status === "pending");
   if (!pend.length) return "";
-  return pend.map(d => `<div class="t-alert"><b>${d.seat} 號要在新平板登入</b><span class="small">允許後，舊平板會自動登出，已送出的作答和草稿都還在。</span>
-    <div class="row"><button class="btn go sm" data-act="dev" data-d="${d.device}" data-v="allow">允許</button><button class="btn ghost sm" data-act="dev" data-d="${d.device}" data-v="deny">不允許</button></div></div>`).join("");
+  return pend.map(d => `<div class="t-alert"><b>${esc(d.seat)} 號要在新平板登入</b><span class="small">允許後，舊平板會自動登出，已送出的作答和草稿都還在。</span>
+    <div class="row"><button class="btn go sm" data-act="dev" data-d="${esc(d.device)}" data-v="allow">允許</button><button class="btn ghost sm" data-act="dev" data-d="${esc(d.device)}" data-v="deny">不允許</button></div></div>`).join("");
 }
 function classTab(p) {
   const pages = L().pages, i = pages.findIndex(x => x.id === p.id), x = PS(p.id);
@@ -505,14 +519,14 @@ function loginTab() {
   const a = activeSeats();
   let h = `<div class="t-sec"><h3>已登入 ${a.length} / ${T.session.seats}</h3><div class="seatgrid-t">${sessionSeatNumbers(T.session).map(s => `<span class="${a.includes(s) ? "on" : T.devices.some(d => d.seat === s && d.status === "pending") ? "warn" : ""}">${s}</span>`).join("")}</div></div>`;
   const devs = T.devices.filter(d => d.status !== "revoked").sort((x, y) => x.seat - y.seat);
-  h += `<div class="t-sec"><h3>平板（輸錯座號時，按「登出這台」讓學生重新輸入）</h3><div class="t-list">${devs.map(d => `<div class="it"><span><b>${d.seat} 號</b>　<span class="small muted">${d.status === "pending" ? "等待允許" : "最後連線 " + fmtClock(d.seen_ms)}</span></span>
-    <span class="row">${d.status === "pending" ? `<button class="btn go sm" data-act="dev" data-d="${d.device}" data-v="allow">允許</button>` : ""}<button class="btn ghost sm" data-act="dev" data-d="${d.device}" data-v="logout">登出這台</button></span></div>`).join("") || `<p class="small muted">還沒有平板登入。</p>`}</div></div>`;
+  h += `<div class="t-sec"><h3>平板（輸錯座號時，按「登出這台」讓學生重新輸入）</h3><div class="t-list">${devs.map(d => `<div class="it"><span><b>${esc(d.seat)} 號</b>　<span class="small muted">${d.status === "pending" ? "等待允許" : "最後連線 " + fmtClock(d.seen_ms)}</span></span>
+    <span class="row">${d.status === "pending" ? `<button class="btn go sm" data-act="dev" data-d="${esc(d.device)}" data-v="allow">允許</button>` : ""}<button class="btn ghost sm" data-act="dev" data-d="${esc(d.device)}" data-v="logout">登出這台</button></span></div>`).join("") || `<p class="small muted">還沒有平板登入。</p>`}</div></div>`;
   h += `<div class="soft small">學生網址：<span class="mono">${esc(studentLink())}</span><br>也可以打開學生網址，輸入課堂代碼 <b class="mono">${T.session.code}</b>。</div>`;
   return h;
 }
 function dataTab() {
   const p = curP();
-  return `<div class="t-sec"><h3>上課前準備</h3><a class="btn primary block" href="?s=${T.sid}&mode=screen" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">在這台開投影畫面</a>
+  return `<div class="t-sec"><h3>上課前準備</h3><a class="btn primary block" href="?s=${encodeURIComponent(T.sid)}&mode=screen" target="_blank" rel="opener" style="text-align:center;text-decoration:none">在這台開投影畫面</a>
     <p class="small muted">在教室電腦打開老師網址、登入後點這裡，按 F11 全螢幕。</p>
     <button class="btn block" data-act="classqr">顯示班級 QR Code／下載桌卡 PDF</button><p class="small muted">一張 A4 六張，附裁切線。同一班可重複使用。</p></div>
     <div class="t-sec"><h3>下課後：學習紀錄（第 1、2 節合併）</h3>${recPanel()}</div>
@@ -677,7 +691,7 @@ function screenBody(p, x) {
     case "pickone": {
       const list = G.map(g => ({ g, r: groupResponse(T.responses, p.id, g) })).filter(o => o.r && o.r.sent);
       if (!list.length) return `<div class="sc-big muted">各組從 2-8 的條列挑一條最值得討論的，送到這裡。</div>`;
-      return `<div class="sc-groups compact" data-pager>${list.map(({ g, r }) => { const d = r.sent; return `<div class="sc-g ${x.focus === g ? "focus" : ""}"><h3>第 ${g} 組 <span class="dot ${d.c}" style="width:calc(1.6 * var(--u));height:calc(1.6 * var(--u))"></span></h3><b class="clip2">「${esc(d.line)}」</b><span class="clip2">${COLORS[d.c] ? COLORS[d.c].label + "（" + COLORS[d.c].name + "）" : ""}：${esc(d.why)}</span></div>`; }).join("")}</div>`;
+      return `<div class="sc-groups compact" data-pager>${list.map(({ g, r }) => { const d = r.sent; return `<div class="sc-g ${x.focus === g ? "focus" : ""}"><h3>第 ${g} 組 <span class="dot ${COLORS[d.c] ? d.c : ""}" style="width:calc(1.6 * var(--u));height:calc(1.6 * var(--u))"></span></h3><b class="clip2">「${esc(d.line)}」</b><span class="clip2">${COLORS[d.c] ? COLORS[d.c].label + "（" + COLORS[d.c].name + "）" : ""}：${esc(d.why)}</span></div>`; }).join("")}</div>`;
     }
   }
   return "";
@@ -723,7 +737,7 @@ function judgeScreen(p, x) {
     h += `<tr><td class="stage">${stage}</td><td>${esc(text)}</td>`;
     if (x.published) {
       const c = { 對: [], 錯: [], 籠統: [] };
-      sent.forEach(({ g, r }) => { const v = r.sent.rows && r.sent.rows[i] && r.sent.rows[i].v; if (c[v]) c[v].push(g); });
+      sent.forEach(({ g, r }) => { const v = r.sent.rows && r.sent.rows[i] && r.sent.rows[i].v; if (Object.prototype.hasOwnProperty.call(c, v)) c[v].push(g); });
       h += `<td><div class="sc-mini"><span class="ok">放對 ${c.對.length}</span><span class="bad">放錯 ${c.錯.length}</span><span class="vague">太籠統 ${c.籠統.length}</span></div></td>`;
       const a = ans && ans[i];
       h += `<td>${a ? `<span class="${a.v === "對" ? "v-ok" : a.v === "錯" ? "v-bad" : "v-vague"}">${a.v === "對" ? "放對" : a.v === "錯" ? "放錯 → " + a.to : "太籠統"}</span><br><span>${esc(a.why)}</span>` : ""}</td>`;
@@ -863,7 +877,7 @@ document.addEventListener("click", async e => {
   switch (a) {
     case "login": {
       const r = await rpc("lesson_teacher_login", { p_pin: T.pin });
-      if (r && r.ok) { T.token = r.token; LS.set("lesson-teacher-token", r.token); T.msg = ""; boot(); }
+      if (r && r.ok) { T.token = r.token; TeacherToken.set(r.token, T.sharedPc); T.msg = ""; boot(); }
       else { T.msg = r && r.error === "LOCKED" ? "錯太多次，請 5 分鐘後再試。" : "PIN 不對。"; render(true); }
       break;
     }
@@ -1011,6 +1025,7 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("change", async e => {
   const t = e.target;
+  if (t.dataset.bind === "sharedpc") { T.sharedPc = t.checked; LS.set("lesson-shared-pc", T.sharedPc); return; }
   if (t.dataset.bind === "recsel") { REC.sel[t.dataset.v] = t.value; REC.loading = true; render(true); try { await recFetch(); } finally { REC.loading = false; render(true); } return; }
   if (t.dataset.bind === "rep") {
     const reps = JSON.parse(JSON.stringify(T.session.reps || {})); reps[t.dataset.slot] = reps[t.dataset.slot] || {}; reps[t.dataset.slot][t.dataset.g] = +t.value;
@@ -1028,6 +1043,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "Enter" && e.target.id === "pin") document.querySelector('[data-act="login"]')?.click();
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && T.sid) refresh(); });
+window.addEventListener("online", () => { pollFails = 0; if (T.sid) startPoll(); });
 boot();
 
 function evidenceChart() {

@@ -56,6 +56,15 @@ PDF 在瀏覽器本機產生：A4 直式、每頁 2×3 張、有組別標籤與�
 - `node tests/class-manager.test.cjs`：不連號名單、缺席、均衡／隨機分組、人數上限、貼上名單檢查、進度座號格與設定畫面。
 - 資料庫：`db/class_profiles.sql` 為此次已套用的變更來源。資料表不直接開放讀寫，RPC 使用既有老師 token 與版本號避免覆蓋。
 - 修改 JS／CSS 後執行 `bash tools/bump-version.sh`，一次更新 `index.html`、`teacher.html` 的資源版本，並確認 GitHub Pages 實際部署完成。
+- 忘了更新版本號的防呆：`bash tools/check-version.sh` 會在「改了 `css/`、`js/` 卻沒換 `?v=`」時擋下。每份 clone 執行一次 `git config core.hooksPath .githooks`，之後每次 commit 都會自動檢查；GitHub 上的 PR 與 push 到 main 也會跑同樣的檢查和 `class-manager` 測試（`.github/workflows/check-version.yml`）。
+
+## 老師登入與公用電腦
+
+老師登入後，憑證預設存在這台裝置（下次打開免再輸入 PIN）。在教室共用電腦登入時，勾選「這是教室公用電腦」：憑證只留在這次開啟的瀏覽器，關掉瀏覽器就自動登出，下一位使用者拿不到老師權限。從控制台按「在這台開投影畫面」開出的投影分頁會沿用同一次登入。
+
+## 網路中斷時
+
+學生平板與老師控制台連不上時，重試間隔會依序拉長為約 2、4、8、10 秒（加上亂數，避免全班同時重連）；網路恢復時馬上重新抓取。
 
 ## 離線快取
 

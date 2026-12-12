@@ -1,0 +1,21 @@
+name: 檢查版本號
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 改了 css／js 是否有更新 ?v=
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            bash tools/check-version.sh "origin/${{ github.base_ref }}"
+          else
+            bash tools/check-version.sh "${{ github.event.before }}"
+          fi
+      - name: class-manager 測試
+        run: node tests/class-manager.test.cjs

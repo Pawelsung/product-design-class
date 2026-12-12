@@ -30,7 +30,7 @@ async function findClass() {
 }
 
 /* ---------- 輪詢 ---------- */
-let pollTimer = null;
+let pollTimer = null, pollFails = 0;
 async function poll() {
   clearTimeout(pollTimer);
   if (!CODE) return;
@@ -40,9 +40,9 @@ async function poll() {
       if (KEY) { CODE = ""; findClass(); return; }
       S.phase = "code"; S.msg = "找不到課堂代碼 " + CODE + "，請確認投影上的代碼。"; CODE = ""; LS.del("lesson-code"); render(true); return;
     }
-    S.net = false; renderLive(); schedule(3000); return;
+    S.net = false; renderLive(); schedule(retryDelay(++pollFails)); return;
   }
-  S.net = true;
+  S.net = true; pollFails = 0;
   Clock.sync(r.now);
   const prevPhase = S.phase;
   if (r.status === "active") {
@@ -63,6 +63,8 @@ async function poll() {
 }
 function schedule(ms) { clearTimeout(pollTimer); pollTimer = setTimeout(poll, ms); }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+// 網路一恢復就馬上重抓，不必等退避時間
+window.addEventListener("online", () => { pollFails = 0; poll(); });
 
 /* ---------- 目前頁面與身分 ---------- */
 function lessonNo() { return S.session && S.session.lesson; }
@@ -364,7 +366,7 @@ function sortView(p) {
   h += `<div class="small muted">${ed ? "點名稱卡放進下一格；點已放好的卡可以拿回來。" : "下面是代表目前排的樣子，會自動同步。"}</div>`;
   h += `<div class="sort-pool">${pool.length ? pool.map(n => `<button class="namecard" data-act="pick" data-n="${n}" ${dis(ed)}>${n}</button>`).join("") : `<span class="muted small">名稱卡都放好了</span>`}</div>`;
   h += `<div class="sort-slots">${v.order.map((n, i) => `<div class="sort-slot"><span class="n">${i + 1}</span><div class="box">
-    <button class="nm ${n ? "filled" : ""}" data-act="unpick" data-i="${i}" ${dis(ed && n)}>${n || `第 ${i + 1} 個階段`}</button>
+    <button class="nm ${n ? "filled" : ""}" data-act="unpick" data-i="${i}" ${dis(ed && n)}>${n ? esc(n) : `第 ${i + 1} 個階段`}</button>
     ${ed ? `<select id="sd-${i}" data-bind="sortdesc" data-i="${i}" aria-label="第 ${i + 1} 格的說明"><option value="">選說明…</option>${codes.map(c => `<option value="${c}" ${v.desc[i] === c ? "selected" : ""}>${c}　${esc(DESC_CARDS[c])}</option>`).join("")}</select>` : roField(v.desc[i] ? `${v.desc[i]}　${DESC_CARDS[v.desc[i]]}` : "", "還沒選說明")}
   </div></div>`).join("")}</div>`;
   if (!won && left > 0) h += `<button class="btn go block" data-act="sortsend" ${dis(ed && v.order.every(Boolean) && v.desc.every(Boolean))}>送出（第 ${att.length + 1} 次，共 2 次）</button>`;
@@ -436,7 +438,7 @@ function feedbackView(p) {
   else if (p.ref) {
     const row = S.grp.find(r => r.page === p.ref), d = (row && (row.sent || row.data)) || {};
     const lines = (d.ai && d.ai.lines) || [], j = d.judge || {};
-    h += lines.length ? `<div class="card stack"><b>AI 幫你們組列的需求（${esc(p.ref)}），和你們當時標的顏色</b>${lines.map((l, i) => { const c = j[l] && j[l].c; return `<div class="small">${i + 1}．${esc(l)}　${c ? `<span class="chip" style="background:var(--c-${c});color:#fff">${COLORS[c].label}</span>` : `<span class="chip">沒標</span>`}</div>`; }).join("")}</div>`
+    h += lines.length ? `<div class="card stack"><b>AI 幫你們組列的需求（${esc(p.ref)}），和你們當時標的顏色</b>${lines.map((l, i) => { const c = j[l] && COLORS[j[l].c] ? j[l].c : null; return `<div class="small">${i + 1}．${esc(l)}　${c ? `<span class="chip" style="background:var(--c-${c});color:#fff">${COLORS[c].label}</span>` : `<span class="chip">沒標</span>`}</div>`; }).join("")}</div>`
       : `<p class="small muted">找不到你們組在 ${esc(p.ref)} 的紀錄，請回想 AI 列的需求來寫。</p>`;
   }
   h += p.questions.map((q, i) => `<div><label class="lab" for="fb-${i}">${i + 1}. ${esc(q)}</label><textarea id="fb-${i}" data-bind="fb" data-i="${i}" placeholder="${esc((p.hints && p.hints[i]) || "")}" ${dis(ed)}>${esc(a[i] || "")}</textarea></div>`).join("");
