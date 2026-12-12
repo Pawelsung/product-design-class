@@ -57,17 +57,12 @@ const MODES = {
   "導學": { key: "lead", hint: "教師導學：提問、收斂、釐清" }
 };
 
-/* 組內角色（每節輪替；4 人組主持人兼質疑官） */
+/* 新版組內角色（每節輪替）：只留有實際作用的兩個，其他人是組員。分派規則在 common.js groupRoles */
 const ROLE_DEFS = {
-  host: { name: "主持人", job: "控制時間，確保每個人都發言。" },
-  ai: { name: "AI 操作員", job: "把網站的問法貼給 Gemini，把回答貼回網站，不負責判斷。" },
-  check: { name: "查證員", job: "翻課本或上網找依據，攻防時負責裁定。" },
-  ask: { name: "質疑官", job: "每個決定至少問一次「依據呢？」" },
-  rep: { name: "送出代表", job: "送出前把全組結論念一遍，大家同意再按送出。" },
-  help: { name: "協作員", job: "幫忙計時、記錄，補上大家漏掉的。" }
+  rep: { name: "送出代表", job: "拿平板操作、按送出。送出前把全組的答案念一遍，大家同意再送出。" },
+  ai: { name: "AI 操作員", job: "把網站給的問法貼給 Gemini，再把回答貼回網站；對不對由全組一起判斷。" },
+  help: { name: "組員", job: "做好自己負責的那一部分，說出你的想法和課本依據。" }
 };
-// 第 1 節學生不用 Gemini（AI 的計畫老師先準備好），AI 操作員改當記錄員
-const ROLE_NO_AI = { name: "記錄員", job: "這節不用 Gemini：把組員說的理由記下來，攻防時念出來。" };
 
 const GAME_CARDS = [
   ["遊戲企劃：要做給誰玩？玩家想要什麼？", "規劃"],
@@ -228,13 +223,13 @@ const LESSONS = {
     title: "第 1 節｜挑戰一 產品設計流程（新版）",
     chip: "第 1 節・挑戰一｜產品設計流程",
     book: "課本 p.32–36",
-    cycles: ["循環一　六個階段是什麼（0–21 分）", "循環二　評估 AI，規劃自己的產品（21–45 分）"],
-    agenda: ["梗圖投票：這是誰的問題？", "自學 WSQ：做一款遊戲的六張卡", "排序賽：先自己排，再組內比對", "拼圖判斷 AI 計畫", "選產品、量規互評"],
+    cycles: ["循環一　六個階段是什麼（0–20 分）", "循環二　評估 AI，規劃自己的產品（20–45 分）"],
+    agenda: ["梗圖投票：這是誰的問題？", "自己讀：做一款遊戲的六張卡", "排序賽：先自己排，再組內比對", "找出 AI 計畫的錯", "選定要改造的產品"],
     usesAI: false,
     slots: ["1-5", "1-7", "1-8", "1-8r"],
     pages: [
       { id: "1-0", type: "login", time: "上課前", title: "你每天用的東西，是怎麼被設計出來的？", sub: "九年級生活科技｜第二章 產品設計的流程・第 1 節 挑戰一（課本 p.32–36）" },
-      { id: "1-0r", type: "roles", time: "上課前", title: "這節的組內角色", sub: "每節輪替；4 人組由主持人兼質疑官" },
+      { id: "1-0r", type: "roles", time: "備用（說明送出代表）", optional: true, title: "這節的送出代表", sub: "每節換人；其他人是組員，每一題都有自己負責的部分" },
       { id: "1-plan", type: "survey", time: "課前", optional: true, title: "自主學習規劃單", private: true,
         sub: "單元開始前填，約 3 分鐘；只有老師看得到",
         items: [
@@ -243,7 +238,7 @@ const LESSONS = {
           { key: "verify", kind: "text", label: "2. 本單元會用 Gemini 幫忙列需求、擬問卷、分析產品系統。除了課本和課堂網站，你打算用哪些方法確認 AI 說的對不對？", placeholder: "例如：問家人、自己觀察、上網找兩個來源比對……" },
           { key: "how", kind: "check", label: "3. 你會採用哪些方法進行預習或複習呢？（可複選）",
             options: ["我下課會用 5–10 分鐘翻課本當節的頁數。", "我會回課堂網站，看自己和別組的作答。", "我會檢視 WSQ 學習單填寫狀況，並參考 Q 牆上同學的提問。", "我會觀察身邊的人怎麼使用我們這組的產品。", "遇到不懂的地方，我會詢問老師或組員。"] },
-          { key: "role", kind: "radio", label: "4. 這四節課你最想試試哪一個組內角色？", options: ["主持人", "AI 操作員", "查證員", "質疑官", "送出代表"] }
+          { key: "role", kind: "radio", label: "4. 這四節課你最想試試哪一個組內角色？", options: ["送出代表（拿平板操作、送出）", "AI 操作員（第 2 節起把問題貼給 Gemini）", "都可以"] }
         ] },
       // ── 循環一　六個階段是什麼（0–21 分）
       { id: "1-1a", type: "vote", cycle: 1, mode: "導學", time: "0–4 分", title: "這是誰的問題？", caption: "珍珠卡在吸管裡", img: "meme7", options: ["使用者的問題", "設計的問題"] },
@@ -251,40 +246,36 @@ const LESSONS = {
       { id: "1-1c", type: "vote", cycle: 1, mode: "導學", time: "0–4 分", title: "這是誰的問題？", caption: "無線耳機又掉一隻", img: "meme2", options: ["使用者的問題", "設計的問題"] },
       { id: "1-1d", type: "vote", cycle: 1, mode: "導學", time: "0–4 分", title: "這是誰的問題？", caption: "USB 為什麼要轉三次？", img: "meme8", revealImg: "usbc", revealCaption: "後來的 USB-C：正反都能插", options: ["使用者的問題", "設計的問題"] },
       { id: "1-1e", type: "vote", cycle: 1, mode: "導學", time: "0–4 分", title: "這是誰的問題？", caption: "這扇門到底要推還是拉？", img: "meme3", options: ["使用者的問題", "設計的問題"] },
-      { id: "1-3w", type: "wsq", cycle: 1, mode: "自學", time: "4–10 分", title: "自學 WSQ：做一款遊戲 ≈ 設計一個產品", sub: "自己翻六張卡，對照課本 p.33–36 的手機例子",
+      { id: "1-3w", type: "wsq", cycle: 1, mode: "自學", time: "4–8 分", title: "自己讀：做一款遊戲 ≈ 設計一個產品", sub: "翻六張卡，對照課本 p.33–36 的手機例子",
         cards: GAME_CARDS, defs: true, book: "課本 p.33–36",
+        // 2026-12-12 精簡：六個階段的順序留給 1-5p、1-5 排；原本的 w1、w2、s2、s3、q2 拿掉，保留的欄位代號不變，舊作答對得上
         sections: [
-          { tag: "W", title: "觀察及記錄（Watch）", task: "翻閱下面「做一款遊戲」的六張卡，對照課本 p.33–36 的手機例子，找出解答。",
+          { tag: "W", title: "看一看", task: "翻下面六張卡，對照課本 p.33–36 的手機例子。",
             items: [
-              { key: "w1", kind: "order6", label: "1. 產品設計流程的六個階段依序是" },
-              { key: "w2", kind: "choice", label: "2. 遊戲的「封測」，對應到產品設計的哪一個階段？", options: STAGES },
-              { key: "w3", kind: "text", label: "3. 實體產品為什麼要先「試產」，再「量產」？", placeholder: "因為……" }
+              { key: "w3", kind: "text", label: "實體產品為什麼要先「試產」，再「量產」？", placeholder: "因為……" }
             ] },
-          { tag: "S", title: "總結（Summary）", task: "用自己的話，寫出至少三個階段「這個階段要做什麼」。",
+          { tag: "S", title: "寫一寫", task: "選一個你最有把握的階段，用自己的話寫它要做什麼。",
             items: [
-              { key: "s1", kind: "stagepair", label: "階段一" },
-              { key: "s2", kind: "stagepair", label: "階段二" },
-              { key: "s3", kind: "stagepair", label: "階段三" }
+              { key: "s1", kind: "stagepair", label: "我最有把握的階段" }
             ] },
-          { tag: "Q", title: "提問（Question）", task: "寫一個你真的想問的問題，老師在這個循環的最後回答 Q 牆。",
+          { tag: "Q", title: "問一問", task: "有看不懂的地方，可以寫下來問老師。",
             items: [
-              { key: "q1", kind: "area", qwall: true, label: "1. 讀完後，你還有什麼看不懂或想問的？（會貼到 Q 牆，不顯示座號）", placeholder: "例如：為什麼……？" },
-              { key: "q2", kind: "area", label: "2. 你覺得「做產品」和「做遊戲」最不一樣的地方是什麼？", optionalItem: true }
+              { key: "q1", kind: "area", qwall: true, optionalItem: true, label: "你還想問什麼？（會貼到 Q 牆，不顯示座號）", placeholder: "例如：為什麼……？" }
             ] }
         ] },
       { id: "1-3", type: "reveal", cycle: 1, mode: "導學", optional: true, time: "備用（全班對答案）", title: "做一款遊戲 ≈ 設計一個產品", sub: "只是比喻，最後要回到課本定義",
         left: "做遊戲", right: "課本階段", rows: GAME_CARDS },
       { id: "1-4", type: "info", cycle: 1, mode: "導學", optional: true, time: "備用（全班對答案）", title: "課本怎麼說：以手機為例", foot: "課本 p.34–36", defs: true },
-      { id: "1-5p", type: "presort", cycle: 1, mode: "共學", time: "10–15 分", title: "排序賽・第一步：我先自己排", sub: "每人先自己排 1 分鐘，再和組員比對",
+      { id: "1-5p", type: "presort", cycle: 1, mode: "共學", time: "8–16 分", title: "排序賽・第一步：我先自己排", sub: "每人先自己排 1 分鐘，再和組員比對",
         help: "點名稱卡放進下一格。排好按「送出」，只有你和老師看得到；等一下拿平板和組員比對，排得不一樣的位置要說出課本依據。" },
-      { id: "1-5", type: "sort", cycle: 1, mode: "共學", time: "10–15 分", title: "排序賽・第二步：全組比對", scope: "g", slot: "1-5", publish: true, noSpeed: true,
-        help: "把剛才每個人排的拿出來比，排得不一樣的位置先攻防：提案 → 質疑（依據呢？）→ 回應（課本哪一句）→ 裁定。全組同意才送出。不比速度，比對；每組兩次機會。" },
-      { id: "1-6q", type: "qwall", cycle: 1, mode: "導學", time: "18–21 分", title: "Q 牆：回答大家最想問的", from: "1-3w", sub: "先回答最多人問的 1～2 題" },
-      { id: "1-6", type: "vote", cycle: 1, mode: "導學", time: "18–21 分", title: "改良案例：御飯糰的切線", img: "meme9", publish: true,
+      { id: "1-5", type: "sort", cycle: 1, mode: "共學", time: "8–16 分", title: "排序賽・第二步：全組比對", scope: "g", slot: "1-5", publish: true, noSpeed: true,
+        help: "把剛才每個人排的拿出來比。排得不一樣的位置，每個人都要說出課本哪一句，全組同意了，送出代表再送出。不比速度；每組兩次機會。" },
+      { id: "1-6q", type: "qwall", cycle: 1, mode: "導學", optional: true, time: "備用（回答 Q 牆）", title: "Q 牆：回答大家最想問的", from: "1-3w", sub: "先回答最多人問的 1～2 題" },
+      { id: "1-6", type: "vote", cycle: 1, mode: "導學", time: "16–20 分", title: "改良案例：御飯糰的切線", img: "meme9", publish: true,
         intro: "先看課本 p.35 改造畚箕：發現畚箕不貼地、灰塵掃不起來的問題 → 畫草圖、查有沒有類似產品 → 想能不能搭配掃把 → 確認尺寸與材料 → 做原型試用再修改 → 小量生產找缺點。",
         question: "設計新包裝時，發現「包裝很難撕」，是哪個階段要做的事？", options: STAGES },
       // ── 循環二　評估 AI，規劃自己的產品（21–45 分）
-      { id: "1-7", type: "judge", cycle: 2, mode: "共學", time: "21–28 分", title: "拼圖判斷：AI 寫的應援棒設計計畫", sub: "應援棒：演唱會時粉絲手上的發光棒",
+      { id: "1-7", type: "judge", cycle: 2, mode: "共學", time: "20–30 分", title: "找出 AI 的錯：應援棒設計計畫", sub: "應援棒：演唱會時粉絲手上的發光棒",
         scope: "g", slot: "1-7", publish: true, sample: true, claim: { what: "列", minutes: 2 },
         rows: [
           ["規劃", "先決定應援棒的燈要用哪一種 LED 零件。"],
@@ -294,15 +285,15 @@ const LESSONS = {
           ["測試修正", "請粉絲試用，看握感和亮度，有問題就修改。"],
           ["試產量產", "設計手機 App，讓應援棒跟著音樂一起變色。"]
         ] },
-      { id: "1-2", type: "wall", cycle: 2, mode: "共學", time: "31–38 分", title: "便利貼牆：你最崩潰的一次", sub: "等一下直接當選產品的素材",
+      { id: "1-2", type: "wall", cycle: 2, mode: "共學", time: "30–41 分", title: "便利貼牆：你最崩潰的一次", sub: "等一下直接當選產品的素材",
         prompt: "寫一句你用東西最崩潰的一次", placeholder: "例如：什麼東西、發生什麼事", max: 80 },
-      { id: "1-8", type: "form", cycle: 2, mode: "共學", time: "31–38 分", title: "選一個你們要改造的產品", scope: "g", slot: "1-8", claim: { what: "階段" },
+      { id: "1-8", type: "form", cycle: 2, mode: "共學", time: "30–41 分", title: "選一個你們要改造的產品", scope: "g", slot: "1-8", claim: { what: "階段" },
         fields: [
           { key: "product", kind: "product", label: "1. 我們要改造的產品" },
           { key: "pain", kind: "text", label: "2. 這個產品最不方便的情況是（一句）", placeholder: "例（畚箕）：掃教室角落時，畚箕不貼地，灰塵一直跑到底下" },
           { key: "stages", kind: "stages", label: "3. 六個階段，我們各打算做什麼（每格一句）",
             // 例子用課本 p.35 的畚箕（1-6 剛講過、不在可選產品裡），避免選水壺的組照抄
-            note: "每人認領 1～2 個階段先想好，主持人整合後念一遍，送出代表再送出。格子裡的灰字例子是課本 p.35 的畚箕，請換成你們自己的產品來寫。",
+            note: "每人認領 1～2 個階段先想好，輪流說給組員聽；送出代表把六格念一遍，大家同意再送出。格子裡的灰字例子是課本 p.35 的畚箕，請換成你們自己的產品來寫。",
             hints: [
               ["要找出誰用、哪裡不方便？要問誰？", "例（畚箕）：問家人掃地時哪一步最煩，發現畚箕不貼地"],
               ["可以想出哪些點子？市面上有類似的嗎？", "例（畚箕）：畫 3 種畚箕前緣的草圖，查有沒有類似產品"],
@@ -312,11 +303,11 @@ const LESSONS = {
               ["先做多少個？給誰試用？", "例（畚箕）：先做 20 個給各班試用一週，再修改"]
             ] }
         ], card: ["product", "pain"] },
-      { id: "1-8r", type: "rubric", cycle: 2, mode: "互學", time: "38–42 分", title: "量規互評：看隔壁組的六階段計畫", scope: "g", slot: "1-8r", target: "1-8", publish: true,
+      { id: "1-8r", type: "rubric", cycle: 2, mode: "互學", optional: true, time: "備用（時間夠再做）", title: "幫隔壁組看六階段計畫", scope: "g", slot: "1-8r", target: "1-8", publish: true,
         sub: "只用來回饋、不計分；收到的組自己決定要不要改",
         items: ["階段放對", "說得具體", "對準問題"],
         suggest: "如果是我，我會把……改成……" },
-      { id: "1-9", type: "feedback", cycle: 2, mode: "自學", time: "42–45 分", title: "課堂回饋一", private: true,
+      { id: "1-9", type: "feedback", cycle: 2, mode: "自學", time: "41–45 分", title: "課堂回饋一", private: true,
         questions: [
           "如果把設計產品比喻成做遊戲，哪一個階段最常被跳過？會發生什麼事？",
           "上面是 AI 寫的應援棒計畫。挑一列 AI 放錯階段的，說說它應該放在哪個階段，為什麼。"
@@ -330,13 +321,13 @@ const LESSONS = {
     title: "第 2 節｜挑戰二 重視同理心的需求分析（新版）",
     chip: "第 2 節・挑戰二｜重視同理心的需求分析",
     book: "課本 p.37–41",
-    cycles: ["循環一　從使用者身上找需求（0–23 分）", "循環二　用證據評估 AI，訂出目標客群（23–45 分）"],
-    agenda: ["手套挑戰與 WSQ 自學", "心聲卡、整理需求、需求句互診", "AI 也列一份，比比看", "三色牌：這句有根據嗎？", "決定目標客群"],
+    cycles: ["循環一　從使用者身上找需求（0–24 分）", "循環二　用證據評估 AI，訂出目標客群（24–45 分）"],
+    agenda: ["手套挑戰與自己讀課本", "心聲卡、整理需求", "AI 也列一份，比比看", "三色牌：這句有根據嗎？", "決定目標客群"],
     usesAI: true,
     slots: ["2-6", "2-7a", "2-7b", "2-7x", "2-8", "2-10", "2-12"],
     pages: [
       { id: "2-0", type: "login", time: "上課前", title: "為什麼會有人買這個？", sub: "九年級生活科技｜第二章 產品設計的流程・第 2 節 挑戰二（課本 p.37–41）" },
-      { id: "2-0r", type: "roles", time: "上課前", title: "這節的組內角色", sub: "觀課重點：每個人都有認領、都有發言" },
+      { id: "2-0r", type: "roles", time: "備用（說明送出代表）", optional: true, title: "這節的送出代表和 AI 操作員", sub: "每個人都要說一次自己的想法" },
       // ── 循環一　從使用者身上找需求（0–23 分）
       { id: "2-1", type: "wall", cycle: 1, mode: "導學", time: "0–2 分", title: "迷你保溫瓶「喝２口就沒了」到底誰會買？",
         source: "食尚玩家（TVBS），〈迷你保溫瓶「喝２口就沒了」到底誰會買？過來人曝超強用途：在台灣用很適合〉，2025 年 10 月 27 日",
@@ -349,35 +340,35 @@ const LESSONS = {
           "有人的媽媽上班用它帶冰塊，因為公司沒有冰箱",
           "台灣飲水機很多，隨時可以補水，不用扛一、兩公升"
         ] },
-      { id: "2-2", type: "glove", cycle: 1, mode: "共學", time: "2–8 分", title: "手套挑戰", publish: true, assign: true },
-      { id: "2-3", type: "info", cycle: 1, mode: "導學", time: "2–8 分", title: "換到使用者的位置看", img: "meme10", panels: ["設計師看到的", "躺著的寶寶看到的"] },
-      { id: "2-4w", type: "wsq", cycle: 1, mode: "自學", time: "8–11 分", title: "自學 WSQ：設計者怎麼知道使用者要什麼？", sub: "讀課本 p.38–39，自己判斷，再看投影對答案",
+      { id: "2-2", type: "glove", cycle: 1, mode: "共學", time: "2–9 分", title: "手套挑戰", publish: true, assign: true },
+      { id: "2-3", type: "info", cycle: 1, mode: "導學", time: "2–9 分", title: "換到使用者的位置看", img: "meme10", panels: ["設計師看到的", "躺著的寶寶看到的"] },
+      { id: "2-4w", type: "wsq", cycle: 1, mode: "自學", time: "9–13 分", title: "自己讀：設計者怎麼知道使用者要什麼？", sub: "讀課本 p.38–39，自己判斷，再看投影對答案",
         book: "課本 p.38–39",
         sections: [
-          { tag: "W", title: "觀察及記錄（Watch）", task: "閱讀課本 p.38–39，找出解答。",
+          { tag: "W", title: "看一看", task: "閱讀課本 p.38–39，找出解答。",
             items: [
               { key: "w1", kind: "text", label: "1. 了解使用者需求的三種方法", placeholder: "＿＿、＿＿、＿＿" },
               { key: "w2", kind: "choice", label: "2. 手套挑戰中，觀察員做的是哪一種方法？", options: METHODS },
               { key: "w3", kind: "choice", label: "3. 把各組結果統計成長條圖，屬於哪一種方法？", options: METHODS }
             ] },
-          { tag: "S", title: "總結（Summary）", task: "用自己的話回答。",
+          { tag: "S", title: "寫一寫", task: "用自己的話回答，時間不夠可以先不寫。",
             items: [
-              { key: "s1", kind: "area", label: "1. 「同理心」在產品設計裡是什麼意思？" },
-              { key: "s2", kind: "area", label: "2. 長條圖只告訴我們「哪個動作常卡住」。要知道為什麼卡住、要怎麼改，還需要用哪一種方法？為什麼？" }
+              { key: "s1", kind: "area", optionalItem: true, label: "1. 「同理心」在產品設計裡是什麼意思？" },
+              { key: "s2", kind: "area", optionalItem: true, label: "2. 長條圖只告訴我們「哪個動作常卡住」。要知道為什麼卡住、要怎麼改，還需要用哪一種方法？為什麼？" }
             ] },
-          { tag: "Q", title: "提問（Question）", task: "寫一個你真的想問的問題。",
+          { tag: "Q", title: "問一問", task: "有看不懂的地方，可以寫下來問老師。",
             items: [
-              { key: "q1", kind: "area", qwall: true, label: "你還想問的一個問題（會貼到 Q 牆，不顯示座號）", placeholder: "例如：如果使用者自己也說不清楚，要怎麼……？" }
+              { key: "q1", kind: "area", qwall: true, optionalItem: true, label: "你還想問的一個問題（會貼到 Q 牆，不顯示座號）", placeholder: "例如：如果使用者自己也說不清楚，要怎麼……？" }
             ] }
         ] },
-      { id: "2-4", type: "vote", cycle: 1, mode: "導學", time: "8–11 分", title: "設計者怎麼知道使用者要什麼？", publish: true,
+      { id: "2-4", type: "vote", cycle: 1, mode: "導學", time: "9–13 分", title: "設計者怎麼知道使用者要什麼？", publish: true,
         intro3: [["實地觀察", "看剛才卡住的動作：手指怎麼捏？卡片有沒有滑掉？"], ["訪談", "問操作的人：哪一步最吃力？當時想怎麼做？"], ["資料分析", "整理兩輪卡住的組數和觀察紀錄，找出常見困難。"]],
         foot: "課本 p.38–39",
         question: "長條圖統計了卡住的組數。只看數字，就知道卡套該怎麼修改嗎？", options: ["知道怎麼改", "還要觀察、問人"],
         lines: ["數字指出哪些操作常卡住，卻不能直接告訴我們原因或修改方法。", "綜合看到的動作、聽到的感受和紀錄，才能提出有根據的需求。"] },
       { id: "2-4q", type: "qwall", cycle: 1, mode: "導學", optional: true, time: "備用（回答 Q 牆）", title: "Q 牆：大家想問的", from: "2-4w" },
       { id: "2-4-kin", type: "info", time: "備用案例", optional: true, title: "Microsoft Kin：有社群功能，為什麼還不夠？", kinTask: true },
-      { id: "2-5", type: "info", cycle: 1, mode: "導學", time: "11–13 分", title: "想要的功能 ≠ 需求", story: true,
+      { id: "2-5", type: "info", cycle: 1, mode: "導學", time: "13–15 分", title: "想要的功能 ≠ 需求", story: true,
         lines: [
           "使用者說：「我要更大的水壺。」",
           "追問：「為什麼要更大？什麼時候會不夠？」",
@@ -386,20 +377,20 @@ const LESSONS = {
           "需求：上課一整天的學生，在座位上也能隨時喝到足夠的水。",
           "先確認一天需要喝多少水、何時能補水，再比較加大容量或安排補水時機。做法要能解決剛才確認的困難。"
         ] },
-      { id: "2-6", type: "voice", cycle: 1, mode: "自學", time: "13–16 分", title: "匿名心聲卡", sub: "投影只顯示內容，不顯示座號", slot: "2-6",
+      { id: "2-6", type: "voice", cycle: 1, mode: "自學", time: "15–18 分", title: "匿名心聲卡", sub: "投影只顯示內容，不顯示座號", slot: "2-6",
         used: ["我什麼時候會用〔產品〕？", "回想一次使用〔產品〕不方便的經驗：你當時要做什麼？哪個動作卡住？", "當時你希望能順利做到什麼？"],
         unused: ["我看過別人用〔產品〕的時候，遇到什麼麻煩？", "如果可以問使用者，我最想問什麼？", "我猜他們會在意什麼？"] },
-      { id: "2-7", type: "cards", cycle: 1, mode: "共學", time: "16–21 分", title: "唸心聲卡、抽角色卡、整理需求", scope: "g", slot: "2-7a", slot2: "2-7b", claim: { what: "卡" } },
-      { id: "2-7x", type: "needcheck", cycle: 1, mode: "互學", time: "21–23 分", title: "需求句互診", scope: "g", slot: "2-7x", publish: true,
+      { id: "2-7", type: "cards", cycle: 1, mode: "共學", time: "18–24 分", title: "唸心聲卡、抽角色卡、整理需求", scope: "g", slot: "2-7a", slot2: "2-7b", claim: { what: "卡" } },
+      { id: "2-7x", type: "needcheck", cycle: 1, mode: "互學", optional: true, time: "備用（時間夠再做）", title: "需求句互相檢查", scope: "g", slot: "2-7x", publish: true,
         sub: "選一條最有把握的需求給隔壁組檢查，也幫隔壁組檢查一條",
         checks: ["有寫「誰」和「什麼情況」", "是需求，不是做法", "有標來源"],
         suggest: "給對方一句建議" },
       // ── 循環二　用證據評估 AI，訂出目標客群（23–45 分）
-      { id: "2-8", type: "aicompare", cycle: 2, mode: "共學", time: "23–28 分", title: "AI 也列一份，比比看", scope: "g", slot: "2-8", linger: true, claim: { what: "條" },
+      { id: "2-8", type: "aicompare", cycle: 2, mode: "共學", time: "24–29 分", title: "AI 也列一份，比比看", scope: "g", slot: "2-8", linger: true, claim: { what: "條" },
         prompt: "我們想改良〔產品〕。不同的人使用〔產品〕時，各會有什麼需求？只列 6 條，每條格式是「誰：需要什麼」，不要開頭和結尾的說明。" },
-      { id: "2-9a", type: "tricolor", cycle: 2, mode: "互學", time: "28–34 分", title: "三色牌・第 1 句", publish: true, sample: true,
+      { id: "2-9a", type: "tricolor", cycle: 2, mode: "互學", time: "29–34 分", title: "三色牌・第 1 句", publish: true, sample: true,
         quote: "只能用一隻手的人，需要不靠別人幫忙，就能把小卡從卡套抽出來、再插回去。", evidence: { kind: "glove", text: "本班手套挑戰的長條圖：「卡套抽卡、插回」第一輪、第二輪各有幾組卡住" } },
-      { id: "2-9b", type: "tricolor", cycle: 2, mode: "互學", time: "28–34 分", title: "三色牌・第 2 句", publish: true, sample: true,
+      { id: "2-9b", type: "tricolor", cycle: 2, mode: "互學", time: "29–34 分", title: "三色牌・第 2 句", publish: true, sample: true,
         quote: "女生都喜歡粉紅色、有可愛圖案的水壺。", evidence: { kind: "wall", text: "本班心聲牆：有沒有人提到顏色、圖案？", words: ["顏色", "圖案", "粉", "可愛", "外觀", "樣式", "好看"] } },
       { id: "2-9c", type: "tricolor", cycle: 2, mode: "互學", time: "時間夠再做", optional: true, title: "三色牌・第 3 句", publish: true, sample: true,
         quote: "上班族比較喜歡大容量的水壺。", evidence: { kind: "text", text: "2-1 的新聞：有人的媽媽上班用 120 毫升的小保溫瓶帶冰塊；我們班沒有上班族的心聲卡。" } },
@@ -410,7 +401,7 @@ const LESSONS = {
         ask: "同一本卡冊，為什麼有人覺得是寶，有人覺得很貴？如果你們要改造卡冊，要做給誰？",
         pair: [["使用者", "範圍很廣，所有可能用到這個產品的人"], ["目標客群", "依年齡、使用情境、習慣等特性分類後，你最想服務的那一群"]], foot: "課本 p.41" },
       { id: "2-12", type: "form", cycle: 2, mode: "共學", time: "36–42 分", title: "我們的目標客群", scope: "g", slot: "2-12",
-        lead: "每人先提一個分群特性（例如使用情境、通勤方式、用多久），質疑官檢查「這是特性，還是刻板印象？」；3 個需求都要指得出 2-7 清單上的來源。",
+        lead: "每人先提一個分群特性（例如使用情境、通勤方式、用多久），組員互相檢查「這是特性，還是刻板印象？」；3 個需求都要指得出 2-7 清單上的來源。",
         fields: [
           { key: "target", kind: "text", label: "1. 我們的產品主要做給", placeholder: "例如：每天騎腳踏車上學的國中生" },
           { key: "basis", kind: "text", label: "2. 我們是依什麼特性分的", placeholder: "例如使用情境、年齡、習慣" },
