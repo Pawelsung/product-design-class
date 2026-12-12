@@ -6,7 +6,7 @@
    每句 🔊、全部連續播放；「提詞模式」全螢幕大字一次一句；🎤 錄一段練習（只存在這台平板）。
    小組資料：{ on: [句子代號], fill: { "代號.空格序": 文字 }, lines: [{ k, text }] }
      on、fill 是編輯狀態；lines 是送出時組好的講稿（投影會用 on/fill＋最新的帶入資料重新組句，CSV 用 lines）。
-   投影：老師在控制台選一組（x.focus＝組別）→ 大字提詞，x.line＝第幾句；沒選組時顯示各組是否已送出。 */
+   投影：老師在控制台選一組（x.focus＝組別）→ 大字提詞，x.line＝第幾句；沒選組時左邊是任務說明與核心句型（取代簡報 p.119–120），右邊是各組是否已送出。 */
 (function () {
   /* 句型：parts 裡字串是固定文字，物件是空格：{ t:"text", auto } 文字輸入；{ t:"pick", opts } 按鈕選 */
   const LINES = [
@@ -173,7 +173,13 @@
       }
       const cards = G.map(g => { const r = api.group(p.id, g), n = linesOf(g).length; return `<div class="stm-sc-g ${r && r.sent ? "ok" : ""}"><b>第 ${g} 組</b>${r && r.sent ? `<span class="sc-tag ok">已送出・${n} 句</span>` : r && r.data && Object.keys(r.data).length ? `<span class="sc-tag y">編寫中</span>` : `<span class="sc-tag">還沒開始</span>`}</div>`; }).join("");
       const sentN = G.filter(g => (api.group(p.id, g) || {}).sent).length;
-      return `<div class="stm-sc"><img class="stm-sc-img" src="${TT.slide(119)}" alt="Show Time"><div class="stm-sc-side"><div class="sc-hint">練習好由代表送出講稿；老師選一組，投影就變成大字提詞。已送出 ${sentN} / ${G.length} 組</div><div class="stm-sc-grid">${cards}</div></div></div>`;
+      // 左邊：Show Time 的任務說明（簡報 p.119–120）＋核心句型；學生直接在平板的這一頁填句型，不用掃 QR code
+      const intro = `<div class="stm-sc-intro"><h2>🎬 Show Time</h2>
+        <p class="stm-sc-task">${TT.bi("Use these sentence patterns to introduce your car and record a short video.", "用這些句型介紹你的車子，並錄製一段短影片。")}</p>
+        <p class="stm-sc-tip">📱 ${TT.bi("Look at your Chromebook: the Show Time page is open.", "看你的 Chromebook：Show Time 這一頁已經打開了")}</p>
+        <ol class="stm-sc-core">${CORE.map(k => `<li>${esc(compose({}, {}, k).text)}</li>`).join("")}</ol>
+        <p class="stm-sc-flow">✏️ 填空 → 🔊 練習 → 🎤 錄一段 → 📤 送出講稿</p></div>`;
+      return `<div class="stm-sc">${intro}<div class="stm-sc-side"><div class="sc-hint">練習好由代表送出講稿；老師選一組，投影就變成大字提詞。已送出 ${sentN} / ${G.length} 組</div><div class="stm-sc-grid">${cards}</div></div></div>`;
     },
     controls(p, x, api) {
       const G = api.gids(), f = x.focus ? +x.focus : null;
@@ -236,7 +242,12 @@
 .stm-pfoot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; color: #7F998C; margin-top: 10px; }
 .stm-prompt .bi .zh { color: inherit; opacity: .8; }
 .stm-sc { display: grid; grid-template-columns: 1.1fr 1fr; gap: calc(2 * var(--u)); flex: 1; min-height: 0; align-items: start; }
-.stm-sc-img { width: 100%; border-radius: calc(.6 * var(--u)); }
+.stm-sc-intro { background: var(--white); border: 1px solid var(--line); border-radius: calc(1.2 * var(--u)); padding: calc(1.2 * var(--u)) calc(2.2 * var(--u)); display: grid; gap: calc(.8 * var(--u)); }
+.stm-sc-intro h2 { margin: 0; font-size: calc(3.4 * var(--u)); color: var(--red); line-height: 1.1; }
+.stm-sc-task { margin: 0; font-size: calc(2.3 * var(--u)); }
+.stm-sc-tip { margin: 0; background: var(--gold-soft); border-radius: calc(1 * var(--u)); padding: calc(.8 * var(--u)) calc(1.2 * var(--u)); font-size: calc(1.8 * var(--u)); display: flex; gap: calc(.8 * var(--u)); align-items: center; }
+.stm-sc-core { margin: 0; padding-left: calc(2.6 * var(--u)); display: grid; gap: calc(.5 * var(--u)); font-size: calc(2 * var(--u)); font-weight: 700; color: var(--green); }
+.stm-sc-flow { margin: 0; color: var(--muted); font-size: calc(1.6 * var(--u)); }
 .stm-sc-side { display: grid; gap: calc(1 * var(--u)); }
 .stm-sc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: calc(.8 * var(--u)); }
 .stm-sc-g { background: var(--white); border: 2px solid var(--line); border-radius: calc(.8 * var(--u)); padding: calc(.8 * var(--u)) calc(1 * var(--u)); display: flex; justify-content: space-between; align-items: center; font-size: calc(1.5 * var(--u)); }
