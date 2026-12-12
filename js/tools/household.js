@@ -4,7 +4,9 @@
          6 張都完成自動送出。
    投影：6 種家電的全班一次就對比率，標出最多人選錯的一台；點一台放大句子，讓各組代表上台念（x.focus）。
    學生資料（個人）：{ answers: { 家電 id: { input, output, ok, tries } } }　ok = 一次就對（沒有選錯過）、tries = 選錯次數
-   課堂狀態：x.focus = 放大的家電 id */
+   活動說明：p.rulesHTML（網頁版說明）；沒有的話退回 p.rulesSlide（原簡報圖）。學生還沒完成任何一台時放在最上面，之後收進「活動說明」；
+         投影在還沒有人作答時先顯示說明，老師可以在控制台切換「活動說明／作答統計」（x.rules）。
+   課堂狀態：x.focus = 放大的家電 id；x.rules = true／false 投影顯示活動說明（沒設定 = 還沒有人作答時顯示） */
 (function () {
   const H = {};     // 這台平板的進度：{ cur, s: { id: { input, output, tries, msg } } }
   const REC = {}, URLS = {};
@@ -27,6 +29,11 @@
   /* 輸出的 3 個選項：用家電 id 決定固定的順序（不會每次重畫就亂跳） */
   const outOpts = it => [it.output].concat(it.wrong || []).slice().sort((a, b) => hash(it.id + a.en) - hash(it.id + b.en));
   const inIcon = en => /chem/i.test(en) ? "🧪" : "⚡";
+  /* 活動說明：課程給 rulesHTML（網頁版說明）就用它；否則退回原簡報圖（rulesSlide）；都沒有就不顯示 */
+  const hasRules = p => !!(p.rulesHTML || p.rulesSlide);
+  const rulesBox = (p, big) => p.rulesHTML
+    ? `<div class="hh-rules hh-rules-html${big ? " big" : ""}">${p.rulesHTML}</div>`
+    : p.rulesSlide ? `<img class="hh-rules${big ? " big" : ""}" src="${TT.slide(p.rulesSlide)}" alt="活動說明">` : "";
   const gs = p => H[p.id] || (H[p.id] = { cur: 0, s: {} });
   const st = (p, id) => { const g = gs(p); return g.s[id] || (g.s[id] = { input: null, output: null, tries: 0, msg: null }); };
 
@@ -43,6 +50,14 @@
     const out = {};
     (p.items || []).forEach(it => { const a = rows.map(x => x[it.id]).filter(Boolean); out[it.id] = { n: a.length, ok: a.filter(x => x.ok).length }; });
     return out;
+  }
+
+  /* 投影要不要顯示活動說明：老師切換過就照老師的；沒切換過 = 還沒有人作答時顯示 */
+  function showRules(p, x, api) {
+    if (!hasRules(p)) return false;
+    if (typeof x.rules === "boolean") return x.rules;
+    const S = stats(p, api);
+    return !(p.items || []).some(it => S[it.id].n);
   }
 
   registerTool("household", {
@@ -71,7 +86,8 @@
       }
       const msg = s.msg && !done ? `<div class="banner bad hh-msg">${esc(s.msg)}</div>` : "";
       const all = nDone >= items.length ? `<div class="banner ok">✓ 6 台都完成了！練習念句子，準備上台。<br><span class="small">All done! Practice the sentences.</span></div>` : "";
-      return `${strip}<div class="hh-card"><div class="hh-name">${TT.bi(it.en, it.zh, "big")}</div>${flow}${body}${msg}</div>${all}${api.statusBox ? api.statusBox(p) : ""}`;
+      const rules = !hasRules(p) ? "" : nDone ? `<details class="hh-rules-d"><summary>活動說明 Rules</summary>${rulesBox(p)}</details>` : rulesBox(p);
+      return `${rules}${strip}<div class="hh-card"><div class="hh-name">${TT.bi(it.en, it.zh, "big")}</div>${flow}${body}${msg}</div>${all}${api.statusBox ? api.statusBox(p) : ""}`;
     },
     async studentClick(p, el, api) {
       const op = el.dataset.op, items = p.items || [], g = gs(p);
@@ -128,16 +144,20 @@
           <div class="hh-f-foot"><div class="sc-hint">Each group sends one representative to read. 各組派一位代表上台念${r !== null ? `・全班一次就對 ${Math.round(r * 100)}%` : ""}</div>
           <button class="btn sm" data-act="tool" data-op="focus" data-id="">← 回到全部 Back</button></div></div>`;
       }
+      if (showRules(p, x, api)) return `<div class="hh-sc">${rulesBox(p, true)}<div class="sc-hint">全部完成 <b>${doneN}</b> / ${api.T.session.seats} 人・學生開始作答後，投影會自動換成作答統計（控制台也可以切換）</div></div>`;
       return `<div class="hh-sc"><div class="sc-hint">一次就選對的比率・全部完成 <b>${doneN}</b> / ${api.T.session.seats} 人・點一台家電放大句子</div>
         <div class="hh-grid">${items.map(it => { const r = rate(it.id); return `<button class="hh-tile ${worst === it.id ? "worst" : ""}" data-act="tool" data-op="focus" data-id="${esc(it.id)}">
           ${worst === it.id ? `<span class="hh-badge">最多人選錯 Most missed</span>` : ""}<span class="ic">${it.icon}</span>${TT.bi(plainEn(it), plainZh(it))}
           <span class="pct">${r === null ? "—" : Math.round(r * 100) + "%"}</span><span class="bar"><span style="width:${r === null ? 0 : r * 100}%"></span></span><span class="n">${S[it.id].n} 人作答</span></button>`; }).join("")}</div></div>`;
     },
-    controls(p, x) {
-      return `<div class="t-sec"><h3>放大一台家電到投影（代表上台念；再按一次收回）</h3><div class="pillset">${(p.items || []).map(it => `<button data-act="tool" data-op="focus" data-id="${esc(it.id)}" aria-pressed="${x.focus === it.id}">${it.icon} ${esc(plainZh(it))}</button>`).join("")}</div></div>`;
+    controls(p, x, api) {
+      const on = api && api.people ? showRules(p, x, api) : !!x.rules;
+      const rules = hasRules(p) ? `<div class="t-sec"><h3>投影畫面</h3><div class="pillset"><button data-act="tool" data-op="rules" data-v="1" aria-pressed="${on && !x.focus}">📋 活動說明</button><button data-act="tool" data-op="rules" data-v="0" aria-pressed="${!on && !x.focus}">📊 作答統計</button></div></div>` : "";
+      return `${rules}<div class="t-sec"><h3>放大一台家電到投影（代表上台念；再按一次收回）</h3><div class="pillset">${(p.items || []).map(it => `<button data-act="tool" data-op="focus" data-id="${esc(it.id)}" aria-pressed="${x.focus === it.id}">${it.icon} ${esc(plainZh(it))}</button>`).join("")}</div></div>`;
     },
     async teacherClick(p, el, api) {
       if (el.dataset.op === "focus") { const id = el.dataset.id || null; await api.patchState(s => { const x = api.pg(s, p.id); x.focus = id && x.focus !== id ? id : null; }); }
+      if (el.dataset.op === "rules") { const v = el.dataset.v === "1"; await api.patchState(s => { const x = api.pg(s, p.id); x.rules = v; x.focus = null; }); }
     },
     demo(p) {
       const answers = {};
@@ -206,6 +226,13 @@
 .hh-f-sen .en { font-size: calc(3.4 * var(--u)); font-weight: 700; line-height: 1.25; }
 .hh-f-sen .zh { font-size: calc(2 * var(--u)); color: var(--muted); }
 .hh-f-sen .spk { font-size: calc(2 * var(--u)); }
+.hh-rules { width: 100%; border-radius: 12px; display: block; margin-bottom: 10px; }
+.hh-rules-html { background: var(--white); border: 1px solid var(--line); padding: 12px 14px; font-size: .95rem; }
+.hh-rules-html.big { flex: 1; min-height: 0; margin: 0; display: flex; flex-direction: column; justify-content: center; font-size: calc(2.4 * var(--u)); border-radius: calc(1.2 * var(--u)); padding: calc(2 * var(--u)) calc(3 * var(--u)); }
+img.hh-rules.big { flex: 1; min-height: 0; object-fit: contain; margin: 0; }
+.hh-rules-d { margin-bottom: 10px; }
+.hh-rules-d summary { cursor: pointer; font-weight: 700; color: var(--green); }
+.hh-rules-d .hh-rules { margin: 8px 0 0; }
 `
   });
 })();
