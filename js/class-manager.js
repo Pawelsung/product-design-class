@@ -44,9 +44,14 @@ const CM = {
     if(nums.some(n=>n<1||n>120)||new Set(nums).size!==nums.length) throw Error('座號須為 1～120，且不能重複。');
     return nums.sort((a,b)=>a-b);
   },
+  // 第 2 節預設帶入的第 1 節：同一班最近的一堂，優先選同版本（舊版配舊版、新版配新版）
+  defaultFrom(f) {
+    const mine=T.sessions.filter(s=>lessonCh(s.lesson)===1 && (s.profileId===f.id || s.classKey===f.classKey));
+    return (mine.find(s=>lessonV2(s.lesson)===lessonV2(f.lesson)) || mine[0])?.id || '';
+  },
   open(id) {
     const c=CM.classes.find(c=>c.id===id); T.form=CM.form(c);
-    if(c) T.form.from=T.sessions.find(s=>lessonCh(s.lesson)===1 && (s.profileId===c.id || s.classKey===c.class_key))?.id || '';
+    if(c) T.form.from=CM.defaultFrom(T.form);
     render(true);
   },
   async save(f) {

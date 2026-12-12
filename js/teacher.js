@@ -1016,7 +1016,7 @@ document.addEventListener("click", async e => {
     case "logout": logout(); break;
     case "newform": CM.open(); break;
     case "cancelform": T.form = null; render(true); break;
-    case "flesson": T.form.lesson = +t.dataset.v; render(true); break;
+    case "flesson": T.form.lesson = +t.dataset.v; if (T.form.id) T.form.from = CM.defaultFrom(T.form); render(true); break;
     case "create": if (T.form) await CM.create(T.form); break;
     case "classqr": {
       if (!st().classKey) { toast("這堂舊課沒有固定班級代號。請回班級清單建立班級後產生桌卡。"); break; }

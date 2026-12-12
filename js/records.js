@@ -18,7 +18,9 @@ async function recLoad() {
     [1, 2].forEach(n => {
       if (REC.sel[n] !== undefined) return;
       const cur = lessonCh(T.session.lesson) === n ? REC.list.find(s => s.id === T.sid) : null;
-      const latest = REC.list.filter(s => lessonCh(s.lesson) === n).sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))[0];
+      // 預設用這一節最近的一堂，優先選和現在這堂同版本的（舊版配舊版、新版配新版）
+      const all = REC.list.filter(s => lessonCh(s.lesson) === n).sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+      const latest = all.find(s => lessonV2(s.lesson) === lessonV2(T.session.lesson)) || all[0];
       REC.sel[n] = (cur || latest || {}).id || "";
     });
     await recFetch();

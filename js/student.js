@@ -261,7 +261,7 @@ function lingerBanner(p) {
 /* 隨機點將：被點到的人和同組組員看到提示 */
 function pickBanner(p) {
   const k = (S.session.state || {}).pick;
-  if (!k || k.page !== p.id || k.g !== S.group) return "";
+  if (!k || k.page !== p.id || +k.g !== +S.group) return "";
   if (k.seat === S.seat) return `<div class="banner pick me"><b>你被點到了！</b>　請你說說看${k.color ? `為什麼選${COLORS[k.color] ? COLORS[k.color].label : ""}` : ""}。說不出來可以喊一次「求救」，讓組員補充 30 秒。</div>`;
   return `<div class="banner pick"><b>${k.seat} 號被點到了</b>　組員先不要代答；${k.seat} 號喊「求救」時，才可以補充 30 秒。</div>`;
 }
