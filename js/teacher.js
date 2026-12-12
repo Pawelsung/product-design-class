@@ -823,7 +823,7 @@ function screenBody(p, x) {
       if (x.focus) return formFocus(p, x.focus);
       return `<div class="sc-groups" data-pager>${G.map(g => { const r = groupResponse(T.responses, p.id, g); const d = r && r.sent;
         if (!d) return `<div class="sc-g wait"><h3>第 ${g} 組</h3><span>${PS(p.id).open ? "討論中…" : "等待開始"}</span></div>`;
-        if (p.id === "1-8") return `<div class="sc-g"><h3>第 ${g} 組</h3><b style="font-size:calc(2 * var(--u))">${esc(productText(d.product))}</b><span>${esc(d.pain || "")}</span><span class="muted">六個階段已寫 ${(d.stages || []).filter(x => (x || "").trim()).length} / 6 格</span></div>`;
+        if (p.id === "1-8") return `<div class="sc-g"><h3>第 ${g} 組</h3><b style="font-size:var(--f21)">${esc(productText(d.product))}</b><span>${esc(d.pain || "")}</span><span class="muted">六個階段已寫 ${(d.stages || []).filter(x => (x || "").trim()).length} / 6 格</span></div>`;
         return `<div class="sc-g"><h3>第 ${g} 組</h3><b>${esc(d.target || "")}</b><span class="muted">依 ${esc(d.basis || "")}</span><span>${(d.needs || []).filter(Boolean).map((n, i) => `${i + 1}. ${esc(n)}`).join("<br>")}</span></div>`; }).join("")}</div>`;
     }
     case "feedback": {
@@ -1280,5 +1280,5 @@ function evidenceChart() {
   if (!gloveCanPublish(x) && !x.published) return `<div class="sc-hint">手套挑戰第二輪尚未結束：請先完成操作及觀察紀錄，再回來看統計。</div>`;
   const g = gloveStats(T.responses, groupsMap());
   if (!personResponses(T.responses, "2-2").some(r => r.sent && (r.sent.r1 || r.sent.r2))) return `<div class="sc-hint">尚未收到手套挑戰的觀察紀錄，暫無統計圖。請先送出兩輪紀錄。</div>`;
-  return `<section class="evidence-chart"><h3>本班手套挑戰｜卡住的組數（全班 ${g.total} 組）</h3><p>第一輪：戴手套　／　第二輪：戴手套＋單手</p>${GLOVE_ACTIONS.map((a, i) => `<div class="evidence-row"><b>${["卡套抽卡、插回", "夾鏈袋拿卡片", "迴紋針夾卡片"][i]}</b>${[1,2].map(n => `<div class="evidence-bar"><span>第 ${n} 輪</span><i style="width:${g.stats[n][i] / Math.max(1,g.total) * 65}%;background:${n === 1 ? "#2d6952" : "#e3ad34"}"></i><strong>${g.stats[n][i]} 組</strong></div>`).join("")}</div>`).join("")}<p>同組任一人回報卡住或未完成就計 1 組；未回報不等於順利。數字指出困難，原因還要觀察或詢問。</p></section>`;
+  return `<section class="evidence-chart"><h3>本班手套挑戰｜卡住的組數（全班 ${g.total} 組）</h3><p>第一輪：戴手套　／　第二輪：戴手套＋單手</p>${GLOVE_ACTIONS.map((a, i) => `<div class="evidence-row"><b>${["卡套抽卡、插回", "夾鏈袋拿卡片", "迴紋針夾卡片"][i]}</b>${[1,2].map(n => `<div class="evidence-bar"><span>第 ${n} 輪</span><i style="width:${g.stats[n][i] / Math.max(1,g.total) * 100}%;background:${n === 1 ? "#2d6952" : "#e3ad34"}"></i><strong>${g.stats[n][i]} 組</strong></div>`).join("")}</div>`).join("")}<p>同組任一人回報卡住或未完成就計 1 組；未回報不等於順利。數字指出困難，原因還要觀察或詢問。</p></section>`;
 }

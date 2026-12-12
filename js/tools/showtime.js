@@ -211,12 +211,12 @@
 .stm-tog[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
 .stm-en { font-size: 1.08rem; font-weight: 700; line-height: 2.1; display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; }
 .stm-zh { color: var(--muted); font-size: .88rem; }
-.stm-core { margin-left: 6px; background: var(--gold-soft); color: #8A5F0B; border-radius: 999px; padding: 0 8px; font-size: .75rem; }
+.stm-core { margin-left: 6px; background: var(--gold-soft); color: #8A5F0B; border-radius: 999px; padding: 0 8px; font-size: .82rem; }
 .stm input.stm-in { font: inherit; font-weight: 700; width: auto; min-width: 0; max-width: 12em; height: auto; line-height: 1.5; border: 0; border-bottom: 2px dashed var(--green-2); background: var(--gold-soft); border-radius: 6px 6px 0 0; padding: 0 6px; color: var(--ink); box-shadow: none; }
 .stm input.stm-in.auto { background: var(--ok-soft); border-bottom-style: solid; }
 .stm input.stm-in:disabled { color: var(--ink); opacity: 1; }
 .stm .stm-card:not(.on) input.stm-in { background: transparent; }
-.stm-auto { color: var(--ok); font-size: .8rem; margin-left: -2px; }
+.stm-auto { color: var(--ok); font-size: .85rem; margin-left: -2px; }
 .stm-picks { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .stm-picks button { border: 2px solid var(--line); background: var(--white); border-radius: 10px; padding: 2px 8px; line-height: 1.2; font-size: .9rem; color: var(--ink); }
 .stm-picks button[aria-pressed="true"] { border-color: var(--green); background: var(--green); color: #fff; }
@@ -239,23 +239,23 @@
 .stm-sc-img { width: 100%; border-radius: calc(.6 * var(--u)); }
 .stm-sc-side { display: grid; gap: calc(1 * var(--u)); }
 .stm-sc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: calc(.8 * var(--u)); }
-.stm-sc-g { background: var(--white); border: 2px solid var(--line); border-radius: calc(.8 * var(--u)); padding: calc(.8 * var(--u)) calc(1 * var(--u)); display: flex; justify-content: space-between; align-items: center; font-size: calc(1.5 * var(--u)); }
+.stm-sc-g { background: var(--white); border: 2px solid var(--line); border-radius: calc(.8 * var(--u)); padding: calc(.5 * var(--u)) calc(1 * var(--u)); display: flex; justify-content: space-between; align-items: center; gap: calc(.6 * var(--u)); font-size: var(--f18); line-height: 1.25; }
 .stm-sc-g.ok { border-color: var(--ok); }
 .stm-sc-g b { white-space: nowrap; }
-.stm-sc-g .sc-tag { font-size: calc(1.1 * var(--u)); }
-.stm-sc-big { margin: auto; font-size: calc(3 * var(--u)); }
+.stm-sc-g .sc-tag { font-size: var(--f18); }
+.stm-sc-big { margin: auto; font-size: var(--f24); }
 .stm-sc-focus { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #10201A; color: #fff; border-radius: calc(1.2 * var(--u)); padding: calc(1.4 * var(--u)) calc(2.4 * var(--u)); }
-.stm-sc-h { display: flex; align-items: center; gap: calc(1.4 * var(--u)); font-size: calc(1.6 * var(--u)); color: #B9CFC3; }
+.stm-sc-h { display: flex; align-items: center; gap: calc(1.4 * var(--u)); font-size: var(--f18); color: #B9CFC3; }
 .stm-sc-h b { color: var(--gold); }
 .stm-dots { display: flex; gap: calc(.5 * var(--u)); margin-left: auto; }
 .stm-dots i { width: calc(1 * var(--u)); height: calc(1 * var(--u)); border-radius: 50%; background: #3A5248; }
 .stm-dots i.done { background: #7F998C; } .stm-dots i.now { background: var(--gold); }
-.stm-sc-prev, .stm-sc-next { font-size: calc(1.8 * var(--u)); color: #6F897C; text-align: center; min-height: 1.4em; }
+.stm-sc-prev, .stm-sc-next { font-size: var(--f21); color: #6F897C; text-align: center; min-height: 1.4em; }
 .stm-sc-line { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: calc(1.2 * var(--u)); }
 .stm-sc-line b { font-size: calc(5.2 * var(--u)); line-height: 1.2; }
-.stm-sc-line span { font-size: calc(2.2 * var(--u)); color: #B9CFC3; }
+.stm-sc-line span { font-size: var(--f24); color: #B9CFC3; }
 .stm-sc-btns { display: flex; justify-content: center; gap: calc(1 * var(--u)); margin-top: calc(.8 * var(--u)); }
-.stm-sc-btns .btn { font-size: calc(1.3 * var(--u)); padding: calc(.5 * var(--u)) calc(1.4 * var(--u)); }
+.stm-sc-btns .btn { font-size: var(--f18); padding: calc(.5 * var(--u)) calc(1.4 * var(--u)); }
 `
   });
 })();

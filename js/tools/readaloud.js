@@ -110,10 +110,10 @@
       const rows = api.gids().map(g => { const l = scores[g] || []; return { g, score: groupTotal(l), note: l.length ? `${l.length} 次` : "" }; });
       const n = api.people(p.id).filter(r => r.sent && (r.sent.done || []).length >= list.length).length;
       return `<div class="ra-sc">
-        <div class="ra-sc-list">${list.map((s, i) => `<button class="ra-sc-s" data-act="toolsay" data-text="${esc(s.en)}"><span class="no">${i + 1}</span><span class="tx"><b>${esc(s.en)}</b><span>${esc(s.zh)}</span></span><span class="spk">🔊</span></button>`).join("")}
-          <div class="sc-hint">三句都排好：<b>${n}</b> / ${api.T.session.seats} 人・點句子可以播放示範</div></div>
+        <div class="ra-sc-list">${list.map((s, i) => `<button class="ra-sc-s" data-act="toolsay" data-text="${esc(s.en)}"><span class="no">${i + 1}</span><span class="tx"><b>${esc(s.en)}</b><span>${esc(s.zh)}</span></span><span class="spk">🔊</span></button>`).join("")}</div>
         <div class="ra-sc-side"><div class="ra-legend"><span class="c y">黃 +1</span><span class="c g">綠 +2</span><span class="c p">粉 +3</span><span class="c v">自願 ×2</span></div>
-          ${TT.rankBoard(rows, "分")}</div>
+          ${TT.rankBoard(rows, "分")}
+          <div class="sc-hint">三句都排好：<b>${n}</b> / ${api.T.session.seats} 人・點句子可以播放示範</div></div>
       </div>`;
     },
     controls(p, x, api) {
@@ -178,14 +178,14 @@
 .ra-sc { display: grid; grid-template-columns: 1.25fr 1fr; gap: calc(2 * var(--u)); flex: 1; min-height: 0; align-items: start; }
 .ra-sc-list { display: grid; gap: calc(1 * var(--u)); }
 .ra-sc-s { display: grid; grid-template-columns: calc(3.6 * var(--u)) 1fr auto; gap: calc(1.2 * var(--u)); align-items: center; text-align: left; background: var(--white); border: 2px solid var(--line); border-radius: calc(1 * var(--u)); padding: calc(1.2 * var(--u)) calc(1.6 * var(--u)); }
-.ra-sc-s .no { width: calc(3.2 * var(--u)); height: calc(3.2 * var(--u)); border-radius: 50%; background: var(--green); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: calc(1.6 * var(--u)); }
+.ra-sc-s .no { width: calc(3.2 * var(--u)); height: calc(3.2 * var(--u)); border-radius: 50%; background: var(--green); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: var(--f18); }
 .ra-sc-s .tx { display: grid; }
-.ra-sc-s b { font-size: calc(2.1 * var(--u)); line-height: 1.25; }
-.ra-sc-s .tx span { font-size: calc(1.4 * var(--u)); color: var(--muted); }
-.ra-sc-s .spk { font-size: calc(2 * var(--u)); }
+.ra-sc-s b { font-size: var(--f21); line-height: 1.25; }
+.ra-sc-s .tx span { font-size: var(--f18); color: var(--muted); }
+.ra-sc-s .spk { font-size: var(--f21); }
 .ra-sc-side { display: grid; gap: calc(1.2 * var(--u)); }
 .ra-legend { display: flex; gap: calc(.8 * var(--u)); flex-wrap: wrap; }
-.ra-legend .c { border-radius: 999px; padding: calc(.3 * var(--u)) calc(1 * var(--u)); font-weight: 700; font-size: calc(1.3 * var(--u)); color: #fff; }
+.ra-legend .c { border-radius: 999px; padding: calc(.3 * var(--u)) calc(1 * var(--u)); font-weight: 700; font-size: var(--f18); color: #fff; }
 .ra-legend .y, .ra-cb.y, .ra-mini.y { background: var(--c-yellow); }
 .ra-legend .g, .ra-cb.g, .ra-mini.g { background: var(--c-green); }
 .ra-legend .p, .ra-cb.p, .ra-mini.p { background: #D9709A; }

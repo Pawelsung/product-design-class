@@ -136,27 +136,35 @@
 .ct-rub { border-collapse: separate; border-spacing: 4px; width: 100%; min-width: 560px; font-size: .85rem; }
 .ct-rub th { text-align: left; vertical-align: bottom; }
 .ct-rub tbody th { font: 700 1.1rem var(--mono); color: var(--green); vertical-align: middle; }
-.ct-rub tbody th small { display: block; font: 400 .7rem var(--font); color: var(--muted); }
+.ct-rub tbody th small { display: block; font: 400 .82rem var(--font); color: var(--muted); }
 .ct-rub td { background: var(--white); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; vertical-align: top; }
 .ct-rub td.hit { background: var(--gold-soft); border: 2px solid var(--gold); font-weight: 700; }
-.ct-board { width: 100%; border-collapse: separate; border-spacing: 0 calc(.45 * var(--u)); font-size: calc(1.65 * var(--u)); }
-.ct-board th { text-align: left; color: var(--muted); font-weight: 500; font-size: calc(1.1 * var(--u)); padding: 0 calc(.8 * var(--u)); }
-.ct-board td { background: var(--white); padding: calc(.5 * var(--u)) calc(.8 * var(--u)); vertical-align: middle; }
+.ct-board { width: 100%; border-collapse: separate; border-spacing: 0 calc(.3 * var(--u)); font-size: var(--f18); line-height: 1.25; }
+.ct-board th { white-space: nowrap; text-align: left; color: var(--muted); font-weight: 500; font-size: var(--f18); padding: 0 calc(.8 * var(--u)); }
+.ct-board th .bi { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 .4em; }
+.ct-board td { background: var(--white); padding: calc(.25 * var(--u)) calc(.8 * var(--u)); vertical-align: middle; }
 .ct-board td:first-child { border-radius: calc(.8 * var(--u)) 0 0 calc(.8 * var(--u)); } .ct-board td:last-child { border-radius: 0 calc(.8 * var(--u)) calc(.8 * var(--u)) 0; }
 .ct-board tr.top td { background: var(--gold-soft); }
 .ct-board tr.wait td { background: var(--card); color: var(--muted); }
-.ct-board .ct-g { font-size: calc(1.8 * var(--u)); border-radius: calc(.6 * var(--u)); }
-.ct-board .ct-g + small { font-size: calc(1 * var(--u)); margin-left: calc(.4 * var(--u)); }
-.ct-rk { font-size: calc(2 * var(--u)); text-align: center; width: calc(4 * var(--u)); font-family: var(--mono); }
+.ct-board .ct-g { font-size: var(--f18); height: 1.5em; border-radius: calc(.6 * var(--u)); }
+.ct-board .ct-g + small { font-size: var(--f18); margin-left: calc(.4 * var(--u)); white-space: nowrap; }
+.ct-rk { font-size: var(--f21); text-align: center; width: calc(4 * var(--u)); font-family: var(--mono); }
 .ct-gn { font-weight: 700; white-space: nowrap; }
 .ct-tot { display: flex; align-items: center; gap: calc(.8 * var(--u)); min-width: calc(14 * var(--u)); }
-.ct-tot span { font: 700 calc(2 * var(--u)) var(--mono); color: var(--green); min-width: calc(2.6 * var(--u)); text-align: right; }
+.ct-tot span { font: 700 var(--f21) var(--mono); color: var(--green); min-width: calc(2.6 * var(--u)); text-align: right; }
 .ct-bar { flex: 1; height: calc(1.1 * var(--u)); background: var(--card); border-radius: 999px; overflow: hidden; }
 .ct-bar b { display: block; height: 100%; background: var(--green-2); border-radius: 999px; transition: width .6s; }
 .ct-board tr.top .ct-bar b { background: var(--gold); }
-.ct-pred { font-size: calc(1.25 * var(--u)); }
-.ct-pred span { display: block; white-space: nowrap; }
-.ct-pred em { font-style: normal; font-weight: 700; color: var(--red); }
+.ct-pred { font-size: var(--f18); }
+.ct-pred span { display: inline-block; white-space: nowrap; margin-right: .6em; }
+.ct-pred em { font-style: normal; font-weight: 700; color: var(--red); white-space: nowrap; }
+.ct-board.wide .ct-tot { min-width: 0; }
+.ct-board.wide .ct-bar { display: none; }
+.ct-board.wide td:not(.ct-pred) { white-space: nowrap; }
+.ct-board.wide th:last-child { width: 50%; }
+.ct-board.wide th .bi { flex-wrap: nowrap; }
+@media (max-aspect-ratio: 8/5) { .ct-board.wide .ct-g + small { display: none; } .ct-board.wide th .bi { flex-wrap: wrap; } }
+.ct-board.wide td, .ct-board.wide th { padding-left: calc(.3 * var(--u)); padding-right: calc(.3 * var(--u)); }
 .ct-ctl .ct-f { display: grid; grid-template-columns: 5.5em auto 1fr; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
 .ct-ctl .ct-f .ct-g + small { display: none; }
 .ct-ctl .ct-f .row { gap: 6px; flex-wrap: wrap; }
