@@ -230,7 +230,7 @@ function view() {
   const st = S.session.state || {};
   const t = st.timer;
   let h = `<div class="st-top"><span class="who">第 ${S.group} 組・<b>${S.seat} 號</b></span>`;
-  const roles = lessonV2(lessonNo()) ? myRoles() : []; // 組內角色只有新版有
+  const roles = lessonV2(lessonNo()) ? myRoles().filter(k => k !== "help") : []; // 組內角色只有新版有；一般組員不顯示
   if (roles.length) h += `<span class="tag role">本節：${esc(roleNames(roles, lessonNo()))}</span>`;
   else if (LESSONS[lessonNo()].usesAI && iAmAI()) h += `<span class="tag me">本節 AI 操作員</span>`;
   if (p.scope === "g") {
@@ -243,7 +243,7 @@ function view() {
   h += `<div class="st-main">`;
   h += lingerBanner(p);
   h += pickBanner(p);
-  if (p.type !== "login") h += `<div class="st-head"><span class="pg"><b>${esc(p.id)}</b>${esc(p.time)}${p.mode ? `<span class="mode m-${MODES[p.mode].key}">${esc(p.mode)}</span>` : ""}</span><h1>${esc(p.title)}</h1>${p.sub ? `<span class="muted">${esc(p.sub)}</span>` : ""}</div>`;
+  if (p.type !== "login") h += `<div class="st-head"><span class="pg"><b>${esc(p.id)}</b>${esc(p.time)}</span><h1>${esc(p.title)}</h1>${p.sub ? `<span class="muted">${esc(p.sub)}</span>` : ""}</div>`;
   h += gate(p);
   h += body(p);
   h += `</div>`;
@@ -419,7 +419,7 @@ function judgeView(p) {
   const hit = (r, a) => r.v === a.v && (a.v !== "錯" || r.to === a.to);
   let h = memberNote(p);
   const mineRows = p.claim ? claimsOf(mySeats(), p.rows.length, S.seat) : [];
-  if (p.claim && !ans) h += claimNote(p.rows.length, "列", `先自己判斷 ${p.claim.minutes || 2} 分鐘，再輪流報告給組員；質疑官每一列都問「依據是課本哪一句？」`);
+  if (p.claim && !ans) h += claimNote(p.rows.length, "列", `先自己判斷 ${p.claim.minutes || 2} 分鐘，再輪流說給組員聽；每一列都要說出依據是課本哪一句。`);
   if (ans) { const n = p.rows.filter((_, i) => hit(v.rows[i] || {}, ans[i] || {})).length; h += `<div class="banner ${n === p.rows.length ? "ok" : "info"}">老師公布答案了：你們六列答對 ${n} 列</div>`; }
   else h += `<p class="small muted">每一列選「放對／放錯／太籠統」，依據從課本定義（1-5 的說明）選一條。選放錯要再選應該在哪個階段；選太籠統要寫一句改寫。</p>`;
   if (!ed && !ans) h += descRef(DESC_ORDER, null, "課本定義（判斷的依據）");
@@ -445,7 +445,7 @@ function formView(p) {
   let h = memberNote(p);
   if (p.lead) h += `<div class="banner info">${esc(p.lead)}</div>`;
   const mineSt = p.claim ? claimsOf(mySeats(), STAGES.length, S.seat) : [];
-  if (p.claim) h += claimNote(STAGES.length, "階段", "先想好你認領的階段要做什麼，主持人整合後念一遍，送出代表再送出。", STAGES.map((s, i) => `${i + 1} ${s}`));
+  if (p.claim) h += claimNote(STAGES.length, "階段", "先想好你認領的階段要做什麼，輪流說給組員聽；送出代表念一遍，大家同意再送出。", STAGES.map((s, i) => `${i + 1} ${s}`));
   p.fields.forEach(f => {
     if (f.kind === "product") {
       const pr = v.product || {};
@@ -546,7 +546,7 @@ function voiceView(p) {
 function cardsView(p) {
   const s = ps(p), seg = s.seg || 1, row = server(p) || {}, d = row.data || {};
   const cards = d.cards || [];
-  let h = activityGuide(seg === 1 ? "cards1" : "cards2");
+  let h = activityGuide(seg === 1 ? "cards1" : "cards2", lessonV2(lessonNo()));
   if (seg === 2) h += `<details><summary>查看同組心聲卡與抽到的角色卡（參考資料）</summary>`;
   h += `<div class="card stack"><h2 style="font-size:1.1rem">我們組的心聲卡（${S.voices.length} 張）</h2>`;
   h += S.voices.length ? S.voices.map((vc, i) => `<div class="voicecard"><b>卡 ${i + 1}</b>${vc.unused ? `<span class="chip warn" style="margin-left:6px">沒用過</span>` : ""}<br>${(vc.a || []).map((x, k) => `${esc(x)}${vc.unused && k === 2 ? `<span class="chip warn">猜的</span>` : ""}`).join("<br>")}</div>`).join("")
@@ -574,7 +574,7 @@ function cardsView(p) {
   h += `<div class="card stack"><h2 style="font-size:1.1rem">需求清單（至少 3 條）</h2>`;
   if (seg < 2) { h += `<p class="muted small">等老師進到第二段，由 ${repB} 號整理需求。</p></div>`; return h; }
   const ed = isEditor(p, "needs");
-  if (p.claim) { const labels = [...S.voices.map((_, i) => `心聲卡 ${i + 1}`), ...cards.map(c => ROLE_CARDS[c].name.split(" ")[0] + " 角色卡")]; if (labels.length) h += claimNote(labels.length, "", "每人至少把一張卡轉寫成一條需求：誰、在什麼情況下、需要什麼，標出來源。輪流念出，質疑官追問「這條是哪張卡說的？還是我們猜的？」整理代表打進清單。", labels); }
+  if (p.claim) { const labels = [...S.voices.map((_, i) => `心聲卡 ${i + 1}`), ...cards.map(c => ROLE_CARDS[c].name.split(" ")[0] + " 角色卡")]; if (labels.length) h += claimNote(labels.length, "", "每人至少把一張卡轉寫成一條需求：誰、在什麼情況下、需要什麼，標出來源。輪流念出來，大家一起問「這條是哪張卡說的？還是我們猜的？」送出代表打進清單。", labels); }
   h += memberNote(p, p.slot2);
   const needs = val(p, "needs") || [];
   const list = needs.length ? needs : [{}, {}, {}];
@@ -604,7 +604,7 @@ function aiView(p) {
   const row = server(p) || {}, d = row.data || {}, prod = product();
   const sai = d.ai || {};
   let h = "";
-  h += activityGuide("ai");
+  h += activityGuide("ai", lessonV2(lessonNo()));
   const own = S.grp.find(r => r.page === "2-7");
   const ownNeeds = own && own.data && own.data.needs || [];
   if (ownNeeds.length) h += `<details open><summary>我們上一頁整理的需求（拿來比對）</summary>${ownNeeds.map(n => `<div class="soft">${esc(n.who)}・${esc(n.when)}：${esc(n.need)}</div>`).join("")}</details>`;
@@ -683,7 +683,7 @@ function rolesView(p) {
   const seats = mySeats(), m = myRoleMap(), mine = m[S.seat] || [];
   let h = `<section class="role-me"><span>你這節的角色</span><h2>${esc(roleNames(mine, lessonNo()))}</h2>${mine.map(k => `<p><b>${esc(roleInfo(k, lessonNo()).name)}</b>　${esc(roleInfo(k, lessonNo()).job)}</p>`).join("")}</section>`;
   h += `<div class="card stack"><b>第 ${S.group} 組的角色</b>${seats.map(s => `<div class="role-row ${s === S.seat ? "me" : ""}"><b>${s} 號</b><span>${esc(roleNames(m[s], lessonNo()))}</span></div>`).join("")}</div>`;
-  h += `<p class="small muted">小組題都由「送出代表」按送出；角色下一節會輪替。</p>`;
+  h += `<p class="small muted">小組題都由送出代表按送出，其他人是組員，每一題都有自己負責的部分。下一節換人。</p>`;
   return h;
 }
 
@@ -718,14 +718,14 @@ function wsqItem(p, it, v, ed) {
 }
 function wsqView(p) {
   const v = val(p), ed = isEditor(p);
-  let h = `<div class="banner info"><b>先自己做</b>　自己讀${p.book ? `${esc(p.book)}` : "課本"}、自己寫，寫完按「送出 WSQ」。Q 欄的提問會貼到 Q 牆（不顯示座號），老師在這個循環最後回答。</div>`;
+  let h = `<div class="banner info"><b>先自己做</b>　自己讀${p.book ? `${esc(p.book)}` : "課本"}、自己寫，寫完按「送出」。想問的問題會貼到 Q 牆（不顯示座號）。</div>`;
   if (p.cards) h += gameCards(p);
   if (p.defs) h += `<details class="box ref"><summary>課本怎麼說：以手機為例（p.34–36）</summary>${defsHTML()}</details>`;
-  p.sections.forEach(sec => {
-    h += `<section class="wsq-sec"><h2><span class="wsq-tag t-${sec.tag}">${sec.tag}</span>${esc(sec.title)}</h2><p class="small muted">${esc(sec.task)}</p><div class="stack">${sec.items.map(it => wsqItem(p, it, v, ed)).join("")}</div></section>`;
+  p.sections.forEach((sec, si) => {
+    h += `<section class="wsq-sec"><h2><span class="wsq-tag t-${sec.tag}">${si + 1}</span>${esc(sec.title)}</h2><p class="small muted">${esc(sec.task)}</p><div class="stack">${sec.items.map(it => wsqItem(p, it, v, ed)).join("")}</div></section>`;
   });
   const ok = wsqComplete(p, v);
-  h += `<div class="row"><button class="btn go" data-act="send" ${dis(ed && ok)}>送出 WSQ</button>${statusBox(p)}</div>`;
+  h += `<div class="row"><button class="btn go" data-act="send" ${dis(ed && ok)}>送出</button>${statusBox(p)}</div>`;
   if (ed && !ok) h += `<p class="small muted">標「可不寫」以外的題目都寫了，才能送出。</p>`;
   return h;
 }

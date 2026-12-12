@@ -42,13 +42,31 @@ const TT = {
   shuffle(a) { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; },
   /* 英文在上、中文在下的雙語字卡 */
   bi(en, zh, cls) { return `<span class="bi ${cls || ""}"><span class="en">${esc(en)}</span>${zh ? `<span class="zh">${esc(zh)}</span>` : ""}</span>`; },
-  /* 瀏覽器內建語音念英文（不連外部服務）。Chromebook 有英文語音；沒有時安靜失敗 */
+  /* 挑最自然的語音：Chrome／Chromebook 的「Google US English」等 Google 語音最優先，
+     其次是 Natural／Enhanced 等高品質語音；Albert、Bad News 這類玩具聲音永遠不選。 */
+  pickVoice(lang) {
+    try {
+      const L = (lang || "en-US").replace("_", "-");
+      const toy = /Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Wobble|Fred|Good News|Jester|Junior|Organ|Superstar|Ralph|Trinoids|Whisper|Zarvox|Grandma|Grandpa|Kathy|Rocko|Eddy|Flo|Reed|Sandy|Shelley|eSpeak/i;
+      const score = v => {
+        const n = v.name || "", l = (v.lang || "").replace("_", "-"); let s = 0;
+        if (/^Google/i.test(n)) s += 100;
+        if (/Natural|Neural|Online|Premium|Enhanced/i.test(n)) s += 80;
+        if (/Samantha|Ava|Allison|Susan|Zoe|Nicky|Karen|Daniel|Moira|Serena/i.test(n)) s += 40;
+        if (l === L) s += 20;
+        if (toy.test(n)) s -= 300;
+        return s;
+      };
+      const vs = speechSynthesis.getVoices().filter(v => (v.lang || "").replace("_", "-").startsWith(L.slice(0, 2)));
+      return vs.sort((a, b) => score(b) - score(a))[0] || null;
+    } catch (e) { return null; }
+  },
+  /* 瀏覽器內建語音念英文（Chromebook 上是 Google 語音）；沒有語音時安靜失敗 */
   speak(text, opts) {
     try {
       const o = opts || {}, u = new SpeechSynthesisUtterance(text);
-      u.lang = o.lang || "en-US"; u.rate = o.rate || 0.9;
-      const vs = speechSynthesis.getVoices().filter(v => v.lang && v.lang.replace("_", "-").startsWith(u.lang.slice(0, 2)));
-      const pick = vs.find(v => v.lang.replace("_", "-") === u.lang) || vs[0]; if (pick) u.voice = pick;
+      u.lang = o.lang || "en-US"; u.rate = o.rate || 0.95;
+      const pick = TT.pickVoice(u.lang); if (pick) { u.voice = pick; u.lang = pick.lang; }
       speechSynthesis.cancel(); speechSynthesis.speak(u); return true;
     } catch (e) { return false; }
   },
@@ -153,3 +171,6 @@ registerTool("slides", {
 .tt-rank-row .note { color: var(--muted); }
 `
 });
+
+/* 語音清單是非同步載入的：先叫一次，第一次按「播放」就能選到 Google 語音 */
+try { speechSynthesis.getVoices(); speechSynthesis.addEventListener("voiceschanged", () => speechSynthesis.getVoices()); } catch (e) {}
