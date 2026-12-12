@@ -93,18 +93,16 @@ function defaultGroups(seats, sizes) {
   while (s <= seats) m[s++] = sizes.length;
   return m;
 }
-/* 四學版組內角色：依組內座號、每節輪替。
-   5 人一人一角；4 人主持人兼質疑官；3 人再由查證員兼送出代表；6 人以上多的人當協作員。
-   回傳 { 座號: ["host", "ask"], ... } */
+/* 新版組內角色：只有兩個有實際作用的角色，依組內座號每節輪替。
+   送出代表：拿平板操作、按送出（資料庫只讓他送出小組題）；AI 操作員：只在用 Gemini 的節次（usesAI），貼 AI 的回答。
+   其他人都是「組員」，每一題靠「你負責第幾列／哪個階段」分工。只有 1 人的組，兩個角色同一人。
+   回傳 { 座號: ["rep"], 座號: ["ai"], 座號: ["help"], ... } */
 function groupRoles(seats, lesson) {
   const S = (seats || []).slice().sort((a, b) => a - b), n = S.length, out = {};
   if (!n) return out;
   const k = (Math.max(1, lessonCh(lesson) || 1) - 1) % n, R = S.slice(k).concat(S.slice(0, k));
-  const plan = n >= 5 ? [["host"], ["ai"], ["check"], ["ask"], ["rep"]]
-    : n === 4 ? [["host", "ask"], ["ai"], ["check"], ["rep"]]
-    : n === 3 ? [["host", "ask"], ["ai"], ["check", "rep"]]
-    : n === 2 ? [["host", "ask", "rep"], ["ai", "check"]]
-    : [["host", "ai", "check", "ask", "rep"]];
+  const usesAI = !!(LESSONS[lesson] && LESSONS[lesson].usesAI);
+  const plan = usesAI ? (n === 1 ? [["rep", "ai"]] : [["rep"], ["ai"]]) : [["rep"]];
   R.forEach((s, i) => { out[s] = plan[i] ? plan[i].slice() : ["help"]; });
   return out;
 }
@@ -124,7 +122,7 @@ function sessionGroupRoles(session, g, slot) {
   return m;
 }
 function roleSeat(seats, lesson, key) { const m = groupRoles(seats, lesson); const hit = Object.entries(m).find(([, r]) => r.includes(key)); return hit ? +hit[0] : null; }
-function roleInfo(key, lesson) { return key === "ai" && LESSONS[lesson] && !LESSONS[lesson].usesAI ? ROLE_NO_AI : ROLE_DEFS[key]; }
+function roleInfo(key) { return ROLE_DEFS[key] || ROLE_DEFS.help; }
 function roleNames(keys, lesson) { return (keys || []).map(k => roleInfo(k, lesson).name).join("＋"); }
 
 /* 新版：送出代表就是本節的「送出代表」角色；AI 操作員就是「AI 操作員」角色。
@@ -257,7 +255,8 @@ function panelImage(p, state) {
 }
 function gloveCanPublish(x) { return x.round === 2 && x.phase === "r2" && x.ended && !x.open; }
 
-function activityGuide(kind) {
+/* plain：新版只有「送出代表」一種代表，把「唸卡代表、整理代表、判斷代表」都寫成送出代表；舊版照原字 */
+function activityGuide(kind, plain) {
   // 每一步：[誰做, 做什麼]；投影排成三張步驟卡，平板依序往下排
   const guides = {
     voice: ["每人寫一張自己的使用經驗", [
@@ -282,7 +281,7 @@ function activityGuide(kind) {
       "AI 說「女生都喜歡粉紅水壺」：沒有資料，而且把所有女生說成一樣 → 紅。AI 多說一條，不代表它說對了。"]
   };
   const [title, steps, example] = guides[kind];
-  return `<section class="activity-guide"><h2>${esc(title)}</h2><ol class="guide-steps">${steps.map(([who, t], i) => `<li><span class="gs-n">${i + 1}</span><span class="gs-who">${esc(who)}</span><span class="gs-t">${esc(t)}</span></li>`).join("")}</ol><div class="guide-example"><b>例</b>${esc(example)}</div></section>`;
+  return `<section class="activity-guide"><h2>${esc(title)}</h2><ol class="guide-steps">${steps.map(([who, t], i) => `<li><span class="gs-n">${i + 1}</span><span class="gs-who">${esc(plain && /代表$/.test(who) ? "送出代表" : who)}</span><span class="gs-t">${esc(t)}</span></li>`).join("")}</ol><div class="guide-example"><b>例</b>${esc(example)}</div></section>`;
 }
 function needStory(p, state) {
   const n = Math.min(p.lines.length - 1, state.step || 0);

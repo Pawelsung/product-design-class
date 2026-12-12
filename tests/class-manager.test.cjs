@@ -17,6 +17,9 @@ if(loginTab().includes('>4</span>')||loginTab().includes('>6</span>')||!loginTab
 {const vp=LESSONS[1].pages.find(x=>x.type==='vote');T.responses=[{page:vp.id,owner:'p1',sent:{a:1},data:{a:1}},{page:vp.id,owner:'p2',sent:null,data:{a:2}},{page:vp.id,owner:'p3',sent:null,data:{}}];const pr=progress(vp);
 if(!pr.includes('已送出 1 / 27')||!pr.includes('class="on" title="1 號・已送出"')||!pr.includes('class="warn" title="2 號・作答中"')||!pr.includes('class="" title="3 號・還沒動"')||!pr.includes('>30</span>')||pr.includes('>4</span>'))throw Error('progress seat grid wrong');T.responses=[];}
 if(missingList([1,2,3,5,7,...Array.from({length:22},(_,i)=>i+9)]).includes('4 號'))throw Error('missing list uses count');
+{const keep=CM.classes;CM.classes=[{id:'a',label:'甲班',roster:[1,2],groups:{1:1,2:1},max_seat:2},{id:'b',label:'乙班',roster:[1],groups:{1:1},max_seat:1,archived_at:'2026-12-12T00:00:00Z'}];const h=CM.tiles();
+if(!h.includes('data-cm="archive" data-id="a"')||h.includes('data-cm="open" data-id="b"')||!h.includes('data-cm="restore" data-id="b"')||!h.includes('已移除的班級（1）'))throw Error('archived classes not split');
+CM.classes=[CM.classes[0]];if(CM.tiles().includes('已移除的班級'))throw Error('empty archive list shown');CM.classes=keep;}
 if(parseRoster('1,2\\n30',[1,2,30]).error)throw Error('advanced roster blocks sparse seats');
 if(!CM.view(f).includes('班級 QR Code 自動建立'))throw Error('new form missing');
 // 課程目錄：九年級班預設只列九年級課程，選課後列出該課程的節次；改名稱後標頭與清單都用新名稱
@@ -58,4 +61,4 @@ vm.runInContext(`globalThis.__lessonPages=[].concat(...courseById('g8-energy').l
   if(!(s.total>=p.cards.length-1))throw Error('step count '+p.id);
   for(let n=0;n<=s.total;n++){const x={step:n};tool.screen(p,x,{isScreen:false});tool.student(p,{ps:()=>x});tool.controls(p,x,{});}
  }}
-console.log('Passed: sparse roster, absence, balanced random and sequential groups, max group size, import validation, teacher grids, answer-progress seat grid and class setup');
+console.log('Passed: sparse roster, absence, balanced random and sequential groups, max group size, import validation, teacher grids, answer-progress seat grid, class setup and removed classes');
