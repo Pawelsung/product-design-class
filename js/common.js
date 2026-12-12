@@ -50,7 +50,7 @@ function coverCard(lesson, label, extra) {
     <div class="cv-row"><span class="cv-chip">${esc(L ? L.chip : "產品設計的流程")}</span><span class="cv-date">${todayZh()}</span></div>
     <h1 class="cv-title">${first ? titleBreak(first.title) : "產品設計的流程"}</h1>
     <div class="cv-meta">${esc(label || "")}${label && L ? "｜" : ""}${L ? esc(L.book) : ""}</div>
-    ${L && ART[lesson] ? `<div class="cv-art">${ART[lesson]}</div>` : ""}
+    ${L && ART[lessonCh(lesson)] ? `<div class="cv-art">${ART[lessonCh(lesson)]}</div>` : ""}
     ${extra || ""}
   </section>`;
 }
@@ -93,20 +93,99 @@ function defaultGroups(seats, sizes) {
   while (s <= seats) m[s++] = sizes.length;
   return m;
 }
-/* 依組內座號輪流：AI 操作員一節一人；送出代表依活動順序輪流，跳過本節 AI 操作員 */
+/* 四學版組內角色：依組內座號、每節輪替。
+   5 人一人一角；4 人主持人兼質疑官；3 人再由查證員兼送出代表；6 人以上多的人當協作員。
+   回傳 { 座號: ["host", "ask"], ... } */
+function groupRoles(seats, lesson) {
+  const S = (seats || []).slice().sort((a, b) => a - b), n = S.length, out = {};
+  if (!n) return out;
+  const k = (Math.max(1, lessonCh(lesson) || 1) - 1) % n, R = S.slice(k).concat(S.slice(0, k));
+  const plan = n >= 5 ? [["host"], ["ai"], ["check"], ["ask"], ["rep"]]
+    : n === 4 ? [["host", "ask"], ["ai"], ["check"], ["rep"]]
+    : n === 3 ? [["host", "ask"], ["ai"], ["check", "rep"]]
+    : n === 2 ? [["host", "ask", "rep"], ["ai", "check"]]
+    : [["host", "ai", "check", "ask", "rep"]];
+  R.forEach((s, i) => { out[s] = plan[i] ? plan[i].slice() : ["help"]; });
+  return out;
+}
+/* 實際上課用的角色：送出代表、AI 操作員以這堂課存的 reps／ai_ops 為準（老師可能手動換過人），
+   其餘角色照輪替表。slot 是目前這一頁的送出欄位，沒有就用這節第一個。 */
+function sessionGroupRoles(session, g, slot) {
+  const lesson = session.lesson, S = groupSeats(session.groups || {})[g] || [], m = groupRoles(S, lesson), L = LESSONS[lesson] || {};
+  const move = (key, seat) => {
+    if (!seat || !S.includes(seat)) return;
+    Object.keys(m).forEach(s => { m[s] = m[s].filter(k => k !== key); });
+    m[seat] = (m[seat] || []).filter(k => k !== "help").concat(key);
+  };
+  const reps = session.reps || {}, sl = slot && reps[slot] ? slot : (L.slots || []).find(x => reps[x]);
+  if (sl) move("rep", +(reps[sl] || {})[g]);
+  if (L.usesAI) move("ai", +(session.ai_ops || {})[g]);
+  Object.keys(m).forEach(s => { if (!m[s].length) m[s] = ["help"]; });
+  return m;
+}
+function roleSeat(seats, lesson, key) { const m = groupRoles(seats, lesson); const hit = Object.entries(m).find(([, r]) => r.includes(key)); return hit ? +hit[0] : null; }
+function roleInfo(key, lesson) { return key === "ai" && LESSONS[lesson] && !LESSONS[lesson].usesAI ? ROLE_NO_AI : ROLE_DEFS[key]; }
+function roleNames(keys, lesson) { return (keys || []).map(k => roleInfo(k, lesson).name).join("＋"); }
+
+/* 新版：送出代表就是本節的「送出代表」角色；AI 操作員就是「AI 操作員」角色。
+   舊版照原本的排法：AI 操作員一節一人；送出代表依活動順序輪流，跳過本節 AI 操作員。 */
 function buildRoles(groupsMap, lesson) {
   const L = LESSONS[lesson], G = groupSeats(groupsMap), reps = {}, ai = {};
-  Object.entries(G).forEach(([g, S]) => {
-    const n = S.length; let aiSeat = null, ptr = 0;
-    if (L.usesAI && n) { const k = (lesson - 1) % n; aiSeat = S[k]; ai[g] = aiSeat; ptr = k + 1; }
-    L.slots.forEach(slot => {
-      let s, guard = 0;
-      do { s = S[ptr % n]; ptr++; guard++; } while (s === aiSeat && n > 1 && guard < 20);
-      (reps[slot] = reps[slot] || {})[g] = s;
+  if (!L.v2) {
+    Object.entries(G).forEach(([g, S]) => {
+      const n = S.length; let aiSeat = null, ptr = 0;
+      if (L.usesAI && n) { const k = (lesson - 1) % n; aiSeat = S[k]; ai[g] = aiSeat; ptr = k + 1; }
+      L.slots.forEach(slot => {
+        let s, guard = 0;
+        do { s = S[ptr % n]; ptr++; guard++; } while (s === aiSeat && n > 1 && guard < 20);
+        (reps[slot] = reps[slot] || {})[g] = s;
+      });
     });
+    return { reps, ai };
+  }
+  Object.entries(G).forEach(([g, S]) => {
+    if (!S.length) return;
+    if (L.usesAI) ai[g] = roleSeat(S, lesson, "ai");
+    const rep = roleSeat(S, lesson, "rep");
+    L.slots.forEach(slot => { (reps[slot] = reps[slot] || {})[g] = rep; });
   });
   return { reps, ai };
 }
+
+/* 組間互學的「隔壁組」：1↔2、3↔4、5↔6；組數是單數時，最後三組輪一圈（評 → 被評） */
+function partnerGroups(gids) {
+  const G = (gids || []).slice().sort((a, b) => a - b), n = G.length, m = {};
+  if (n < 2) return m;
+  const pairEnd = n % 2 ? n - 3 : n;
+  for (let i = 0; i + 1 < pairEnd; i += 2) { m[G[i]] = G[i + 1]; m[G[i + 1]] = G[i]; }
+  if (n % 2) { const t = G.slice(n - 3); t.forEach((g, i) => { m[g] = t[(i + 1) % 3]; }); }
+  return m;
+}
+function reviewedBy(gids, target) { const m = partnerGroups(gids); return +(Object.keys(m).find(g => m[g] === target) || 0) || null; }
+
+/* 拼圖分工：第 i 項給組內第 (i mod 人數) 位，回傳這個座號認領的項目（從 0 起算） */
+function claimsOf(seats, total, seat) {
+  const S = (seats || []).slice().sort((a, b) => a - b), k = S.indexOf(seat), out = [];
+  if (k < 0 || !S.length) return out;
+  for (let i = 0; i < total; i++) if (i % S.length === k) out.push(i);
+  return out;
+}
+function claimTable(seats, total) { const S = (seats || []).slice().sort((a, b) => a - b); return S.map(s => [s, claimsOf(S, total, s)]); }
+
+/* Q 牆：從 WSQ 頁收集「送到 Q 牆」的提問 */
+function qwallItems(list, wsqPage) {
+  const p = wsqPage; if (!p) return [];
+  const keys = p.sections.flatMap(s => s.items.filter(i => i.qwall).map(i => i.key));
+  const raw = personResponses(list, p.id).filter(r => r.sent && !r.hidden).flatMap(r => keys.map(k => ({ owner: r.owner, key: k, text: String(r.sent[k] || "").trim(), ms: r.sent_ms })).filter(x => x.text)).sort((a, b) => a.ms - b.ms);
+  // 一樣的問題（忽略空白和標點）合成一題，記下幾個人問；id 用題目文字，不含座號（投影狀態學生也讀得到）
+  const norm = t => t.replace(/[\s？?！!。，,、．.：:；;「」]/g, "").toLowerCase(), m = new Map();
+  raw.forEach((q, i) => { const k = norm(q.text) || "#" + i, o = m.get(k); if (o) { o.n++; o.seats.push(+q.owner.slice(1)); } else m.set(k, Object.assign(q, { id: q.key + "|" + k, n: 1, seats: [+q.owner.slice(1)] })); });
+  return [...m.values()];
+}
+const qByCount = items => items.slice().sort((a, b) => b.n - a.n || a.ms - b.ms);
+/* 2-12 需求來源的文字：清單第幾條，或「不在清單上」 */
+const srcText = v => v === "other" ? "不在清單上，要再查證" : v ? `清單第 ${v} 條` : "";
+const STARS = n => "★".repeat(n || 0) + "☆".repeat(Math.max(0, 3 - (n || 0)));
 
 function pstate(state, id) { return (state && state.pages && state.pages[id]) || {}; }
 
