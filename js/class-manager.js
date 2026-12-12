@@ -69,8 +69,10 @@ const CM = {
     } finally { CM.saving=false;render(true); }
   },
   qrLink(c) { return 'qr.html?k='+encodeURIComponent(c.class_key || c.classKey)+'&l='+encodeURIComponent(c.label)+'&g='+encodeURIComponent(Object.keys(groupSeats(c.groups || c.map)).join(',')); },
+  /* 移除的班級（archived_at）不刪資料，收到下方「已移除的班級」，可以還原 */
   tiles() {
-    return `<section class="t-sec"><h2>我的班級</h2><p class="muted small">名單與固定分組會儲存在雲端。選班級就能開課，不必每次重打。</p>${CM.error?`<div class="banner bad">${esc(CM.error)}</div>`:''}<div class="class-tiles">${CM.classes.map(c=>`<article class="class-tile"><h3>${esc(c.label)}</h3><p>${c.roster.length} 人 · 最大座號 ${c.max_seat || Math.max(...c.roster)} · ${groupIds(c.groups).length} 組</p><div class="row"><button class="btn primary" data-cm="open" data-id="${c.id}">設定／開課</button><button class="btn" data-cm="qr" data-id="${c.id}">班級 QR Code／桌卡 PDF</button></div></article>`).join('')}</div><button class="btn primary block" data-cm="new">＋ 建立新班級</button></section>`;
+    const live=CM.classes.filter(c=>!c.archived_at), gone=CM.classes.filter(c=>c.archived_at);
+    return `<section class="t-sec"><h2>我的班級</h2><p class="muted small">名單與固定分組會儲存在雲端。選班級就能開課，不必每次重打。</p>${CM.error?`<div class="banner bad">${esc(CM.error)}</div>`:''}<div class="class-tiles">${live.map(c=>`<article class="class-tile"><h3>${esc(c.label)}</h3><p>${c.roster.length} 人 · 最大座號 ${c.max_seat || Math.max(...c.roster)} · ${groupIds(c.groups).length} 組</p><div class="row"><button class="btn primary" data-cm="open" data-id="${c.id}">設定／開課</button><button class="btn" data-cm="qr" data-id="${c.id}">班級 QR Code／桌卡 PDF</button><button class="btn ghost" data-cm="archive" data-id="${c.id}">移除</button></div></article>`).join('')}</div><button class="btn primary block" data-cm="new">＋ 建立新班級</button>${gone.length?`<details class="box" id="d-archived-classes"><summary>已移除的班級（${gone.length}）</summary><p class="small muted">名單、分組和上過的課都還在，按「還原」就會回到上面。</p><div class="t-list">${gone.map(c=>`<div class="it"><span>${esc(c.label)}　<span class="small muted">${c.roster.length} 人</span></span><button class="btn sm" data-cm="restore" data-id="${c.id}">還原</button></div>`).join('')}</div></details>`:''}</section>`;
   },
   board(f,ctx='form') {
     const seats=CM.present(f), groups=groupSeats(CM.activeMap(f));
@@ -142,6 +144,13 @@ document.addEventListener('click', async e=>{
   const act=t.dataset.cm,ctx=t.dataset.ctx||'form',f=ctx==='session'?CM.sessionEdit:T.form,n=+t.dataset.seat;
   if(act==='new'){CM.open();return;}if(act==='open'){CM.open(t.dataset.id);return;}
   if(act==='qr'){const c=CM.classes.find(c=>c.id===t.dataset.id);if(c)QRDesk.open(c);return;}
+  if(act==='archive'||act==='restore'){
+    if(act==='archive'&&t.dataset.confirm!=='1'){t.dataset.confirm='1';t.textContent='確定移除？';setTimeout(()=>{t.dataset.confirm='';t.textContent='移除';},3000);return;}
+    t.disabled=true;
+    const r=await rpc('lesson_class_archive',{p_token:T.token,p_id:t.dataset.id,p_archived:act==='archive'});
+    if(r?.ok){CM.classes=CM.classes.map(c=>c.id===r.profile.id?r.profile:c);render(true);toast(act==='archive'?'已移除班級；資料都還在，可以從「已移除的班級」還原。':'已還原班級。');}
+    else{t.disabled=false;toast('沒有成功，請再按一次。');}
+    return;}
   if(act==='sessionedit'){CM.beginSessionEdit();return;}if(act==='sessionsave'){await CM.saveSession();return;}
   if(act==='sessioncancel'){CM.sessionEdit=null;render(true);return;}
   if(act==='rename'){const c=courseById(t.dataset.id);CM.renaming=t.dataset.id;CM.renameText=courseTitle(c);render(true);return;}
