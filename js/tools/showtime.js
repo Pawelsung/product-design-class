@@ -55,7 +55,7 @@
   const script = (d, auto) => onList(d).map(k => ({ k, text: compose(d, auto, k).text }));
 
   /* ---------- 念句子：連續播放時一句一句排進語音佇列 ---------- */
-  function voice() { try { const vs = speechSynthesis.getVoices().filter(v => v.lang && v.lang.replace("_", "-").startsWith("en")); return vs.find(v => v.lang.replace("_", "-") === "en-US") || vs[0] || null; } catch (e) { return null; } }
+  function voice() { return TT.pickVoice("en-US"); }
   function speakAll(texts, onStart) {
     try {
       speechSynthesis.cancel(); const v = voice();
