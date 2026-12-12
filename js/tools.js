@@ -1,0 +1,154 @@
+/* 工具外掛：新的頁面類型（例如雙語小工具）各自寫在 js/tools/ 下的一個檔案，用 registerTool 登記。
+   學生端（student.js）和老師端（teacher.js：控制台＋投影）遇到不認得的頁面類型，就交給這裡登記的外掛。
+   現有課程（產品設計）的頁面類型不經過這裡，所以加外掛不會影響舊課。
+
+   registerTool(type, {
+     answerable: true,      // 學生要作答：老師有「開始作答／結束作答」，進度會列出誰送出了
+     publish: true,         // 老師有「公布」按鈕（x.published）
+     student(p, api)        // → 學生畫面 HTML（字串）。同樣的狀態要產生同樣的字串，畫面才不會一直重畫
+     studentClick(p, el, api)   // 學生點了 data-act="tool" 的元素；用 el.dataset 自己分辨（建議 data-op）
+     studentMount(p, api)   // 學生畫面每次重畫後呼叫：掛計時器、動畫、錄音
+     screen(p, x, api)      // → 投影畫面 HTML（x＝這一頁的狀態 state.pages[id]）
+     screenMount(p, x, api) // 投影每次重畫後呼叫
+     controls(p, x, api)    // → 老師控制台額外的按鈕區 HTML
+     teacherClick(p, el, api)   // 老師（控制台或投影）點了 data-act="tool" 的元素
+     progress(p, api)       // → 控制台「作答進度」HTML（不給就用預設）
+     summary(p, data)       // → CSV 一格文字
+     demo(p, { seat, g, state })  // → 示範模式「模擬全班作答」用的一份範例資料（個人頁有 seat；小組頁只有 g）
+     css: "..."             // 這個工具的樣式（自動加進頁面一次）；class 名稱請用工具名稱開頭，避免撞名
+   })
+
+   學生端 api（SAPI，student.js 建立）：
+     api.S（座號 S.seat、組別 S.group、課堂 S.session）、api.val(p, part)、api.setVal(p, part, v)、
+     api.save(p, part, send)、api.queueDraft(p, part)、api.render(force)、api.isOpen(p)、api.ps(p)＝這頁狀態、
+     api.statusBox(p, part)、api.iAmRep(slot)、api.repSeat(slot)、api.mySeats()、api.toast(msg)、api.server(p)
+     個人作答 p.scope 不設；小組作答 p.scope = "g"、p.slot = 頁面代號（只有代表能送出）。
+   老師端 api（TAPI，teacher.js 建立）：
+     api.T、api.PS(id)、api.st()、api.patchState(fn)、api.pg(s, id)、api.act（open/end/publish/step/timer…）、
+     api.gids()、api.groupsMap()、api.people(id)＝個人作答列、api.group(id, g)＝小組作答、api.seats()、
+     api.seatGroup(seat)、api.toast(msg)、api.render(force)、api.teacherWrite(page, owner, part, value)、api.isScreen */
+
+const TOOLS = {};
+function registerTool(type, def) {
+  TOOLS[type] = def;
+  if (def.css && typeof document !== "undefined" && document.head) {
+    const s = document.createElement("style"); s.dataset.tool = type; s.textContent = def.css; document.head.appendChild(s);
+  }
+}
+function toolOf(p) { return p && TOOLS[p.type] || null; }
+
+/* ---------- 共用小工具 ---------- */
+const TT = {
+  shuffle(a) { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; },
+  /* 英文在上、中文在下的雙語字卡 */
+  bi(en, zh, cls) { return `<span class="bi ${cls || ""}"><span class="en">${esc(en)}</span>${zh ? `<span class="zh">${esc(zh)}</span>` : ""}</span>`; },
+  /* 瀏覽器內建語音念英文（不連外部服務）。Chromebook 有英文語音；沒有時安靜失敗 */
+  speak(text, opts) {
+    try {
+      const o = opts || {}, u = new SpeechSynthesisUtterance(text);
+      u.lang = o.lang || "en-US"; u.rate = o.rate || 0.9;
+      const vs = speechSynthesis.getVoices().filter(v => v.lang && v.lang.replace("_", "-").startsWith(u.lang.slice(0, 2)));
+      const pick = vs.find(v => v.lang.replace("_", "-") === u.lang) || vs[0]; if (pick) u.voice = pick;
+      speechSynthesis.cancel(); speechSynthesis.speak(u); return true;
+    } catch (e) { return false; }
+  },
+  speakBtn(text, label) { return `<button class="btn sm tt-say" data-act="toolsay" data-text="${esc(text)}" aria-label="播放：${esc(text)}">🔊 ${esc(label || "Listen")}</button>`; },
+  /* 錄音：只存在這台平板的記憶體（不上傳）。rec.start() → rec.stop() 得到可播放的網址 */
+  recorder() {
+    let mr = null, chunks = [], url = null;
+    return {
+      get url() { return url; },
+      get recording() { return !!(mr && mr.state === "recording"); },
+      async start() {
+        if (!navigator.mediaDevices || !window.MediaRecorder) throw Error("NO_MIC");
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        chunks = []; mr = new MediaRecorder(stream);
+        mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+        mr.start();
+      },
+      stop() {
+        return new Promise(res => {
+          if (!mr || mr.state !== "recording") return res(url);
+          mr.onstop = () => { mr.stream.getTracks().forEach(t => t.stop()); if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(new Blob(chunks, { type: mr.mimeType || "audio/webm" })); res(url); };
+          mr.stop();
+        });
+      }
+    };
+  },
+  /* 投影片圖片 */
+  slide(n) { return `img/energy/s${String(n).padStart(3, "0")}.webp`; },
+  /* 各組排行（投影用）：rows = [{ g, score, note }]，分數高的在前 */
+  rankBoard(rows, unit) {
+    const r = rows.slice().sort((a, b) => b.score - a.score);
+    const max = Math.max(1, ...r.map(x => x.score));
+    return `<div class="tt-rank">${r.map((x, i) => `<div class="tt-rank-row ${i === 0 && x.score > 0 ? "top" : ""}"><span class="n">${i + 1}</span><b>第 ${x.g} 組</b><div class="track"><div class="fill" style="width:${x.score / max * 100}%"></div></div><span class="v">${esc(String(x.score))}${unit ? " " + esc(unit) : ""}</span>${x.note ? `<span class="note">${esc(x.note)}</span>` : ""}</div>`).join("")}</div>`;
+  },
+  /* 個人分數 → 各組平均（組人數不同也公平）。scoreOf(row) 回傳數字或 null */
+  groupAvg(rows, groupsMap, scoreOf) {
+    const by = {};
+    rows.forEach(r => { const seat = +r.owner.slice(1), g = groupsMap[seat]; const v = scoreOf(r); if (g && typeof v === "number") (by[g] = by[g] || []).push(v); });
+    return Object.keys(groupSeats(groupsMap)).map(Number).map(g => { const a = by[g] || []; return { g, score: a.length ? Math.round(a.reduce((s, v) => s + v, 0) / a.length * 10) / 10 : 0, note: `${a.length} 人` }; });
+  }
+};
+
+/* 雙語課：老師控制台的「課室英語」抽屜（課程目錄裡的 classroomEnglish） */
+function classroomEnglishBox(lesson) {
+  const c = typeof courseOfLesson === "function" && courseOfLesson(lesson), ce = c && c.classroomEnglish;
+  if (!ce) return "";
+  const groups = {}; ce.teacher.forEach(([k, en, zh]) => (groups[k] = groups[k] || []).push([en, zh]));
+  const row = (en, zh) => `<div class="ce-row">${TT.speakBtn(en, "")}<span>${TT.bi(en, zh)}</span></div>`;
+  return `<details class="box ce" id="d-ce"><summary>課室英語 Classroom English</summary>${Object.entries(groups).map(([k, list]) => `<h4>${esc(k)}</h4>${list.map(([en, zh]) => row(en, zh)).join("")}`).join("")}<h4>學生用語 Students</h4>${ce.student.map(([en, zh]) => row(en, zh)).join("")}</details>`;
+}
+
+/* 🔊 按鈕：學生端、老師端都通用 */
+if (typeof document !== "undefined") document.addEventListener("click", e => {
+  const b = e.target.closest('[data-act="toolsay"]'); if (!b) return;
+  e.stopPropagation(); TT.speak(b.dataset.text);
+}, true);
+
+/* ---------- 投影片頁（type: "slides"）：照原簡報的圖播放，老師按「下一張」 ----------
+   p.slides = [投影片頁碼...]；p.video = { url, label }（選填，投影右上角出現播放影片的按鈕）；p.say = 這頁的英文句子（選填，學生平板可以點來聽） */
+registerTool("slides", {
+  student(p, api) {
+    const n = p.slides[Math.min(p.slides.length - 1, api.ps(p).step || 0)];
+    return `<img class="sl-img" src="${TT.slide(n)}" alt="投影片 ${n}">${p.say ? `<div class="sl-say">${p.say.map(s => `<div class="sl-line">${TT.speakBtn(s.en, "")}<span>${TT.bi(s.en, s.zh)}</span></div>`).join("")}</div>` : ""}<p class="small muted">跟著投影看，老師會換下一張。</p>`;
+  },
+  screen(p, x) {
+    const i = Math.min(p.slides.length - 1, x.step || 0), n = p.slides[i];
+    return `<div class="sl-wrap"><img class="sl-big" src="${TT.slide(n)}" alt="投影片 ${n}">${p.video ? `<a class="sl-video" href="${esc(p.video.url)}" target="_blank" rel="noopener">▶ ${esc(p.video.label || "播放影片")}</a>` : ""}</div>`;
+  },
+  screenMount(p, x) {
+    // 先載入下一張，換頁不會等
+    const i = (x.step || 0) + 1; if (p.slides[i]) { const im = new Image(); im.src = TT.slide(p.slides[i]); }
+  },
+  controls(p, x) {
+    const i = Math.min(p.slides.length - 1, x.step || 0);
+    return `<div class="t-sec"><h3>投影片 ${i + 1} / ${p.slides.length}</h3><div class="sl-thumbs">${p.slides.map((n, k) => `<button data-act="step" data-v="${k}" aria-pressed="${k === i}"><img src="${TT.slide(n)}" alt="第 ${k + 1} 張" loading="lazy"></button>`).join("")}</div>${p.video ? `<p class="small"><a href="${esc(p.video.url)}" target="_blank" rel="noopener">▶ ${esc(p.video.label || "播放影片")}（在這台開）</a></p>` : ""}</div>`;
+  },
+  css: `
+.sl-img { width: 100%; border-radius: 12px; border: 1px solid var(--line); background: #fff; display: block; }
+.sl-say { display: grid; gap: 8px; margin: 12px 0; }
+.sl-line { display: flex; gap: 10px; align-items: center; background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+.sl-wrap { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.sl-big { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: calc(.6 * var(--u)); box-shadow: 0 2px 12px rgba(0,0,0,.12); }
+.sl-video { position: absolute; top: calc(1 * var(--u)); right: calc(1 * var(--u)); background: var(--red); color: #fff; text-decoration: none; font-weight: 700; border-radius: 999px; padding: calc(.5 * var(--u)) calc(1.2 * var(--u)); font-size: calc(1.2 * var(--u)); }
+.sl-thumbs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.sl-thumbs button { flex: 0 0 auto; border: 2px solid transparent; border-radius: 8px; padding: 0; background: none; }
+.sl-thumbs button[aria-pressed="true"] { border-color: var(--green); }
+.sl-thumbs img { width: 96px; height: 54px; object-fit: cover; border-radius: 6px; display: block; }
+.bi { display: inline-flex; flex-direction: column; line-height: 1.25; }
+.bi .en { font-weight: 700; }
+.bi .zh { font-size: .85em; color: var(--muted); }
+.tt-say { white-space: nowrap; }
+.ce h4 { margin: 10px 0 4px; color: var(--muted); font-size: .85rem; }
+.ce-row { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
+.tt-rank { display: grid; gap: calc(.6 * var(--u)); }
+.tt-rank-row { display: grid; grid-template-columns: calc(2.4 * var(--u)) calc(7 * var(--u)) 1fr auto auto; gap: calc(1 * var(--u)); align-items: center; font-size: calc(1.5 * var(--u)); }
+.tt-rank-row .n { font-family: var(--mono); color: var(--muted); }
+.tt-rank-row .track { background: var(--card); border-radius: 999px; height: calc(1.4 * var(--u)); overflow: hidden; }
+.tt-rank-row .fill { background: var(--green-2); height: 100%; border-radius: 999px; transition: width .4s; }
+.tt-rank-row.top .fill { background: var(--gold); }
+.tt-rank-row .v { font-family: var(--mono); font-weight: 700; }
+.tt-rank-row .note { color: var(--muted); font-size: .7em; }
+`
+});

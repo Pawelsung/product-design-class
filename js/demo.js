@@ -117,6 +117,7 @@
       else d.status = "revoked";
       return { ok: true };
     },
+    lesson_course_names: (db, a) => { db.course_names = db.course_names || {}; if (a.p_id) { const nm = String(a.p_name || "").trim(); if (nm.length > 40) return { ok: false, error: "TOO_LONG" }; if (nm) db.course_names[a.p_id] = nm; else delete db.course_names[a.p_id]; } return { ok: true, names: clone(db.course_names) }; },
     lesson_teacher_set_notes: (db, a) => { db.my_notes = db.my_notes || {}; if (a.p_lines) db.my_notes[a.p_page] = a.p_lines; else delete db.my_notes[a.p_page]; return { ok: true, notes: clone(db.my_notes) }; },
     lesson_find: (db, a) => { const s = classCurrent(db, a.p_key); return { ok: true, code: s ? s.code : null }; },
     lesson_teacher_live: (db, a) => {
@@ -248,6 +249,8 @@
     if (p.scope !== "g") {
       seats.forEach(seat => {
         const g = +s.groups[seat];
+        const tool = typeof toolOf === "function" && toolOf(p);
+        if (tool && tool.demo) { const d = tool.demo(p, { seat, g, state: s.state }); if (d) put("p" + seat, d); return; }
         switch (p.type) {
           case "vote": put("p" + seat, { choice: p.options.length === 2 ? (Math.random() < .8 ? p.options[1] : p.options[0]) : (Math.random() < .6 ? p.options[0] : pick(p.options)) }); break;
           case "wall": put("p" + seat, { text: pick(p.id === "2-1" ? ["出國旅行的人，在飯店想喝熱水的時候會用", "上班族，在辦公室泡茶時會用", "爬山的人，想少背一點重量的時候", "小學生，在午休時喝一點水", "長輩出門散步，口渴時喝一點"] : ["珍珠卡在吸管，吸到臉都紅了", "耳機掉進捷運月台縫", "書包拉鍊卡住，上課遲到", "水壺打翻在課本上", "卡冊放卡時把卡片折到", "手把按鍵太遠按不到"]) }); break;
@@ -265,6 +268,8 @@
     }
     Object.keys(G).forEach(gs => {
       const g = +gs, og = "g" + g, pr = prodOf(g);
+      const tool = typeof toolOf === "function" && toolOf(p);
+      if (tool && tool.demo) { const d = tool.demo(p, { g, state: s.state }); if (d) put(og, d); return; }
       switch (p.type) {
         case "sort": {
           const k = DEMO_PRIVATE["1-5"].key, wrong = Math.random() < .4;

@@ -433,7 +433,7 @@ const LESSONS = {
 const LESSON_LIST = [1, 2, 11, 12];
 function lessonCh(n) { const L = LESSONS[n]; return (L && L.ch) || n; }
 function lessonV2(n) { return !!(LESSONS[n] && LESSONS[n].v2); }
-function lessonName(n) { return `第 ${lessonCh(n)} 節${lessonV2(n) ? "（新版）" : ""}`; }
+function lessonName(n) { const L = LESSONS[n]; return `第 ${(L && L.period) || lessonCh(n)} 節${lessonV2(n) ? "（新版）" : ""}`; }
 /* 老師限定資料（lesson_private）：新版有自己的一份（v2- 開頭）就用新版的，沒有就和舊版共用（例如 1-5 排序答案）。
    notes 和老師自己改的 my_notes 也分開：新版的頁面代號前面加 v2-。 */
 function privKey(n, id) { return lessonV2(n) ? "v2-" + id : id; }
@@ -444,7 +444,7 @@ function privGet(priv, n, id) {
 }
 
 function pageById(lesson, id) { return (LESSONS[lesson]?.pages || []).find(p => p.id === id); }
-function answerable(p) { return ["vote", "wall", "sort", "presort", "judge", "form", "rubric", "feedback", "survey", "wsq", "glove", "voice", "cards", "needcheck", "aicompare", "tricolor", "pickone"].includes(p.type); }
+function answerable(p) { if (typeof TOOLS !== "undefined" && TOOLS[p.type]) return !!TOOLS[p.type].answerable; return ["vote", "wall", "sort", "presort", "judge", "form", "rubric", "feedback", "survey", "wsq", "glove", "voice", "cards", "needcheck", "aicompare", "tricolor", "pickone"].includes(p.type); }
 function productText(prod) { return prod ? (prod.choice === "其他" ? (prod.other || "其他") : prod.choice) : ""; }
 
 // 雙欄迷因先看一側，由老師切換另一側；不提前顯示結論。
