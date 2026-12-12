@@ -24,6 +24,9 @@ async function rpc(fn, args) {
   } finally { clearTimeout(t); }
 }
 
+/* 連不上時重試的間隔：2、4、8、10、10…秒，再加減 25% 亂數，避免全班平板同一秒一起重連 */
+function retryDelay(fails) { return Math.min(2000 * 2 ** Math.max(0, fails - 1), 10000) * (0.75 + Math.random() * 0.5); }
+
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -165,7 +168,8 @@ function parseAILines(raw) {
 function geminiLink(state) { const u = state && state.geminiUrl; return /^https:\/\/(gemini|classroom)\.google\.com\//.test(u || "") ? u : ""; }
 function fillProduct(text, product) { return String(text).replace(/〔產品〕/g, product || "你們的產品"); }
 
-function csvEscape(v) { const s = v === null || v === undefined ? "" : typeof v === "string" ? v : JSON.stringify(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+// 學生打的字若以 = + - @ 開頭，Excel 會當成公式執行，前面加 ' 讓它保持文字
+function csvEscape(v) { let s = v === null || v === undefined ? "" : typeof v === "string" ? v : JSON.stringify(v); if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
 
 // 只在視窗內呈現迷因的其中一欄，同時提供該欄的替代文字。
 function panelImage(p, state) {

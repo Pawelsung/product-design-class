@@ -1,0 +1,3 @@
+#!/bin/bash
+# 啟用方式（每份 clone 執行一次）：git config core.hooksPath .githooks
+exec bash "$(git rev-parse --show-toplevel)/tools/check-version.sh"
