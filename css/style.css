@@ -83,7 +83,7 @@ label.lab { display: block; font-weight: 700; font-size: .95rem; margin-bottom: 
 .st-top { position: sticky; top: 0; z-index: 5; background: var(--green); color: #fff; padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .st-top .who { font-weight: 700; }
 .st-top .who b { background: #fff; color: var(--green); border-radius: 7px; padding: 0 8px; font-family: var(--mono); }
-.st-top .tag { font-size: .8rem; background: rgba(255,255,255,.15); border-radius: 999px; padding: 2px 10px; }
+.st-top .tag { font-size: .85rem; background: rgba(255,255,255,.15); border-radius: 999px; padding: 2px 10px; }
 .st-top .tag.me { background: var(--gold); color: #3B2600; font-weight: 700; }
 .st-top .timer { margin-left: auto; font-family: var(--mono); font-weight: 700; background: var(--red-ink); color: #fff; border-radius: 8px; padding: 2px 10px; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .85); }
 /* 剩 30 秒內反白成白底紅字，和平常的紅底白字分得出來 */
@@ -135,7 +135,7 @@ label.lab { display: block; font-weight: 700; font-size: .95rem; margin-bottom: 
 .rolecards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
 .rolecard { background: var(--white); border: 2px solid var(--green); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 6px; animation: flip .6s ease-out; }
 .rolecard h3 { color: var(--green); }
-.rolecard .note { font-size: .78rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 6px; }
+.rolecard .note { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 6px; }
 @keyframes flip { from { transform: perspective(600px) rotateY(90deg); opacity: .3; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .rolecard { animation: none; } }
 .voicecard { background: var(--gold-soft); border-radius: 12px; padding: 10px 12px; }
@@ -510,7 +510,7 @@ body.screen .sc:not(.sc-cover) { background-color: #FBFCFB; background-image: li
 .t-bar.two { grid-template-columns: 1fr 2fr; }
 .t-bar .btn { padding: 12px 6px; font-size: 1rem; min-height: 56px; }
 .t-bar .nx { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1.2; min-width: 0; }
-.t-bar .nx small { font-size: .72rem; font-weight: 400; opacity: .85; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-bar .nx small { font-size: .78rem; font-weight: 400; opacity: .85; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (min-width: 600px) { .t-bar { max-width: 560px; margin: 0 auto; border-radius: 14px 14px 0 0; } }
 .t-wrap { padding-bottom: 110px; }
 
@@ -550,7 +550,7 @@ details.ref .chip { margin-left: 6px; }
 .gs-n { grid-row:1 / span 2; width:1.9em; height:1.9em; border-radius:50%; background:var(--green); color:#fff; font-weight:800; display:grid; place-items:center; }
 .gs-who { justify-self:start; background:#FBF0CF; color:#5B4410; font-weight:700; font-size:.85em; border-radius:999px; padding:1px 10px; }
 .gs-t { line-height:1.45; }
-.guide-example b { display:inline-block; margin-right:.6em; background:var(--green); color:#fff; border-radius:6px; padding:0 .5em; font-size:.85em; }
+.guide-example b { display:inline-block; margin-right:.6em; background:var(--green); color:#fff; border-radius:6px; padding:0 .5em; font-size:max(.85em, 13px); }
 .screen .activity-guide { padding:calc(1 * var(--u)) calc(1.4 * var(--u)); font-size:calc(1.55 * var(--u)); }
 .screen .activity-guide h2 { font-size:calc(2 * var(--u)); margin-bottom:calc(.6 * var(--u)); }
 .screen .guide-steps { grid-template-columns:repeat(3,minmax(0,1fr)); gap:calc(1.2 * var(--u)); }
@@ -748,13 +748,13 @@ body.screen { --f18: max(calc(2 * var(--u)), 3.36vh); --f24: max(calc(2.65 * var
 
 /* ===== 四學版 =====
    四學標籤：自學藍、共學綠、互學金、導學紅（同一套顏色用在平板、控制台、投影）。 */
-.mode { display: inline-flex; align-items: center; border-radius: 999px; padding: 1px 10px; font-size: .8rem; font-weight: 700; font-family: var(--font); white-space: nowrap; letter-spacing: .04em; }
-.mode.sm { font-size: .72rem; padding: 0 7px; }
+.mode { display: inline-flex; align-items: center; border-radius: 999px; padding: 1px 10px; font-size: .85rem; font-weight: 700; font-family: var(--font); white-space: nowrap; letter-spacing: .04em; }
+.mode.sm { font-size: .78rem; padding: 0 7px; }
 .mode.m-self { background: var(--blue-soft); color: var(--blue); }
 .mode.m-team { background: var(--ok-soft); color: var(--ok-ink); }
 .mode.m-peer { background: var(--gold-soft); color: #8A5F0B; }
 .mode.m-lead { background: var(--red-soft); color: var(--red-ink); }
-.sc-top .mode { font-size: calc(1.3 * var(--u)); padding: calc(.3 * var(--u)) calc(1.2 * var(--u)); }
+.sc-top .mode { font-size: var(--f18); padding: calc(.15 * var(--u)) calc(1 * var(--u)); }
 .t-mode { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .plist .mode { margin-right: 2px; }
 .plist-cyc { font-size: .78rem; color: var(--muted); padding: 10px 8px 2px; border-top: 1px dashed var(--line); margin-top: 4px; }
@@ -785,7 +785,7 @@ body.screen { --f18: max(calc(2 * var(--u)), 3.36vh); --f24: max(calc(2.65 * var
 .gcards h2 { font-size: 1.1rem; margin-bottom: 8px; }
 .gcard-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .gcard { border: 2px solid var(--line); background: var(--white); border-radius: 12px; padding: 10px; text-align: left; display: flex; flex-direction: column; gap: 6px; min-height: 120px; transition: transform .25s, border-color .25s; }
-.gcard .gc-n { font-family: var(--mono); color: var(--muted); font-size: .8rem; }
+.gcard .gc-n { font-family: var(--mono); color: var(--muted); font-size: .85rem; }
 .gcard .gc-a { flex: 1; font-size: .92rem; }
 .gcard .gc-b { color: var(--muted); font-size: .85rem; border-top: 1px dashed var(--line); padding-top: 6px; }
 .gcard.flipped { border-color: var(--green); background: var(--ok-soft); }
@@ -798,7 +798,7 @@ body.screen { --f18: max(calc(2 * var(--u)), 3.36vh); --f24: max(calc(2.65 * var
 .order6 > span { color: var(--muted); }
 .order6 .nm { border: 1px dashed var(--line); background: var(--white); border-radius: 8px; padding: 6px 10px; min-width: 4.5em; }
 .order6 .nm.filled { border: 2px solid var(--green); color: var(--green); font-weight: 700; }
-.order6 .nm i { font-style: normal; font-family: var(--mono); color: var(--muted); font-size: .75rem; margin-right: 4px; }
+.order6 .nm i { font-style: normal; font-family: var(--mono); color: var(--muted); font-size: .85rem; margin-right: 4px; }
 .stagepair { display: grid; grid-template-columns: minmax(8em, 11em) 1fr; gap: 6px; }
 @media (max-width: 520px) { .stagepair { grid-template-columns: 1fr; } }
 .needsrc { display: grid; grid-template-columns: 1fr minmax(10em, 16em); gap: 6px; }
@@ -847,3 +847,51 @@ body.screen .demo-badge { top: auto; bottom: 6px; }
 .demo-seats b { display: inline-block; min-width: 4.5em; }
 .demo-seats a { display: inline-block; min-width: 2.2em; text-align: center; margin: 0 2px; padding: 1px 4px; border-radius: 6px; background: var(--chip); color: var(--green); text-decoration: none; font-family: var(--mono); }
 .sc-note .q-n { display: block; margin-top: calc(0.4 * var(--u)); font-size: 0.7em; font-weight: 700; color: #8A5F0B; }
+
+/* 投影首頁：右欄（QR＋今天要做的事）不夠高時會壓到下面的座號格。
+   座號格改成自動排滿一整列（30 人兩列就放得下）、議程行距收緊、QR 跟著螢幕高度縮，4:3 投影時右欄放寬 */
+.sc-cover .cv-seats .sc-seats { grid-template-columns: repeat(auto-fill, minmax(calc(3.4 * var(--u)), 1fr)); }
+.sc-cover .cv-agenda ol { line-height: 1.45; }
+.sc-cover .cv-agenda ol li + li { margin-top: calc(.35 * var(--u)); }
+.sc-cover .cv-qr { grid-template-columns: min(calc(14 * var(--u)), 21vh) minmax(0, 1fr); }
+.sc-cover .cv-qr .qr { width: min(calc(14 * var(--u)), 21vh); height: min(calc(14 * var(--u)), 21vh); }
+.sc-cover .cv-main { align-items: safe center; }
+@media (max-aspect-ratio: 3/2) {
+  .sc-cover .cv-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: calc(2 * var(--u)); }
+  .sc-cover .cv-art svg { max-height: 26vh; }
+}
+
+/* ===== 投影版面修正（ui-check）：長條圖數值、證據長條圖、小字 ===== */
+/* 2-2 公布：長條圖的數值放在長條上方，上面留出一行的高度，不會壓到圖例 */
+.sc-chart .bars2 { padding-top: calc(var(--f18) * 1.6); }
+.sc-chart .b span { top: auto; bottom: 100%; line-height: 1.4; }
+/* 2-4 證據長條圖：一個操作一橫列（名稱｜第 1 輪｜第 2 輪），每個長條是「第 N 輪」、長條、「N 組」固定三欄，
+   長條長度（組數占全班組數的比例）每一列都用同一把尺，也比原本每個操作各占三分之一寬省下大半高度 */
+.evidence-row { display: grid; grid-template-columns: 7.6em minmax(0, 1fr) minmax(0, 1fr); column-gap: calc(1.4 * var(--u)); align-items: center; width: auto; padding: calc(.1 * var(--u)) calc(.4 * var(--u)); }
+.evidence-row > b { white-space: nowrap; }
+.evidence-chart { line-height: 1.3; padding-top: calc(.6 * var(--u)); padding-bottom: calc(.6 * var(--u)); }
+.evidence-chart h3, .evidence-chart p { margin: .15em 0; }
+.evidence-bar { display: grid; grid-template-columns: 3.5em minmax(0, 1fr) 2.8em; height: auto; gap: calc(.6 * var(--u)); line-height: 1.2; }
+.evidence-bar > span { white-space: nowrap; }
+.evidence-bar i { height: calc(1.2 * var(--u)); }
+/* 投影小字：W/S/Q 標籤與題目、Q 牆編號、座號圓點都不小於 18pt */
+.sc-wsq-row .wsq-tag, .sc-wsq-row b { font-size: var(--f21); }
+.sc .sc-note .q-n { font-size: var(--f18); }
+.sc .seatdot { font-size: var(--f18); min-width: calc(var(--f18) * 1.7); height: calc(var(--f18) * 1.7); }
+/* 組內角色說明卡：角色名與職責都用投影字級 */
+.sc-rolelegend div { font-size: var(--f18); }
+.sc-rolelegend b { font-size: var(--f21); }
+/* 4:3 投影：2-4 的投票步驟（第 1–3 步）加上實地觀察／訪談／資料分析卡片後整頁排不下。
+   卡片依張數平分整列寬度（只有 1 張時不必擠在三分之一寬、排成四行），統計圖收緊行距，並收掉圖下方的附註（卡片出現時） */
+@media (max-aspect-ratio: 3/2) {
+  .evidence-chart ~ .sc-defs { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .sc:has(.sc-def) .evidence-chart > p:last-child { display: none; }
+}
+/* 分頁小圓點「1 / 12」：窄欄（三色判斷公布的各欄）放不下時，小圓點縮小，數字不換行，才不會長高壓到上面那一項 */
+.pg-dots { white-space: nowrap; max-width: 100%; }
+.pg-dots i { flex: 0 1 calc(.9 * var(--u)); min-width: calc(.3 * var(--u)); }
+/* 4:3 投影：W/S/Q 任務欄加大字後排不下，左欄放寬（Q 牆本來就會自動分頁） */
+@media (max-aspect-ratio: 3/2) {
+  .sc-two { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: calc(1.4 * var(--u)); }
+  .sc-wsq { gap: calc(.8 * var(--u)); }
+}

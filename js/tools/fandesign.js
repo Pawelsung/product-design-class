@@ -148,19 +148,18 @@
     },
     screen(p, x, api) {
       const G = api.gids(), sentN = G.filter(g => (api.group(p.id, g) || {}).sent).length;
-      const cols = G.length <= 4 ? Math.max(1, G.length) : Math.ceil(G.length / 2);
       const cards = G.map(g => {
         const r = api.group(p.id, g), d = (r && r.data) || {}, any = KEYS.some(k => d[k] != null);
         const tag = r && r.sent ? `<span class="sc-tag ok">已送出</span>` : any ? `<span class="sc-tag y">設計中</span>` : `<span class="sc-tag">還沒開始</span>`;
         if (!any) return `<div class="fd-card empty"><h3>第 ${g} 組 ${tag}</h3><div class="fd-wait">等待設計…</div></div>`;
         const m = model(d), dur = Math.min(30, 360 / Math.max(12, m.r * 900)).toFixed(2);
-        return `<div class="fd-card ${r && r.sent ? "sent" : ""}"><h3>第 ${g} 組 ${tag}</h3>
-          <div class="fd-card-b"><div class="fd-mini" style="--spin:${dur}s">${fanSVG(d)}</div>
-          <div class="fd-params">${KEYS.map(k => `<span>${esc(FAN_FACTORS.find(f => f.key === k).zh)}<b>${d[k] != null ? esc(optZh(k, d[k])) : "？"}</b></span>`).join("")}
-            <div class="fd-mbar"><i>扭力</i><span><b style="width:${m.torque}%"></b></span></div><div class="fd-mbar r"><i>轉速</i><span><b style="width:${Math.round(m.rpm / 3)}%"></b></span></div></div></div>
-          <div class="fd-pred">${d.material ? `材料 <b>${esc(d.material)}</b>　` : ""}預測 <b>${d.predictDist ? +d.predictDist + " cm" : "？"}・${+d.predictSpeed > 0 ? esc(String(d.predictSpeed)) + " cm/s" : "？"}</b></div></div>`;
+        return `<div class="fd-card ${r && r.sent ? "sent" : ""}">
+          <div class="fd-mini" style="--spin:${dur}s">${fanSVG(d)}</div>
+          <div class="fd-l1"><h3>第 ${g} 組 ${tag}</h3><span class="fd-vals">${KEYS.map(k => d[k] != null ? esc(optZh(k, d[k])) : "？").join("・")}</span></div>
+          <div class="fd-pred">${d.material ? `材料 <b>${esc(d.material)}</b>　` : ""}預測 <b>${d.predictDist ? +d.predictDist + " cm" : "？"}・${+d.predictSpeed > 0 ? esc(String(d.predictSpeed)) + " cm/s" : "？"}</b></div>
+          <div class="fd-bars"><div class="fd-mbar"><i>扭力</i><span><b style="width:${m.torque}%"></b></span></div><div class="fd-mbar r"><i>轉速</i><span><b style="width:${Math.round(m.rpm / 3)}%"></b></span></div></div></div>`;
       }).join("");
-      return `<div class="sc-hint">已送出 ${sentN} / ${G.length} 組・紅＝扭力、藍＝轉速（教學示意）</div><div class="fd-grid" style="grid-template-columns:repeat(${cols},1fr)">${cards}</div>`;
+      return `<div class="sc-hint fd-hint">已送出 ${sentN} / ${G.length} 組・紅＝扭力、藍＝轉速（教學示意）</div><div class="fd-grid">${cards}</div>`;
     },
     demo() {
       const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -217,26 +216,27 @@
 .fd-sum { display: flex; flex-wrap: wrap; gap: 6px; }
 .fd-sum span { background: var(--card); border-radius: 999px; padding: 4px 10px; font-size: .9rem; }
 .fd-sum span.unset { opacity: .55; }
-.fd-grid { flex: 1; min-height: 0; display: grid; gap: calc(1 * var(--u)); grid-auto-rows: 1fr; }
-.fd-card { background: var(--white); border: 2px solid var(--line); border-radius: calc(1 * var(--u)); padding: calc(.8 * var(--u)) calc(1 * var(--u)); display: flex; flex-direction: column; gap: calc(.4 * var(--u)); min-height: 0; overflow: hidden; }
-.fd-card.sent { border-color: var(--ok); }
-.fd-card h3 { margin: 0; font-size: calc(1.6 * var(--u)); display: flex; gap: calc(.6 * var(--u)); align-items: center; }
-.fd-card.empty { background: var(--card); }
-.fd-wait { color: var(--muted); font-size: calc(1.3 * var(--u)); margin: auto; }
-.fd-card-b { display: flex; gap: calc(1 * var(--u)); align-items: center; flex: 1; min-height: 0; }
-.fd-mini { flex: 0 0 auto; width: clamp(calc(8 * var(--u)), 34%, calc(17 * var(--u))); }
-.fd-mini .fd-fan { width: 100%; }
+.fd-grid { flex: 1; min-height: 0; display: grid; gap: calc(.2 * var(--u)); grid-auto-rows: minmax(0, 1fr); }
+.fd-card { background: var(--white); border: 1px solid var(--line); border-radius: calc(.8 * var(--u)); padding: 0 calc(1 * var(--u)); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 1fr 1fr; column-gap: calc(1 * var(--u)); align-items: center; min-height: 0; font-size: var(--f18); line-height: 1.05; }
+.fd-card.sent { border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
+.fd-card .sc-tag { line-height: 1.05; padding: 0 calc(.6 * var(--u)); }
+.fd-hint { padding: calc(.3 * var(--u)) calc(1.2 * var(--u)); line-height: 1.2; }
+.fd-card h3 { margin: 0; line-height: 1.05; font-size: var(--f18); display: flex; gap: calc(.6 * var(--u)); align-items: center; white-space: nowrap; }
+.fd-card.empty { background: var(--card); grid-template-columns: auto 1fr; grid-template-rows: 1fr; }
+.fd-wait { color: var(--muted); }
+.fd-l1 { grid-column: 2; grid-row: 1; display: flex; gap: calc(1.4 * var(--u)); align-items: center; min-width: 0; flex-wrap: wrap; }
+.fd-mini { grid-column: 1; grid-row: 1 / 3; width: calc(var(--f18) * 2); height: calc(var(--f18) * 2); }
+.fd-mini .fd-fan { width: 100%; height: 100%; }
 .fd-mini [data-rotor] { animation: fd-spin var(--spin, 4s) linear infinite; }
 @keyframes fd-spin { to { transform: rotate(360deg); } }
-.fd-params { display: grid; grid-template-columns: 1fr 1fr; gap: calc(.3 * var(--u)) calc(.8 * var(--u)); font-size: calc(1.2 * var(--u)); flex: 1; }
-.fd-params > span { color: var(--muted); display: flex; justify-content: space-between; gap: calc(.4 * var(--u)); }
-.fd-params > span b { color: var(--ink); }
-.fd-mbar { grid-column: span 2; display: flex; align-items: center; gap: calc(.5 * var(--u)); }
-.fd-mbar i { font-style: normal; color: var(--muted); width: calc(3 * var(--u)); }
+.fd-pred { grid-column: 2; grid-row: 2; }
+.fd-pred b, .fd-vals { display: inline-block; font-weight: 700; line-height: 1.05; }
+.fd-bars { grid-column: 3; grid-row: 1 / 3; display: grid; grid-template-rows: 1fr 1fr; align-items: center; width: calc(26 * var(--u)); }
+.fd-mbar { display: flex; align-items: center; gap: calc(.5 * var(--u)); }
+.fd-mbar i { font-style: normal; color: var(--muted); }
 .fd-mbar span { flex: 1; height: calc(.8 * var(--u)); background: var(--card); border-radius: 999px; overflow: hidden; }
 .fd-mbar b { display: block; height: 100%; background: var(--red); border-radius: 999px; }
 .fd-mbar.r b { background: var(--blue); }
-.fd-pred { font-size: calc(1.25 * var(--u)); background: var(--gold-soft); border-radius: calc(.6 * var(--u)); padding: calc(.3 * var(--u)) calc(.7 * var(--u)); }
 `
   });
 })();

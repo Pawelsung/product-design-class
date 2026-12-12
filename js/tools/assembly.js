@@ -67,12 +67,13 @@
       });
       const first = rows.filter(r => r.fin).sort((a, b) => a.fin - b.fin)[0];
       const doneN = rows.filter(r => r.k >= n).length;
-      return `<div class="as-sc"><div class="sc-hint">每完成一步，代表按「完成」・已完成 ${doneN} / ${rows.length} 組${rows.some(r => r.stuck) ? "・<b class=\"as-warn\">黃色＝同一步超過 5 分鐘</b>" : ""}</div>
-        ${rows.map(r => { const s = p.steps[r.k]; return `<div class="as-row ${r.stuck ? "stuck" : ""} ${first && first.g === r.g ? "first" : ""} ${r.k >= n ? "fin" : ""}">
+      return `<div class="as-sc"><div class="as-top"><div class="sc-hint">每完成一步，代表按「完成」・已完成 ${doneN} / ${rows.length} 組${rows.some(r => r.stuck) ? "・<b class=\"as-warn\">黃色＝同一步超過 5 分鐘</b>" : ""}</div>
+          <div class="as-legend"><span><i class="on"></i>車體 Car body</span><span><i class="on t"></i>傳動 Transmission / Test</span></div></div>
+        <div class="as-grid" style="--r:${Math.ceil(rows.length / 2)}">${rows.map(r => { const s = p.steps[r.k]; return `<div class="as-row ${r.stuck ? "stuck" : ""} ${first && first.g === r.g ? "first" : ""} ${r.k >= n ? "fin" : ""}">
           <b class="as-g">第 ${r.g} 組</b>
           <div class="as-track">${p.steps.map((st, i) => `<i class="${i < r.k ? "on" : i === r.k ? "now" : ""} ${st.part.startsWith("Transmission") ? "t" : ""}"></i>`).join("")}</div>
-          <span class="as-now">${r.stuck ? `<em>卡 ${r.stuck} 分</em>` : ""}${r.k >= n ? (first && first.g === r.g ? "🏆 第一個完成！" : "✓ 完成") : `<b>${r.k + 1}.</b> ${esc(s.part)}・${esc(s.zh)}`}</span></div>`; }).join("")}
-        <div class="as-legend"><span><i class="on"></i>車體 Car body</span><span><i class="on t"></i>傳動 Transmission / Test</span></div></div>`;
+          <span class="as-now">${r.stuck ? `<em>卡 ${r.stuck} 分</em>` : ""}${r.k >= n ? (first && first.g === r.g ? "🏆 第一個完成！" : "✓ 完成") : `<b>${r.k + 1}.</b> ${esc(s.part)}・${esc(s.zh)}`}</span></div>`; }).join("")}</div>
+      </div>`;
     },
     progress(p, api) {
       const n = p.steps.length;
@@ -110,21 +111,23 @@
 .as-say.ex { background: var(--white); border: 1px solid var(--line); }
 .as-recap { margin: 0; padding-left: 1.4em; font-size: .9rem; color: var(--muted); }
 /* 投影 */
-.as-sc { display: grid; gap: calc(.7 * var(--u)); align-content: start; flex: 1; min-height: 0; }
+.as-sc { display: flex; flex-direction: column; gap: calc(.7 * var(--u)); flex: 1; min-height: 0; }
+.as-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(.4 * var(--u)) calc(2 * var(--u)); }
+.as-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--r, 4), auto); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(.4 * var(--u)) calc(1.2 * var(--u)); align-content: start; }
 .as-warn { color: #8A6410; }
-.as-row { display: grid; grid-template-columns: calc(7 * var(--u)) 1.2fr 1fr; gap: calc(1.2 * var(--u)); align-items: center; background: var(--white); border: 2px solid var(--line); border-radius: calc(.8 * var(--u)); padding: calc(.7 * var(--u)) calc(1 * var(--u)); font-size: calc(1.6 * var(--u)); }
+.as-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: calc(.1 * var(--u)) calc(1.2 * var(--u)); align-items: center; align-content: start; background: var(--white); border: 2px solid var(--line); border-radius: calc(.8 * var(--u)); padding: calc(.2 * var(--u)) calc(1 * var(--u)); font-size: var(--f18); line-height: 1.2; }
 .as-row.stuck { background: var(--gold-soft); border-color: var(--gold); }
 .as-row.fin { border-color: var(--ok); }
 .as-row.first { background: var(--gold-soft); border-color: var(--gold); }
-.as-g { font-size: calc(1.7 * var(--u)); }
+.as-g { font-size: var(--f18); white-space: nowrap; }
 .as-track { display: flex; gap: calc(.3 * var(--u)); }
-.as-track i, .as-legend i { flex: 1; height: calc(2 * var(--u)); border-radius: calc(.3 * var(--u)); background: var(--card); }
+.as-track i, .as-legend i { flex: 1; height: calc(1.2 * var(--u)); border-radius: calc(.3 * var(--u)); background: var(--card); }
 .as-track i.on, .as-legend i.on { background: var(--green-2); }
 .as-track i.on.t, .as-legend i.on.t { background: var(--blue); }
 .as-track i.now { background: var(--gold); }
-.as-now { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.as-now { grid-column: 1 / -1; }
 .as-now em { font-style: normal; background: var(--gold); color: #3B2600; border-radius: 999px; padding: 0 calc(.6 * var(--u)); margin-right: calc(.6 * var(--u)); font-weight: 700; }
-.as-legend { display: flex; gap: calc(2 * var(--u)); font-size: calc(1.2 * var(--u)); color: var(--muted); }
+.as-legend { display: flex; gap: calc(2 * var(--u)); font-size: var(--f18); line-height: 1.3; color: var(--muted); }
 .as-legend span { display: flex; align-items: center; gap: calc(.5 * var(--u)); }
 .as-legend i { display: inline-block; width: calc(2 * var(--u)); flex: none; }
 .as-prog { display: flex; flex-wrap: wrap; gap: 6px; }

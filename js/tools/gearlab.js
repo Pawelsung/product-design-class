@@ -177,12 +177,13 @@
         <div class="gl-sc-side">
           ${d.mode === "crown" ? `<div class="gl-sc-ratio">${TT.bi("The crown gear turns the motion 90°.", "冠齒輪把轉動轉 90 度")}</div>` : `<div class="gl-sc-ratio">${TT.bi("Gear ratio", "齒輪比（被動：主動）")}<b>${ratioOf(d.a, d.b)}</b></div>
           <div class="gl-sc-meter"><span>速度 Speed</span><div class="track"><div class="fill sp" style="width:${bar(d.a / d.b)}%"></div><i></i></div><b>×${num(d.a / d.b)}</b></div>
-          <div class="gl-sc-meter"><span>扭力 Torque</span><div class="track"><div class="fill tq" style="width:${bar(d.b / d.a)}%"></div><i></i></div><b>×${num(d.b / d.a)}</b></div>
-          <div class="gl-sc-sent">${TT.bi(s.en, s.zh)}</div>`}
-          <div class="sc-hint">全班任務完成人數（共 ${api.T.session.seats} 人）</div>
-          ${MISSIONS.map((m, i) => `<div class="gl-sc-m"><span>${i + 1}. ${TT.bi(m.en, m.zh)}</span><b>${c(m.k)}</b></div>`).join("")}
-          <div class="gl-sc-m all"><span>🏅 三項都完成</span><b>${all}</b></div>
-        </div></div>`;
+          <div class="gl-sc-meter"><span>扭力 Torque</span><div class="track"><div class="fill tq" style="width:${bar(d.b / d.a)}%"></div><i></i></div><b>×${num(d.b / d.a)}</b></div>`}
+        </div>
+        ${d.mode === "crown" ? "" : `<div class="gl-sc-sent">${TT.bi(s.en, s.zh)}</div>`}
+        <div class="gl-sc-prog"><div class="sc-hint">全班任務完成人數（共 ${api.T.session.seats} 人）</div>
+          <div class="gl-sc-ms">${MISSIONS.map((m, i) => `<div class="gl-sc-m"><span>${i + 1}. ${TT.bi(m.en, m.zh)}</span><b>${c(m.k)}</b></div>`).join("")}
+          <div class="gl-sc-m all"><span>🏅 三項都完成</span><b>${all}</b></div></div></div>
+      </div>`;
     },
     screenMount(p, x) {
       const d = Object.assign({ a: 12, b: 36, mode: "spur" }, x.demo || {});
@@ -237,7 +238,7 @@
 .gl-ct { fill: #F1CF7A; stroke: #A87C14; stroke-width: 1; }
 .gl-ct.back { opacity: .45; }
 .gl-step { display: grid; grid-template-columns: 5.2em auto 1fr auto 2.2em; gap: 8px; align-items: center; margin-top: 8px; }
-.gl-step input[type=range] { width: 100%; accent-color: var(--green); }
+.gl-step input[type=range] { width: 100%; height: 28px; min-height: 28px; margin: 0; accent-color: var(--green); }
 .gl-name.drv { color: var(--green); } .gl-name.dvn { color: #8A6410; }
 .gl-n { font-family: var(--mono); font-size: 1.2rem; text-align: right; }
 .gl-ratio { display: flex; align-items: center; gap: 12px; margin: 12px 0 6px; }
@@ -260,18 +261,20 @@
 .gl-more { margin-top: 10px; }
 .gl-ex { display: flex; gap: 8px; align-items: center; padding: 4px 0; }
 /* 投影 */
-.gl-sc { display: grid; grid-template-columns: 1.4fr 1fr; gap: calc(2 * var(--u)); flex: 1; min-height: 0; align-items: center; }
-.gl-sc-stage { background: var(--white); border-radius: calc(1 * var(--u)); border: 1px solid var(--line); height: 100%; min-height: 0; display: flex; align-items: center; }
+.gl-sc { display: grid; grid-template-columns: 1.4fr 1fr; grid-template-rows: minmax(0, 1fr); grid-auto-rows: auto; gap: calc(1 * var(--u)) calc(2 * var(--u)); flex: 1; min-height: 0; }
+.gl-sc-stage { background: var(--white); border-radius: calc(1 * var(--u)); border: 1px solid var(--line); height: 100%; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .gl-sc-stage .gl-svg { max-height: 100%; }
-.gl-sc-side { display: grid; gap: calc(.8 * var(--u)); font-size: calc(1.5 * var(--u)); }
-.gl-sc-ratio { display: flex; align-items: center; gap: calc(1.4 * var(--u)); font-size: calc(1.8 * var(--u)); }
+.gl-sc-side { display: grid; gap: calc(.8 * var(--u)); font-size: var(--f18); align-content: center; min-height: 0; }
+.gl-sc-ratio { display: flex; align-items: center; gap: calc(1.4 * var(--u)); font-size: var(--f21); }
 .gl-sc-ratio b { font-family: var(--mono); font-size: calc(5 * var(--u)); color: var(--green); }
-.gl-sc-meter { display: grid; grid-template-columns: calc(8 * var(--u)) 1fr calc(6 * var(--u)); gap: calc(.8 * var(--u)); align-items: center; }
+.gl-sc-meter { display: grid; grid-template-columns: 5.6em minmax(0, 1fr) 3.6em; gap: calc(.8 * var(--u)); align-items: center; }
 .gl-sc-meter .track { height: calc(1.4 * var(--u)); }
 .gl-sc-meter b { font-family: var(--mono); text-align: right; }
-.gl-sc-sent { background: var(--gold-soft); border-radius: calc(.6 * var(--u)); padding: calc(.6 * var(--u)) calc(1 * var(--u)); }
-.gl-sc-m { display: flex; justify-content: space-between; align-items: center; background: var(--card); border-radius: calc(.6 * var(--u)); padding: calc(.5 * var(--u)) calc(1 * var(--u)); }
-.gl-sc-m b { font-family: var(--mono); font-size: calc(2.4 * var(--u)); }
+.gl-sc-sent { grid-column: 1 / -1; background: var(--gold-soft); border-radius: calc(.6 * var(--u)); padding: calc(.4 * var(--u)) calc(1 * var(--u)); font-size: var(--f18); }
+.gl-sc-prog { grid-column: 1 / -1; display: grid; gap: calc(.6 * var(--u)); }
+.gl-sc-ms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(.8 * var(--u)); }
+.gl-sc-m { display: flex; justify-content: space-between; align-items: center; gap: calc(.6 * var(--u)); background: var(--card); border-radius: calc(.6 * var(--u)); padding: calc(.3 * var(--u)) calc(1 * var(--u)); font-size: var(--f18); line-height: 1.25; }
+.gl-sc-m b { font-family: var(--mono); font-size: var(--f24); }
 .gl-sc-m.all { background: var(--ok-soft); }
 `
   });

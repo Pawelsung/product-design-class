@@ -133,7 +133,7 @@
       const rank = !pub ? `<div class="eb-wait">🔋<b>最耗電的家電排行</b><span>已收到 ${list.length} / ${api.T.session.seats} 人・等老師公布</span></div>`
         : list.length ? `<div class="eb-rank">${list.slice(0, 8).map((o, k) => `<div class="eb-rr ${k === 0 ? "top" : ""}"><span class="n">${k + 1}</span><b class="nm">${esc(o.m.name || "電器")}</b><span class="mono sp">${fmt(o.m.w)}W×${fmt(o.m.h)}h</span><div class="track"><div class="fill" style="width:${o.month / max * 100}%"></div></div><span class="mono v">${fmt(o.month * rate)} 元</span></div>`).join("")}</div><div class="sc-hint">每月（${DAYS} 天）電費・共 ${list.length} 筆</div>`
         : `<div class="eb-wait">還沒有人送出自己家的電器。</div>`;
-      return `<div class="eb-sc"><div class="eb-sc-l"><div class="sc-hint">🔋 1 度 = 1000 W × 1 h・每度 ${fmt(rate)} 元</div>${qs}</div><div class="eb-sc-r"><h3 class="eb-sc-h">最耗電的家電 Top appliances</h3>${rank}</div></div>`;
+      return `<div class="eb-sc"><div class="eb-sc-l"><div class="sc-hint eb-hint">🔋 1 度 = 1000 W × 1 h・每度 ${fmt(rate)} 元</div>${qs}</div><div class="eb-sc-r"><h3 class="eb-sc-h">最耗電的家電 Top appliances</h3>${rank}</div></div>`;
     },
     controls(p, x) {
       return `<div class="t-sec"><h3>投影</h3><p class="small muted">按底部的「公布」：投影揭曉三題答案、猜對率和全班耗電排行。公布前只顯示猜過的人數。</p></div>`;
@@ -194,24 +194,25 @@ button.eb-app:disabled { opacity: .6; }
 .eb-month { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; background: var(--gold-soft); border-radius: 10px; padding: 8px 12px; }
 .eb-month b { font-size: 1.15rem; color: var(--red-ink); }
 .eb-sc { display: grid; grid-template-columns: 1fr 1fr; gap: calc(2 * var(--u)); flex: 1; min-height: 0; align-items: start; }
-.eb-sc-l, .eb-sc-r { display: grid; gap: calc(1 * var(--u)); }
-.eb-sc-h { font-size: calc(1.8 * var(--u)); }
-.eb-sq { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: calc(.8 * var(--u)); align-items: center; background: var(--white); border: 1px solid var(--line); border-radius: calc(1 * var(--u)); padding: calc(.8 * var(--u)) calc(1.2 * var(--u)); }
-.eb-sq .vs { color: var(--muted); font-size: calc(1.3 * var(--u)); }
-.eb-sq-app { display: grid; grid-template-columns: auto 1fr; column-gap: calc(.6 * var(--u)); align-items: center; font-size: calc(1.3 * var(--u)); border-radius: calc(.6 * var(--u)); padding: calc(.3 * var(--u)) calc(.6 * var(--u)); }
-.eb-sq-app .ic { grid-row: span 3; font-size: calc(2.6 * var(--u)); }
-.eb-sq-app b { font-size: calc(1.6 * var(--u)); }
+.eb-sc-l, .eb-sc-r { display: grid; gap: calc(.6 * var(--u)); }
+.eb-hint { padding: calc(.3 * var(--u)) calc(1.2 * var(--u)); line-height: 1.2; }
+.eb-sc-h { font-size: var(--f21); margin: 0; }
+.eb-sq { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: calc(.1 * var(--u)) calc(.8 * var(--u)); align-items: center; background: var(--white); border: 1px solid var(--line); border-radius: calc(1 * var(--u)); padding: calc(.3 * var(--u)) calc(.8 * var(--u)); }
+.eb-sq .vs { color: var(--muted); font-size: var(--f18); }
+.eb-sq-app { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: calc(.6 * var(--u)); align-items: center; font-size: var(--f18); line-height: 1.1; border-radius: calc(.6 * var(--u)); padding: calc(.1 * var(--u)) calc(.5 * var(--u)); }
+.eb-sq-app .ic { grid-row: span 3; font-size: calc(var(--f18) * 1.8); }
+.eb-sq-app b { font-size: var(--f18); }
 .eb-sq-app .k { color: var(--red-ink); font-weight: 700; }
 .eb-sq-app.win { background: var(--gold-soft); outline: 2px solid var(--gold); }
-.eb-sq-r { font-size: calc(1.4 * var(--u)); text-align: right; }
-.eb-sq-r b { font-size: calc(2 * var(--u)); color: var(--ok-ink); }
-.eb-wait { display: grid; gap: calc(.6 * var(--u)); place-items: center; text-align: center; background: var(--card); border-radius: calc(1 * var(--u)); padding: calc(3 * var(--u)); font-size: calc(1.6 * var(--u)); }
-.eb-wait b { font-size: calc(2.2 * var(--u)); }
-.eb-rank { display: grid; gap: calc(.5 * var(--u)); }
-.eb-rr { display: grid; grid-template-columns: calc(2.2 * var(--u)) calc(8 * var(--u)) calc(8.5 * var(--u)) 1fr auto; gap: calc(.8 * var(--u)); align-items: center; font-size: calc(1.4 * var(--u)); }
+.eb-sq-r { grid-column: 1 / -1; font-size: var(--f18); text-align: right; }
+.eb-sq-r b { font-size: var(--f21); color: var(--ok-ink); }
+.eb-wait { display: grid; gap: calc(.6 * var(--u)); place-items: center; text-align: center; background: var(--card); border-radius: calc(1 * var(--u)); padding: calc(2 * var(--u)); font-size: var(--f18); }
+.eb-wait b { font-size: var(--f21); }
+.eb-rank { display: grid; gap: calc(.3 * var(--u)); }
+.eb-rr { display: grid; grid-template-columns: 1.3em minmax(0, 5em) auto minmax(1em, 1fr) auto; gap: calc(.8 * var(--u)); align-items: center; font-size: var(--f18); line-height: 1.25; }
 .eb-rr .n { font-family: var(--mono); color: var(--muted); }
 .eb-rr .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.eb-rr .sp { color: var(--muted); font-size: .85em; }
+.eb-rr .sp { color: var(--muted); }
 .eb-rr .track { background: var(--card); border-radius: 999px; height: calc(1.3 * var(--u)); overflow: hidden; }
 .eb-rr .fill { background: var(--green-2); height: 100%; border-radius: 999px; }
 .eb-rr.top .fill { background: var(--red); }
