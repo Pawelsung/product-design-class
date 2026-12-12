@@ -112,6 +112,7 @@
       else d.status = "revoked";
       return { ok: true };
     },
+    lesson_course_names: (db, a) => { db.course_names = db.course_names || {}; if (a.p_id) { const nm = String(a.p_name || "").trim(); if (nm.length > 40) return { ok: false, error: "TOO_LONG" }; if (nm) db.course_names[a.p_id] = nm; else delete db.course_names[a.p_id]; } return { ok: true, names: clone(db.course_names) }; },
     lesson_teacher_set_notes: (db, a) => { db.my_notes = db.my_notes || {}; if (a.p_lines) db.my_notes[a.p_page] = a.p_lines; else delete db.my_notes[a.p_page]; return { ok: true, notes: clone(db.my_notes) }; },
     lesson_find: (db, a) => { const s = db.sessions.filter(x => x.active && x.state.classKey === a.p_key).sort((x, y) => y.created_at.localeCompare(x.created_at))[0]; return { ok: true, code: s ? s.code : null }; },
     lesson_join: (db, a) => {

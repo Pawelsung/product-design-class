@@ -45,6 +45,7 @@ const productOf = g => (st().products && st().products[g]) || pickedProduct(T.re
 /* ---------- 啟動 ---------- */
 async function boot() {
   if (!T.token) { T.phase = "login"; render(); return; }
+  loadCourseNames();
   if (T.sid) { T.phase = T.mode; await refresh(true); startPoll(); return; }
   await loadSessions();
 }
@@ -54,6 +55,10 @@ async function loadSessions() {
   T.sessions = Array.isArray(r) ? r : [];
   await CM.load();
   T.phase = "sessions"; render();
+}
+/* 老師改過的課程名稱（課堂清單、控制台標頭、開課畫面都用）；讀不到就用 catalog.js 的原名 */
+function loadCourseNames() {
+  return rpc("lesson_course_names", { p_token: T.token }).then(n => { if (n && n.ok) { setCourseNames(n.names); render(true); } }).catch(() => {});
 }
 // 登出時一併停掉輪詢，不然登入畫面背後還會每秒拿空的憑證去問伺服器
 function logout() { clearTimeout(pollT); TeacherToken.del(); T.token = null; T.tokens = null; T.phase = "login"; render(); }
@@ -235,18 +240,18 @@ const dis = ok => ok ? "" : "disabled";
 
 /* 登入與課堂清單 */
 function loginView() {
-  return `<div class="t-wrap" style="padding-top:40px"><h1>老師登入</h1><p class="muted">產品設計的流程｜課堂網站</p>
+  return `<div class="t-wrap" style="padding-top:40px"><h1>老師登入</h1><p class="muted">${SITE_NAME}｜${SITE_NAME_EN}</p>
     <input type="password" inputmode="numeric" id="pin" data-bind="pin" placeholder="老師 PIN" autocomplete="current-password">
     <label class="row small"><input type="checkbox" data-bind="sharedpc" ${T.sharedPc ? "checked" : ""}> 這是教室公用電腦（關掉瀏覽器就自動登出）</label>
     ${T.msg ? `<div class="banner bad">${esc(T.msg)}</div>` : ""}
     <button class="btn primary block" data-act="login">登入</button></div>`;
 }
 function sessionsView() {
-  let h = `<div class="t-head"><b>課堂網站</b><span class="spacer"></span><button class="btn ghost sm" data-act="logout">登出</button></div><div class="t-wrap">`;
+  let h = `<div class="t-head"><b>${SITE_NAME}</b><span class="spacer"></span><button class="btn ghost sm" data-act="logout">登出</button></div><div class="t-wrap">`;
   if (T.form) return h + CM.view(T.form) + `</div>`;
   if (T.weakPin) h += `<div class="banner wait" style="margin-bottom:12px">目前的 PIN 不到 8 碼，比較好猜。請進任一堂課的「資料」分頁，在「更改老師 PIN」改成 8 碼以上。</div>`;
   h += CM.tiles();
-  h += `<section class="t-sec"><h3>最近的課堂</h3><div class="t-list">${T.sessions.length ? T.sessions.map(s => `<div class="it"><span><b class="mono">${s.code}</b>　${esc(lessonName(s.lesson))}　${esc(s.label)}<br><span class="small muted">${new Date(s.created_at).toLocaleString("zh-TW")}${s.active ? "" : "・已結束"}</span></span><span class="row"><a class="btn sm" href="?s=${s.id}">控制台</a><a class="btn sm ghost" href="?s=${s.id}&mode=screen" target="_blank" rel="opener">投影</a><button class="btn sm ghost" data-act="archive" data-id="${s.id}">移除</button></span></div>`).join("") : `<p class="muted small">還沒有課堂。</p>`}</div></section>`;
+  h += `<section class="t-sec"><h3>最近的課堂</h3><div class="t-list">${T.sessions.length ? T.sessions.map(s => `<div class="it"><span><b class="mono">${s.code}</b>　${esc(lessonFull(s.lesson))}　${esc(s.label)}<br><span class="small muted">${new Date(s.created_at).toLocaleString("zh-TW")}${s.active ? "" : "・已結束"}</span></span><span class="row"><a class="btn sm" href="?s=${s.id}">控制台</a><a class="btn sm ghost" href="?s=${s.id}&mode=screen" target="_blank" rel="opener">投影</a><button class="btn sm ghost" data-act="archive" data-id="${s.id}">移除</button></span></div>`).join("") : `<p class="muted small">還沒有課堂。</p>`}</div></section>`;
   return h + `</div>`;
 }
 function parseRoster(text, seats) {
@@ -271,7 +276,7 @@ function rosterText(map) { return Object.values(groupSeats(map)).map(a => a.join
 function consoleView() {
   if (!T.session) return `<div class="t-wrap"><p class="muted">連線中…</p></div>`;
   const p = curP(), s = T.session;
-  let h = `<div class="t-head"><span class="code">${s.code}</span><b>${esc(lessonName(s.lesson))}</b><span class="small">${esc(s.class_label)}</span><span class="spacer"></span><span class="mono t-elapsed" data-elapsed hidden></span><span class="mono" data-timer></span></div>
+  let h = `<div class="t-head"><span class="code">${s.code}</span><b>${esc(lessonFull(s.lesson))}</b><span class="small">${esc(s.class_label)}</span><span class="spacer"></span><span class="mono t-elapsed" data-elapsed hidden></span><span class="mono" data-timer></span></div>
   <div id="netbar" class="banner bad" style="border-radius:0" ${T.net ? "hidden" : ""}>網路中斷，重新連線中…</div><div class="t-wrap">`;
   h += pendingAlerts();
   h += `<div class="t-tabs">${[["class", "上課"], ["groups", "分組"], ["login", "登入"], ["data", "資料"]].map(([k, l]) => `<button data-act="tab" data-v="${k}" aria-pressed="${T.tab === k}">${l}</button>`).join("")}</div>`;
