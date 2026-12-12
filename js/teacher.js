@@ -383,6 +383,7 @@ function mainAction(p, x) {
 }
 // 投影上一行一行揭曉的頁：共幾行、揭曉到第幾行、按鈕怎麼寫
 function stepInfo(p, x) {
+  { const tool = toolOf(p); if (tool && tool.steps) { const s = tool.steps(p, x); return s ? { total: s.total, n: Math.min(s.total, x.step || 0), label: s.label, hint: s.hint } : null; } }
   const lines = p.slides ? p.slides.slice(1) : p.type === "reveal" ? p.rows : p.intro3 ? [...p.intro3, ...p.lines] : p.story ? p.lines.slice(1) : p.pair ? [...(p.imgFirst ? [p.imgFirst] : []), ...p.pair] : p.lines;
   if (!lines || !lines.length) return null;
   const n = x.step || 0;
@@ -411,6 +412,7 @@ function nextHint(p, x) {
     return done;
   }
   const sp = stepInfo(p, x);
+  if (sp && sp.n < sp.total && sp.hint) return box("info", sp.hint);
   if (sp && sp.n < sp.total) return box("info", p.slides ? `還有 ${sp.total - sp.n} 張投影片。按下方「${sp.label}」。` : `投影還有 ${sp.total - sp.n} 行沒揭曉。按下方「${sp.label}」。`);
   if (sp) return done;
   return box("info", "這一頁學生只看投影，講完按「下一頁」。");
@@ -450,7 +452,7 @@ function controls(p, x) {
     const sec = [];
     // 可作答的頁，底部列被開始／結束佔用，揭曉鈕留在這裡
     if (answerable(p) && sp.n < sp.total) sec.push(`<button class="btn primary" data-act="step" data-v="${sp.n + 1}">${sp.label}（${sp.n}/${sp.total}）</button>`);
-    if (sp.n < sp.total && !p.slides) sec.push(`<button class="btn ghost sm" data-act="step" data-v="${sp.total}">全部揭曉</button>`);
+    if (sp.n < sp.total && !p.slides && !(toolOf(p) && toolOf(p).steps)) sec.push(`<button class="btn ghost sm" data-act="step" data-v="${sp.total}">全部揭曉</button>`);
     if (sp.n) sec.push(`<button class="btn ghost sm" data-act="step" data-v="0">全部收回</button>`);
     if (sec.length) h += `<div class="row">${sec.join("")}</div>`;
   }
@@ -1270,6 +1272,15 @@ document.addEventListener("change", async e => {
 });
 document.addEventListener("keydown", e => {
   if (e.key === "Enter" && e.target.id === "pin") document.querySelector('[data-act="login"]')?.click();
+  // 講解頁：投影上可以用鍵盤或簡報筆翻頁（→／PageDown 下一步，←／PageUp 上一步）
+  if (!T.session || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.altKey || e.ctrlKey || e.metaKey) return;
+  const p = curP(), tool = toolOf(p); if (!p || !tool || !tool.steps) return;
+  const sp = stepInfo(p, PS(p.id)); if (!sp) return;
+  const fwd = ["ArrowRight", "PageDown", " "].includes(e.key), back = ["ArrowLeft", "PageUp"].includes(e.key);
+  if (!fwd && !back) return;
+  e.preventDefault();
+  const n = Math.max(0, Math.min(sp.total, sp.n + (fwd ? 1 : -1)));
+  if (n !== sp.n) act.step(p.id, n);
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && T.sid) refresh(); });
 window.addEventListener("online", () => { pollFails = 0; if (T.sid) startPoll(); });

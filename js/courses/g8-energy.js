@@ -1,6 +1,6 @@
 /* 課程：Spin to Win: The Energy Challenge（八年級雙語・能源與齒輪・逆風車）
    依〈Spin to Win － The Energy Challenge〉簡報與〈114雙語教案〉。設計者：宋沛寰、何欣怡。
-   - 講解頁（type: "slides"）直接放原簡報的圖：img/energy/sNNN.webp。
+   - 講解頁（type: "lesson"）是網頁卡，每節寫在 g8-energy-l1.js～l6.js；照片放在 img/energy/l2～l5/。
    - 互動頁的工具寫在 js/tools/，題目資料都放在這個檔案，改內容只要改這裡。
    - 課程編號 801–806（第 1–6 節），period 是顯示用的節次。 */
 
@@ -116,19 +116,19 @@ const ARCADE_ITEMS = [
   { src: { en: "Hot rocks underground", zh: "地底的熱", icon: "♨️" }, conv: { en: "Geothermal plant", zh: "地熱發電廠" }, out: { en: "Electricity", zh: "電" } }
 ];
 
-/* ---------- 第 4 節：組裝步驟（簡報 p.88–102） ---------- */
+/* ---------- 第 4 節：組裝步驟（簡報 p.88–102；photo＝老師實拍照片，組裝闖關平板優先顯示，沒有才用 slide 的簡報截圖） ---------- */
 const ASSEMBLY_STEPS = [
-  { id: "b1", part: "Car body・Part 1", slide: 88, en: "Holes face in. Apply hot glue. Check the axis turns smoothly.", zh: "孔位朝內，上熱熔膠，確認轉軸順暢。" },
-  { id: "b2", part: "Car body・Part 2", slide: 90, en: "Glue the ㄇ structure to the center. Use a ruler to keep it parallel.", zh: "把ㄇ型結構黏在中心線，用尺確認平行。" },
-  { id: "b3", part: "Car body・Part 3", slide: 92, en: "Mark a line and extend it with a square.", zh: "畫定位線，用直角尺延伸。" },
-  { id: "b4", part: "Car body・Part 3", slide: 93, en: "Put the axis in place, apply glue, and stick along the line.", zh: "放入軸定位，上膠，對線黏貼。" },
-  { id: "b5", part: "Car body・Part 3", slide: 94, en: "Check the axis turns smoothly.", zh: "確認轉軸順暢。" },
-  { id: "t1", part: "Transmission", slide: 96, en: "Install the spur gear, facing the back side.", zh: "安裝平齒輪，平齒面朝後。" },
-  { id: "t2", part: "Transmission", slide: 97, en: "Install the bead and the tire, then insert the axis through the holes.", zh: "裝珠子和輪胎，再把軸心穿過孔位。" },
-  { id: "t3", part: "Transmission", slide: 99, en: "Install the crown gear. Make sure the teeth face the right way.", zh: "安裝冠齒輪，確認齒的方向正確。" },
-  { id: "t4", part: "Transmission", slide: 100, en: "Place the crown gear against the spur gear and mark the stoppers.", zh: "冠齒靠著平齒（不能太緊），用鉛筆畫擋塊位置。" },
-  { id: "t5", part: "Transmission", slide: 101, en: "Glue the upper and lower stoppers.", zh: "黏上擋塊、下擋塊。" },
-  { id: "t6", part: "Test", slide: 102, en: "Adjust the gears. Turn the upper axis — does the wheel axle turn?", zh: "調整咬合，轉上軸，看輪軸會不會跟著轉。" }
+  { id: "b1", part: "Car body・Part 1", slide: 88, photo: "img/energy/l4/part1-frame.webp", en: "Holes face in. Apply hot glue. Check the axis turns smoothly.", zh: "孔位朝內，上熱熔膠，確認轉軸順暢。" },
+  { id: "b2", part: "Car body・Part 2", slide: 90, photo: "img/energy/l4/part2-parallel.webp", en: "Glue the ㄇ structure to the center. Use a ruler to keep it parallel.", zh: "把ㄇ型結構黏在中心線，用尺確認平行。" },
+  { id: "b3", part: "Car body・Part 3", slide: 92, photo: "img/energy/l4/part3-extend.webp", en: "Mark a line and extend it with a square.", zh: "畫定位線，用直角尺延伸。" },
+  { id: "b4", part: "Car body・Part 3", slide: 93, photo: "img/energy/l4/part3-stick.webp", en: "Put the axis in place, apply glue, and stick along the line.", zh: "放入軸定位，上膠，對線黏貼。" },
+  { id: "b5", part: "Car body・Part 3", slide: 94, photo: "img/energy/l4/part3-check.webp", en: "Check the axis turns smoothly.", zh: "確認轉軸順暢。" },
+  { id: "t1", part: "Transmission", slide: 96, photo: "img/energy/l4/trans-spur-back.webp", en: "Install the spur gear, facing the back side.", zh: "安裝平齒輪，平齒面朝後。" },
+  { id: "t2", part: "Transmission", slide: 97, photo: "img/energy/l4/trans-wheels-1.webp", en: "Install the bead and the tire, then insert the axis through the holes.", zh: "裝珠子和輪胎，再把軸心穿過孔位。" },
+  { id: "t3", part: "Transmission", slide: 99, photo: "img/energy/l4/trans-crown.webp", en: "Install the crown gear. Make sure the teeth face the right way.", zh: "安裝冠齒輪，確認齒的方向正確。" },
+  { id: "t4", part: "Transmission", slide: 100, photo: "img/energy/l4/trans-mark.webp", en: "Place the crown gear against the spur gear and mark the stoppers.", zh: "冠齒靠著平齒（不能太緊），用鉛筆畫擋塊位置。" },
+  { id: "t5", part: "Transmission", slide: 101, photo: "img/energy/l4/trans-lower-stopper.webp", en: "Glue the upper and lower stoppers.", zh: "黏上擋塊、下擋塊。" },
+  { id: "t6", part: "Test", slide: 102, photo: "img/energy/l4/trans-test.webp", en: "Adjust the gears. Turn the upper axis — does the wheel axle turn?", zh: "調整咬合，轉上軸，看輪軸會不會跟著轉。" }
 ];
 
 /* ---------- 第 5 節：扇葉設計（四個因素，簡報 p.106–111） ---------- */
@@ -147,101 +147,38 @@ const CONTEST_RUBRIC = {
   fan: { label: "風扇設計", levels: [["A", "充分運用理論，外觀精美，選材極富創意"], ["B", "妥善運用理論，外觀佳，選材新穎"], ["C", "適度運用理論，外觀尚可，選材普通"], ["D", "運用少許理論，外觀不佳"], ["E", "未運用理論，外觀粗糙"]] }
 };
 
-Object.assign(LESSONS, {
-  801: {
-    period: 1, title: "第 1 節｜Meet Energy 認識能源", chip: "Spin to Win・第 1 節｜Meet Energy", book: EN_BOOK,
-    agenda: ["What is energy? 能源是什麼", "Primary / Secondary・Renewable / Non-renewable", "能源分類快打 Energy Sort", "例句朗讀 Read Aloud"],
-    usesAI: false, slots: [],
-    pages: [
-      { id: "e1-0", type: "login", time: "上課前", title: "Spin to Win: Meet Energy", sub: "八年級生活科技・雙語｜第 1 節 認識能源" },
-      { id: "e1-prep", type: "slides", time: "上課前", title: "Class Preparation 課前準備", slides: [1, 2, 3, 4] },
-      { id: "e1-warm", type: "slides", time: "0–4 分", title: "Warm-up: What do you see?", slides: [5, 6], say: [{ en: "What do you see?", zh: "你看到什麼？" }, { en: "Did you hear the music?", zh: "你有聽到音樂嗎？" }] },
-      { id: "e1-what", type: "slides", time: "4–10 分", title: "What is Energy? 能源是什麼？", slides: [7, 8, 9], video: EN_VIDEO.binocs, say: [{ en: "Energy is the ability to do work or cause change.", zh: "能量是做功或造成改變的能力。" }] },
-      { id: "e1-types", type: "slides", time: "10–17 分", title: "Types of Energy 能源的種類", slides: enRange(10, 15), video: EN_VIDEO.what },
-      { id: "e1-sort", type: "energysort", time: "17–27 分", title: "Energy Sort 能源分類快打", sub: "每張卡分兩步：先判斷初級／次級，再判斷再生／非再生。10 分鐘內可以重玩，取最佳成績。",
-        rulesSlide: 16, minutes: 10, cards: ENERGY_CARDS },
-      { id: "e1-read", type: "readaloud", time: "27–35 分", title: "Read Aloud 例句朗讀", sub: "排句子 → 聽示範 → 錄自己的聲音。各組派一位上台朗讀：黃 +1、綠 +2、粉 +3，自願加讀分數 ×2。",
-        sentences: READ_SENTENCES },
-      { id: "e1-review", type: "slides", time: "35–40 分", title: "Conversion 轉換", slides: enRange(20, 25), say: [{ en: "Primary energy → conversion → secondary energy.", zh: "初級能源 → 轉換 → 次級能源。" }] },
-      { id: "e1-quiz", type: "slides", time: "40–43 分", title: "Primary or Secondary?", slides: enRange(26, 34) },
-      { id: "e1-end", type: "slides", time: "43–45 分", title: "Homework & Wrap-up 作業", slides: [35, 36], say: [{ en: "Check an appliance label at home.", zh: "查看家中電器的標示（瓦數、電壓）。" }, { en: "Take a photo or note it down.", zh: "拍照或記錄下來。" }] }
-    ]
-  },
-  802: {
-    period: 2, title: "第 2 節｜Where Energy Goes? 能源去哪了", chip: "Spin to Win・第 2 節｜Where Energy Goes?", book: EN_BOOK,
-    agenda: ["Appliance labels 電器標籤", "Which costs more? 電費猜猜看", "Where does electricity come from?", "Household Energy 家電能量轉換"],
-    usesAI: false, slots: [],
-    pages: [
-      { id: "e2-0", type: "login", time: "上課前", title: "Spin to Win: Where Energy Goes?", sub: "八年級生活科技・雙語｜第 2 節 能源去哪了" },
-      { id: "e2-warm", type: "slides", time: "0–2 分", title: "Warm-up 暖身", slides: [37, 38], say: [{ en: "Besides your phone, what appliances did you use last night?", zh: "除了手機，你昨晚用了哪些電器？" }] },
-      { id: "e2-label", type: "slides", time: "2–8 分", title: "Appliance Labels 電器標籤", slides: enRange(39, 45), say: [{ en: "Can we use foreign appliances?", zh: "我們可以用國外的電器嗎？" }, { en: "First, we have to check the voltage.", zh: "首先要看電壓。" }] },
-      { id: "e2-bill", type: "elecbill", time: "8–18 分", title: "Which Costs More? 電費猜猜看", sub: `先猜哪個比較貴，再算自己家的電器。1 度 = 1000 W × 1 小時，每度 ${BILL_RATE} 元。`,
-        rate: BILL_RATE, pairs: BILL_PAIRS },
-      { id: "e2-source", type: "slides", time: "18–26 分", title: "Where Does Electricity Come From?", slides: enRange(46, 53).filter(n => n !== 47), video: EN_VIDEO.made, say: [{ en: "The electricity travels from the power plant to our home.", zh: "電從發電廠傳到我們家。" }] },
-      { id: "e2-house", type: "household", time: "26–40 分", title: "Household Energy 家電能量轉換", sub: "選輸入、選輸出，組成句子，再聽、跟讀、錄音。完成後各組派代表上台念。",
-        inputs: HOUSE_INPUTS, items: HOUSE_ITEMS, rulesSlide: 54 },
-      { id: "e2-end", type: "slides", time: "40–45 分", title: "Wrap-up", slides: [56] }
-    ]
-  },
-  803: {
-    period: 3, title: "第 3 節｜Headwind Car 逆風車與齒輪", chip: "Spin to Win・第 3 節｜Headwind Car", book: EN_BOOK,
-    agenda: ["Energy Arcade 能量接力", "How does a headwind car move? 逆風車原理", "Types of gears 齒輪種類", "Gear Lab 齒輪實驗室"],
-    usesAI: false, slots: [],
-    pages: [
-      { id: "e3-0", type: "login", time: "上課前", title: "Spin to Win: Headwind Car", sub: "八年級生活科技・雙語｜第 3 節 逆風車與齒輪" },
-      { id: "e3-warm", type: "slides", time: "0–3 分", title: "Can it move against the wind?", slides: [57, 58, 59], say: [{ en: "When wind blows against a car, can it move forward?", zh: "風迎面吹來，車子能前進嗎？" }] },
-      { id: "e3-arcade", type: "arcade", time: "3–11 分", title: "Energy Arcade 能量接力", sub: "初級能源 → 轉換裝置 → 次級能源。單人練習 5 分鐘，再派代表對戰。",
-        items: ARCADE_ITEMS, seconds: 60, lives: 3, perRound: 8 },
-      { id: "e3-car", type: "slides", time: "11–19 分", title: "How It Works 逆風車原理", slides: enRange(64, 71), say: [{ en: "The fan harvests the wind, the gears transmit the power, and the wheels move forward.", zh: "扇葉採集風力，齒輪傳動，輪子前進。" }] },
-      { id: "e3-gears", type: "slides", time: "19–27 分", title: "Types of Gears 齒輪種類", slides: enRange(72, 79), say: [{ en: "A gear is a wheel with teeth.", zh: "齒輪是有齒的輪子。" }, { en: "In this activity, we will use spur gears and crown gears.", zh: "這次活動會用到平齒輪和冠齒輪。" }] },
-      { id: "e3-lab", type: "gearlab", time: "27–42 分", title: "Gear Lab 齒輪實驗室", sub: "調兩個齒輪的齒數，完成三個任務。",
-        sentences: [{ en: "The gear ratio is 1:3.", zh: "齒輪比是 1:3。" }, { en: "A larger driven gear increases torque but reduces speed.", zh: "被動輪越大，扭力越大、速度越慢。" }] },
-      { id: "e3-end", type: "slides", time: "42–45 分", title: "Wrap-up", slides: [81, 82] }
-    ]
-  },
-  804: {
-    period: 4, title: "第 4 節｜Assemble 車體與齒輪組裝", chip: "Spin to Win・第 4 節｜Assemble", book: EN_BOOK,
-    agenda: ["Classroom English 課室用語", "Car body 車體組裝", "Transmission 齒輪組裝", "Tell your steps 說出組裝步驟"],
-    usesAI: false, slots: ["e4-build"],
-    pages: [
-      { id: "e4-0", type: "login", time: "上課前", title: "Spin to Win: Assemble", sub: "八年級生活科技・雙語｜第 4 節 車體與齒輪組裝" },
-      { id: "e4-talk", type: "slides", time: "0–3 分", title: "Classroom English 課室用語", slides: [83, 84] },
-      { id: "e4-parts", type: "slides", time: "3–8 分", title: "Materials 材料", slides: [85, 86, 87, 89, 91] },
-      { id: "e4-build", type: "assembly", time: "8–43 分", title: "Assembly Quest 組裝闖關", sub: "每完成一步，由這一題的送出代表按「完成」。投影會顯示各組進度。",
-        scope: "g", slot: "e4-build", steps: ASSEMBLY_STEPS,
-        say: { en: "To make this headwind car, my first step is to ___, the second step is ___, and then ___.", zh: "做這台逆風車，我的第一步是＿，第二步是＿，接著＿。" } },
-      { id: "e4-end", type: "slides", time: "43–45 分", title: "Wrap-up", slides: [103] }
-    ]
-  },
-  805: {
-    period: 5, title: "第 5 節｜Fan Blades Design 扇葉設計", chip: "Spin to Win・第 5 節｜Fan Blades Design", book: EN_BOOK,
-    agenda: ["How to harvest the wind? 怎麼有效採集風", "4 key factors 四個設計因素", "Fan Designer 扇葉設計師", "Blade making 製作扇葉"],
-    usesAI: false, slots: ["e5-fan"],
-    pages: [
-      { id: "e5-0", type: "login", time: "上課前", title: "Spin to Win: Fan Blades Design", sub: "八年級生活科技・雙語｜第 5 節 扇葉設計" },
-      { id: "e5-warm", type: "slides", time: "0–2 分", title: "Harvest the Wind", slides: [104, 105], say: [{ en: "How can we make our car harvest the wind efficiently?", zh: "怎麼讓車子更有效地採集風力？" }] },
-      { id: "e5-rules", type: "slides", time: "2–7 分", title: "Design Principles 設計原理", slides: enRange(106, 111) },
-      { id: "e5-fan", type: "fandesign", time: "7–17 分", title: "Fan Designer 扇葉設計師", sub: "一次調一個因素，看扭力和轉速怎麼變，最後決定本組的設計並預測成績。",
-        scope: "g", slot: "e5-fan", factors: FAN_FACTORS,
-        say: { en: "Our fan has ___ blades. We made it with ___.", zh: "我們的扇葉有＿片，用＿做的。" } },
-      { id: "e5-make", type: "slides", time: "17–43 分", title: "Safety & Blade Making 安全與製作", slides: [112, 113, 114], video: EN_VIDEO.fan },
-      { id: "e5-end", type: "slides", time: "43–45 分", title: "Wrap-up", slides: [115] }
-    ]
-  },
-  806: {
-    period: 6, title: "第 6 節｜Contest 逆風車競賽", chip: "Spin to Win・第 6 節｜Contest", book: EN_BOOK,
-    agenda: ["Test & fix 測試修正", "Contest 競賽", "Show Time 用英文介紹作品"],
-    usesAI: false, slots: ["e6-show"],
-    /* 開課時可以帶入同一班第 5 節各組的扇葉設計（存進課堂狀態 state.fan[組別]），競賽計分板和 Show Time 會用到 */
-    importFrom: { lesson: 805, page: "e5-fan", key: "fan", label: "帶入第 5 節的扇葉設計" },
-    pages: [
-      { id: "e6-0", type: "login", time: "上課前", title: "Spin to Win: Contest", sub: "八年級生活科技・雙語｜第 6 節 逆風車競賽" },
-      { id: "e6-fix", type: "slides", time: "0–12 分", title: "Test & Fix 測試修正", slides: [116, 117, 118], say: [{ en: "You have 10 minutes to try and fix your car.", zh: "有 10 分鐘測試和修正。" }] },
-      { id: "e6-race", type: "contest", time: "12–35 分", title: "Contest Board 競賽計分板", sub: "老師登錄各組成績，自動換算等第並排名。",
-        rubric: CONTEST_RUBRIC },
-      { id: "e6-show", type: "showtime", time: "35–43 分", title: "Show Time 介紹我們的車", sub: "用句型介紹作品並錄一段短影片。空格大多已經自動帶入本組資料。",
-        scope: "g", slot: "e6-show", contestPage: "e6-race" },
-      { id: "e6-end", type: "slides", time: "43–45 分", title: "That's all", slides: [121] }
-    ]
-  }
-});
+/* 各節的頁面在 g8-energy-l1.js～l6.js（一節一個檔） */
+
+/* ---------- 能源四格圖（簡報 p.15、p.20–22）：講解卡和能源分類的說明共用 ----------
+   mode "build"：第 1–3 步依序出現 再生／非再生／次級；"conv"：全部顯示，第 1 步出現「Conversion 轉換」箭頭；"all"：全部顯示 */
+function energyQuad(mode) {
+  const icons = f => ENERGY_CARDS.filter(c => !c.challenge && f(c)).map(c => `<span title="${c.en}">${c.icon}</span>`).join("");
+  const wrap = (k, inner) => mode === "build" ? `<div class="ls-r" data-r="${k}">${inner}</div>` : inner;
+  const conv = `<div class="eq-conv"><span class="arr">➜</span><b>Conversion</b><small>轉換</small></div>`;
+  return `<div class="eq">
+    <div class="eq-col"><h4>Primary <small>初級能源</small></h4>
+      ${wrap(1, `<div class="eq-cell r"><b>Renewable <small>再生</small></b><div class="ics">${icons(c => c.primary && c.renewable)}</div></div>`)}
+      ${wrap(2, `<div class="eq-cell n"><b>Non-renewable <small>非再生</small></b><div class="ics">${icons(c => c.primary && !c.renewable)}</div></div>`)}
+    </div>
+    ${mode === "conv" ? `<div class="ls-r" data-r="1">${conv}</div>` : mode === "build" ? "<div></div>" : conv}
+    <div class="eq-col"><h4>Secondary <small>次級能源</small></h4>
+      ${wrap(3, `<div class="eq-cell s"><b>Made from other energy <small>由其他能源轉換</small></b><div class="ics">${icons(c => !c.primary)}</div></div>`)}
+    </div>
+  </div>`;
+}
+if (typeof document !== "undefined" && document.head && document.createElement) {
+  const st = document.createElement("style");
+  st.textContent = `
+.eq { display: grid; grid-template-columns: minmax(0, 1.2fr) auto minmax(0, 1fr); gap: 1.2em; align-items: center; width: 100%; font-size: 1em; }
+.ls-html .eq { font-size: calc(2 * var(--u)); }
+.eq h4 { margin: 0 0 .4em; font-size: 1.3em; color: var(--green); }
+.eq h4 small, .eq b small { font-weight: 500; color: var(--muted); font-size: .75em; margin-left: .3em; }
+.eq-col { display: grid; gap: .6em; }
+.eq-cell { border-radius: .8em; padding: .7em .9em; }
+.eq-cell.r { background: var(--ok-soft); } .eq-cell.n { background: var(--gold-soft); } .eq-cell.s { background: var(--blue-soft); min-height: 7em; }
+.eq-cell .ics { font-size: 1.9em; letter-spacing: .15em; margin-top: .2em; line-height: 1.3; }
+.eq-conv { display: flex; flex-direction: column; align-items: center; color: var(--red); }
+.eq-conv .arr { font-size: 2.6em; line-height: 1; }
+.eq-conv small { color: var(--muted); }`;
+  document.head.appendChild(st);
+}

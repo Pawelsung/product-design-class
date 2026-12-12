@@ -1,7 +1,7 @@
 const vm=require('vm'),fs=require('fs'),assert=require('assert');
 const root=require('path').join(__dirname,'../');
 const ctx=vm.createContext({URLSearchParams,URL,location:{search:'',href:'https://pawelsung.github.io/product-design-class/teacher.html'},localStorage:{getItem:()=>null},document:{getElementById:()=>null,addEventListener:()=>{},body:{classList:{add:()=>{}}}},window:{addEventListener:()=>{}},setTimeout,clearTimeout,setInterval:()=>{},console});
-for(const f of ['content','catalog','courses/g8-energy','common','tools','class-manager','qr-desk','teacher'])vm.runInContext(fs.readFileSync(root+'js/'+f+'.js','utf8').replace(/\nboot\(\);/,''),ctx);
+for(const f of ['content','catalog','courses/g8-energy','courses/g8-energy-l1','courses/g8-energy-l2','courses/g8-energy-l3','courses/g8-energy-l4','courses/g8-energy-l5','courses/g8-energy-l6','common','tools','class-manager','qr-desk','teacher'])vm.runInContext(fs.readFileSync(root+'js/'+f+'.js','utf8').replace(/\nboot\(\);/,''),ctx);
 for(const f of fs.readdirSync(root+'js/tools'))vm.runInContext(fs.readFileSync(root+'js/tools/'+f,'utf8'),ctx);
 vm.runInContext(`
 const f=CM.form(); f.roster=f.roster.filter(n=>![4,6].includes(n)); f.absent=[8]; f.groupValue=6;CM.auto(f);
@@ -43,4 +43,22 @@ if(COURSES.some(c=>c.lessons.some(n=>!LESSONS[n])))throw Error('catalog points t
  if(!answerable(pageById(801,'e1-sort'))||answerable(pageById(801,'e1-what')))throw Error('tool answerable');}
 if(Object.keys(LESSONS).some(n=>!courseOfLesson(n)))throw Error('lesson not in any course');
 `,ctx);
+// 講解頁（type: lesson）：卡片種類合法、影片有 ID、照片檔存在、步驟數正確、三端都畫得出來
+vm.runInContext(`globalThis.__lessonPages=[].concat(...courseById('g8-energy').lessons.map(n=>LESSONS[n].pages.filter(p=>p.type==='lesson')));`,ctx);
+{const KINDS=['cover','points','big','vs','flow','quiz','youtube','photo','gallery','table','html','end'];
+ for(const p of ctx.__lessonPages){
+  if(!Array.isArray(p.cards)||!p.cards.length)throw Error('lesson without cards '+p.id);
+  p.cards.forEach((c,i)=>{const at=p.id+' #'+(i+1);
+   if(!KINDS.includes(c.kind))throw Error('bad card kind '+at+' '+c.kind);
+   if(c.kind==='youtube'&&!/^[\w-]{11}$/.test(c.yt||''))throw Error('bad youtube id '+at);
+   if(c.kind==='youtube'&&c.end&&c.start&&c.end<=c.start)throw Error('bad youtube segment '+at);
+   if(c.kind==='quiz'&&c.items.some(it=>!(c.options||[]).includes(it.ans)))throw Error('quiz answer not in options '+at);
+   const srcs=c.kind==='photo'?[c.src]:c.kind==='gallery'?c.items.map(x=>x.src):[];
+   srcs.forEach(src=>{if(!fs.existsSync(root+src))throw Error('missing image '+at+' '+src);});
+   if(c.kind==='html'&&c.reveal){for(let k=1;k<=c.reveal;k++)if(!c.html.includes('data-r="'+k+'"'))throw Error('html reveal '+k+' missing '+at);}
+  });
+  const tool=vm.runInContext('TOOLS.lesson',ctx), s=tool.steps(p,{step:0});
+  if(!(s.total>=p.cards.length-1))throw Error('step count '+p.id);
+  for(let n=0;n<=s.total;n++){const x={step:n};tool.screen(p,x,{isScreen:false});tool.student(p,{ps:()=>x});tool.controls(p,x,{});}
+ }}
 console.log('Passed: sparse roster, absence, balanced random and sequential groups, max group size, import validation, teacher grids, answer-progress seat grid, class setup and removed classes');
