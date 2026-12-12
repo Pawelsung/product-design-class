@@ -72,6 +72,7 @@
     lesson_teacher_set_pin: () => ({ ok: true }),
     lesson_teacher_sessions: db => db.sessions.filter(s => !s.archived).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(s => ({ id: s.id, code: s.code, lesson: s.lesson, label: s.class_label, created_at: s.created_at, active: s.active, classKey: s.state.classKey, profileId: s.state.profileId })),
     lesson_classes: db => clone(db.classes),
+    lesson_class_archive: (db, a) => { const c = db.classes.find(x => x.id === a.p_id); if (!c) return { ok: false, error: "NOT_FOUND" }; c.archived_at = a.p_archived ? new Date().toISOString() : null; c.rev = (c.rev || 0) + 1; return { ok: true, profile: clone(c) }; },
     lesson_class_save: (db, a) => {
       const p = a.p_profile; let c = db.classes.find(x => x.id === p.id);
       if (c && a.p_rev && c.rev !== a.p_rev) return { ok: false, error: "CONFLICT" };

@@ -732,7 +732,7 @@ function screenView() {
   if (p.type === "login") return loginScreen(p);
   let h = `<div class="sc"><div class="sc-top"><span class="sc-pid">${esc(p.id)}</span><h1>${esc(p.title)}</h1>`;
   if (answerable(p)) h += `<span class="sc-state ${x.open ? "live" : ""}">${x.open ? "作答中" : x.published ? "已公布" : x.ended ? "已結束" : "尚未開始"}</span>`;
-  h += `<span class="sc-count" data-timer hidden></span>${p.mode ? `<span class="mode m-${MODES[p.mode].key}">${esc(p.mode)}</span>` : ""}<span class="sc-time">${esc(p.time)}</span></div>`;
+  h += `<span class="sc-count" data-timer hidden></span><span class="sc-time">${esc(p.time)}</span></div>`;
   if (p.sub && p.type !== "wall") h += `<div class="sc-sub">${esc(p.sub)}</div>`;
   const memo = x.memo && memoOf(p.id);
   if (memo) h += `<div class="sc-memo nc-${memo.c}">${esc(memo.t)}</div>`;
@@ -844,7 +844,7 @@ function screenBody(p, x) {
         const onlyGuess = needs.filter(n => n.src && n.src.guess && !(n.src.voice || []).length && !(n.src.role || []).length && !n.src.glove).length;
         return `<div class="sc-g"><h3>第 ${g} 組 ${onlyGuess ? `<span class="sc-tag y">${onlyGuess} 條只靠猜</span>` : r && r.sent ? `<span class="sc-tag ok">需求 ${needs.length} 條</span>` : ""}</h3>${seg === 1 ? `<span>同組心聲卡 ${personResponses(T.responses, "2-6").filter(r => r.sent && !r.hidden && groupsMap()[r.owner.slice(1)] == g).length} 張</span><span>${(d.cards || []).length ? "角色卡：" + d.cards.map(c => esc(ROLE_CARDS[c].name)).join("、") : "還沒抽角色卡"}</span>` : (needs.length ? needs.slice(0, 2).map(n => `<span class="clip"><b>${esc(n.who || "誰？")}</b>・${esc(n.when || "情境待補")}：${esc(n.need || "需求待補")}</span>`).join("") + (needs.length > 2 ? `<span class="muted">…另 ${needs.length - 2} 條</span>` : "") : `<span class="muted">等待整理代表填寫至少三條需求</span>`)}</div>`; }).join("")}</div>`;
     }
-    case "aicompare": return activityGuide("ai") + `<div class="sc-groups compact tight" data-pager>${G.map(g => { const r = groupResponse(T.responses, p.id, g); const ai = (r && r.data && r.data.ai) || {}; const j = (r && r.data && r.data.judge) || {}; const lines = ai.lines || [];
+    case "aicompare": return activityGuide("ai", lessonV2(T.session.lesson)) + `<div class="sc-groups compact tight" data-pager>${G.map(g => { const r = groupResponse(T.responses, p.id, g); const ai = (r && r.data && r.data.ai) || {}; const j = (r && r.data && r.data.judge) || {}; const lines = ai.lines || [];
         const done = lines.filter(l => j[l] && j[l].t && j[l].c).length;
         const cs = { green: 0, yellow: 0, red: 0 }; lines.forEach(l => { if (j[l] && cs[j[l].c] !== undefined) cs[j[l].c]++; });
         return `<div class="sc-g ${r && r.sent ? "ok" : ""}"><h3>第 ${g} 組 <span class="sc-tag ${r && r.sent ? "ok" : ai.handed ? "y" : ""}">${r && r.sent ? "已送出" : ai.handed ? `判斷中 ${done}/${lines.length}` : lines.length ? "貼上中" : "問 AI 中"}</span></h3>${ai.handed ? `<span><span class="dot green"></span> ${cs.green}　<span class="dot yellow"></span> ${cs.yellow}　<span class="dot red"></span> ${cs.red}</span>` : ""}</div>`; }).join("")}</div>`;
@@ -861,15 +861,15 @@ function screenBody(p, x) {
 /* ---------- 投影：四學版新增的頁面 ---------- */
 function rolesScreen(p) {
   const G = groupSeats(groupsMap()), lesson = T.session.lesson;
-  const keys = ["host", "ai", "check", "ask", "rep"];
+  const keys = L().usesAI ? ["rep", "ai", "help"] : ["rep", "help"];
   return `<div class="sc-rolelegend">${keys.map(k => `<div><b>${esc(roleInfo(k, lesson).name)}</b><span>${esc(roleInfo(k, lesson).job)}</span></div>`).join("")}</div>
     <div class="sc-groups compact" data-pager>${Object.entries(G).map(([g, S]) => { const m = sessionGroupRoles(T.session, g); return `<div class="sc-g sc-role-g"><h3>第 ${g} 組</h3>${S.map(s => `<span><b>${s} 號</b>　${esc(roleNames(m[s], lesson))}</span>`).join("")}</div>`; }).join("")}</div>`;
 }
 function wsqScreen(p, x) {
   const n = personResponses(T.responses, p.id).filter(r => r.sent).length;
   const qs = qwallItems(T.responses, p);
-  const tasks = `<section class="sc-wsq">${p.cards ? `<div class="sc-hint"><b>先翻平板上的六張卡</b>　對照${esc(p.book || "課本")}，自己找答案</div>` : `<div class="sc-hint"><b>自己讀${esc(p.book || "課本")}</b>，在平板上寫</div>`}${p.sections.map(sec => `<div class="sc-wsq-row"><span class="wsq-tag t-${sec.tag}">${sec.tag}</span><div><b>${esc(sec.title)}</b><span>${esc(sec.task)}</span></div></div>`).join("")}<div class="sc-big">已交 ${n} / ${T.session.seats}</div></section>`;
-  return `<div class="sc-two">${tasks}<section class="sc-col"><div class="sc-hint">Q 牆・${qs.length} 題・不顯示座號</div><div class="sc-notes" data-pager>${qs.length ? qs.slice(-12).map(q => `<div class="sc-note q">${esc(q.text)}</div>`).join("") : `<div class="muted">寫在 Q 欄的提問會貼在這裡。</div>`}</div></section></div>`;
+  const tasks = `<section class="sc-wsq">${p.cards ? `<div class="sc-hint"><b>先翻平板上的六張卡</b>　對照${esc(p.book || "課本")}，自己找答案</div>` : `<div class="sc-hint"><b>自己讀${esc(p.book || "課本")}</b>，在平板上寫</div>`}${p.sections.map((sec, si) => `<div class="sc-wsq-row"><span class="wsq-tag t-${sec.tag}">${si + 1}</span><div><b>${esc(sec.title)}</b><span>${esc(sec.task)}</span></div></div>`).join("")}<div class="sc-big">已交 ${n} / ${T.session.seats}</div></section>`;
+  return `<div class="sc-two">${tasks}<section class="sc-col"><div class="sc-hint">Q 牆・${qs.length} 題・不顯示座號</div><div class="sc-notes" data-pager>${qs.length ? qs.slice(-12).map(q => `<div class="sc-note q">${esc(q.text)}</div>`).join("") : `<div class="muted">學生想問的問題會貼在這裡。</div>`}</div></section></div>`;
 }
 function qwallScreen(p, x) {
   const items = qwallItems(T.responses, pageById(T.session.lesson, p.from)), done = x.done || [];
