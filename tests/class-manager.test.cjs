@@ -14,6 +14,8 @@ for(const bad of ['1,1','0,2','1,foo','121']){let threw=false;try{CM.parseSeats(
 if(CM.parseSeats('1\\n2\\n3\\n5\\n30').join(',')!=='1,2,3,5,30')throw Error('import failed');
 T.form=f;T.session={lesson:1,seats:27,groups:CM.activeMap(f),state:{pages:{}},class_label:'九年 1 班'};
 if(loginTab().includes('>4</span>')||loginTab().includes('>6</span>')||!loginTab().includes('>30</span>'))throw Error('login grid wrong');
+{const vp=LESSONS[1].pages.find(x=>x.type==='vote');T.responses=[{page:vp.id,owner:'p1',sent:{a:1},data:{a:1}},{page:vp.id,owner:'p2',sent:null,data:{a:2}},{page:vp.id,owner:'p3',sent:null,data:{}}];const pr=progress(vp);
+if(!pr.includes('已送出 1 / 27')||!pr.includes('class="on" title="1 號・已送出"')||!pr.includes('class="warn" title="2 號・作答中"')||!pr.includes('class="" title="3 號・還沒動"')||!pr.includes('>30</span>')||pr.includes('>4</span>'))throw Error('progress seat grid wrong');T.responses=[];}
 if(missingList([1,2,3,5,7,...Array.from({length:22},(_,i)=>i+9)]).includes('4 號'))throw Error('missing list uses count');
 if(parseRoster('1,2\\n30',[1,2,30]).error)throw Error('advanced roster blocks sparse seats');
 if(!CM.view(f).includes('班級 QR Code 自動建立'))throw Error('new form missing');
@@ -38,4 +40,4 @@ if(COURSES.some(c=>c.lessons.some(n=>!LESSONS[n])))throw Error('catalog points t
  if(!answerable(pageById(801,'e1-sort'))||answerable(pageById(801,'e1-what')))throw Error('tool answerable');}
 if(Object.keys(LESSONS).some(n=>!courseOfLesson(n)))throw Error('lesson not in any course');
 `,ctx);
-console.log('Passed: sparse roster, absence, balanced random and sequential groups, max group size, import validation, teacher grids and class setup');
+console.log('Passed: sparse roster, absence, balanced random and sequential groups, max group size, import validation, teacher grids, answer-progress seat grid and class setup');
