@@ -112,6 +112,40 @@ async function refresh(withPrivate) {
   if (seen !== undefined && mr !== seen && !r.private) return refresh(true);
   render();
   fillMissingReps();
+  liveWatch();
+}
+
+/* ---------- 班級固定網址接到哪一堂（資料庫規則見 db/class_live.sql） ----------
+   打開控制台、換頁：那堂沒有學生在用才改接到這堂（auto）
+   開始上課計時、按「改接到這堂」、開新課：一定改接到這堂（force） */
+let liveAt = 0, liveBusy = false, livePage, liveStart;
+async function liveSync(mode) {
+  if (!T.sid || !T.session || !st().classKey) return;
+  if (liveBusy && mode !== "force") return;
+  liveBusy = true; liveAt = Date.now();
+  const r = await rpc("lesson_teacher_live", { p_token: T.token, p_id: T.sid, p_mode: mode || "read" });
+  liveBusy = false;
+  if (!r || !r.ok) return;
+  T.live = r;
+  if (mode === "force" && r.claimed) toast("學生網址已改接到這堂課");
+  render();
+}
+function liveWatch() {
+  if (!st().classKey) return;
+  const page = st().page, start = st().classStart || null;
+  const moved = livePage !== undefined && page !== livePage, started = liveStart !== undefined && start && start !== liveStart;
+  livePage = page; liveStart = start;
+  if (!liveAt) liveSync("auto"); // 剛打開控制台或投影
+  else if (T.mode === "console" && started) liveSync("force");
+  else if (T.mode === "console" && moved) liveSync("auto");
+  else if (Date.now() - liveAt > 15000) liveSync("read");
+}
+const liveElsewhere = () => !!(T.live && T.live.key && T.live.active && !T.live.mine && T.live.code);
+function liveAlert() {
+  if (!liveElsewhere()) return "";
+  const v = T.live;
+  return `<div class="t-alert"><b>學生網址現在接到另一堂：${esc(lessonName(v.lesson))}（代碼 ${esc(v.code)}）</b><span class="small">${v.busy ? `那堂課還有 ${v.online} 台平板在線上，所以沒有自動換過來。` : ""}要讓學生用固定網址或桌卡 QR code 進這堂課，請按「改接到這堂」，平板約 20 秒內會自動換過來。</span>
+    <div class="row"><button class="btn gold sm" data-act="livehere">改接到這堂</button></div></div>`;
 }
 /* 新增的送出活動（例如 2-6 選產品）在舊課堂沒有代表：只補缺的，不動已經排好或老師改過的 */
 let repFillTried = null;
@@ -285,7 +319,7 @@ function consoleView() {
   const p = curP(), s = T.session;
   let h = `<div class="t-head"><span class="code">${s.code}</span><b>${esc(lessonFull(s.lesson))}</b><span class="small">${esc(s.class_label)}</span><span class="spacer"></span><span class="mono t-elapsed" data-elapsed hidden></span><span class="mono" data-timer></span></div>
   <div id="netbar" class="banner bad" style="border-radius:0" ${T.net ? "hidden" : ""}>網路中斷，重新連線中…</div><div class="t-wrap">`;
-  h += pendingAlerts();
+  h += pendingAlerts() + liveAlert();
   h += `<div class="t-tabs">${[["class", "上課"], ["groups", "分組"], ["login", "登入"], ["data", "資料"]].map(([k, l]) => `<button data-act="tab" data-v="${k}" aria-pressed="${T.tab === k}">${l}</button>`).join("")}</div>`;
   if (T.tab === "class") h += classTab(p);
   if (T.tab === "groups") h += groupsTab();
@@ -611,7 +645,10 @@ function loginTab() {
   const devs = T.devices.filter(d => d.status !== "revoked").sort((x, y) => x.seat - y.seat);
   h += `<div class="t-sec"><h3>平板（輸錯座號時，按「登出這台」讓學生重新輸入）</h3><div class="t-list">${devs.map(d => `<div class="it"><span><b>${esc(d.seat)} 號</b>　<span class="small muted">${d.status === "pending" ? "等待允許" : "最後連線 " + fmtClock(d.seen_ms)}</span></span>
     <span class="row">${d.status === "pending" ? `<button class="btn go sm" data-act="dev" data-d="${esc(d.device)}" data-v="allow">允許</button>` : ""}<button class="btn ghost sm" data-act="dev" data-d="${esc(d.device)}" data-v="logout">登出這台</button></span></div>`).join("") || `<p class="small muted">還沒有平板登入。</p>`}</div></div>`;
-  h += `<div class="soft small">學生網址：<span class="mono">${esc(studentLink())}</span><br>也可以打開學生網址，輸入課堂代碼 <b class="mono">${T.session.code}</b>。</div>`;
+  const v = T.live, fixed = !!st().classKey;
+  const where = !fixed || !v ? "" : !v.active ? `<br><b>這堂課已結束，學生網址不會接到這裡。</b>`
+    : v.mine ? `<br><b>學生網址目前接到這堂課。</b>` : `<br><b>學生網址目前接到另一堂：${esc(lessonName(v.lesson))}（代碼 ${esc(v.code)}）。</b>`;
+  h += `<div class="soft small">${fixed ? "學生網址（這個班每堂課都用同一個）" : "學生網址"}：<span class="mono">${esc(studentLink())}</span>${where}<br>也可以打開學生網址，輸入課堂代碼 <b class="mono">${T.session.code}</b>。</div>`;
   return h;
 }
 function tokensBox() {
@@ -701,7 +738,8 @@ function screenView() {
   return h;
 }
 function loginScreen(p) {
-  const url = studentLink();
+  // 班級網址現在接到別堂時，投影改放這堂的代碼網址：掃投影上的 QR code 一定進這堂
+  const url = liveElsewhere() ? STUDENT_URL() + "?c=" + T.session.code : studentLink();
   const a = activeSeats();
   let qr = "";
   try { const q = qrcode(0, "M"); q.addData(url); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); } catch (e) { qr = ""; }
@@ -1057,6 +1095,7 @@ document.addEventListener("click", async e => {
     case "tab": T.tab = t.dataset.v; render(true); break;
     case "go": if (t.dataset.v) act.go(t.dataset.v); break;
     case "classstart": act.classStart(t.dataset.v === "1"); break;
+    case "livehere": liveSync("force"); break;
     case "recsheet": recSheet(); break;
     case "recgroups": recOpenGroups(t.dataset.v); break;
     case "open": act.open(p.id); break;

@@ -17,5 +17,5 @@ jobs:
           else
             bash tools/check-version.sh "${{ github.event.before }}"
           fi
-      - name: class-manager 測試
-        run: node tests/class-manager.test.cjs
+      - name: 自動測試（班級設定、班級網址接到哪一堂）
+        run: node tests/class-manager.test.cjs && node tests/class-live.test.cjs

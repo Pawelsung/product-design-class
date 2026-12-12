@@ -121,7 +121,8 @@ const CM = {
     if(CM.saving) return;CM.saving=true;render(true);
     const r=await rpc('lesson_create',{p_token:T.token,p_lesson:f.lesson,p_label:f.label,p_seats:CM.present(f).length,p_groups:map,p_reps:roles.reps,p_ai:roles.ai,p_state:state});
     CM.saving=false;
-    if(r?.ok) location.href='?s='+encodeURIComponent(r.id);else{f.error='建立課堂失敗，班級名單已保存，請再試一次。';render(true);}
+    // 開新課：這班的固定學生網址（桌卡 QR code）直接改接到新課
+    if(r?.ok) { await rpc('lesson_teacher_live',{p_token:T.token,p_id:r.id,p_mode:'force'}); location.href='?s='+encodeURIComponent(r.id); }else{f.error='建立課堂失敗，班級名單已保存，請再試一次。';render(true);}
     } finally {CM.launching=false;render(true);}
   },
   beginSessionEdit() {
