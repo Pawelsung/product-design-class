@@ -11,9 +11,14 @@ const TeacherToken = {
   },
   del() { try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) {} LS.del(TOKEN_KEY); }
 };
+/* 這台裝置的隨機碼：PIN 打錯的次數按裝置分開算；成功登入過的裝置，不會被別人一直打錯 PIN 鎖在外面。
+   登出也保留（公用電腦一樣），資料庫只存它的雜湊。 */
+let TEACHER_DEVICE = LS.get("lesson-teacher-device", null);
+if (!TEACHER_DEVICE) { TEACHER_DEVICE = uid(); LS.set("lesson-teacher-device", TEACHER_DEVICE); }
 const T = {
   token: TeacherToken.get(),
   sharedPc: LS.get("lesson-shared-pc", false),
+  weakPin: LS.get("lesson-weak-pin", false),   // 登入時 PIN 不到 8 碼：提醒去改
   mode: tq.get("mode") === "screen" ? "screen" : "console",
   sid: tq.get("s") || null,
   phase: "login", tab: "class", msg: "",
@@ -239,6 +244,7 @@ function loginView() {
 function sessionsView() {
   let h = `<div class="t-head"><b>課堂網站</b><span class="spacer"></span><button class="btn ghost sm" data-act="logout">登出</button></div><div class="t-wrap">`;
   if (T.form) return h + CM.view(T.form) + `</div>`;
+  if (T.weakPin) h += `<div class="banner wait" style="margin-bottom:12px">目前的 PIN 不到 8 碼，比較好猜。請進任一堂課的「資料」分頁，在「更改老師 PIN」改成 8 碼以上。</div>`;
   h += CM.tiles();
   h += `<section class="t-sec"><h3>最近的課堂</h3><div class="t-list">${T.sessions.length ? T.sessions.map(s => `<div class="it"><span><b class="mono">${s.code}</b>　${esc(lessonName(s.lesson))}　${esc(s.label)}<br><span class="small muted">${new Date(s.created_at).toLocaleString("zh-TW")}${s.active ? "" : "・已結束"}</span></span><span class="row"><a class="btn sm" href="?s=${s.id}">控制台</a><a class="btn sm ghost" href="?s=${s.id}&mode=screen" target="_blank" rel="opener">投影</a><button class="btn sm ghost" data-act="archive" data-id="${s.id}">移除</button></span></div>`).join("") : `<p class="muted small">還沒有課堂。</p>`}</div></section>`;
   return h + `</div>`;
@@ -613,7 +619,7 @@ function dataTab() {
     <div class="t-sec"><h3>下課後：下載作答資料（CSV，可用 Excel 開）</h3><div class="row"><button class="btn" data-act="csv" data-v="${p.id}">這一頁（${p.id}）</button><button class="btn" data-act="csv" data-v="">這一節全部</button></div></div>
     <button class="btn ghost block" data-act="sessions">回課堂清單</button>
     ${tokensBox()}
-    <details class="box" id="d-pin"><summary>更改老師 PIN</summary><div class="row" style="margin-top:8px"><input type="password" id="newpin" inputmode="numeric" placeholder="新 PIN（至少 6 碼）" style="flex:1;min-width:0"><button class="btn" data-act="setpin">更改</button></div><p class="small muted">改了之後，這台以外的老師裝置都會登出，要用新 PIN 重新登入。</p></details>
+    <details class="box" id="d-pin" ${T.weakPin ? "open" : ""}><summary>更改老師 PIN</summary>${T.weakPin ? `<div class="banner wait" style="margin-top:8px">目前的 PIN 不到 8 碼，比較好猜，請改成 8 碼以上。</div>` : ""}<div class="row" style="margin-top:8px"><input type="password" id="newpin" inputmode="numeric" placeholder="新 PIN（至少 8 碼）" style="flex:1;min-width:0"><button class="btn" data-act="setpin">更改</button></div><p class="small muted">不能是同一個數字或連號（例如 12345678）。改了之後，這台以外的老師裝置都會登出，要用新 PIN 重新登入。</p></details>
     <details class="box" id="d-danger"><summary>重來或結束這堂課</summary><div class="stack" style="margin-top:8px">
       <p class="small">整堂課重來：清空這堂課所有作答，學生要重新輸入座號，頁面回到第一頁。分組、產品和課堂代碼保留。</p><button class="btn stop" data-act="resetall">整堂課重來</button>
       <p class="small">結束這堂課：學生不能再登入，作答資料保留。</p><button class="btn stop" data-act="close">結束這堂課（學生不能再登入）</button></div></details>`;
@@ -1008,9 +1014,17 @@ document.addEventListener("click", async e => {
   const a = t.dataset.act, p = T.session ? curP() : null;
   switch (a) {
     case "login": {
-      const r = await rpc("lesson_teacher_login", { p_pin: T.pin, p_label: deviceLabel(), p_shared: !!T.sharedPc });
-      if (r && r.ok) { T.token = r.token; TeacherToken.set(r.token, T.sharedPc); T.msg = ""; boot(); }
-      else { T.msg = r && r.error === "LOCKED" ? "錯太多次，請 5 分鐘後再試。" : "PIN 不對。"; render(true); }
+      const r = await rpc("lesson_teacher_login", { p_pin: T.pin, p_label: deviceLabel(), p_shared: !!T.sharedPc, p_device: TEACHER_DEVICE });
+      if (r && r.ok) {
+        T.token = r.token; TeacherToken.set(r.token, T.sharedPc); T.msg = "";
+        T.weakPin = !!r.weak; LS.set("lesson-weak-pin", T.weakPin); boot();
+      } else {
+        const min = r && r.until ? Math.max(1, Math.ceil((Date.parse(r.until) - Clock.now()) / 60000)) : 5;
+        T.msg = !r || r.error !== "LOCKED" ? "PIN 不對。"
+          : r.scope === "all" ? `有人一直打錯 PIN，登入暫停約 ${min} 分鐘。登入過的裝置（例如你的手機）不受影響。`
+          : `這台錯太多次，請約 ${min} 分鐘後再試。`;
+        render(true);
+      }
       break;
     }
     case "logout": logout(); break;
@@ -1147,9 +1161,12 @@ document.addEventListener("click", async e => {
     }
     case "setpin": {
       const v = document.getElementById("newpin").value;
-      const r = await rpc("lesson_teacher_set_pin", { p_token: T.token, p_new: v });
-      toast(r && r.ok ? (r.revoked ? `已更改 PIN，其他 ${r.revoked} 台裝置已登出` : "已更改 PIN") : r && r.error === "SHORT" ? "PIN 至少 6 碼" : "沒有成功");
-      if (r && r.ok) await loadTokens(true);
+      const r = await rpc("lesson_teacher_set_pin", { p_token: T.token, p_new: v, p_device: TEACHER_DEVICE });
+      toast(r && r.ok ? (r.revoked ? `已更改 PIN，其他 ${r.revoked} 台裝置已登出` : "已更改 PIN")
+        : r && r.error === "SHORT" ? "PIN 至少 8 碼"
+        : r && r.error === "WEAK" ? "太好猜了（同一個數字或連號），請換一組"
+        : "沒有成功");
+      if (r && r.ok) { T.weakPin = false; LS.set("lesson-weak-pin", false); await loadTokens(true); render(true); }
       break;
     }
     case "tokrevoke": {
