@@ -17,8 +17,8 @@ async function recLoad() {
     REC.list = (Array.isArray(r) ? r : []).filter(recSameClass);
     [1, 2].forEach(n => {
       if (REC.sel[n] !== undefined) return;
-      const cur = T.session.lesson === n ? REC.list.find(s => s.id === T.sid) : null;
-      const latest = REC.list.filter(s => s.lesson === n).sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))[0];
+      const cur = lessonCh(T.session.lesson) === n ? REC.list.find(s => s.id === T.sid) : null;
+      const latest = REC.list.filter(s => lessonCh(s.lesson) === n).sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))[0];
       REC.sel[n] = (cur || latest || {}).id || "";
     });
     await recFetch();
@@ -36,8 +36,8 @@ async function recFetch() {
 function recPanel() {
   if (!REC.list) { if (!REC.loading) recLoad(); return `<p class="small muted">載入這一班的課堂中…</p>`; }
   const opt = n => {
-    const list = REC.list.filter(s => s.lesson === n);
-    return `<label class="small">第 ${n} 節<select data-bind="recsel" data-v="${n}" style="margin-top:4px"><option value="">不使用</option>${list.map(s => `<option value="${s.id}" ${REC.sel[n] === s.id ? "selected" : ""}>${esc(s.label || "")}｜${fmtDate(s.created_at)}｜代碼 ${esc(s.code)}${s.id === T.sid ? "（這一堂）" : ""}</option>`).join("")}</select></label>`;
+    const list = REC.list.filter(s => lessonCh(s.lesson) === n);
+    return `<label class="small">第 ${n} 節<select data-bind="recsel" data-v="${n}" style="margin-top:4px"><option value="">不使用</option>${list.map(s => `<option value="${s.id}" ${REC.sel[n] === s.id ? "selected" : ""}>${esc(s.label || "")}${lessonV2(s.lesson) ? "（新版）" : ""}｜${fmtDate(s.created_at)}｜代碼 ${esc(s.code)}${s.id === T.sid ? "（這一堂）" : ""}</option>`).join("")}</select></label>`;
   };
   const ok = REC.data[1] || REC.data[2];
   return `<p class="small muted">把同一班第 1、2 節的作答合在一起。預設用每一節最近的一堂，測試用的課堂可以換掉。</p>${opt(1)}${opt(2)}
@@ -50,7 +50,9 @@ function recPanel() {
 function fmtDate(iso) { if (!iso) return ""; const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}`; }
 
 /* ---- 對錯 ---- */
-const recKey = id => (T.priv && T.priv[id]) || {};
+/* REC 以「第幾節」為單位；選到的課堂可能是舊版或新版，答案和頁面都跟著那一堂的版本 */
+const recLesson = n => (REC.data[n] && REC.data[n].session.lesson) || n;
+const recKey = id => privGet(T.priv, recLesson(+String(id).split("-")[0]), id) || {};
 function recSort(r) {
   const at = (r && r.attempts) || [];
   if (!at.length) return "沒有搶答";
@@ -79,7 +81,7 @@ function recRow(n, p, seat) {
   return D.responses.find(r => r.page === p.id && r.owner === owner) || null;
 }
 const recData = r => r ? (r.sent || r.data) : null;
-const recPages = n => LESSONS[n].pages.filter(answerable);
+const recPages = n => (LESSONS[recLesson(n)] || LESSONS[n]).pages.filter(answerable);
 
 /* ---- 整班分析表 ---- */
 function recSheet() {
@@ -153,7 +155,7 @@ function recGroupsHTML(mode) {
       const D = REC.data[n]; if (!D) return;
       const members = groupSeats(D.session.groups || {})[g] || [];
       const prod = ((D.session.state || {}).products || {})[g];
-      body += `<h2>${esc(LESSONS[n].title)}</h2><p class="m">${fmtDate(D.session.created_at)}｜組員座號：${members.join("、") || "—"}${prod ? `｜產品：${esc(prod)}` : ""}</p>`;
+      body += `<h2>${esc((LESSONS[D.session.lesson] || LESSONS[n]).title)}</h2><p class="m">${fmtDate(D.session.created_at)}｜組員座號：${members.join("、") || "—"}${prod ? `｜產品：${esc(prod)}` : ""}</p>`;
       recPages(n).forEach(p => {
         if (p.scope === "g") {
           const r = D.responses.find(x => x.page === p.id && x.owner === "g" + g);

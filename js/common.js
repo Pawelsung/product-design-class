@@ -50,7 +50,7 @@ function coverCard(lesson, label, extra) {
     <div class="cv-row"><span class="cv-chip">${esc(L ? L.chip : "產品設計的流程")}</span><span class="cv-date">${todayZh()}</span></div>
     <h1 class="cv-title">${first ? titleBreak(first.title) : "產品設計的流程"}</h1>
     <div class="cv-meta">${esc(label || "")}${label && L ? "｜" : ""}${L ? esc(L.book) : ""}</div>
-    ${L && ART[lesson] ? `<div class="cv-art">${ART[lesson]}</div>` : ""}
+    ${L && ART[lessonCh(lesson)] ? `<div class="cv-art">${ART[lessonCh(lesson)]}</div>` : ""}
     ${extra || ""}
   </section>`;
 }
@@ -99,7 +99,7 @@ function defaultGroups(seats, sizes) {
 function groupRoles(seats, lesson) {
   const S = (seats || []).slice().sort((a, b) => a - b), n = S.length, out = {};
   if (!n) return out;
-  const k = (Math.max(1, lesson || 1) - 1) % n, R = S.slice(k).concat(S.slice(0, k));
+  const k = (Math.max(1, lessonCh(lesson) || 1) - 1) % n, R = S.slice(k).concat(S.slice(0, k));
   const plan = n >= 5 ? [["host"], ["ai"], ["check"], ["ask"], ["rep"]]
     : n === 4 ? [["host", "ask"], ["ai"], ["check"], ["rep"]]
     : n === 3 ? [["host", "ask"], ["ai"], ["check", "rep"]]
@@ -127,9 +127,22 @@ function roleSeat(seats, lesson, key) { const m = groupRoles(seats, lesson); con
 function roleInfo(key, lesson) { return key === "ai" && LESSONS[lesson] && !LESSONS[lesson].usesAI ? ROLE_NO_AI : ROLE_DEFS[key]; }
 function roleNames(keys, lesson) { return (keys || []).map(k => roleInfo(k, lesson).name).join("＋"); }
 
-/* 送出代表就是本節的「送出代表」角色；AI 操作員就是「AI 操作員」角色 */
+/* 新版：送出代表就是本節的「送出代表」角色；AI 操作員就是「AI 操作員」角色。
+   舊版照原本的排法：AI 操作員一節一人；送出代表依活動順序輪流，跳過本節 AI 操作員。 */
 function buildRoles(groupsMap, lesson) {
   const L = LESSONS[lesson], G = groupSeats(groupsMap), reps = {}, ai = {};
+  if (!L.v2) {
+    Object.entries(G).forEach(([g, S]) => {
+      const n = S.length; let aiSeat = null, ptr = 0;
+      if (L.usesAI && n) { const k = (lesson - 1) % n; aiSeat = S[k]; ai[g] = aiSeat; ptr = k + 1; }
+      L.slots.forEach(slot => {
+        let s, guard = 0;
+        do { s = S[ptr % n]; ptr++; guard++; } while (s === aiSeat && n > 1 && guard < 20);
+        (reps[slot] = reps[slot] || {})[g] = s;
+      });
+    });
+    return { reps, ai };
+  }
   Object.entries(G).forEach(([g, S]) => {
     if (!S.length) return;
     if (L.usesAI) ai[g] = roleSeat(S, lesson, "ai");

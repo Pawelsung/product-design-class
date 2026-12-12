@@ -146,7 +146,7 @@ const act = {
     const x = pg(s, id); if (id === "2-2" && !x.published && !gloveCanPublish(x)) return;
     x.published = !x.published; if (x.published) { x.open = false; x.ended = true; }
     // 有標準答案的頁（1-6 投票、1-7 判斷）：答案平時放在老師限定資料，按公布才寫進課堂狀態，學生和投影才看得到
-    const key = T.priv && T.priv[id], type = pageById(T.session.lesson, id).type;
+    const key = privGet(T.priv, T.session.lesson, id), type = pageById(T.session.lesson, id).type;
     if (x.published && key && key.answer && type === "vote") { x.answer = key.answer; x.why = key.why || ""; }
     if (x.published && key && key.answers && type === "judge") x.answers = key.answers;
   }),
@@ -240,7 +240,7 @@ function sessionsView() {
   let h = `<div class="t-head"><b>課堂網站</b><span class="spacer"></span><button class="btn ghost sm" data-act="logout">登出</button></div><div class="t-wrap">`;
   if (T.form) return h + CM.view(T.form) + `</div>`;
   h += CM.tiles();
-  h += `<section class="t-sec"><h3>最近的課堂</h3><div class="t-list">${T.sessions.length ? T.sessions.map(s => `<div class="it"><span><b class="mono">${s.code}</b>　第 ${s.lesson} 節　${esc(s.label)}<br><span class="small muted">${new Date(s.created_at).toLocaleString("zh-TW")}${s.active ? "" : "・已結束"}</span></span><span class="row"><a class="btn sm" href="?s=${s.id}">控制台</a><a class="btn sm ghost" href="?s=${s.id}&mode=screen" target="_blank" rel="opener">投影</a><button class="btn sm ghost" data-act="archive" data-id="${s.id}">移除</button></span></div>`).join("") : `<p class="muted small">還沒有課堂。</p>`}</div></section>`;
+  h += `<section class="t-sec"><h3>最近的課堂</h3><div class="t-list">${T.sessions.length ? T.sessions.map(s => `<div class="it"><span><b class="mono">${s.code}</b>　${esc(lessonName(s.lesson))}　${esc(s.label)}<br><span class="small muted">${new Date(s.created_at).toLocaleString("zh-TW")}${s.active ? "" : "・已結束"}</span></span><span class="row"><a class="btn sm" href="?s=${s.id}">控制台</a><a class="btn sm ghost" href="?s=${s.id}&mode=screen" target="_blank" rel="opener">投影</a><button class="btn sm ghost" data-act="archive" data-id="${s.id}">移除</button></span></div>`).join("") : `<p class="muted small">還沒有課堂。</p>`}</div></section>`;
   return h + `</div>`;
 }
 function parseRoster(text, seats) {
@@ -265,7 +265,7 @@ function rosterText(map) { return Object.values(groupSeats(map)).map(a => a.join
 function consoleView() {
   if (!T.session) return `<div class="t-wrap"><p class="muted">連線中…</p></div>`;
   const p = curP(), s = T.session;
-  let h = `<div class="t-head"><span class="code">${s.code}</span><b>第 ${s.lesson} 節</b><span class="small">${esc(s.class_label)}</span><span class="spacer"></span><span class="mono t-elapsed" data-elapsed hidden></span><span class="mono" data-timer></span></div>
+  let h = `<div class="t-head"><span class="code">${s.code}</span><b>${esc(lessonName(s.lesson))}</b><span class="small">${esc(s.class_label)}</span><span class="spacer"></span><span class="mono t-elapsed" data-elapsed hidden></span><span class="mono" data-timer></span></div>
   <div id="netbar" class="banner bad" style="border-radius:0" ${T.net ? "hidden" : ""}>網路中斷，重新連線中…</div><div class="t-wrap">`;
   h += pendingAlerts();
   h += `<div class="t-tabs">${[["class", "上課"], ["groups", "分組"], ["login", "登入"], ["data", "資料"]].map(([k, l]) => `<button data-act="tab" data-v="${k}" aria-pressed="${T.tab === k}">${l}</button>`).join("")}</div>`;
@@ -417,7 +417,7 @@ function qwallControls(p, x) {
 }
 /* 隨機點將：從已登入的座號抽一位；投影顯示，被抽到的平板跳提示 */
 function pickBox(p, x) {
-  if (p.type === "login") return "";
+  if (p.type === "login" || !lessonV2(T.session.lesson)) return ""; // 隨機點將只有新版有
   const k = st().pick, on = k && k.page === p.id;
   let h = `<details class="box" id="d-pick-${p.id}" ${on ? "open" : ""}><summary>隨機點將${on ? `：第 ${k.g} 組 ${k.seat} 號${k.help ? "（求救中）" : ""}` : ""}</summary><div class="stack" style="margin-top:8px">`;
   h += `<div class="pillset">${gids().map(g => `<button data-act="pick" data-g="${g}">第 ${g} 組</button>`).join("")}<button data-act="pick" data-g="0">全班</button></div>`;
@@ -446,11 +446,13 @@ function doPick(t) {
    改過的存在 lesson_private 的 my_notes[頁面]，原本的 notes 不動，隨時可以還原。 */
 const NOTE_COLORS = [["", "黑"], ["red", "紅"], ["green", "綠"], ["blue", "藍"], ["mark", "螢光"]];
 const noteColor = c => NOTE_COLORS.some(x => x[0] === c) ? c : "";
-function customNotes(id) { const m = T.priv && T.priv.my_notes; return m && Array.isArray(m[id]) ? m[id] : null; }
+// 新版的頁面代號前面加 v2-（privKey），和舊版的筆記分開
+function customNotes(id) { const m = T.priv && T.priv.my_notes, k = privKey(T.session.lesson, id); return m && Array.isArray(m[k]) ? m[k] : null; }
 function noteLines(id) {
   const mine = customNotes(id);
   if (mine) return mine.map(l => ({ t: String((l && l.t) || ""), c: noteColor(l && l.c) }));
-  return ((T.priv.notes && T.priv.notes[id]) || []).map(t => ({ t: String(t), c: "" }));
+  const base = privGet(T.priv, T.session.lesson, "notes");
+  return ((base && base[id]) || []).map(t => ({ t: String(t), c: "" }));
 }
 function notesBox(p) {
   if (!T.priv) return "";
@@ -490,7 +492,8 @@ function memoBox(p, x) {
 function notesFor(p) {
   if (!T.priv) return "";
   let h = noteLines(p.id).map(l => `<div class="note-line nc-${l.c}">${esc(l.t)}</div>`).join("");
-  if (p.id === "1-7" && T.priv["1-7"]) h += `<div class="t-list">${T.priv["1-7"].answers.map((a, i) => `<div class="it"><span>${i + 1}．${p.rows[i][0]}</span><span class="small">${a.v === "對" ? "放對" : a.v === "錯" ? "放錯 → " + a.to : "太籠統"}</span></div>`).join("")}</div>`;
+  const a17 = privGet(T.priv, T.session.lesson, "1-7");
+  if (p.id === "1-7" && a17) h += `<div class="t-list">${a17.answers.map((a, i) => `<div class="it"><span>${i + 1}．${p.rows[i][0]}</span><span class="small">${a.v === "對" ? "放對" : a.v === "錯" ? "放錯 → " + a.to : "太籠統"}</span></div>`).join("")}</div>`;
   if (p.sample) h += `<div class="small">※ 這是範例內容，上課前換成自己用 Gemini 問到的版本。</div>`;
   return h;
 }
@@ -503,7 +506,7 @@ function moderation(p) {
   }).join("")}</div></details>`;
 }
 function aiControls() {
-  const bk = (T.priv && T.priv["2-8"] && T.priv["2-8"].backup) || {};
+  const bk = (privGet(T.priv, T.session.lesson, "2-8") || {}).backup || {};
   const on = activeSeats();
   return `<div class="t-sec"><h3>各組 AI 狀況</h3><div class="t-list">${gids().map(g => {
     const r = groupResponse(T.responses, "2-8", g); const ai = (r && r.data && r.data.ai) || {};
@@ -570,7 +573,7 @@ function groupsTab() {
     ${CM.sessionEdit ? CM.grouping(CM.sessionEdit, 'session') + `<div class="row"><button class="btn primary" data-cm="sessionsave">儲存這堂課的分組並重新排代表</button><button class="btn ghost" data-cm="sessioncancel">取消</button></div>` : `<div class="row"><button class="btn" data-cm="sessionedit">調整分組</button><button class="btn ghost" data-act="rerole">重新排代表${L().usesAI ? "和 AI 操作員" : ""}</button></div>`}
     <p class="small muted">只改這堂課；固定的班級分組請回「我的班級」設定。</p></div>`;
   // 二、各組產品（第 2 節）
-  if (T.session.lesson === 2) {
+  if (lessonCh(T.session.lesson) === 2) {
     h += `<div class="t-sec"><h3>各組產品（心聲卡、AI 問法會自動帶入）</h3>${Object.keys(G).map(g => `<div class="row"><span style="width:4.5em">第 ${g} 組</span><input type="text" id="prod-${g}" data-bind="prod" data-g="${g}" value="${esc(productOf(g))}" style="flex:1;min-width:0"></div>`).join("")}<button class="btn primary" data-act="saveprod">儲存產品</button></div>`;
   }
   // 三、一學期設定一次的，收起來
@@ -653,7 +656,7 @@ function downloadCSV(pageId) {
   const csv = "﻿" + rows.map(r => r.map(csvEscape).join(",")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  a.download = `第${T.session.lesson}節_${T.session.code}${pageId ? "_" + pageId : ""}.csv`;
+  a.download = `${lessonName(T.session.lesson).replace(/\s/g, "")}_${T.session.code}${pageId ? "_" + pageId : ""}.csv`;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 
@@ -687,7 +690,7 @@ function loginScreen(p) {
       <div class="cv-left">
         <h1 class="cv-title">${titleBreak(p.title)}</h1>
         <div class="cv-meta">${esc(T.session.class_label)}｜${esc(Lx.book)}</div>
-        <div class="cv-art">${ART[T.session.lesson] || ""}</div>
+        <div class="cv-art">${ART[lessonCh(T.session.lesson)] || ""}</div>
       </div>
       <div class="cv-right">
         <div class="cv-qr"><div class="qr">${qr}</div><div class="qr-txt"><b>掃描 QR code</b><span>用 Chromebook 掃描，再輸入自己的座號</span><span class="code">課堂代碼 <i>${T.session.code}</i></span></div></div>
@@ -838,7 +841,7 @@ function formFocus(p, g) {
 function sortScreen(x, p) {
   const noSpeed = p && p.noSpeed;
   const sm = sortSummary(T.responses, groupsMap());
-  const key = T.priv && T.priv["1-5"] && T.priv["1-5"].key;
+  const key = (privGet(T.priv, T.session.lesson, "1-5") || {}).key;
   if (!x.published) {
     return `<div class="sc-hint">${noSpeed ? "先比對每個人排的，排得不一樣的位置要說出課本依據。不比速度，比對；每組兩次機會。" : "把六個階段排好，再把說明配到對的階段。每組兩次機會，送出後只會知道對或錯。"}</div><div class="sc-groups" data-pager>${sm.map(s => {
       const r = groupResponse(T.responses, "1-5", s.g); const working = r && r.data && r.data.order && r.data.order.some(Boolean);
@@ -860,7 +863,7 @@ function errText(a, key) {
 }
 function judgeScreen(p, x) {
   const sent = gids().map(g => ({ g, r: groupResponse(T.responses, p.id, g) })).filter(o => o.r && o.r.sent);
-  const ans = x.answers || (T.priv && T.priv["1-7"] && T.priv["1-7"].answers);
+  const ans = x.answers || (privGet(T.priv, T.session.lesson, "1-7") || {}).answers;
   let h = `<div class="sc-tablewrap" data-pager data-pager-items="tbody tr"><table class="sc-table"><thead><tr><th>階段</th><th>AI 寫的</th>${x.published ? "<th>各組判斷</th><th>答案</th>" : ""}</tr></thead><tbody>`;
   p.rows.forEach(([stage, text], i) => {
     h += `<tr><td class="stage">${stage}</td><td>${esc(text)}</td>`;
@@ -1049,7 +1052,7 @@ document.addEventListener("click", async e => {
     case "hide": await teacherWrite(p.id, t.dataset.o, null, null, { p_hidden: t.dataset.v === "1" }); break;
     case "backup": {
       const g = +t.dataset.g; const prod = T.backupProduct[g] || productOf(g) || PRODUCTS[0];
-      const list = T.priv && T.priv["2-8"] && T.priv["2-8"].backup[prod]; if (!list) { toast("找不到這個產品的備用回答"); break; }
+      const list = ((privGet(T.priv, T.session.lesson, "2-8") || {}).backup || {})[prod]; if (!list) { toast("找不到這個產品的備用回答"); break; }
       const lines = list.map(x => x[0]);
       await teacherWrite("2-8", "g" + g, "ai", { raw: lines.join("\n"), lines, handed: false, backup: prod });
       toast(`已把「${prod}」的備用回答貼到第 ${g} 組`); break;
@@ -1120,7 +1123,7 @@ document.addEventListener("click", async e => {
       const page = T.noteEdit.page;
       const lines = a === "notereset" ? null : T.noteEdit.lines.map(l => ({ t: l.t.trim(), c: l.c })).filter(l => l.t);
       t.disabled = true;
-      const r = await rpc("lesson_teacher_set_notes", { p_token: T.token, p_page: page, p_lines: lines });
+      const r = await rpc("lesson_teacher_set_notes", { p_token: T.token, p_page: privKey(T.session.lesson, page), p_lines: lines });
       if (r && r.ok) { T.priv.my_notes = r.notes || {}; T.noteEdit = null; toast(a === "notereset" ? "已還原成原本內容" : "已儲存"); }
       else toast(r && r.error === "TOO_LARGE" ? "內容太長，請刪掉一些再儲存" : "沒有存成功，請再按一次");
       render(true); break;
@@ -1134,7 +1137,7 @@ document.addEventListener("click", async e => {
       if (a === "memodel" && t.dataset.confirm !== "1") { const old = t.textContent; t.dataset.confirm = "1"; t.textContent = "再按一次確定刪除"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = old; }, 4000); break; }
       const page = T.memoEdit.page, text = T.memoEdit.t.trim(), del = a === "memodel" || !text, show = !del && t.dataset.v === "1";
       t.disabled = true;
-      const r = await rpc("lesson_teacher_set_notes", { p_token: T.token, p_page: "memo-" + page, p_lines: del ? null : [{ t: text, c: T.memoEdit.c }] });
+      const r = await rpc("lesson_teacher_set_notes", { p_token: T.token, p_page: privKey(T.session.lesson, "memo-" + page), p_lines: del ? null : [{ t: text, c: T.memoEdit.c }] });
       if (!r || !r.ok) { toast("沒有存成功，請再按一次"); render(true); break; }
       T.priv.my_notes = r.notes || {}; T.memoEdit = null;
       // memoRev 讓投影那一台馬上重抓文字；刪掉就一併收起，「儲存並顯示」就一併顯示

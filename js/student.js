@@ -229,7 +229,7 @@ function view() {
   const st = S.session.state || {};
   const t = st.timer;
   let h = `<div class="st-top"><span class="who">第 ${S.group} 組・<b>${S.seat} 號</b></span>`;
-  const roles = myRoles();
+  const roles = lessonV2(lessonNo()) ? myRoles() : []; // 組內角色只有新版有
   if (roles.length) h += `<span class="tag role">本節：${esc(roleNames(roles, lessonNo()))}</span>`;
   else if (LESSONS[lessonNo()].usesAI && iAmAI()) h += `<span class="tag me">本節 AI 操作員</span>`;
   if (p.scope === "g") {
