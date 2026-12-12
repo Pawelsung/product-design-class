@@ -202,6 +202,7 @@ function render(force) {
   if (html === lastHTML) { renderLive(); return; }
   lastHTML = html;
   app.innerHTML = html;
+  if (S.phase === "active") { const tp = curPage(), tool = toolOf(tp); if (tool && tool.studentMount) try { tool.studentMount(tp, SAPI); } catch (err) { console.error(err); } }
   const pageNow = S.phase === "active" ? effPageId() : S.phase;
   window.scrollTo(0, S.lastRenderedPage === pageNow ? y : 0);
   S.lastRenderedPage = pageNow;
@@ -321,8 +322,13 @@ function body(p) {
     case "needcheck": return needcheckView(p);
     case "survey": return surveyView(p);
   }
-  return "";
+  const tool = toolOf(p);
+  return tool && tool.student ? tool.student(p, SAPI) : "";
 }
+/* 工具外掛（js/tools.js）用的介面 */
+const SAPI = {
+  get S() { return S; }, val, setVal, save, queueDraft, render, isOpen, ps, statusBox, iAmRep, repSeat, mySeats, toast, server
+};
 function img(name) { return name ? `<img class="st-img" src="${IMAGES[name]}" alt="">` : ""; }
 
 /* 有圖的作答頁：寬螢幕時圖在左、題目和作答在右，第一屏就看得到按鈕；窄螢幕維持上下排 */
@@ -841,6 +847,7 @@ document.addEventListener("click", async e => {
     catch (err) { const el = document.getElementById("ai-prompt"); const rg = document.createRange(); rg.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(rg); toast("請按 Ctrl＋C 複製"); }
     return;
   }
+  if (a === "tool") { const tool = toolOf(p); if (tool && tool.studentClick) await tool.studentClick(p, t, SAPI); return; }
   const v = val(p);
   fillDefaults(p, v);
   switch (a) {

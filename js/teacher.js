@@ -45,6 +45,7 @@ const productOf = g => (st().products && st().products[g]) || pickedProduct(T.re
 /* ---------- 啟動 ---------- */
 async function boot() {
   if (!T.token) { T.phase = "login"; render(); return; }
+  loadCourseNames();
   if (T.sid) { T.phase = T.mode; await refresh(true); startPoll(); return; }
   await loadSessions();
 }
@@ -54,6 +55,10 @@ async function loadSessions() {
   T.sessions = Array.isArray(r) ? r : [];
   await CM.load();
   T.phase = "sessions"; render();
+}
+/* 老師改過的課程名稱（課堂清單、控制台標頭、開課畫面都用）；讀不到就用 catalog.js 的原名 */
+function loadCourseNames() {
+  return rpc("lesson_course_names", { p_token: T.token }).then(n => { if (n && n.ok) { setCourseNames(n.names); render(true); } }).catch(() => {});
 }
 // 登出時一併停掉輪詢，不然登入畫面背後還會每秒拿空的憑證去問伺服器
 function logout() { clearTimeout(pollT); TeacherToken.del(); T.token = null; T.tokens = null; T.phase = "login"; render(); }
@@ -173,6 +178,13 @@ async function teacherWrite(page, owner, part, value, extra) {
   if (!r || !r.ok) toast("沒有成功，請再按一次"); await refresh();
 }
 
+/* 工具外掛（js/tools.js）用的介面 */
+const TAPI = {
+  get T() { return T; }, PS, st, patchState, pg, act, gids, groupsMap, toast, render, teacherWrite,
+  people: id => personResponses(T.responses, id), group: (id, g) => groupResponse(T.responses, id, g),
+  seats: () => sessionSeatNumbers(T.session), seatGroup: seat => groupsMap()[seat],
+  get isScreen() { return T.mode === "screen"; }
+};
 /* ---------- 畫面 ---------- */
 function isTyping() { const a = document.activeElement; return a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && /text|number|password/.test(a.type)) || a.tagName === "SELECT"); }
 let lastHTML = "";
@@ -180,7 +192,7 @@ function render(force) {
   if (CM.dragging && !force) { renderLive(); return; }
   if (T.mode === "screen" && T.phase === "screen") {
     const html = screenView();
-    if (html !== lastHTML) { screenSwap(html); lastHTML = html; }
+    if (html !== lastHTML) { screenSwap(html); lastHTML = html; const tp = T.session && curP(), tool = toolOf(tp); if (tool && tool.screenMount) try { tool.screenMount(tp, PS(tp.id), TAPI); } catch (err) { console.error(err); } }
     renderLive(); return;
   }
   if (!force && isTyping()) { renderLive(); return; }
@@ -235,18 +247,18 @@ const dis = ok => ok ? "" : "disabled";
 
 /* 登入與課堂清單 */
 function loginView() {
-  return `<div class="t-wrap" style="padding-top:40px"><h1>老師登入</h1><p class="muted">產品設計的流程｜課堂網站</p>
+  return `<div class="t-wrap" style="padding-top:40px"><h1>老師登入</h1><p class="muted">${SITE_NAME}｜${SITE_NAME_EN}</p>
     <input type="password" inputmode="numeric" id="pin" data-bind="pin" placeholder="老師 PIN" autocomplete="current-password">
     <label class="row small"><input type="checkbox" data-bind="sharedpc" ${T.sharedPc ? "checked" : ""}> 這是教室公用電腦（關掉瀏覽器就自動登出）</label>
     ${T.msg ? `<div class="banner bad">${esc(T.msg)}</div>` : ""}
     <button class="btn primary block" data-act="login">登入</button></div>`;
 }
 function sessionsView() {
-  let h = `<div class="t-head"><b>課堂網站</b><span class="spacer"></span><button class="btn ghost sm" data-act="logout">登出</button></div><div class="t-wrap">`;
+  let h = `<div class="t-head"><b>${SITE_NAME}</b><span class="spacer"></span><button class="btn ghost sm" data-act="logout">登出</button></div><div class="t-wrap">`;
   if (T.form) return h + CM.view(T.form) + `</div>`;
   if (T.weakPin) h += `<div class="banner wait" style="margin-bottom:12px">目前的 PIN 不到 8 碼，比較好猜。請進任一堂課的「資料」分頁，在「更改老師 PIN」改成 8 碼以上。</div>`;
   h += CM.tiles();
-  h += `<section class="t-sec"><h3>最近的課堂</h3><div class="t-list">${T.sessions.length ? T.sessions.map(s => `<div class="it"><span><b class="mono">${s.code}</b>　${esc(lessonName(s.lesson))}　${esc(s.label)}<br><span class="small muted">${new Date(s.created_at).toLocaleString("zh-TW")}${s.active ? "" : "・已結束"}</span></span><span class="row"><a class="btn sm" href="?s=${s.id}">控制台</a><a class="btn sm ghost" href="?s=${s.id}&mode=screen" target="_blank" rel="opener">投影</a><button class="btn sm ghost" data-act="archive" data-id="${s.id}">移除</button></span></div>`).join("") : `<p class="muted small">還沒有課堂。</p>`}</div></section>`;
+  h += `<section class="t-sec"><h3>最近的課堂</h3><div class="t-list">${T.sessions.length ? T.sessions.map(s => `<div class="it"><span><b class="mono">${s.code}</b>　${esc(lessonFull(s.lesson))}　${esc(s.label)}<br><span class="small muted">${new Date(s.created_at).toLocaleString("zh-TW")}${s.active ? "" : "・已結束"}</span></span><span class="row"><a class="btn sm" href="?s=${s.id}">控制台</a><a class="btn sm ghost" href="?s=${s.id}&mode=screen" target="_blank" rel="opener">投影</a><button class="btn sm ghost" data-act="archive" data-id="${s.id}">移除</button></span></div>`).join("") : `<p class="muted small">還沒有課堂。</p>`}</div></section>`;
   return h + `</div>`;
 }
 function parseRoster(text, seats) {
@@ -271,7 +283,7 @@ function rosterText(map) { return Object.values(groupSeats(map)).map(a => a.join
 function consoleView() {
   if (!T.session) return `<div class="t-wrap"><p class="muted">連線中…</p></div>`;
   const p = curP(), s = T.session;
-  let h = `<div class="t-head"><span class="code">${s.code}</span><b>${esc(lessonName(s.lesson))}</b><span class="small">${esc(s.class_label)}</span><span class="spacer"></span><span class="mono t-elapsed" data-elapsed hidden></span><span class="mono" data-timer></span></div>
+  let h = `<div class="t-head"><span class="code">${s.code}</span><b>${esc(lessonFull(s.lesson))}</b><span class="small">${esc(s.class_label)}</span><span class="spacer"></span><span class="mono t-elapsed" data-elapsed hidden></span><span class="mono" data-timer></span></div>
   <div id="netbar" class="banner bad" style="border-radius:0" ${T.net ? "hidden" : ""}>網路中斷，重新連線中…</div><div class="t-wrap">`;
   h += pendingAlerts();
   h += `<div class="t-tabs">${[["class", "上課"], ["groups", "分組"], ["login", "登入"], ["data", "資料"]].map(([k, l]) => `<button data-act="tab" data-v="${k}" aria-pressed="${T.tab === k}">${l}</button>`).join("")}</div>`;
@@ -299,6 +311,7 @@ function classTab(p) {
     : `<div class="pace-start"><button class="btn gold" data-act="classstart" data-v="1">開始上課計時</button><span class="small muted">按下後，上方會顯示已經上了多久，每一頁再對照預估時間。從「上課前」頁按下一頁也會自動開始。</span></div>`;
   // 上課中最常看的是追問提示，放在頁名下面
   h += notesBox(p);
+  h += classroomEnglishBox(T.session.lesson);
   h += memoBox(p, x);
   h += controls(p, x);
   h += pickBox(p, x);
@@ -322,7 +335,7 @@ function classTab(p) {
 }
 // 底部固定列：上一頁｜這一頁現在最該按的那一個｜下一頁（寫出下一頁是什麼）
 function mainAction(p, x) {
-  const pub = ["vote", "sort", "judge", "tricolor", "rubric", "needcheck"].includes(p.type);
+  const pub = ["vote", "sort", "judge", "tricolor", "rubric", "needcheck"].includes(p.type) || !!(toolOf(p) && toolOf(p).publish);
   if (p.type === "glove" || p.kinTask) return "";
   if (answerable(p)) {
     if (x.open) return `<button class="btn stop" data-act="end">結束作答</button>`;
@@ -336,10 +349,10 @@ function mainAction(p, x) {
 }
 // 投影上一行一行揭曉的頁：共幾行、揭曉到第幾行、按鈕怎麼寫
 function stepInfo(p, x) {
-  const lines = p.type === "reveal" ? p.rows : p.intro3 ? [...p.intro3, ...p.lines] : p.story ? p.lines.slice(1) : p.pair ? [...(p.imgFirst ? [p.imgFirst] : []), ...p.pair] : p.lines;
+  const lines = p.slides ? p.slides.slice(1) : p.type === "reveal" ? p.rows : p.intro3 ? [...p.intro3, ...p.lines] : p.story ? p.lines.slice(1) : p.pair ? [...(p.imgFirst ? [p.imgFirst] : []), ...p.pair] : p.lines;
   if (!lines || !lines.length) return null;
   const n = x.step || 0;
-  const label = p.type === "reveal" ? "揭曉下一列" : p.id === "2-1" ? (n ? "下一行" : "揭曉") : p.id === "2-4" ? "揭曉下一個線索" : p.pair ? (p.imgFirst && !n ? "揭曉這兩個人是誰" : "揭曉下一個名詞") : "下一行";
+  const label = p.slides ? "下一張投影片" : p.type === "reveal" ? "揭曉下一列" : p.id === "2-1" ? (n ? "下一行" : "揭曉") : p.id === "2-4" ? "揭曉下一個線索" : p.pair ? (p.imgFirst && !n ? "揭曉這兩個人是誰" : "揭曉下一個名詞") : "下一行";
   return { total: lines.length, n, label };
 }
 // 頁名下面的一句話：這一頁現在的狀態，以及接下來按哪一個
@@ -356,7 +369,7 @@ function nextHint(p, x) {
     return box("info", "已結束作答。按「公布長條圖」，投影才會顯示統計。");
   }
   if (answerable(p)) {
-    const pub = ["vote", "sort", "judge", "tricolor", "rubric", "needcheck"].includes(p.type);
+    const pub = ["vote", "sort", "judge", "tricolor", "rubric", "needcheck"].includes(p.type) || !!(toolOf(p) && toolOf(p).publish);
     const start = p.type === "vote" ? "開始投票" : "開始作答";
     if (x.open) return box("wait", "作答中。大家寫完後，按下方「結束作答」。");
     if (!x.ended && !x.published) return box("info", `學生還不能寫。按下方「${start}」。`);
@@ -364,7 +377,7 @@ function nextHint(p, x) {
     return done;
   }
   const sp = stepInfo(p, x);
-  if (sp && sp.n < sp.total) return box("info", `投影還有 ${sp.total - sp.n} 行沒揭曉。按下方「${sp.label}」。`);
+  if (sp && sp.n < sp.total) return box("info", p.slides ? `還有 ${sp.total - sp.n} 張投影片。按下方「${sp.label}」。` : `投影還有 ${sp.total - sp.n} 行沒揭曉。按下方「${sp.label}」。`);
   if (sp) return done;
   return box("info", "這一頁學生只看投影，講完按「下一頁」。");
 }
@@ -379,7 +392,7 @@ function controls(p, x) {
     const labels = ["認識產品", "限制與成本", "討論任務", "揭曉結果", "帶回自己的產品"];
     return `<div class="t-sec"><h3>Kin 完整案例｜${n + 1}/5</h3><p>先介紹背景與限制，讓學生討論，再揭曉結果。</p><div class="row">${labels.map((label, i) => `<button class="btn ${n === i ? "primary" : ""}" data-act="step" data-v="${i}">${i + 1}. ${label}</button>`).join("")}</div><div class="row"><button class="btn" data-act="step" data-v="${n - 1}" ${dis(n > 0)}>上一步</button><button class="btn primary" data-act="step" data-v="${n + 1}" ${dis(n < 4)}>下一步</button></div></div>`;
   }
-  const pub = ["vote", "sort", "judge", "glove", "tricolor", "rubric", "needcheck"].includes(p.type);
+  const pub = ["vote", "sort", "judge", "glove", "tricolor", "rubric", "needcheck"].includes(p.type) || !!(toolOf(p) && toolOf(p).publish);
   if (p.type === "glove") {
     h += `<div class="t-sec"><h3>手套挑戰</h3><div class="row">
       <button class="btn ${x.phase === "r1" ? "primary" : ""}" data-act="glove" data-v="r1">第一輪（45 秒）</button>
@@ -403,12 +416,13 @@ function controls(p, x) {
     const sec = [];
     // 可作答的頁，底部列被開始／結束佔用，揭曉鈕留在這裡
     if (answerable(p) && sp.n < sp.total) sec.push(`<button class="btn primary" data-act="step" data-v="${sp.n + 1}">${sp.label}（${sp.n}/${sp.total}）</button>`);
-    if (sp.n < sp.total) sec.push(`<button class="btn ghost sm" data-act="step" data-v="${sp.total}">全部揭曉</button>`);
+    if (sp.n < sp.total && !p.slides) sec.push(`<button class="btn ghost sm" data-act="step" data-v="${sp.total}">全部揭曉</button>`);
     if (sp.n) sec.push(`<button class="btn ghost sm" data-act="step" data-v="0">全部收回</button>`);
     if (sec.length) h += `<div class="row">${sec.join("")}</div>`;
   }
   if (p.type === "cards") h += `<div class="row"><button class="btn ${(x.seg || 1) === 1 ? "primary" : ""}" data-act="seg" data-v="1">第一段：唸卡、抽角色卡</button><button class="btn ${x.seg === 2 ? "primary" : ""}" data-act="seg" data-v="2">第二段：整理需求</button></div>`;
   if (p.type === "aicompare") h += aiControls();
+  { const tool = toolOf(p); if (tool && tool.controls) h += tool.controls(p, x, TAPI); }
   if (p.type === "pickone" || p.type === "form") h += `<div class="t-sec"><h3>放大某一組到投影（再按一次收回）</h3><div class="pillset">${gids().map(g => `<button data-act="focus" data-v="${g}" aria-pressed="${x.focus === g}">第 ${g} 組</button>`).join("")}</div></div>`;
   if (p.type === "wall" || p.type === "voice") h += moderation(p);
   if (p.type === "qwall") h += qwallControls(p, x);
@@ -532,6 +546,7 @@ function repsBox(p) {
   }).join("")}</div>`).join("")}</details>`;
 }
 function progress(p) {
+  const tool = toolOf(p); if (tool && tool.progress) return tool.progress(p, TAPI);
   const G = gids();
   if (p.type === "login") { const a = activeSeats(); return `<div class="banner info">已登入 ${a.length} / ${T.session.seats}</div>${missingList(a)}`; }
   if (!answerable(p)) return `<p class="small muted">這一頁學生只能看。</p>`;
@@ -647,6 +662,7 @@ function summarize(p, d) {
     case "rubric": return p.items.map((it, i) => `${it} ${(d.stars || [])[i] || 0} 星`).join("、") + `｜${d.suggest || ""}`;
     case "needcheck": return `選第 ${typeof d.pick === "number" ? d.pick + 1 : "？"} 條｜檢查：${p.checks.map((c, i) => (((d.check || {}).c || [])[i] ? "✓" : "✗") + c).join("、")}｜${(d.check || {}).suggest || ""}`;
   }
+  const tool = toolOf(p); if (tool && tool.summary) return tool.summary(p, d);
   return JSON.stringify(d);
 }
 function downloadCSV(pageId) {
@@ -795,7 +811,8 @@ function screenBody(p, x) {
       return `<div class="sc-groups compact" data-pager>${list.map(({ g, r }) => { const d = r.sent; return `<div class="sc-g ${x.focus === g ? "focus" : ""}"><h3>第 ${g} 組 <span class="dot ${COLORS[d.c] ? d.c : ""}" style="width:calc(1.6 * var(--u));height:calc(1.6 * var(--u))"></span></h3><b class="clip2">「${esc(d.line)}」</b><span class="clip2">${COLORS[d.c] ? COLORS[d.c].label + "（" + COLORS[d.c].name + "）" : ""}：${esc(d.why)}</span></div>`; }).join("")}</div>`;
     }
   }
-  return "";
+  const tool = toolOf(p);
+  return tool && tool.screen ? tool.screen(p, x, TAPI) : "";
 }
 /* ---------- 投影：四學版新增的頁面 ---------- */
 function rolesScreen(p) {
@@ -1047,6 +1064,7 @@ document.addEventListener("click", async e => {
     case "reopen": act.reopen(p.id); break;
     case "publish": act.publish(p.id); break;
     case "step": act.step(p.id, +t.dataset.v); break;
+    case "tool": { const tool = toolOf(p); if (tool && tool.teacherClick) await tool.teacherClick(p, t, TAPI); break; }
     case "panel": patchState(s => { pg(s, p.id).panel = Number(t.dataset.v); }); break;
     case "reveal2": patchState(s => { pg(s, p.id).reveal2 = !pg(s, p.id).reveal2; }); break;
     case "timer": act.timer(+t.dataset.v); break;

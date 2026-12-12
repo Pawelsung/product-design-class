@@ -45,7 +45,7 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   let svg = "";
   try { const qr = qrcode(0, "M"); qr.addData(url); qr.make(); svg = qr.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); } catch (e) { svg = "<p>QR code 產生失敗，請重新整理</p>"; }
-  const card = `<div class="card"><h2>${esc(label || "產品設計課堂")}</h2><div class="qr">${svg}</div>
+  const card = `<div class="card"><h2>${esc(label || "科技課互動教室")}</h2><div class="qr">${svg}</div>
     <ol><li>用 Chromebook 掃描</li><li>輸入自己的座號</li><li>老師還沒開課時，畫面會等著，開課後自動進入</li></ol>
     <div class="key">班級代號 ${esc(key)}</div><div class="url">${esc(url)}</div></div>`;
   document.getElementById("sheet").innerHTML = key ? card.repeat(6) : "<p>網址少了班級代號（k=）。請從老師控制台的「資料」分頁打開這一頁。</p>";

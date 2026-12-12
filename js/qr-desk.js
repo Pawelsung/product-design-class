@@ -24,7 +24,7 @@ const QRDesk = {
       const canvas=document.createElement('canvas');canvas.width=1122;canvas.height=1091;
       const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
       const text=(s,y,size=36,bold=false)=>{ctx.fillStyle='#18261f';ctx.font=`${bold?'bold ':''}${size}px "Noto Sans TC", "PingFang TC", sans-serif`;ctx.textAlign='center';ctx.fillText(s,561,y,1010);};
-      text(c.label,85,48,true);text('第 '+group+' 組｜產品設計課堂',145,36,true);
+      text(c.label,85,48,true);text('第 '+group+' 組｜'+SITE_NAME,145,36,true);
       const qr=qrcode(0,'M');qr.addData(QRDesk.url(c));qr.make();const n=qr.getModuleCount(),unit=Math.floor(560/(n+8)),width=(n+8)*unit,left=Math.floor((1122-width)/2),top=185;
       ctx.fillStyle='#000';for(let row=0;row<n;row++)for(let col=0;col<n;col++)if(qr.isDark(row,col))ctx.fillRect(left+(col+4)*unit,top+(row+4)*unit,unit,unit);
       text('1. 掃描 QR Code',810,35,true);text('2. 輸入自己的座號',862,35,true);text('3. 等老師開課，就會自動進入',914,35,true);
@@ -35,7 +35,7 @@ const QRDesk = {
   },
   async pdfBytes(c) {
     await QRDesk.loadPdfLib();
-    const doc=await PDFLib.PDFDocument.create();doc.setTitle(c.label+' QR Code 桌卡');doc.setCreator('產品設計課堂');
+    const doc=await PDFLib.PDFDocument.create();doc.setTitle(c.label+' QR Code 桌卡');doc.setCreator(SITE_NAME);
     const cards=await QRDesk.canvases(c),mm=72/25.4,w=210*mm,h=297*mm,margin=10*mm,cw=95*mm,ch=(277/3)*mm;
     for(let start=0;start<cards.length;start+=6){const page=doc.addPage([w,h]);for(let k=0;k<6 && start+k<cards.length;k++){
       const img=await doc.embedPng(cards[start+k].toDataURL('image/png'));const x=margin+(k%2)*cw,y=h-margin-(Math.floor(k/2)+1)*ch;
