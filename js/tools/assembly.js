@@ -1,5 +1,5 @@
 /* 工具：組裝闖關 Assembly Quest（第 4 節，小組頁 scope "g"）
-   平板顯示目前這一步：簡報原圖＋英文步驟＋中文＋🔊。這一題的送出代表按「Done 完成這一步」進到下一步（也可以「上一步」回去改），
+   平板顯示目前這一步：老師實拍照片（步驟的 photo；沒有就退回簡報原圖）＋英文步驟＋中文＋🔊。這一題的送出代表按「Done 完成這一步」進到下一步（也可以「上一步」回去改），
    其他組員唯讀看到同一個進度。全部完成後顯示句型 p.say 讓學生練說。
    小組資料：{ done: [步驟 id...], at: { 步驟 id: 完成時間 } }，每按一次就送出。
    投影：各組進度賽跑（每步一格＋目前在做哪一步），最先完成的組顯示 🏆；卡在同一步超過 5 分鐘標黃色提醒老師。 */
@@ -14,6 +14,7 @@
     };
   }
   const doneOf = d => (d && Array.isArray(d.done) ? d.done : []);
+  const stepImg = s => s.photo || TT.slide(s.slide);   // 老師實拍照片優先，沒有才用簡報截圖
 
   registerTool("assembly", {
     answerable: true,
@@ -33,7 +34,7 @@
       }
       const s = p.steps[k];
       return `${dots}<div class="as-head"><span class="as-no">Step ${k + 1} / ${n}</span><span class="as-part">${esc(s.part)}</span></div>
-        <div class="as-split"><img class="as-img" src="${TT.slide(s.slide)}" alt="步驟 ${k + 1} 投影片"><div>
+        <div class="as-split"><img class="as-img" src="${esc(stepImg(s))}" alt="步驟 ${k + 1} 照片：${esc(s.zh)}"><div>
         <div class="as-text"><div class="row">${TT.speakBtn(s.en, "")}<span class="as-en">${esc(s.en)}</span></div><div class="as-zh">${esc(s.zh)}</div></div>
         <div class="as-btns"><button class="btn ghost" data-act="tool" data-op="back" ${ed && k > 0 ? "" : "disabled"}>← 上一步 Back</button><button class="btn go" data-act="tool" data-op="done" ${ed ? "" : "disabled"}>✓ Done 完成這一步</button></div>${ro}${api.statusBox(p)}</div></div>`;
     },
@@ -53,7 +54,7 @@
       await api.save(p, null, true);
     },
     studentMount(p, api) {   // 先載入下一張圖，換步驟不用等
-      const s = p.steps[doneOf(api.val(p)).length + 1]; if (s) { const im = new Image(); im.src = TT.slide(s.slide); }
+      const s = p.steps[doneOf(api.val(p)).length + 1]; if (s) { const im = new Image(); im.src = stepImg(s); }
     },
     screen(p, x, api) {
       const n = p.steps.length, now = Clock.now();

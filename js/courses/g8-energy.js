@@ -116,19 +116,19 @@ const ARCADE_ITEMS = [
   { src: { en: "Hot rocks underground", zh: "地底的熱", icon: "♨️" }, conv: { en: "Geothermal plant", zh: "地熱發電廠" }, out: { en: "Electricity", zh: "電" } }
 ];
 
-/* ---------- 第 4 節：組裝步驟（簡報 p.88–102） ---------- */
+/* ---------- 第 4 節：組裝步驟（簡報 p.88–102；photo＝老師實拍照片，組裝闖關平板優先顯示，沒有才用 slide 的簡報截圖） ---------- */
 const ASSEMBLY_STEPS = [
-  { id: "b1", part: "Car body・Part 1", slide: 88, en: "Holes face in. Apply hot glue. Check the axis turns smoothly.", zh: "孔位朝內，上熱熔膠，確認轉軸順暢。" },
-  { id: "b2", part: "Car body・Part 2", slide: 90, en: "Glue the ㄇ structure to the center. Use a ruler to keep it parallel.", zh: "把ㄇ型結構黏在中心線，用尺確認平行。" },
-  { id: "b3", part: "Car body・Part 3", slide: 92, en: "Mark a line and extend it with a square.", zh: "畫定位線，用直角尺延伸。" },
-  { id: "b4", part: "Car body・Part 3", slide: 93, en: "Put the axis in place, apply glue, and stick along the line.", zh: "放入軸定位，上膠，對線黏貼。" },
-  { id: "b5", part: "Car body・Part 3", slide: 94, en: "Check the axis turns smoothly.", zh: "確認轉軸順暢。" },
-  { id: "t1", part: "Transmission", slide: 96, en: "Install the spur gear, facing the back side.", zh: "安裝平齒輪，平齒面朝後。" },
-  { id: "t2", part: "Transmission", slide: 97, en: "Install the bead and the tire, then insert the axis through the holes.", zh: "裝珠子和輪胎，再把軸心穿過孔位。" },
-  { id: "t3", part: "Transmission", slide: 99, en: "Install the crown gear. Make sure the teeth face the right way.", zh: "安裝冠齒輪，確認齒的方向正確。" },
-  { id: "t4", part: "Transmission", slide: 100, en: "Place the crown gear against the spur gear and mark the stoppers.", zh: "冠齒靠著平齒（不能太緊），用鉛筆畫擋塊位置。" },
-  { id: "t5", part: "Transmission", slide: 101, en: "Glue the upper and lower stoppers.", zh: "黏上擋塊、下擋塊。" },
-  { id: "t6", part: "Test", slide: 102, en: "Adjust the gears. Turn the upper axis — does the wheel axle turn?", zh: "調整咬合，轉上軸，看輪軸會不會跟著轉。" }
+  { id: "b1", part: "Car body・Part 1", slide: 88, photo: "img/energy/l4/part1-frame.webp", en: "Holes face in. Apply hot glue. Check the axis turns smoothly.", zh: "孔位朝內，上熱熔膠，確認轉軸順暢。" },
+  { id: "b2", part: "Car body・Part 2", slide: 90, photo: "img/energy/l4/part2-parallel.webp", en: "Glue the ㄇ structure to the center. Use a ruler to keep it parallel.", zh: "把ㄇ型結構黏在中心線，用尺確認平行。" },
+  { id: "b3", part: "Car body・Part 3", slide: 92, photo: "img/energy/l4/part3-extend.webp", en: "Mark a line and extend it with a square.", zh: "畫定位線，用直角尺延伸。" },
+  { id: "b4", part: "Car body・Part 3", slide: 93, photo: "img/energy/l4/part3-stick.webp", en: "Put the axis in place, apply glue, and stick along the line.", zh: "放入軸定位，上膠，對線黏貼。" },
+  { id: "b5", part: "Car body・Part 3", slide: 94, photo: "img/energy/l4/part3-check.webp", en: "Check the axis turns smoothly.", zh: "確認轉軸順暢。" },
+  { id: "t1", part: "Transmission", slide: 96, photo: "img/energy/l4/trans-spur-back.webp", en: "Install the spur gear, facing the back side.", zh: "安裝平齒輪，平齒面朝後。" },
+  { id: "t2", part: "Transmission", slide: 97, photo: "img/energy/l4/trans-wheels-1.webp", en: "Install the bead and the tire, then insert the axis through the holes.", zh: "裝珠子和輪胎，再把軸心穿過孔位。" },
+  { id: "t3", part: "Transmission", slide: 99, photo: "img/energy/l4/trans-crown.webp", en: "Install the crown gear. Make sure the teeth face the right way.", zh: "安裝冠齒輪，確認齒的方向正確。" },
+  { id: "t4", part: "Transmission", slide: 100, photo: "img/energy/l4/trans-mark.webp", en: "Place the crown gear against the spur gear and mark the stoppers.", zh: "冠齒靠著平齒（不能太緊），用鉛筆畫擋塊位置。" },
+  { id: "t5", part: "Transmission", slide: 101, photo: "img/energy/l4/trans-lower-stopper.webp", en: "Glue the upper and lower stoppers.", zh: "黏上擋塊、下擋塊。" },
+  { id: "t6", part: "Test", slide: 102, photo: "img/energy/l4/trans-test.webp", en: "Adjust the gears. Turn the upper axis — does the wheel axle turn?", zh: "調整咬合，轉上軸，看輪軸會不會跟著轉。" }
 ];
 
 /* ---------- 第 5 節：扇葉設計（四個因素，簡報 p.106–111） ---------- */
