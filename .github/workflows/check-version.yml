@@ -18,4 +18,4 @@ jobs:
             bash tools/check-version.sh "${{ github.event.before }}"
           fi
       - name: 自動測試（班級設定、班級網址接到哪一堂）
-        run: node tests/class-manager.test.cjs && node tests/class-live.test.cjs
+        run: node tests/class-manager.test.cjs && node tests/class-live.test.cjs && node tests/focus.test.cjs
