@@ -12,8 +12,16 @@
 
   sw.addEventListener("message", e => {
     if (!e.data || e.data.type !== "pdc-update") return;
-    // 投影畫面不顯示提示，下次打開就是新版
-    if (document.body.classList.contains("screen") || document.getElementById("sw-update")) return;
+    // 投影畫面沒有人會去點提示：直接重新整理換成新版（剛打開時就會收到，不會打斷上課）。
+    // 一分鐘內只自動重新整理一次，避免一直重來
+    if (document.body.classList.contains("screen")) {
+      let last = 0; try { last = +sessionStorage.getItem("pdc-screen-reload") || 0; } catch (e) {}
+      if (Date.now() - last < 60000) return;
+      try { sessionStorage.setItem("pdc-screen-reload", String(Date.now())); } catch (e) {}
+      location.reload();
+      return;
+    }
+    if (document.getElementById("sw-update")) return;
     const b = document.createElement("button");
     b.id = "sw-update"; b.type = "button"; b.className = "toast";
     b.style.cssText = "border:0;font-family:inherit;cursor:pointer";
