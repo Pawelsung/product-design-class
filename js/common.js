@@ -211,22 +211,37 @@ function voteTally(list, page, options) {
   return { counts: c, n };
 }
 
-/* 2-2 手套挑戰：以組為單位，組內有一人選「卡住了」或「時間到沒做完」就算卡住 */
+/* 2-2 手套挑戰：以組為單位，組內有一人選「卡住了」或「時間到沒做完」就算卡住
+   reasons[輪][動作][原因] = 有人點這個原因的組數（一組多人點同一個只算 1 組） */
 function gloveStats(list, groupsMap) {
   const stats = { 1: [0, 0, 0], 2: [0, 0, 0] }, groupsStuck = { 1: {}, 2: {} };
+  const reasons = { 1: GLOVE_ACTIONS.map(() => ({})), 2: GLOVE_ACTIONS.map(() => ({})) };
   const G = groupSeats(groupsMap);
   Object.entries(G).forEach(([g, seats]) => {
     [1, 2].forEach(round => {
       GLOVE_ACTIONS.forEach((_, ai) => {
-        const stuck = seats.some(s => {
-          const r = resp(list, "2-2", "p" + s); const v = r && r.sent && r.sent["r" + round] && r.sent["r" + round]["a" + ai];
-          return v === "卡住了" || v === "時間到沒做完";
-        });
+        const rows = seats.map(s => { const r = resp(list, "2-2", "p" + s); return (r && r.sent && r.sent["r" + round]) || {}; });
+        const stuck = rows.some(rv => rv["a" + ai] === "卡住了" || rv["a" + ai] === "時間到沒做完");
         if (stuck) { stats[round][ai]++; (groupsStuck[round][ai] = groupsStuck[round][ai] || []).push(+g); }
+        const picked = new Set();
+        rows.forEach(rv => { if (rv["a" + ai] === "卡住了") (rv["c" + ai] || []).forEach(c => picked.add(c)); });
+        picked.forEach(c => { reasons[round][ai][c] = (reasons[round][ai][c] || 0) + 1; });
       });
     });
   });
-  return { stats, groupsStuck, total: Object.keys(G).length };
+  return { stats, groupsStuck, reasons, total: Object.keys(G).length };
+}
+// 某一動作兩輪合計的卡住原因，多的排前面：[{ c, n1, n2 }]
+function gloveReasonRows(g, ai) {
+  const keys = new Set([...Object.keys(g.reasons[1][ai]), ...Object.keys(g.reasons[2][ai])]);
+  return [...keys].map(c => ({ c, n1: g.reasons[1][ai][c] || 0, n2: g.reasons[2][ai][c] || 0 }))
+    .sort((a, b) => (b.n1 + b.n2) - (a.n1 + a.n2) || (GLOVE_REASONS[ai].indexOf(a.c) - GLOVE_REASONS[ai].indexOf(b.c)));
+}
+/* 每一輪由誰戴手套：依座號，第一輪是組內最小座號，第二輪換下一位 */
+function gloveOperator(seats, round) { return seats.length ? seats[((round || 1) - 1) % seats.length] : null; }
+function gloveOperators(groupsMap, round) {
+  const G = groupSeats(groupsMap);
+  return Object.keys(G).map(Number).sort((a, b) => a - b).map(g => ({ g, seat: gloveOperator(G[g], round) }));
 }
 
 function voiceTexts(list) {

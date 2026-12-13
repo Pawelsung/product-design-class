@@ -28,12 +28,29 @@ const IMAGES = {
   meme7: "img/meme7.png", meme8: "img/usb3.svg", usbc: "img/usbc.svg", meme9: "img/meme9.png", meme10: "img/meme10.png",
   meme11: "img/meme11.png", meme12: "img/meme12.png"
 };
+// 開始前：空的小夾鏈袋先壓緊；三個動作照順序做
 const GLOVE_ACTIONS = [
-  "從卡套抽出一張小卡，再把它插回卡套",
-  "打開夾鏈袋拿出卡片，再把夾鏈壓緊",
-  "撿起迴紋針，夾到卡片上"
+  "從卡套抽出卡片，夾上紅色迴紋針，再插回卡套",
+  "打開夾鏈袋，把卡套放進去",
+  "拿起另一張卡片，夾上綠色和藍色迴紋針，放進夾鏈袋，把夾鏈壓緊封好"
 ];
+const GLOVE_LABELS = ["卡套抽卡、夾紅色迴紋針", "打開夾鏈袋、放進卡套", "夾綠藍迴紋針、封好袋子"];   // 長條圖欄名
 const GLOVE_CHOICES = ["順利完成", "卡住了", "時間到沒做完"];
+const GLOVE_OTHER = "其他";
+// 選「卡住了」時點的原因（可多選），每一步最後都有「其他」
+const GLOVE_REASONS = [
+  ["卡片抽不出來", "迴紋針拿不起來", "迴紋針夾不上卡片", "卡片插不回卡套", GLOVE_OTHER],
+  ["夾鏈打不開", "袋口撐不開", "卡套放不進袋子", GLOVE_OTHER],
+  ["卡片拿不起來", "迴紋針拿不起來", "迴紋針夾不上卡片", "卡片放不進袋子", "夾鏈對不準、壓不緊", GLOVE_OTHER]
+];
+const GLOVE_RESET = "小夾鏈袋裡的東西全部倒出來，拔掉 3 個迴紋針，卡片插回卡套，空的小夾鏈袋壓緊";
+// 2-2 前的帶入頁：只發道具，不說要做什麼動作
+const GLOVE_PREP = [
+  "每組從大夾鏈袋拿出手套和小夾鏈袋",
+  "把小夾鏈袋裡的東西全部倒在桌上：卡套（裡面有一張卡片）、另一張卡片、紅綠藍 3 個迴紋針",
+  "把空的小夾鏈袋壓緊，放在桌上",
+  "東西先不要動，等老師說明怎麼做"
+];
 const COLORS = {
   green: { label: "綠", name: "有根據", desc: "能對到我們看到或聽到的資料，而且說的範圍沒有比資料更大。" },
   yellow: { label: "黃", name: "要查證", desc: "聽起來可能對，但我們還沒有資料，要再觀察或問人。" },
@@ -165,6 +182,7 @@ const LESSONS = {
           "有人的媽媽上班用它帶冰塊，因為公司沒有冰箱",
           "台灣飲水機很多，隨時可以補水，不用扛一、兩公升"
         ] },
+      { id: "2-2p", type: "info", time: "2 分", title: "手套挑戰：先把道具準備好", sub: "每組一套道具", lines: GLOVE_PREP },
       { id: "2-2", type: "glove", time: "2–8 分", title: "手套挑戰", publish: true },
       { id: "2-3", type: "info", time: "2–8 分", title: "換到使用者的位置看", img: "meme10", panels: ["設計師看到的", "躺著的寶寶看到的"] },
       { id: "2-4", type: "vote", time: "8–11 分", title: "設計者怎麼知道使用者要什麼？", publish: true,
@@ -189,7 +207,7 @@ const LESSONS = {
       { id: "2-8", type: "aicompare", time: "19–25 分", title: "AI 也列一份，比比看", scope: "g", slot: "2-8", linger: true,
         prompt: "我們想改良〔產品〕。不同的人使用〔產品〕時，各會有什麼需求？只列 6 條，每條格式是「誰：需要什麼」，不要開頭和結尾的說明。" },
       { id: "2-9a", type: "tricolor", time: "25–31 分", title: "三色牌・第 1 句", publish: true, sample: true,
-        quote: "只能用一隻手的人，需要不靠別人幫忙，就能把小卡從卡套抽出來、再插回去。", evidence: { kind: "glove", text: "本班手套挑戰的長條圖：「卡套抽卡、插回」第一輪、第二輪各有幾組卡住" } },
+        quote: "只能用一隻手的人，需要不靠別人幫忙，就能把卡片從卡套抽出來、夾上迴紋針再插回去。", evidence: { kind: "glove", text: "本班手套挑戰：「卡套抽卡、夾紅色迴紋針」第一輪、第二輪各有幾組卡住，卡在哪裡" } },
       { id: "2-9b", type: "tricolor", time: "25–31 分", title: "三色牌・第 2 句", publish: true, sample: true,
         quote: "女生都喜歡粉紅色、有可愛圖案的水壺。", evidence: { kind: "wall", text: "本班心聲牆：有沒有人提到顏色、圖案？", words: ["顏色", "圖案", "粉", "可愛", "外觀", "樣式", "好看"] } },
       { id: "2-9c", type: "tricolor", time: "25–31 分", title: "三色牌・第 3 句", publish: true, sample: true,
@@ -340,6 +358,7 @@ const LESSONS = {
           "有人的媽媽上班用它帶冰塊，因為公司沒有冰箱",
           "台灣飲水機很多，隨時可以補水，不用扛一、兩公升"
         ] },
+      { id: "2-2p", type: "info", cycle: 1, mode: "共學", time: "2 分", title: "手套挑戰：先把道具準備好", sub: "每組一套道具", lines: GLOVE_PREP },
       { id: "2-2", type: "glove", cycle: 1, mode: "共學", time: "2–9 分", title: "手套挑戰", publish: true, assign: true },
       { id: "2-3", type: "info", cycle: 1, mode: "導學", time: "2–9 分", title: "換到使用者的位置看", img: "meme10", panels: ["設計師看到的", "躺著的寶寶看到的"] },
       { id: "2-4w", type: "wsq", cycle: 1, mode: "自學", time: "9–13 分", title: "自己讀：設計者怎麼知道使用者要什麼？", sub: "讀課本 p.38–39，自己判斷，再看投影對答案",
@@ -389,7 +408,7 @@ const LESSONS = {
       { id: "2-8", type: "aicompare", cycle: 2, mode: "共學", time: "24–29 分", title: "AI 也列一份，比比看", scope: "g", slot: "2-8", linger: true, claim: { what: "條" },
         prompt: "我們想改良〔產品〕。不同的人使用〔產品〕時，各會有什麼需求？只列 6 條，每條格式是「誰：需要什麼」，不要開頭和結尾的說明。" },
       { id: "2-9a", type: "tricolor", cycle: 2, mode: "互學", time: "29–34 分", title: "三色牌・第 1 句", publish: true, sample: true,
-        quote: "只能用一隻手的人，需要不靠別人幫忙，就能把小卡從卡套抽出來、再插回去。", evidence: { kind: "glove", text: "本班手套挑戰的長條圖：「卡套抽卡、插回」第一輪、第二輪各有幾組卡住" } },
+        quote: "只能用一隻手的人，需要不靠別人幫忙，就能把卡片從卡套抽出來、夾上迴紋針再插回去。", evidence: { kind: "glove", text: "本班手套挑戰：「卡套抽卡、夾紅色迴紋針」第一輪、第二輪各有幾組卡住，卡在哪裡" } },
       { id: "2-9b", type: "tricolor", cycle: 2, mode: "互學", time: "29–34 分", title: "三色牌・第 2 句", publish: true, sample: true,
         quote: "女生都喜歡粉紅色、有可愛圖案的水壺。", evidence: { kind: "wall", text: "本班心聲牆：有沒有人提到顏色、圖案？", words: ["顏色", "圖案", "粉", "可愛", "外觀", "樣式", "好看"] } },
       { id: "2-9c", type: "tricolor", cycle: 2, mode: "互學", time: "時間夠再做", optional: true, title: "三色牌・第 3 句", publish: true, sample: true,

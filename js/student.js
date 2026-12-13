@@ -497,28 +497,30 @@ function feedbackView(p) {
 /* 2-2 手套挑戰 */
 function gloveView(p) {
   const v = val(p), ed = isEditor(p), s = ps(p), round = s.round || 1;
-  let h = `<div class="soft"><b>三個動作</b><ol style="margin:6px 0 0 1.2em;padding:0">${GLOVE_ACTIONS.map(a => `<li>${esc(a)}</li>`).join("")}</ol></div>`;
-  h += `<div class="banner info">${s.phase === "reset" ? "道具復位・準備第二輪（30 秒）：小卡插回卡套、卡片放回夾鏈袋並壓緊、迴紋針放回桌上" : round === 1 ? "第一輪：戴手套，45 秒" : "第二輪：換人，一樣戴手套，一隻手抓著椅背，只能用單手，45 秒"}</div>`;
-  const seats = mySeats(), k = seats.indexOf(S.seat);
-  // 5 人以上：前三位各盯一個動作、第 4 位計時、再多的人補盯；4 人以下不設計時員，每個動作都有人盯
-  const timerAt = seats.length >= 5 ? 3 : -1, actOf = i => i === timerAt ? null : timerAt >= 0 && i > timerAt ? (i - 1) % 3 : i % 3;
-  const mine = p.assign ? (actOf(k) === null ? [] : [actOf(k)]) : [0, 1, 2];
-  if (p.assign) h += `<div class="banner claim"><b>${mine.length ? `你負責觀察：動作 ${mine[0] + 1}` : "你是計時員"}</b>　${mine.length ? "只盯這一個動作，替它選「順利、卡住、時間到沒做完」；其他動作有看到也可以填。" : "幫忙看倒數、提醒換人；有看到哪個動作卡住也可以填。"}輪到你戴手套操作時，按「這一輪我操作」，你負責的動作請組員幫忙看。<div class="claim-tbl">${seats.map((s, i) => `<span class="${s === S.seat ? "me" : ""}">${s} 號：${actOf(i) === null ? "計時員" : "動作 " + (actOf(i) + 1)}</span>`).join("")}</div></div>`;
-  else h += `<p class="small muted">你是觀察員：每個動作都要選。卡住的寫一句怎麼卡住的。這一頁每個人都可以送出。</p>`;
+  const seats = mySeats(), opSeat = gloveOperator(seats, round), isOp = opSeat === S.seat;
+  let h = `<div class="soft"><b>三個動作</b>（開始前，空的小夾鏈袋已經壓緊）<ol style="margin:6px 0 0 1.2em;padding:0">${GLOVE_ACTIONS.map(a => `<li>${esc(a)}</li>`).join("")}</ol></div>`;
+  h += `<div class="banner info">${s.phase === "reset" ? `道具復位・準備第二輪（30 秒）：${GLOVE_RESET}` : round === 1 ? "第一輪：戴手套，45 秒" : "第二輪：換人，一樣戴手套，一隻手抓著椅背，只能用單手，45 秒"}</div>`;
+  h += `<div class="banner ${isOp ? "claim" : "info"}"><b>${isOp ? `第${round === 1 ? "一" : "二"}輪由你戴手套操作` : `第${round === 1 ? "一" : "二"}輪操作者：${opSeat} 號`}</b>　${isOp ? "照三個動作做。做完後，也選一選你覺得哪一步卡住、卡在哪裡。" : "其他人照分工觀察，不要出手幫忙。"}</div>`;
+  // 觀察分工在「扣掉本輪操作者」的人裡分：4 人以上時前三位各盯一個動作、第 4 位計時、再多的人補盯；3 人以下不設計時員
+  const others = seats.filter(x => x !== opSeat), k = others.indexOf(S.seat);
+  const timerAt = others.length >= 4 ? 3 : -1, actOf = i => i === timerAt ? null : timerAt >= 0 && i > timerAt ? (i - 1) % 3 : i % 3;
+  const mine = p.assign ? (isOp || actOf(k) === null ? [] : [actOf(k)]) : [0, 1, 2];
+  if (p.assign) h += `<div class="banner claim"><b>${isOp ? "你這一輪是操作者" : mine.length ? `你負責觀察：動作 ${mine[0] + 1}` : "你是計時員"}</b>　${isOp ? "你負責的動作由組員幫忙看。" : mine.length ? "只盯這一個動作，替它選「順利、卡住、時間到沒做完」；其他動作有看到也可以填。" : "幫忙看倒數、提醒時間；有看到哪個動作卡住也可以填。"}<div class="claim-tbl">${seats.map(x => { const i = others.indexOf(x); return `<span class="${x === S.seat ? "me" : ""}">${x} 號：${x === opSeat ? "操作者" : actOf(i) === null ? "計時員" : "動作 " + (actOf(i) + 1)}</span>`; }).join("")}</div></div>`;
+  else h += `<p class="small muted">你是觀察員：每個動作都要選。選「卡住了」的，再點卡在哪裡（可以多選）。這一頁每個人都可以送出。</p>`;
   [1, 2].forEach(r => {
     if (r === 2 && round < 2) return;
     const rv = v["r" + r] || {};
     h += `<div class="card stack"><h2 style="font-size:1.1rem">第${r === 1 ? "一" : "二"}輪觀察</h2>`;
     GLOVE_ACTIONS.forEach((a, i) => {
+      const cs = rv["c" + i] || [];
       h += `<div class="${p.assign && mine.includes(i) ? "glove-mine" : ""}"><div class="small" style="font-weight:700">${i + 1}. ${esc(a)}${p.assign && mine.includes(i) ? `<span class="chip claim">你負責</span>` : ""}</div><div class="pillset" style="margin-top:4px">${GLOVE_CHOICES.map(c => `<button data-act="glove" data-r="${r}" data-i="${i}" data-v="${c}" aria-pressed="${rv["a" + i] === c}" ${dis(ed)}>${c}</button>`).join("")}</div>
-        ${rv["a" + i] === "卡住了" ? `<input type="text" id="gw-${r}-${i}" style="margin-top:6px" data-bind="glovew" data-r="${r}" data-i="${i}" placeholder="怎麼卡住的？" value="${esc(rv["w" + i] || "")}" ${dis(ed)}>` : ""}</div>`;
+        ${rv["a" + i] === "卡住了" ? `<div class="small muted" style="margin-top:6px">卡在哪裡？可以多選</div><div class="pillset" style="margin-top:4px" role="group" aria-label="動作 ${i + 1} 卡住的原因">${GLOVE_REASONS[i].map(c => `<button data-act="glovec" data-r="${r}" data-i="${i}" data-v="${esc(c)}" aria-pressed="${cs.includes(c)}" ${dis(ed)}>${esc(c)}</button>`).join("")}</div>` : ""}</div>`;
     });
     h += `</div>`;
   });
   const rv = v["r" + round] || {};
   const filled = p.assign && !mine.length ? [0, 1, 2].some(i => rv["a" + i]) : mine.every(i => rv["a" + i]);
-  h += `<div class="row"><button class="btn go" data-act="send" ${dis(ed && filled)}>送出第${round === 1 ? "一" : "二"}輪觀察</button>${p.assign ? `<button class="btn ghost" data-act="gloveop" ${dis(ed)}>這一輪我操作</button>` : ""}${statusBox(p)}</div>`;
-  if (rv.op) h += `<p class="small muted">已記下：第${round === 1 ? "一" : "二"}輪由你戴手套操作。</p>`;
+  h += `<div class="row"><button class="btn go" data-act="send" ${dis(ed && filled)}>送出第${round === 1 ? "一" : "二"}輪${isOp ? "紀錄" : "觀察"}</button>${statusBox(p)}</div>`;
   return h;
 }
 
@@ -866,7 +868,14 @@ document.addEventListener("click", async e => {
     }
     case "jv": { v.rows = v.rows || []; v.rows[+t.dataset.i] = Object.assign({}, v.rows[+t.dataset.i], { v: t.dataset.v }); setVal(p, null, v); queueDraft(p); render(true); break; }
     case "prod": v.product = Object.assign({}, v.product, { choice: t.dataset.v }); setVal(p, null, v); queueDraft(p); render(true); break;
-    case "glove": { const k = "r" + t.dataset.r; v[k] = Object.assign({}, v[k], { ["a" + t.dataset.i]: t.dataset.v }); setVal(p, null, v); queueDraft(p); render(true); break; }
+    case "glove": case "glovec": {
+      // 本輪操作者填的紀錄自動記 op: true，老師和統計分得出是操作者自己說的
+      const r = +t.dataset.r, k = "r" + r, i = t.dataset.i, o = Object.assign({}, v[k]);
+      if (a === "glove") { o["a" + i] = t.dataset.v; if (t.dataset.v !== "卡住了") delete o["c" + i]; }
+      else { const cs = (o["c" + i] || []).filter(c => c !== t.dataset.v); if (cs.length === (o["c" + i] || []).length) cs.push(t.dataset.v); o["c" + i] = GLOVE_REASONS[+i].filter(c => cs.includes(c)); }
+      if (gloveOperator(mySeats(), r) === S.seat) o.op = true; else delete o.op;
+      v[k] = o; setVal(p, null, v); queueDraft(p); render(true); break;
+    }
     case "groupproduct": {
       if (!confirm(`確定全組都寫「${t.dataset.v}」嗎？選好後不能自己改。`)) break;
       t.disabled = true;
@@ -911,7 +920,6 @@ document.addEventListener("click", async e => {
     case "ncchk": { const ck = Object.assign({}, val(p, "check")); const c = (ck.c || [false, false, false]).slice(); c[+t.dataset.i] = t.checked; ck.c = c; setVal(p, "check", ck); queueDraft(p, "check"); render(true); break; }
     case "svr": v[t.dataset.k] = t.dataset.v; setVal(p, null, v); queueDraft(p); render(true); break;
     case "svc": { const it = p.items.find(x => x.key === t.dataset.k), o = it.options[+t.dataset.i]; const a = (v[t.dataset.k] || []).filter(x => x !== o); if (t.checked) a.push(o); v[t.dataset.k] = it.options.filter(x => a.includes(x)); setVal(p, null, v); queueDraft(p); render(true); break; }
-    case "gloveop": { const round = ps(p).round || 1; v["r" + round] = Object.assign({}, v["r" + round], { op: true }); setVal(p, null, v); save(p, null, true); break; }
   }
 });
 document.addEventListener("input", e => {
@@ -939,7 +947,6 @@ document.addEventListener("input", e => {
       break;
     }
     case "fb": { const a = (v.a || []).slice(); a[+t.dataset.i] = t.value; v.a = a; break; }
-    case "glovew": { const k = "r" + t.dataset.r; v[k] = Object.assign({}, v[k], { ["w" + t.dataset.i]: t.value }); break; }
     case "voice": { const a = (v.a || []).slice(); a[+t.dataset.i] = t.value; v.a = a; break; }
     case "need": { part = "needs"; const n = (val(p, "needs") || []).slice(); n[+t.dataset.i] = Object.assign({}, n[+t.dataset.i], { [t.dataset.k]: t.value }); setVal(p, "needs", n); queueDraft(p, "needs"); refreshButtons(); return; }
     case "airaw": { part = "ai"; const ai = Object.assign({}, val(p, "ai")); ai.raw = t.value; ai.lines = parseAILines(t.value); setVal(p, "ai", ai); queueDraft(p, "ai"); if (!composing) render(true); else pendingRender = true; return; }
