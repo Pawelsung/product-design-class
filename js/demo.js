@@ -301,7 +301,13 @@
           case "wsq": put("p" + seat, simWSQ(p)); break;
           case "feedback": put("p" + seat, { a: p.questions.map((_, i) => pick(["我覺得是測試修正，因為大家急著上線，結果 bug 很多。", "第 3 列放錯，調查困擾應該在規劃，因為規劃要先找出使用者的問題。", "單手的人需要一手就能打開蓋子，我是從手套挑戰第二輪知道的。", "我相信第 2 條，因為心聲卡有人寫過；我還不相信第 5 條，因為沒有資料。", "我們請 AI 列需求，然後用心聲卡逐條檢查。"])) }); break;
           case "survey": put("p" + seat, { conf: pick(p.items[0].options), verify: pick(["問家人", "上網找兩個來源比對", "自己觀察使用的人"]), how: [pick(p.items[2].options)], role: pick(p.items[3].options) }); break;
-          case "glove": { const r = () => Math.random() < .55 ? "順利完成" : Math.random() < .7 ? "卡住了" : "時間到沒做完"; put("p" + seat, { r1: { a0: r(), a1: r(), a2: r() }, r2: { a0: Math.random() < .3 ? "順利完成" : "卡住了", a1: r(), a2: r() } }); break; }
+          case "glove": {
+            const r = () => Math.random() < .55 ? "順利完成" : Math.random() < .7 ? "卡住了" : "時間到沒做完";
+            const ops = n => gloveOperator(G[g] || [], n) === seat;
+            const why = i => GLOVE_REASONS[i].filter(() => Math.random() < .35).slice(0, 2);
+            const rnd = (n, first) => { const o = {}; [first, r(), r()].forEach((a, i) => { o["a" + i] = a; if (a === "卡住了") { const c = why(i); o["c" + i] = c.length ? c : [GLOVE_REASONS[i][0]]; } }); if (ops(n)) o.op = true; return o; };
+            put("p" + seat, { r1: rnd(1, r()), r2: rnd(2, Math.random() < .3 ? "順利完成" : "卡住了") }); break;
+          }
           case "voice": { const pr = prodOf(g); const ex = VOICE_EXAMPLES[pr] || ["上課時要用", "某個動作卡住了", "希望能順利做到"]; put("p" + seat, { product: pr, a: ex.slice(), unused: Math.random() < .2 }); break; }
           case "tricolor": { const c = p.id === "2-9a" ? pick(["green", "green", "yellow"]) : p.id === "2-9b" ? pick(["red", "red", "yellow"]) : pick(["yellow", "red", "yellow"]); put("p" + seat, { c, why: { green: "長條圖第二輪真的比較多組卡住，對得到資料。", yellow: "聽起來有可能，但我們班沒有資料，要再問人。", red: "把一群人說成都一樣，沒有證據。" }[c] }); break; }
         }

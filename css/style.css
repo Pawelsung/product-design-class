@@ -287,6 +287,12 @@ body.screen { background: var(--white); overflow: hidden; }
 .sc-chart .cap { font-size: calc(1.35 * var(--u)); text-align: center; }
 .sc-legend { display: flex; gap: calc(2 * var(--u)); font-size: calc(1.3 * var(--u)); }
 .sc-legend i { display: inline-block; width: calc(1.3 * var(--u)); height: calc(1.3 * var(--u)); border-radius: calc(.3 * var(--u)); margin-right: calc(.5 * var(--u)); vertical-align: calc(-.2 * var(--u)); }
+/* 2-2 公布時的卡住原因：每個動作一張卡，原因後面是兩輪的組數 */
+.glove-why { display: flex; flex-direction: column; gap: calc(.8 * var(--u)); min-height: 0; overflow: hidden; }
+.glove-why .gw { background: var(--card); border-radius: calc(.8 * var(--u)); padding: calc(.6 * var(--u)) calc(1.1 * var(--u)); display: flex; flex-wrap: wrap; align-items: baseline; gap: calc(.3 * var(--u)) calc(1.2 * var(--u)); font-size: calc(1.3 * var(--u)); }
+.glove-why .gw b { flex-basis: 100%; color: var(--green); }
+.glove-why .gw em { font-style: normal; font-family: var(--mono); font-weight: 700; color: #fff; border-radius: calc(.4 * var(--u)); padding: 0 calc(.5 * var(--u)); margin-left: calc(.4 * var(--u)); }
+.glove-why .gw em.r1 { background: var(--green-2); } .glove-why .gw em.r2 { background: var(--gold); color: var(--ink); }
 .sc-pair { display: grid; grid-template-columns: 1fr 1fr; gap: calc(1.4 * var(--u)); }
 .sc-pair div { background: var(--card); border-radius: calc(1 * var(--u)); padding: calc(1.4 * var(--u)) calc(1.8 * var(--u)); font-size: calc(1.7 * var(--u)); }
 .sc-pair b { display: block; font-size: calc(2.3 * var(--u)); color: var(--green); margin-bottom: calc(.5 * var(--u)); }
@@ -607,7 +613,7 @@ body.screen { --f18: max(calc(2 * var(--u)), 3.36vh); --f24: max(calc(2.65 * var
 .sc-vcount, .sc-vcount span, .sc-stages div, .sc-answer, .vg-prod, .vg-rule, .vg-col p, .vg-col li, .vg-col li span, .vg-choices b, .vg-choices span,
 .screen .activity-guide, .screen .guide-example, .screen .gs-who, .screen .gs-n, .screen .gs-t, .evidence-chart, .evidence-chart ~ .sc-vcount,
 .screen .kin-progress, .screen .kin-cards article, .screen .kin-task, .screen .kin-note, .screen .kin-sources, .screen .need-story p, .screen .story-label,
-.screen .meme-panel figcaption,
+.screen .meme-panel figcaption, .glove-why .gw,
 .sc-cover .cv-chip, .sc-cover .cv-date, .sc-cover .cv-meta, .sc-cover .qr-txt, .sc-cover .qr-txt .code, .sc-cover .cv-agenda b, .sc-cover .cv-agenda ol, .sc-cover .cv-seats { font-size: var(--f18); }
 .sc-big, .sc-lines, .sc-g h3, .sc-groups.compact .sc-g h3, .sc-def b, .sc-stages b, .sc-answer b, .sc-opts span, .vg-col h3, .screen .activity-guide h2, .screen .kin-cards h3, .evidence-chart h3, .sc-conclude h3, .sc-cover .qr-txt b, .sc-cover .cv-seats b { font-size: var(--f21); }
 .sc-imgwrap .side .sc-big:first-child, .sc-pair b, .sc-quote, .screen .kin-case h2 { font-size: var(--f24); }

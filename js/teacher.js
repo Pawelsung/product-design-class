@@ -621,8 +621,8 @@ function progress(p) {
   const done = rows.filter(r => r.sent).map(r => +r.owner.slice(1));
   if (p.type === "glove") {
     const round = PS(p.id).round || 1;
-    const d2 = rows.filter(r => r.sent && r.sent["r" + round] && (p.assign ? true : [0, 1, 2].every(i => r.sent["r" + round]["a" + i]))).map(r => +r.owner.slice(1));
-    return `<div class="banner info">第${round === 1 ? "一" : "二"}輪已送出 ${d2.length} 人</div>${seatProgress(d2, null)}`;
+    const d2 = rows.filter(r => r.sent && r.sent["r" + round]).map(r => +r.owner.slice(1));
+    return `<div class="banner info">第${round === 1 ? "一" : "二"}輪已送出 ${d2.length} 人</div><div class="small" style="margin-top:4px"><b>第${round === 1 ? "一" : "二"}輪操作者</b>　${gloveOperators(groupsMap(), round).map(o => `第 ${o.g} 組 ${o.seat} 號`).join("、")}</div>${seatProgress(d2, null)}`;
   }
   const draft = rows.filter(r => !r.sent && hasData(r.data)).map(r => +r.owner.slice(1));
   return `<div class="banner info">已送出 ${done.length} / ${T.session.seats}</div>${seatProgress(done, draft)}`;
@@ -707,7 +707,7 @@ function summarize(p, d) {
     case "judge": return (d.rows || []).map((r, i) => `${i + 1}.${r.v === "對" ? "放對" : r.v === "錯" ? "放錯→" + (r.to || "") : r.v === "籠統" ? "太籠統" : ""}（依據 ${r.basis || ""}）${r.rewrite ? "改寫：" + r.rewrite : ""}`).join("；");
     case "form": return p.fields.map(f => f.kind === "product" ? productText(d.product) : f.kind === "list3src" && Array.isArray(d[f.key]) ? d[f.key].map((x, i) => x + ((d.needSrc || [])[i] ? `（${srcText(d.needSrc[i])}）` : "")).join("／") : Array.isArray(d[f.key]) ? d[f.key].join("／") : (d[f.key] || "")).join("｜");
     case "feedback": return (d.a || []).map((x, i) => `${i + 1}. ${x}`).join("｜");
-    case "glove": return [1, 2].map(r => d["r" + r] ? `第${r}輪：` + [0, 1, 2].map(i => `${d["r" + r]["a" + i] || "未填"}${d["r" + r]["w" + i] ? "（" + d["r" + r]["w" + i] + "）" : ""}`).join("、") : "").filter(Boolean).join("｜");
+    case "glove": return [1, 2].map(r => { const o = d["r" + r]; if (!o) return ""; const why = i => [...(o["c" + i] || []), o["w" + i]].filter(Boolean).join("、"); return `第${r}輪${o.op ? "（操作者）" : ""}：` + [0, 1, 2].map(i => `${o["a" + i] || "未填"}${why(i) ? "（" + why(i) + "）" : ""}`).join("、"); }).filter(Boolean).join("｜");
     case "voice": return d.groupProduct ? "全組選定產品：" + d.groupProduct : (d.unused ? "［沒用過］" : "") + (d.a || []).join("｜");
     case "cards": return `角色卡：${(d.cards || []).map(c => ROLE_CARDS[c].name).join("、")}${d.swap ? "（換卡：" + d.swap.reason + "）" : ""}｜需求：${(d.needs || []).map(n => `${n.who || ""}／${n.when || ""}／${n.need || ""}`).join("；")}`;
     case "aicompare": return `AI：${((d.ai || {}).lines || []).join("；")}｜判斷：${Object.entries(d.judge || {}).map(([k, v]) => `${k}=${v.t || ""}${v.c ? COLORS[v.c].label : ""}`).join("；")}`;
@@ -963,22 +963,31 @@ function judgeScreen(p, x) {
 }
 function gloveScreen(x) {
   const round = x.round || 1;
-  let h = `<div style="display:grid;grid-template-columns:${x.published ? "minmax(0,.8fr) minmax(0,1.2fr)" : "1fr"};gap:calc(2 * var(--u));flex:1;min-height:0"><div class="stack" style="gap:calc(1 * var(--u))">`;
+  let h = `<div style="display:grid;grid-template-columns:${x.published ? "minmax(0,1fr) minmax(0,1fr)" : "1fr"};gap:calc(2 * var(--u));flex:1;min-height:0"><div class="stack" style="gap:calc(1 * var(--u));min-height:0">`;
   h += `<div class="sc-hint"><b>${x.phase === "reset" ? "道具復位・準備第二輪（30 秒）" : round === 1 ? "第一輪：戴手套，45 秒" : "第二輪：換人，一樣戴手套，一隻手抓著椅背，只能用單手，45 秒"}</b></div>`;
-  h += `<ul class="sc-lines" data-pager="tail" style="padding:0">${GLOVE_ACTIONS.map((a, i) => `<li>${i + 1}. ${esc(a)}</li>`).join("")}</ul>`;
-  if (x.phase === "reset") h += `<div class="sc-hint">小卡插回卡套；卡片放回夾鏈袋並壓緊、迴紋針放回桌上。讓兩輪從相同狀態開始。</div>`;
+  if (x.published) {
+    // 公布時左欄改放卡住的原因：數字之外，看得出卡套要往哪裡改
+    const g = gloveStats(T.responses, groupsMap());
+    h += `<div class="sc-big">卡在哪裡？（點這個原因的組數）</div><div class="sc-legend"><span><i style="background:var(--green-2)"></i>第一輪</span><span><i style="background:var(--gold)"></i>第二輪</span></div><div class="glove-why" data-pager>${GLOVE_LABELS.map((l, i) => { const rows = gloveReasonRows(g, i);
+      return `<div class="gw"><b>${i + 1}. ${esc(l)}</b>${rows.length ? rows.map(r => `<span>${esc(r.c)}<em class="r1" aria-label="第一輪 ${r.n1} 組">${r.n1}</em><em class="r2" aria-label="第二輪 ${r.n2} 組">${r.n2}</em></span>`).join("") : `<span class="muted">沒有人選原因</span>`}</div>`; }).join("")}</div>`;
+  } else {
+    h += `<div class="sc-hint"><b>第${round === 1 ? "一" : "二"}輪操作者</b>　${gloveOperators(groupsMap(), round).map(o => `第 ${o.g} 組 ${o.seat} 號`).join("・")}</div>`;
+    h += `<ul class="sc-lines" data-pager="tail" style="padding:0">${GLOVE_ACTIONS.map((a, i) => `<li>${i + 1}. ${esc(a)}</li>`).join("")}</ul>`;
+    if (x.phase === "reset") h += `<div class="sc-hint">${esc(GLOVE_RESET)}。讓兩輪從相同狀態開始。</div>`;
+  }
   h += `</div>`;
   if (x.published) {
     const g = gloveStats(T.responses, groupsMap()); const max = Math.max(1, g.total);
     h += `<div class="stack"><div class="sc-hint">同組任一觀察員回報卡住或未完成，就計 1 組；未回報不代表順利。兩輪換人，結果只作討論線索，不能證明單手是唯一原因。</div><div class="sc-big">哪些操作讓使用者卡住？（組數，最多 ${g.total} 組）</div><div class="sc-legend"><span><i style="background:var(--green-2)"></i>第一輪：戴手套</span><span><i style="background:var(--gold)"></i>第二輪：戴手套＋單手</span></div>
-      <div class="sc-chart">${GLOVE_ACTIONS.map((a, i) => `<div class="col"><div class="bars2"><div class="b r1" style="height:${g.stats[1][i] / max * 100}%"><span>${g.stats[1][i]}</span></div><div class="b r2" style="height:${g.stats[2][i] / max * 100}%"><span>${g.stats[2][i]}</span></div></div><div class="cap">${["卡套抽卡、插回", "夾鏈袋拿卡片", "迴紋針夾卡片"][i]}</div></div>`).join("")}</div></div>`;
+      <div class="sc-chart">${GLOVE_LABELS.map((l, i) => `<div class="col"><div class="bars2"><div class="b r1" style="height:${g.stats[1][i] / max * 100}%"><span>${g.stats[1][i]}</span></div><div class="b r2" style="height:${g.stats[2][i] / max * 100}%"><span>${g.stats[2][i]}</span></div></div><div class="cap">${esc(l)}</div></div>`).join("")}</div></div>`;
   }
   return h + `</div>`;
 }
 function triScreen(p, x) {
   const ev = p.evidence;
   let evh = esc(ev.text);
-  if (ev.kind === "glove") { const g = gloveStats(T.responses, groupsMap()); evh += `<div class="sc-big" style="margin-top:calc(.6 * var(--u))">卡套抽卡、插回：第一輪 ${g.stats[1][0]} 組卡住、第二輪 ${g.stats[2][0]} 組卡住（共 ${g.total} 組）</div>`; }
+  if (ev.kind === "glove") { const g = gloveStats(T.responses, groupsMap()), top = gloveReasonRows(g, 0).slice(0, 3);
+    evh += `<div class="sc-big" style="margin-top:calc(.6 * var(--u))">${esc(GLOVE_LABELS[0])}：第一輪 ${g.stats[1][0]} 組卡住、第二輪 ${g.stats[2][0]} 組卡住（共 ${g.total} 組）</div>${top.length ? `<div>卡在：${top.map(r => `${esc(r.c)}（第一輪 ${r.n1}・第二輪 ${r.n2} 組）`).join("、")}</div>` : ""}`; }
   if (ev.kind === "wall") {
     const texts = voiceTexts(T.responses).flat();
     const hits = texts.filter(t => ev.words.some(w => t.includes(w)));
@@ -1315,5 +1324,5 @@ function evidenceChart() {
   if (!gloveCanPublish(x) && !x.published) return `<div class="sc-hint">手套挑戰第二輪尚未結束：請先完成操作及觀察紀錄，再回來看統計。</div>`;
   const g = gloveStats(T.responses, groupsMap());
   if (!personResponses(T.responses, "2-2").some(r => r.sent && (r.sent.r1 || r.sent.r2))) return `<div class="sc-hint">尚未收到手套挑戰的觀察紀錄，暫無統計圖。請先送出兩輪紀錄。</div>`;
-  return `<section class="evidence-chart"><h3>本班手套挑戰｜卡住的組數（全班 ${g.total} 組）</h3><p>第一輪：戴手套　／　第二輪：戴手套＋單手</p>${GLOVE_ACTIONS.map((a, i) => `<div class="evidence-row"><b>${["卡套抽卡、插回", "夾鏈袋拿卡片", "迴紋針夾卡片"][i]}</b>${[1,2].map(n => `<div class="evidence-bar"><span>第 ${n} 輪</span><i style="width:${g.stats[n][i] / Math.max(1,g.total) * 65}%;background:${n === 1 ? "#2d6952" : "#e3ad34"}"></i><strong>${g.stats[n][i]} 組</strong></div>`).join("")}</div>`).join("")}<p>同組任一人回報卡住或未完成就計 1 組；未回報不等於順利。數字指出困難，原因還要觀察或詢問。</p></section>`;
+  return `<section class="evidence-chart"><h3>本班手套挑戰｜卡住的組數（全班 ${g.total} 組）</h3><p>第一輪：戴手套　／　第二輪：戴手套＋單手</p>${GLOVE_LABELS.map((l, i) => { const why = gloveReasonRows(g, i); return `<div class="evidence-row"><b>${esc(l)}</b>${[1,2].map(n => `<div class="evidence-bar"><span>第 ${n} 輪</span><i style="width:${g.stats[n][i] / Math.max(1,g.total) * 65}%;background:${n === 1 ? "#2d6952" : "#e3ad34"}"></i><strong>${g.stats[n][i]} 組</strong></div>`).join("")}${why.length ? `<p>卡在：${why.slice(0, 2).map(r => `${esc(r.c)}（第一輪 ${r.n1}・第二輪 ${r.n2} 組）`).join("、")}</p>` : ""}</div>`; }).join("")}<p>同組任一人回報卡住或未完成就計 1 組；未回報不等於順利。原因是組員點選的，還要配合觀察或詢問確認。</p></section>`;
 }
