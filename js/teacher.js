@@ -454,7 +454,7 @@ function bottomBar(p, x, prevP, nextP) {
 /* 手套挑戰各組操作者：2-2p 帶入頁和 2-2 都顯示，老師可以直接換人 */
 function gloveOpsTable(x, or) {
   const G = groupSeats(groupsMap()), on = activeSeats(), saved = !!(x.ops && x.ops[or]);
-  return `<div class="t-sec"><h3>第${or === 1 ? "一" : "二"}輪操作者</h3><p class="small muted">${saved ? "已通知各組操作者的平板。要換人就直接改，平板會跟著更新；沒登入的人不會收到通知。" : `進到這一頁時，會從當下有登入的組員裡指定，並通知本人的平板。現在可以先改。`}</p>
+  return `<div class="t-sec"><h3>${or === 1 ? "操作者（兩輪同一人）" : "第二輪操作者"}</h3><p class="small muted">${saved ? "已通知各組操作者的平板。要換人就直接改，平板會跟著更新；沒登入的人不會收到通知。" : `進到這一頁時，會從當下有登入的組員裡指定，並通知本人的平板。現在可以先改。`}</p>
     <div class="t-list">${Object.keys(G).map(Number).sort((a, b) => a - b).map(g => { const cur = gloveOpShown(x, or, g, G[g]);
       return `<div class="it"><span><b>第 ${g} 組</b></span><span class="row" style="gap:6px">${on.includes(cur) ? "" : `<span class="chip warn">未登入</span>`}<select data-bind="gloveop" data-g="${g}" data-r="${or}" style="width:auto" aria-label="第 ${g} 組第${or === 1 ? "一" : "二"}輪操作者">${G[g].map(s => `<option value="${s}" ${cur === s ? "selected" : ""}>${s} 號${on.includes(s) ? "" : "（未登入）"}</option>`).join("")}</select></span></div>`; }).join("")}</div></div>`;
 }
@@ -995,7 +995,7 @@ function judgeScreen(p, x) {
 function gloveScreen(x) {
   const round = x.round || 1;
   let h = `<div style="display:grid;grid-template-columns:${x.published ? "minmax(0,1fr) minmax(0,1fr)" : "1fr"};gap:calc(2 * var(--u));flex:1;min-height:0"><div class="stack" style="gap:calc(1 * var(--u));min-height:0">`;
-  h += `<div class="sc-hint"><b>${x.phase === "reset" ? "道具復位・準備第二輪（30 秒）" : round === 1 ? "第一輪：戴手套，45 秒" : "第二輪：換人，一樣戴手套，一隻手抓著椅背，只能用單手，45 秒"}</b></div>`;
+  h += `<div class="sc-hint"><b>${x.phase === "reset" ? "道具復位・準備第二輪（30 秒）" : round === 1 ? "第一輪：戴手套，45 秒" : "第二輪：同一人，一樣戴手套，一隻手抓著椅背，只能用單手，45 秒"}</b></div>`;
   if (x.published) {
     // 公布時左欄改放卡住的原因：數字之外，看得出卡套要往哪裡改
     const g = gloveStats(T.responses, groupsMap());
@@ -1008,7 +1008,7 @@ function gloveScreen(x) {
   h += `</div>`;
   if (x.published) {
     const g = gloveStats(T.responses, groupsMap()); const max = Math.max(1, g.total);
-    h += `<div class="stack"><div class="sc-hint">同組任一觀察員回報卡住或未完成，就計 1 組；未回報不代表順利。兩輪換人，結果只作討論線索，不能證明單手是唯一原因。</div><div class="sc-big">哪些操作讓使用者卡住？（組數，最多 ${g.total} 組）</div><div class="sc-legend"><span><i style="background:var(--green-2)"></i>第一輪：戴手套</span><span><i style="background:var(--gold)"></i>第二輪：戴手套＋單手</span></div>
+    h += `<div class="stack"><div class="sc-hint">同組任一觀察員回報卡住或未完成，就計 1 組；未回報不代表順利。兩輪是同一人，第二輪會比較熟練，結果只作討論線索，不能證明單手是唯一原因。</div><div class="sc-big">哪些操作讓使用者卡住？（組數，最多 ${g.total} 組）</div><div class="sc-legend"><span><i style="background:var(--green-2)"></i>第一輪：戴手套</span><span><i style="background:var(--gold)"></i>第二輪：戴手套＋單手</span></div>
       <div class="sc-chart">${GLOVE_LABELS.map((l, i) => `<div class="col"><div class="bars2"><div class="b r1" style="height:${g.stats[1][i] / max * 100}%"><span>${g.stats[1][i]}</span></div><div class="b r2" style="height:${g.stats[2][i] / max * 100}%"><span>${g.stats[2][i]}</span></div></div><div class="cap">${esc(l)}</div></div>`).join("")}</div></div>`;
   }
   return h + `</div>`;

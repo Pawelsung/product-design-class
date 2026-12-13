@@ -379,8 +379,8 @@ function infoView(p) {
     const x = pstate(S.session.state, "2-2"), seats = mySeats();
     if (x.ops && x.ops[1] && seats.length) {
       const op = gloveOpOf(x, seats, 1, S.group);
-      h += op === S.seat ? `<div class="banner claim glove-op"><b>接下來的手套挑戰，第一輪由你戴手套操作</b><span>先不要動道具，等老師說明。其他組員會在旁邊觀察。</span></div>`
-        : `<div class="banner info glove-op"><b>第一輪由 ${op} 號戴手套操作</b><span>你是觀察員，等一下要看清楚哪一步卡住。</span></div>`;
+      h += op === S.seat ? `<div class="banner claim glove-op"><b>接下來的手套挑戰由你戴手套操作（兩輪都是你）</b><span>先不要動道具，等老師說明。其他組員會在旁邊觀察。</span></div>`
+        : `<div class="banner info glove-op"><b>手套挑戰由 ${op} 號戴手套操作（兩輪同一人）</b><span>你是觀察員，等一下要看清楚哪一步卡住。</span></div>`;
     }
   }
   if (p.defs) h += defsHTML();
@@ -511,7 +511,7 @@ function gloveView(p) {
   const v = val(p), ed = isEditor(p), s = ps(p), round = s.round || 1;
   const seats = mySeats(), opSeat = gloveOpOf(s, seats, round, S.group), isOp = opSeat === S.seat;
   let h = `<div class="soft"><b>三個動作</b>（開始前，空的小夾鏈袋已經壓緊）<ol style="margin:6px 0 0 1.2em;padding:0">${GLOVE_ACTIONS.map(a => `<li>${esc(a)}</li>`).join("")}</ol></div>`;
-  h += `<div class="banner info">${s.phase === "reset" ? `道具復位・準備第二輪（30 秒）：${GLOVE_RESET}` : round === 1 ? "第一輪：戴手套，45 秒" : "第二輪：換人，一樣戴手套，一隻手抓著椅背，只能用單手，45 秒"}</div>`;
+  h += `<div class="banner info">${s.phase === "reset" ? `道具復位・準備第二輪（30 秒）：${GLOVE_RESET}` : round === 1 ? "第一輪：戴手套，45 秒" : "第二輪：同一人，一樣戴手套，一隻手抓著椅背，只能用單手，45 秒"}</div>`;
   if (!(s.ops && s.ops[round])) h += `<div class="banner wait"><b>還沒指定操作者</b>　老師按下開始時，輪到的人平板會顯示「由你戴手套操作」。</div>`;
   else h += `<div class="banner ${isOp ? "claim" : "info"}"><b>${isOp ? `第${round === 1 ? "一" : "二"}輪由你戴手套操作` : `第${round === 1 ? "一" : "二"}輪操作者：${opSeat} 號`}</b>　${isOp ? "照三個動作做。做完後，也選一選你覺得哪一步卡住、卡在哪裡。" : "其他人照分工觀察，不要出手幫忙。"}</div>`;
   // 觀察分工在「扣掉本輪操作者」的人裡分：4 人以上時前三位各盯一個動作、第 4 位計時、再多的人補盯；3 人以下不設計時員
