@@ -95,6 +95,9 @@ let pollFails = 0;
 function startPoll() { clearTimeout(pollT); if (!T.token) return; pollT = setTimeout(async () => { await refresh(); startPoll(); }, pollFails ? retryDelay(pollFails) : document.hidden ? 4000 : 1000); }
 let pollN = 0;
 async function refresh(withPrivate) {
+  // 離開提醒（js/focus.js）另外抓，不等它：它慢或失敗都不影響換頁和作答進度
+  const sid = T.sid;
+  rpc("lesson_teacher_focus", { p_token: T.token, p_id: sid }).then(f => { if (T.sid !== sid || !T.session) return; FocusTeacher.apply(f); render(); });
   // 老師限定的內容每 15 次輪詢重抓一次：在手機改完筆記，教室電腦也會跟上
   const r = await rpc("lesson_teacher_poll", { p_token: T.token, p_id: T.sid, p_with_private: !!withPrivate || !T.priv || ++pollN % 15 === 0 });
   if (!r || r.ok === false) {
@@ -252,6 +255,7 @@ function renderLive() {
     if (last && !el.style.animationDelay) el.style.animationDelay = -(Date.now() % 1000) + "ms";
   });
   const nb = document.getElementById("netbar"); if (nb) nb.hidden = T.net;
+  document.querySelectorAll("[data-away]").forEach(el => { el.textContent = fmtAway((Clock.now() - +el.dataset.away) / 1000); });
   renderPace();
 }
 // 已上課時間，對照目前這一頁的預估時段（例如「20–24 分」）
@@ -317,9 +321,9 @@ function rosterText(map) { return Object.values(groupSeats(map)).map(a => a.join
 function consoleView() {
   if (!T.session) return `<div class="t-wrap"><p class="muted">連線中…</p></div>`;
   const p = curP(), s = T.session;
-  let h = `<div class="t-head"><span class="code">${s.code}</span><b>${esc(lessonFull(s.lesson))}</b><span class="small">${esc(s.class_label)}</span><span class="spacer"></span><span class="mono t-elapsed" data-elapsed hidden></span><span class="mono" data-timer></span></div>
+  let h = `<div class="t-head"><span class="code">${s.code}</span><b>${esc(lessonFull(s.lesson))}</b><span class="small">${esc(s.class_label)}</span>${FocusTeacher.badge()}<span class="spacer"></span><span class="mono t-elapsed" data-elapsed hidden></span><span class="mono" data-timer></span></div>
   <div id="netbar" class="banner bad" style="border-radius:0" ${T.net ? "hidden" : ""}>網路中斷，重新連線中…</div><div class="t-wrap">`;
-  h += pendingAlerts() + liveAlert();
+  h += pendingAlerts() + liveAlert() + FocusTeacher.alert();
   h += `<div class="t-tabs">${[["class", "上課"], ["groups", "分組"], ["login", "登入"], ["data", "資料"]].map(([k, l]) => `<button data-act="tab" data-v="${k}" aria-pressed="${T.tab === k}">${l}</button>`).join("")}</div>`;
   if (T.tab === "class") h += classTab(p);
   if (T.tab === "groups") h += groupsTab();
@@ -350,6 +354,7 @@ function classTab(p) {
   h += controls(p, x);
   h += pickBox(p, x);
   h += `<div class="t-sec"><h3>${p.scope === "g" ? "各組進度" : "作答進度"}</h3>${progress(p)}</div>`;
+  h += FocusTeacher.settings(p);
   if (window.DEMO_TOOLS) h += DEMO_TOOLS.panel(p);
   if (p.scope === "g" || p.type === "voice") h += repsBox(p);
   // 倒數計時：先給這一頁預估時段的長度，其他時間收起來
@@ -676,6 +681,7 @@ function dataTab() {
     <p class="small muted">在教室電腦打開老師網址、登入後點這裡，按 F11 全螢幕。</p>
     <button class="btn block" data-act="classqr">顯示班級 QR Code／下載桌卡 PDF</button><p class="small muted">一張 A4 六張，附裁切線。同一班可重複使用。</p></div>
     <div class="t-sec"><h3>下課後：學習紀錄（第 1、2 節合併）</h3>${recPanel()}</div>
+    <div class="t-sec"><h3>下課後：離開紀錄</h3>${FocusTeacher.record()}</div>
     <div class="t-sec"><h3>下課後：下載作答資料（CSV，可用 Excel 開）</h3><div class="row"><button class="btn" data-act="csv" data-v="${p.id}">這一頁（${p.id}）</button><button class="btn" data-act="csv" data-v="">這一節全部</button></div></div>
     <button class="btn ghost block" data-act="sessions">回課堂清單</button>
     ${tokensBox()}
@@ -741,7 +747,7 @@ function screenView() {
   h += `<div class="sc-body">${screenBody(p, x)}</div>`;
   const k = st().pick;
   if (k && k.page === p.id) h += `<div class="sc-pick ${k.help ? "help" : ""}"><span>隨機點將${k.color && COLORS[k.color] ? `・選${COLORS[k.color].label}的人` : ""}</span><b>第 ${k.g} 組　${k.seat} 號</b><small>${k.help ? "求救中：組員可以補充 30 秒" : "組員不能代答，可以喊一次「求救」"}</small></div>`;
-  h += `<div class="sc-foot"><span>${esc(L().title)}　${esc(L().book)}</span><span>${esc(T.session.class_label)}　${todayZh()}</span></div></div>`;
+  h += `<div class="sc-foot"><span>${esc(L().title)}　${esc(L().book)}</span>${FocusTeacher.screen()}<span>${esc(T.session.class_label)}　${todayZh()}</span></div></div>`;
   h += `<div class="sc-overlay err" id="netbar" ${T.net ? "hidden" : ""}>網路中斷，重新連線中…</div>`;
   return h;
 }
@@ -1166,6 +1172,11 @@ document.addEventListener("click", async e => {
       toast(r && r.ok ? "已重新排代表" : "沒有成功"); await refresh(); break;
     }
     case "csv": downloadCSV(t.dataset.v); break;
+    case "focusfree": { const id = p.id; e.preventDefault(); patchState(s => { s.focus = s.focus || {}; s.focus.free = s.focus.free || {}; if (s.focus.free[id]) delete s.focus.free[id]; else s.focus.free[id] = true; }); break; }
+    case "focusshow": patchState(s => { s.focus = s.focus || {}; s.focus.show = t.dataset.v; }); break;
+    case "focusoff": patchState(s => { s.focus = s.focus || {}; s.focus.off = t.dataset.v === "1"; }); break;
+    case "focuslog": FocusTeacher.loadLog(); break;
+    case "focuscsv": FocusTeacher.csv(); break;
     case "resetpage": case "resetall": case "archive": {
       if (t.dataset.confirm !== "1") { const old = t.textContent; t.dataset.confirm = "1"; t.textContent = "再按一次確定"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = old; }, 4000); break; }
       t.disabled = true;

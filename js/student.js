@@ -58,6 +58,7 @@ async function poll() {
   S.lastPage = pg;
   if (S.linger && !pstate(S.session.state, S.linger).open) S.linger = null;
   render(force);
+  FocusStudent.sync();
   schedule(document.hidden ? 5000 : 1500);
   if (KEY && Date.now() - lastFind > 20000) { lastFind = Date.now(); rpc("lesson_find", { p_key: KEY }).then(f => { if (f && f.ok && f.code && f.code !== CODE) { CODE = f.code; LS.set("lesson-code", CODE); S.phase = "loading"; S.local = {}; render(true); poll(); } }); }
 }
@@ -240,6 +241,7 @@ function view() {
   }
   h += t && t.end ? `<span class="timer" data-timer></span>` : "";
   h += `</div><div id="netbar" class="banner bad" style="border-radius:0" ${S.net ? "hidden" : ""}>網路中斷，正在重新連線…你寫的內容會先存在這台平板。</div>`;
+  h += FocusStudent.note();
   h += `<div class="st-main">`;
   h += lingerBanner(p);
   h += pickBanner(p);
@@ -968,6 +970,8 @@ function refreshButtons() {
 }
 function toast(msg) { const d = document.createElement("div"); d.className = "toast"; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
 
+// 離開提醒（js/focus.js）：已登入上課中才記錄
+FocusStudent.init({ ok: () => S.phase === "active" && !!S.session, state: () => S.session.state, page: () => effPageId(), code: () => CODE, device: () => DEVICE });
 render(true);
 if (KEY) findClass(); else if (CODE) poll();
 Object.values(IMAGES).forEach(src => { const i = new Image(); i.src = src; });

@@ -847,3 +847,20 @@ body.screen .demo-badge { top: auto; bottom: 6px; }
 .demo-seats b { display: inline-block; min-width: 4.5em; }
 .demo-seats a { display: inline-block; min-width: 2.2em; text-align: center; margin: 0 2px; padding: 1px 4px; border-radius: 6px; background: var(--chip); color: var(--green); text-decoration: none; font-family: var(--mono); }
 .sc-note .q-n { display: block; margin-top: calc(0.4 * var(--u)); font-size: 0.7em; font-weight: 700; color: #8A5F0B; }
+
+/* ---------- 離開提醒（js/focus.js） ---------- */
+.focus-note { background: var(--gold-soft); color: #8A5F0B; font-size: .85rem; padding: 6px max(16px, env(safe-area-inset-right, 0px)) 6px max(16px, env(safe-area-inset-left, 0px)); }
+.focus-note.free { background: var(--ok-soft); color: var(--ok-ink); }
+.focus-back { position: fixed; inset: 0; z-index: 70; background: rgba(24, 38, 31, .55); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.focus-back-box { background: var(--white); border-radius: 16px; padding: 20px; width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; }
+.focus-back-box b { font-size: 1.2rem; color: var(--red-ink); }
+.focus-back-box p { margin: 0; }
+.t-head .t-away { background: var(--red); color: #fff; font-weight: 700; font-size: .85rem; border-radius: 999px; padding: 1px 10px; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .85); }
+.focus-alert { color: var(--red-ink); }
+.focus-soft { background: var(--card); border-radius: 12px; padding: 8px 12px; color: var(--muted); }
+.focus-free { gap: 8px; align-items: center; }
+.focus-free input { width: auto; }
+.focus-rec { display: block; }
+.focus-rec summary { cursor: pointer; }
+.focus-rec ul { margin: 6px 0 0; padding-left: 1.2em; }
+.sc-away { align-self: center; background: var(--red-ink); color: #fff; font-weight: 700; border-radius: calc(.8 * var(--u)); padding: calc(.2 * var(--u)) calc(1.2 * var(--u)); }

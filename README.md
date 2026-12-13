@@ -98,6 +98,20 @@ Spin to Win 的互動頁是「工具外掛」：每個新頁面類型一個檔�
 
 資料庫：`lesson_class_live` 記每個班接到哪一堂；`lesson_find`（學生用）、`lesson_teacher_live`（老師用）。來源：`db/class_live.sql`。
 
+## 離開提醒
+
+學生上課時離開課堂網頁，老師看得到是誰、離開多久。規劃書：`docs/focus-alert-plan.md`。
+
+- **學生端**：上方一行「專注模式：離開這個頁面，老師會看到」。切到別的分頁、縮小視窗、關掉分頁、點了別的視窗（例如 Gemini 側邊欄）都算離開；回來時跳出「你剛剛離開課堂頁面 N 秒」，按「我知道了」才能繼續。
+- **不算離開**：不到 5 秒、點課程頁面裡的 YouTube 影片、我們自己跳出的確認視窗；按課程裡的「開啟 Gemini」或其他課程連結離開記成「允許的離開」，不提醒。
+- **老師手機**：標頭出現紅色「離開 N 人」，上方紅框寫座號和秒數；Android 會震動。灰色小字列出允許的離開和斷線（超過 45 秒沒連線）的平板。
+- **投影**：最下面一列中間顯示「N 人離開課堂頁面」或座號，在「上課」分頁的「離開提醒」切換（不顯示／只顯示人數／顯示座號）。
+- **每頁開關**：「這一頁可以離開（例如讓學生查資料）」，打開後不提醒但照樣記錄；也可以整堂課關閉。
+- **課後紀錄**：「資料」分頁的「下課後：離開紀錄」，每人離開幾次、共多久，點座號看每一次的時間和頁面，可下載 CSV。
+- 網頁只能「發現」學生離開，不能「擋住」；學生用手機查、分割畫面只用眼睛看抓不到。真的要鎖住畫面要做學生端 Chrome 擴充功能（規劃書第 3 階段，需要學校管理員）。
+
+程式：`js/focus.js`（學生端偵測與老師端顯示）。資料庫：`lesson_focus` 表、`lesson_focus`（學生用）、`lesson_teacher_focus`（老師用）。來源：`db/focus_alert.sql`。
+
 ## 班級 QR Code 與 PDF
 
 「我的班級」每張班級卡都有「班級 QR Code／桌卡 PDF」；班級設定也能「儲存並產生 QR 桌卡 PDF」，不必手打網址。控制台的「資料」分頁也有同一個入口。
@@ -110,6 +124,7 @@ PDF 在瀏覽器本機產生：A4 直式、每頁 2×3 張、有組別標籤與�
 
 - `node tests/class-manager.test.cjs`：不連號名單、缺席、均衡／隨機分組、人數上限、貼上名單檢查、進度座號格與設定畫面。
 - `node tests/class-live.test.cjs`：固定學生網址接到哪一堂（自動接、有人在用不搶、強制改接、結束後退回），以及控制台提醒和投影 QR code。
+- `node tests/focus.test.cjs`：離開提醒的資料庫規則（不到 5 秒不算、登出的平板不算）、老師紅框／標頭／斷線、投影三種顯示、每頁開關、課後紀錄與 CSV，以及學生端什麼時候算離開（切分頁、側邊欄、嵌入影片、確認視窗、Gemini、可以離開的頁、整堂關閉）。
 - 資料庫：`db/class_profiles.sql` 為此次已套用的變更來源。資料表不直接開放讀寫，RPC 使用既有老師 token 與版本號避免覆蓋。
 - 修改 JS／CSS 後執行 `bash tools/bump-version.sh`，一次更新 `index.html`、`teacher.html` 的資源版本，並確認 GitHub Pages 實際部署完成。
 - 忘了更新版本號的防呆：`bash tools/check-version.sh` 會在「改了 `css/`、`js/` 卻沒換 `?v=`」時擋下。每份 clone 執行一次 `git config core.hooksPath .githooks`，之後每次 commit 都會自動檢查；GitHub 上的 PR 與 push 到 main 也會跑同樣的檢查和 `class-manager` 測試（`.github/workflows/check-version.yml`）。
