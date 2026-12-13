@@ -500,10 +500,11 @@ function feedbackView(p) {
 /* 2-2 手套挑戰 */
 function gloveView(p) {
   const v = val(p), ed = isEditor(p), s = ps(p), round = s.round || 1;
-  const seats = mySeats(), opSeat = gloveOperator(seats, round), isOp = opSeat === S.seat;
+  const seats = mySeats(), opSeat = gloveOpOf(s, seats, round, S.group), isOp = opSeat === S.seat;
   let h = `<div class="soft"><b>三個動作</b>（開始前，空的小夾鏈袋已經壓緊）<ol style="margin:6px 0 0 1.2em;padding:0">${GLOVE_ACTIONS.map(a => `<li>${esc(a)}</li>`).join("")}</ol></div>`;
   h += `<div class="banner info">${s.phase === "reset" ? `道具復位・準備第二輪（30 秒）：${GLOVE_RESET}` : round === 1 ? "第一輪：戴手套，45 秒" : "第二輪：換人，一樣戴手套，一隻手抓著椅背，只能用單手，45 秒"}</div>`;
-  h += `<div class="banner ${isOp ? "claim" : "info"}"><b>${isOp ? `第${round === 1 ? "一" : "二"}輪由你戴手套操作` : `第${round === 1 ? "一" : "二"}輪操作者：${opSeat} 號`}</b>　${isOp ? "照三個動作做。做完後，也選一選你覺得哪一步卡住、卡在哪裡。" : "其他人照分工觀察，不要出手幫忙。"}</div>`;
+  if (!(s.ops && s.ops[round])) h += `<div class="banner wait"><b>還沒指定操作者</b>　老師按下開始時，輪到的人平板會顯示「由你戴手套操作」。</div>`;
+  else h += `<div class="banner ${isOp ? "claim" : "info"}"><b>${isOp ? `第${round === 1 ? "一" : "二"}輪由你戴手套操作` : `第${round === 1 ? "一" : "二"}輪操作者：${opSeat} 號`}</b>　${isOp ? "照三個動作做。做完後，也選一選你覺得哪一步卡住、卡在哪裡。" : "其他人照分工觀察，不要出手幫忙。"}</div>`;
   // 觀察分工在「扣掉本輪操作者」的人裡分：4 人以上時前三位各盯一個動作、第 4 位計時、再多的人補盯；3 人以下不設計時員
   const others = seats.filter(x => x !== opSeat), k = others.indexOf(S.seat);
   const timerAt = others.length >= 4 ? 3 : -1, actOf = i => i === timerAt ? null : timerAt >= 0 && i > timerAt ? (i - 1) % 3 : i % 3;
@@ -876,7 +877,7 @@ document.addEventListener("click", async e => {
       const r = +t.dataset.r, k = "r" + r, i = t.dataset.i, o = Object.assign({}, v[k]);
       if (a === "glove") { o["a" + i] = t.dataset.v; if (t.dataset.v !== "卡住了") delete o["c" + i]; }
       else { const cs = (o["c" + i] || []).filter(c => c !== t.dataset.v); if (cs.length === (o["c" + i] || []).length) cs.push(t.dataset.v); o["c" + i] = GLOVE_REASONS[+i].filter(c => cs.includes(c)); }
-      if (gloveOperator(mySeats(), r) === S.seat) o.op = true; else delete o.op;
+      if (gloveOpOf(ps(p), mySeats(), r, S.group) === S.seat) o.op = true; else delete o.op;
       v[k] = o; setVal(p, null, v); queueDraft(p); render(true); break;
     }
     case "groupproduct": {

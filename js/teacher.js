@@ -189,6 +189,18 @@ async function patchState(fn) {
   return false;
 }
 function pg(s, id) { s.pages[id] = s.pages[id] || {}; return s.pages[id]; }
+/* 手套挑戰操作者：老師沒手動指定的組，依「現在有登入的人」重挑一次，存進頁面狀態，學生平板照這份顯示 */
+function fillGloveOps(x, round) {
+  const G = groupSeats(groupsMap()), on = activeSeats();
+  x.ops = Object.assign({}, x.ops); x.ops[round] = Object.assign({}, x.ops[round]);
+  const manual = (x.opsManual && x.opsManual[round]) || {};
+  Object.keys(G).forEach(g => { if (manual[g] && G[g].includes(+x.ops[round][g])) return; x.ops[round][g] = glovePickOp(G[g], on, round, round === 2 ? gloveOpOf(x, G[g], 1, g) : null); });
+}
+/* 控制台顯示用：已經存了就用存的，還沒按該輪就先預覽「現在按下去會挑到誰」 */
+function gloveOpShown(x, round, g, seats) {
+  const o = x.ops && x.ops[round] && +x.ops[round][g];
+  return o && seats.includes(o) ? o : glovePickOp(seats, activeSeats(), round, round === 2 ? gloveOpShown(x, 1, g, seats) : null);
+}
 const act = {
   // 從「上課前」頁按下一頁時，若還沒開始計時就自動開始
   go: id => patchState(s => { const from = pageById(T.session.lesson, s.page); if (!s.classStart && from && from.type === "login" && id !== s.page) s.classStart = Clock.now(); s.page = id; }),
@@ -208,6 +220,7 @@ const act = {
   timer: sec => patchState(s => { s.timer = sec ? { end: Clock.now() + sec * 1000, total: sec } : null; }),
   glove: phase => patchState(s => {
     const x = pg(s, "2-2"); x.published = false;
+    if (phase === "r1" || phase === "r2") fillGloveOps(x, phase === "r1" ? 1 : 2);
     if (phase === "r1") { x.open = true; x.ended = false; x.round = 1; x.phase = "r1"; s.timer = { end: Clock.now() + 45000, total: 45 }; }
     if (phase === "reset") { x.phase = "reset"; s.timer = { end: Clock.now() + 30000, total: 30 }; }
     if (phase === "r2") { x.open = true; x.ended = false; x.round = 2; x.phase = "r2"; s.timer = { end: Clock.now() + 45000, total: 45 }; }
@@ -446,6 +459,12 @@ function controls(p, x) {
       <button class="btn ${x.phase === "reset" ? "primary" : ""}" data-act="glove" data-v="reset">道具復位・準備第二輪（30 秒）</button>
       <button class="btn ${x.phase === "r2" ? "primary" : ""}" data-act="glove" data-v="r2">第二輪（45 秒）</button></div>
       <div class="row"><button class="btn ${x.published ? "" : "gold"}" data-act="publish" ${dis(x.published || gloveCanPublish(x))}>${x.published ? "收起長條圖" : "公布長條圖"}</button>${x.open ? `<button class="btn stop" data-act="end">結束作答</button>` : ""}</div></div>`;
+    // 操作者：顯示「第二輪」的時機是復位或第二輪進行中，其他時候顯示第一輪
+    const or = x.phase === "reset" || x.round === 2 ? 2 : 1, G = groupSeats(groupsMap()), on = activeSeats();
+    const saved = !!(x.ops && x.ops[or]);
+    h += `<div class="t-sec"><h3>第${or === 1 ? "一" : "二"}輪操作者</h3><p class="small muted">${saved ? "已通知各組的操作者平板。要換人就直接改，平板會跟著更新。" : `按「${or === 1 ? "第一輪" : "第二輪"}」時，會從當下有登入的組員裡指定，並通知本人的平板。現在可以先改。`}</p>
+      <div class="t-list">${Object.keys(G).map(Number).sort((a, b) => a - b).map(g => { const cur = gloveOpShown(x, or, g, G[g]);
+        return `<div class="it"><span><b>第 ${g} 組</b></span><span class="row" style="gap:6px">${on.includes(cur) ? "" : `<span class="chip warn">未登入</span>`}<select data-bind="gloveop" data-g="${g}" data-r="${or}" style="width:auto" aria-label="第 ${g} 組第${or === 1 ? "一" : "二"}輪操作者">${G[g].map(s => `<option value="${s}" ${cur === s ? "selected" : ""}>${s} 號${on.includes(s) ? "" : "（未登入）"}</option>`).join("")}</select></span></div>`; }).join("")}</div></div>`;
     h += `<p class="small muted">第二輪結束後，先按「結束作答」，再公布統計。保留填寫與討論時間。</p>`;
     return h;
   }
@@ -622,7 +641,7 @@ function progress(p) {
   if (p.type === "glove") {
     const round = PS(p.id).round || 1;
     const d2 = rows.filter(r => r.sent && r.sent["r" + round]).map(r => +r.owner.slice(1));
-    return `<div class="banner info">第${round === 1 ? "一" : "二"}輪已送出 ${d2.length} 人</div><div class="small" style="margin-top:4px"><b>第${round === 1 ? "一" : "二"}輪操作者</b>　${gloveOperators(groupsMap(), round).map(o => `第 ${o.g} 組 ${o.seat} 號`).join("、")}</div>${seatProgress(d2, null)}`;
+    return `<div class="banner info">第${round === 1 ? "一" : "二"}輪已送出 ${d2.length} 人</div>${seatProgress(d2, null)}`;
   }
   const draft = rows.filter(r => !r.sent && hasData(r.data)).map(r => +r.owner.slice(1));
   return `<div class="banner info">已送出 ${done.length} / ${T.session.seats}</div>${seatProgress(done, draft)}`;
@@ -973,7 +992,6 @@ function gloveScreen(x) {
     h += `<div class="sc-big">卡在哪裡？（點這個原因的組數）</div><div class="sc-legend"><span><i style="background:var(--green-2)"></i>第一輪</span><span><i style="background:var(--gold)"></i>第二輪</span></div><div class="glove-why" data-pager>${GLOVE_LABELS.map((l, i) => { const rows = gloveReasonRows(g, i);
       return `<div class="gw"><b>${i + 1}. ${esc(l)}</b>${rows.length ? rows.map(r => `<span>${esc(r.c)}<em class="r1" aria-label="第一輪 ${r.n1} 組">${r.n1}</em><em class="r2" aria-label="第二輪 ${r.n2} 組">${r.n2}</em></span>`).join("") : `<span class="muted">沒有人選原因</span>`}</div>`; }).join("")}</div>`;
   } else {
-    h += `<div class="sc-hint"><b>第${round === 1 ? "一" : "二"}輪操作者</b>　${gloveOperators(groupsMap(), round).map(o => `第 ${o.g} 組 ${o.seat} 號`).join("・")}</div>`;
     h += `<ul class="sc-lines" data-pager="tail" style="padding:0">${GLOVE_ACTIONS.map((a, i) => `<li>${i + 1}. ${esc(a)}</li>`).join("")}</ul>`;
     if (x.phase === "reset") h += `<div class="sc-hint">${esc(GLOVE_RESET)}。讓兩輪從相同狀態開始。</div>`;
   }
@@ -1298,6 +1316,14 @@ document.addEventListener("change", async e => {
     const reps = JSON.parse(JSON.stringify(T.session.reps || {})); reps[t.dataset.slot] = reps[t.dataset.slot] || {}; reps[t.dataset.slot][t.dataset.g] = +t.value;
     const r = await rpc("lesson_teacher_update", { p_token: T.token, p_id: T.sid, p_rev: null, p_state: null, p_reps: reps });
     toast(r && r.ok ? `第 ${t.dataset.g} 組改由 ${t.value} 號送出` : "沒有成功"); await refresh();
+  }
+  if (t.dataset.bind === "gloveop") {
+    const g = t.dataset.g, r = +t.dataset.r, seat = +t.value;
+    const ok = await patchState(s => { const x = pg(s, "2-2");
+      // 其他組也一併存下現在預覽的人選，學生平板和控制台才會一致
+      fillGloveOps(x, r); x.ops[r][g] = seat;
+      x.opsManual = Object.assign({}, x.opsManual); x.opsManual[r] = Object.assign({}, x.opsManual[r], { [g]: true }); });
+    toast(ok ? `第 ${g} 組第${r === 1 ? "一" : "二"}輪改由 ${seat} 號操作` : "沒有成功"); return;
   }
   if (t.dataset.bind === "aiop") {
     const ai = Object.assign({}, T.session.ai_ops || {}); ai[t.dataset.g] = +t.value;

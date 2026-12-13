@@ -1,4 +1,4 @@
-// 2-2 手套挑戰：操作者依座號輪替、卡住原因的統計、帶入頁不露出動作
+// 2-2 手套挑戰：操作者從有登入的人挑、老師可改、卡住原因的統計、帶入頁不露出動作
 const vm = require('vm'), fs = require('fs');
 const root = require('path').join(__dirname, '../');
 const ctx = vm.createContext({ console, Math, JSON, Date, URLSearchParams, location: { search: '', hostname: 'localhost' }, localStorage: { getItem: () => null, setItem() {} }, document: { addEventListener() {}, getElementById: () => null, querySelectorAll: () => [] }, window: { addEventListener() {} }, navigator: { userAgent: '' }, addEventListener() {}, setTimeout, clearTimeout, setInterval: () => 0 });
@@ -12,6 +12,17 @@ vm.runInContext(`
   eq(gloveOperator([3, 7, 12], 2), 7, '第二輪換下一位');
   eq(gloveOperator([5], 2), 5, '只有一人時還是他');
   eq(gloveOperators({ 1: 1, 2: 1, 3: 2, 4: 2 }, 2), [{ g: 1, seat: 2 }, { g: 2, seat: 4 }], '每組的操作者');
+
+  // 從有登入的人挑：最小座號沒登入就跳過；第二輪避開第一輪的人
+  eq(glovePickOp([1, 9, 17, 25], [9, 25], 1, null), 9, '第一輪挑有登入的最小座號');
+  eq(glovePickOp([1, 9, 17, 25], [9, 25], 2, 9), 25, '第二輪挑有登入、在第一輪後面的下一位');
+  eq(glovePickOp([1, 9, 17, 25], [9], 2, 9), 17, '只剩第一輪那位有登入時，退回名單上的下一位');
+  eq(glovePickOp([1, 9, 17, 25], [], 1, null), 1, '全組都沒登入時照名單');
+  eq(glovePickOp([4, 8], [4, 8], 2, 8), 4, '第二輪在後面沒人時繞回前面');
+  // 存進頁面狀態的人選優先；不是這組的人就不算
+  eq(gloveOpOf({ ops: { 1: { 1: 17 } } }, [1, 9, 17], 1, 1), 17, '照老師／系統存的人');
+  eq(gloveOpOf({ ops: { 1: { 1: 30 } } }, [1, 9, 17], 1, 1), 1, '存的人不在這組就退回名單');
+  eq(gloveOpOf({}, [1, 9, 17], 2, 1), 9, '沒存過照舊規則');
 
   // 卡住原因：一組多人點同一個只算 1 組；「順利完成」的原因不算
   const groups = { 1: 1, 2: 1, 3: 2, 4: 2 };

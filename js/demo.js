@@ -303,7 +303,7 @@
           case "survey": put("p" + seat, { conf: pick(p.items[0].options), verify: pick(["問家人", "上網找兩個來源比對", "自己觀察使用的人"]), how: [pick(p.items[2].options)], role: pick(p.items[3].options) }); break;
           case "glove": {
             const r = () => Math.random() < .55 ? "順利完成" : Math.random() < .7 ? "卡住了" : "時間到沒做完";
-            const ops = n => gloveOperator(G[g] || [], n) === seat;
+            const ops = n => gloveOpOf(pstate(s.state, p.id), G[g] || [], n, g) === seat;
             const why = i => GLOVE_REASONS[i].filter(() => Math.random() < .35).slice(0, 2);
             const rnd = (n, first) => { const o = {}; [first, r(), r()].forEach((a, i) => { o["a" + i] = a; if (a === "卡住了") { const c = why(i); o["c" + i] = c.length ? c : [GLOVE_REASONS[i][0]]; } }); if (ops(n)) o.op = true; return o; };
             put("p" + seat, { r1: rnd(1, r()), r2: rnd(2, Math.random() < .3 ? "順利完成" : "卡住了") }); break;
