@@ -374,6 +374,15 @@ function infoView(p) {
   if (p.kinTask) return kinTask(ps(p));
   if (p.story) return needStory(p, ps(p));
   let h = "";
+  // 2-2p 帶入頁：老師一進這頁就指定了第一輪操作者，輪到的人大字提醒，其他人知道是誰
+  if (p.id === "2-2p") {
+    const x = pstate(S.session.state, "2-2"), seats = mySeats();
+    if (x.ops && x.ops[1] && seats.length) {
+      const op = gloveOpOf(x, seats, 1, S.group);
+      h += op === S.seat ? `<div class="banner claim glove-op"><b>接下來的手套挑戰，第一輪由你戴手套操作</b><span>先不要動道具，等老師說明。其他組員會在旁邊觀察。</span></div>`
+        : `<div class="banner info glove-op"><b>第一輪由 ${op} 號戴手套操作</b><span>你是觀察員，等一下要看清楚哪一步卡住。</span></div>`;
+    }
+  }
   if (p.defs) h += defsHTML();
   h += p.panels ? panelImage(p, ps(p)) : img(p.imgFirst && !ps(p).step ? p.imgFirst : p.img);
   if (p.ask) h += `<div class="banner info"><b>想一想　</b>${esc(p.ask)}</div>`;
@@ -492,7 +501,7 @@ function feedbackView(p) {
     h += lines.length ? `<div class="card stack"><b>AI 幫你們組列的需求（${esc(p.ref)}），和你們當時標的顏色</b>${lines.map((l, i) => { const c = j[l] && COLORS[j[l].c] ? j[l].c : null; return `<div class="small">${i + 1}．${esc(l)}　${c ? `<span class="chip" style="background:var(--c-${c});color:#fff">${COLORS[c].label}</span>` : `<span class="chip">沒標</span>`}</div>`; }).join("")}</div>`
       : `<p class="small muted">找不到你們組在 ${esc(p.ref)} 的紀錄，請回想 AI 列的需求來寫。</p>`;
   }
-  h += p.questions.map((q, i) => `<div><label class="lab" for="fb-${i}">${i + 1}. ${esc(q)}</label><textarea id="fb-${i}" data-bind="fb" data-i="${i}" placeholder="${esc((p.hints && p.hints[i]) || "")}" ${dis(ed)}>${esc(a[i] || "")}</textarea></div>`).join("");
+  h += p.questions.map((q, i) => `<div><label class="lab" for="fb-${i}">${i + 1}. ${esc(q)}</label>${p.examples && p.examples[i] ? `<p class="small muted">${esc(p.examples[i])}</p>` : ""}<textarea id="fb-${i}" data-bind="fb" data-i="${i}" placeholder="${esc((p.hints && p.hints[i]) || "")}" ${dis(ed)}>${esc(a[i] || "")}</textarea></div>`).join("");
   h += `<div class="row"><button class="btn go" data-act="send" ${dis(ed && p.questions.every((_, i) => (a[i] || "").trim()))}>送出回饋</button>${statusBox(p)}</div>`;
   return h;
 }
@@ -500,10 +509,11 @@ function feedbackView(p) {
 /* 2-2 手套挑戰 */
 function gloveView(p) {
   const v = val(p), ed = isEditor(p), s = ps(p), round = s.round || 1;
-  const seats = mySeats(), opSeat = gloveOperator(seats, round), isOp = opSeat === S.seat;
+  const seats = mySeats(), opSeat = gloveOpOf(s, seats, round, S.group), isOp = opSeat === S.seat;
   let h = `<div class="soft"><b>三個動作</b>（開始前，空的小夾鏈袋已經壓緊）<ol style="margin:6px 0 0 1.2em;padding:0">${GLOVE_ACTIONS.map(a => `<li>${esc(a)}</li>`).join("")}</ol></div>`;
   h += `<div class="banner info">${s.phase === "reset" ? `道具復位・準備第二輪（30 秒）：${GLOVE_RESET}` : round === 1 ? "第一輪：戴手套，45 秒" : "第二輪：換人，一樣戴手套，一隻手抓著椅背，只能用單手，45 秒"}</div>`;
-  h += `<div class="banner ${isOp ? "claim" : "info"}"><b>${isOp ? `第${round === 1 ? "一" : "二"}輪由你戴手套操作` : `第${round === 1 ? "一" : "二"}輪操作者：${opSeat} 號`}</b>　${isOp ? "照三個動作做。做完後，也選一選你覺得哪一步卡住、卡在哪裡。" : "其他人照分工觀察，不要出手幫忙。"}</div>`;
+  if (!(s.ops && s.ops[round])) h += `<div class="banner wait"><b>還沒指定操作者</b>　老師按下開始時，輪到的人平板會顯示「由你戴手套操作」。</div>`;
+  else h += `<div class="banner ${isOp ? "claim" : "info"}"><b>${isOp ? `第${round === 1 ? "一" : "二"}輪由你戴手套操作` : `第${round === 1 ? "一" : "二"}輪操作者：${opSeat} 號`}</b>　${isOp ? "照三個動作做。做完後，也選一選你覺得哪一步卡住、卡在哪裡。" : "其他人照分工觀察，不要出手幫忙。"}</div>`;
   // 觀察分工在「扣掉本輪操作者」的人裡分：4 人以上時前三位各盯一個動作、第 4 位計時、再多的人補盯；3 人以下不設計時員
   const others = seats.filter(x => x !== opSeat), k = others.indexOf(S.seat);
   const timerAt = others.length >= 4 ? 3 : -1, actOf = i => i === timerAt ? null : timerAt >= 0 && i > timerAt ? (i - 1) % 3 : i % 3;
@@ -876,7 +886,7 @@ document.addEventListener("click", async e => {
       const r = +t.dataset.r, k = "r" + r, i = t.dataset.i, o = Object.assign({}, v[k]);
       if (a === "glove") { o["a" + i] = t.dataset.v; if (t.dataset.v !== "卡住了") delete o["c" + i]; }
       else { const cs = (o["c" + i] || []).filter(c => c !== t.dataset.v); if (cs.length === (o["c" + i] || []).length) cs.push(t.dataset.v); o["c" + i] = GLOVE_REASONS[+i].filter(c => cs.includes(c)); }
-      if (gloveOperator(mySeats(), r) === S.seat) o.op = true; else delete o.op;
+      if (gloveOpOf(ps(p), mySeats(), r, S.group) === S.seat) o.op = true; else delete o.op;
       v[k] = o; setVal(p, null, v); queueDraft(p); render(true); break;
     }
     case "groupproduct": {

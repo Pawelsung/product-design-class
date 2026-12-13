@@ -237,11 +237,27 @@ function gloveReasonRows(g, ai) {
   return [...keys].map(c => ({ c, n1: g.reasons[1][ai][c] || 0, n2: g.reasons[2][ai][c] || 0 }))
     .sort((a, b) => (b.n1 + b.n2) - (a.n1 + a.n2) || (GLOVE_REASONS[ai].indexOf(a.c) - GLOVE_REASONS[ai].indexOf(b.c)));
 }
-/* 每一輪由誰戴手套：依座號，第一輪是組內最小座號，第二輪換下一位 */
+/* 每一輪由誰戴手套：老師按「第一輪／第二輪」時，從當下有登入的組員依座號挑（第一輪最小座號，第二輪換下一位），
+   存在 2-2 頁面狀態的 ops[輪][組]；老師也可以在控制台改人（manual 記住是老師指定的，重按該輪不會被蓋掉）。
+   舊的課堂沒有 ops，就照名單座號挑 */
 function gloveOperator(seats, round) { return seats.length ? seats[((round || 1) - 1) % seats.length] : null; }
-function gloveOperators(groupsMap, round) {
+function gloveOpOf(x, seats, round, g) {
+  const o = x && x.ops && x.ops[round] && +x.ops[round][g];
+  return o && seats.includes(o) ? o : gloveOperator(seats, round);
+}
+/* 預設人選：有登入的人優先；第二輪避開第一輪的人，挑座號在他後面的下一位 */
+function glovePickOp(seats, active, round, prev) {
+  const on = seats.filter(s => active.includes(s)), pool = on.length ? on : seats;
+  if (round === 2 && prev) {
+    // 有登入的人裡沒有別人，就退回名單上的下一位，至少不要同一個人做兩輪
+    let rest = pool.filter(s => s !== prev); if (!rest.length) rest = seats.filter(s => s !== prev);
+    if (rest.length) return rest.find(s => s > prev) || rest[0];
+  }
+  return pool.length ? pool[0] : null;
+}
+function gloveOperators(groupsMap, round, x) {
   const G = groupSeats(groupsMap);
-  return Object.keys(G).map(Number).sort((a, b) => a - b).map(g => ({ g, seat: gloveOperator(G[g], round) }));
+  return Object.keys(G).map(Number).sort((a, b) => a - b).map(g => ({ g, seat: gloveOpOf(x, G[g], round, g) }));
 }
 
 function voiceTexts(list) {
