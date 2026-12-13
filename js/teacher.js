@@ -189,9 +189,27 @@ async function patchState(fn) {
   return false;
 }
 function pg(s, id) { s.pages[id] = s.pages[id] || {}; return s.pages[id]; }
+/* 手套挑戰操作者：還沒指定、或指定的人沒登入（而組裡有別人登入）的組，依「現在有登入的人」挑，存進頁面狀態，學生平板照這份顯示 */
+function fillGloveOps(x, round) {
+  const G = groupSeats(groupsMap()), on = activeSeats();
+  x.ops = Object.assign({}, x.ops); x.ops[round] = Object.assign({}, x.ops[round]);
+  const manual = (x.opsManual && x.opsManual[round]) || {};
+  Object.keys(G).forEach(g => {
+    const cur = +x.ops[round][g];
+    if (G[g].includes(cur) && (manual[g] || on.includes(cur) || !G[g].some(s => on.includes(s)))) return;   // 老師指定的、或已指定且有登入的，不換人
+    x.ops[round][g] = glovePickOp(G[g], on, round, round === 2 ? gloveOpOf(x, G[g], 1, g) : null);
+  });
+}
+/* 控制台顯示用：已經存了就用存的，還沒按該輪就先預覽「現在按下去會挑到誰」 */
+function gloveOpShown(x, round, g, seats) {
+  const o = x.ops && x.ops[round] && +x.ops[round][g];
+  return o && seats.includes(o) ? o : glovePickOp(seats, activeSeats(), round, round === 2 ? gloveOpShown(x, 1, g, seats) : null);
+}
 const act = {
   // 從「上課前」頁按下一頁時，若還沒開始計時就自動開始
-  go: id => patchState(s => { const from = pageById(T.session.lesson, s.page); if (!s.classStart && from && from.type === "login" && id !== s.page) s.classStart = Clock.now(); s.page = id; }),
+  go: id => patchState(s => { const from = pageById(T.session.lesson, s.page); if (!s.classStart && from && from.type === "login" && id !== s.page) s.classStart = Clock.now(); s.page = id;
+    // 進到手套挑戰帶入頁（或直接跳到 2-2）就先指定第一輪操作者，學生平板馬上看得到
+    if ((id === "2-2p" || id === "2-2") && pageById(T.session.lesson, "2-2")) { const x = pg(s, "2-2"); if (!x.round || x.round === 1) fillGloveOps(x, 1); } }),
   open: id => patchState(s => { const x = pg(s, id); x.open = true; x.ended = false; x.openedAt = x.openedAt || Clock.now(); }),
   end: id => patchState(s => { const x = pg(s, id); x.open = false; x.ended = true; }),
   reopen: id => patchState(s => { const x = pg(s, id); x.open = true; x.ended = false; x.published = false; x.openedAt = x.openedAt || Clock.now(); }),
@@ -208,6 +226,7 @@ const act = {
   timer: sec => patchState(s => { s.timer = sec ? { end: Clock.now() + sec * 1000, total: sec } : null; }),
   glove: phase => patchState(s => {
     const x = pg(s, "2-2"); x.published = false;
+    if (phase === "r1" || phase === "r2") fillGloveOps(x, phase === "r1" ? 1 : 2);
     if (phase === "r1") { x.open = true; x.ended = false; x.round = 1; x.phase = "r1"; s.timer = { end: Clock.now() + 45000, total: 45 }; }
     if (phase === "reset") { x.phase = "reset"; s.timer = { end: Clock.now() + 30000, total: 30 }; }
     if (phase === "r2") { x.open = true; x.ended = false; x.round = 2; x.phase = "r2"; s.timer = { end: Clock.now() + 45000, total: 45 }; }
@@ -432,8 +451,16 @@ function bottomBar(p, x, prevP, nextP) {
   const main = mainAction(p, x);
   return `<div class="t-bar ${main ? "" : "two"}"><button class="btn" data-act="go" data-v="${prevP ? prevP.id : ""}" ${dis(!!prevP)} aria-label="上一頁">‹ 上一頁</button>${main}<button class="btn ${main ? "" : "primary"} nx" data-act="go" data-v="${nextP ? nextP.id : ""}" ${dis(!!nextP)}><span>下一頁 ›</span>${nextP ? `<small>${esc(nextP.id)} ${esc(nextP.title)}</small>` : ""}</button></div>`;
 }
+/* 手套挑戰各組操作者：2-2p 帶入頁和 2-2 都顯示，老師可以直接換人 */
+function gloveOpsTable(x, or) {
+  const G = groupSeats(groupsMap()), on = activeSeats(), saved = !!(x.ops && x.ops[or]);
+  return `<div class="t-sec"><h3>${or === 1 ? "操作者（兩輪同一人）" : "第二輪操作者"}</h3><p class="small muted">${saved ? "已通知各組操作者的平板。要換人就直接改，平板會跟著更新；沒登入的人不會收到通知。" : `進到這一頁時，會從當下有登入的組員裡指定，並通知本人的平板。現在可以先改。`}</p>
+    <div class="t-list">${Object.keys(G).map(Number).sort((a, b) => a - b).map(g => { const cur = gloveOpShown(x, or, g, G[g]);
+      return `<div class="it"><span><b>第 ${g} 組</b></span><span class="row" style="gap:6px">${on.includes(cur) ? "" : `<span class="chip warn">未登入</span>`}<select data-bind="gloveop" data-g="${g}" data-r="${or}" style="width:auto" aria-label="第 ${g} 組第${or === 1 ? "一" : "二"}輪操作者">${G[g].map(s => `<option value="${s}" ${cur === s ? "selected" : ""}>${s} 號${on.includes(s) ? "" : "（未登入）"}</option>`).join("")}</select></span></div>`; }).join("")}</div></div>`;
+}
 function controls(p, x) {
   let h = "";
+  if (p.id === "2-2p") h += gloveOpsTable(PS("2-2"), 1);
   if (p.kinTask) {
     const n = Math.max(0, Math.min(4, Number(x.step) || 0));
     const labels = ["認識產品", "限制與成本", "討論任務", "揭曉結果", "帶回自己的產品"];
@@ -446,6 +473,8 @@ function controls(p, x) {
       <button class="btn ${x.phase === "reset" ? "primary" : ""}" data-act="glove" data-v="reset">道具復位・準備第二輪（30 秒）</button>
       <button class="btn ${x.phase === "r2" ? "primary" : ""}" data-act="glove" data-v="r2">第二輪（45 秒）</button></div>
       <div class="row"><button class="btn ${x.published ? "" : "gold"}" data-act="publish" ${dis(x.published || gloveCanPublish(x))}>${x.published ? "收起長條圖" : "公布長條圖"}</button>${x.open ? `<button class="btn stop" data-act="end">結束作答</button>` : ""}</div></div>`;
+    // 操作者：顯示「第二輪」的時機是復位或第二輪進行中，其他時候顯示第一輪
+    h += gloveOpsTable(x, x.phase === "reset" || x.round === 2 ? 2 : 1);
     h += `<p class="small muted">第二輪結束後，先按「結束作答」，再公布統計。保留填寫與討論時間。</p>`;
     return h;
   }
@@ -622,7 +651,7 @@ function progress(p) {
   if (p.type === "glove") {
     const round = PS(p.id).round || 1;
     const d2 = rows.filter(r => r.sent && r.sent["r" + round]).map(r => +r.owner.slice(1));
-    return `<div class="banner info">第${round === 1 ? "一" : "二"}輪已送出 ${d2.length} 人</div><div class="small" style="margin-top:4px"><b>第${round === 1 ? "一" : "二"}輪操作者</b>　${gloveOperators(groupsMap(), round).map(o => `第 ${o.g} 組 ${o.seat} 號`).join("、")}</div>${seatProgress(d2, null)}`;
+    return `<div class="banner info">第${round === 1 ? "一" : "二"}輪已送出 ${d2.length} 人</div>${seatProgress(d2, null)}`;
   }
   const draft = rows.filter(r => !r.sent && hasData(r.data)).map(r => +r.owner.slice(1));
   return `<div class="banner info">已送出 ${done.length} / ${T.session.seats}</div>${seatProgress(done, draft)}`;
@@ -693,7 +722,7 @@ function dataTab() {
     ${tokensBox()}
     <details class="box" id="d-pin" ${T.weakPin ? "open" : ""}><summary>更改老師 PIN</summary>${T.weakPin ? `<div class="banner wait" style="margin-top:8px">目前的 PIN 不到 8 碼，比較好猜，請改成 8 碼以上。</div>` : ""}<div class="row" style="margin-top:8px"><input type="password" id="newpin" inputmode="numeric" placeholder="新 PIN（至少 8 碼）" style="flex:1;min-width:0"><button class="btn" data-act="setpin">更改</button></div><p class="small muted">不能是同一個數字或連號（例如 12345678）。改了之後，這台以外的老師裝置都會登出，要用新 PIN 重新登入。</p></details>
     <details class="box" id="d-danger"><summary>重來或結束這堂課</summary><div class="stack" style="margin-top:8px">
-      <p class="small">整堂課重來：清空這堂課所有作答，學生要重新輸入座號，頁面回到第一頁。分組、產品和課堂代碼保留。</p><button class="btn stop" data-act="resetall">整堂課重來</button>
+      <p class="small">整堂課重來：清空這堂課所有作答，學生要重新輸入座號，頁面回到第一頁。分組、產品、Gemini 連結和課堂代碼保留。</p><button class="btn stop" data-act="resetall">整堂課重來</button>
       <p class="small">結束這堂課：學生不能再登入，作答資料保留。</p><button class="btn stop" data-act="close">結束這堂課（學生不能再登入）</button></div></details>`;
 }
 
@@ -836,9 +865,10 @@ function screenBody(p, x) {
     case "form": {
       if (x.focus) return formFocus(p, x.focus);
       return `<div class="sc-groups" data-pager>${G.map(g => { const r = groupResponse(T.responses, p.id, g); const d = r && r.sent;
-        if (!d) return `<div class="sc-g wait"><h3>第 ${g} 組</h3><span>${PS(p.id).open ? "討論中…" : "等待開始"}</span></div>`;
+        const tag = p.id !== "1-8" && productOf(g) ? `<span class="sc-tag sc-prod">${esc(productOf(g))}</span>` : "";
+        if (!d) return `<div class="sc-g wait"><h3><span class="sc-gname">第 ${g} 組</span>${tag}</h3><span>${PS(p.id).open ? "討論中…" : "等待開始"}</span></div>`;
         if (p.id === "1-8") return `<div class="sc-g"><h3>第 ${g} 組</h3><b style="font-size:calc(2 * var(--u))">${esc(productText(d.product))}</b><span>${esc(d.pain || "")}</span><span class="muted">六個階段已寫 ${(d.stages || []).filter(x => (x || "").trim()).length} / 6 格</span></div>`;
-        return `<div class="sc-g"><h3>第 ${g} 組</h3><b>${esc(d.target || "")}</b><span class="muted">依 ${esc(d.basis || "")}</span><span>${(d.needs || []).filter(Boolean).map((n, i) => `${i + 1}. ${esc(n)}`).join("<br>")}</span></div>`; }).join("")}</div>`;
+        return `<div class="sc-g"><h3><span class="sc-gname">第 ${g} 組</span>${tag}</h3><b>${esc(d.target || "")}</b><span class="muted">依 ${esc(d.basis || "")}</span><span>${(d.needs || []).filter(Boolean).map((n, i) => `${i + 1}. ${esc(n)}`).join("<br>")}</span></div>`; }).join("")}</div>`;
     }
     case "feedback": {
       const n = personResponses(T.responses, p.id).filter(r => r.sent).length;
@@ -850,7 +880,7 @@ function screenBody(p, x) {
       const col = (k, title, sub) => `<div class="vg-col"><h3>${title}</h3><p>${sub}</p><ol>${VOICE_GUIDES[k].map((q, i) => `<li><b>${esc(q)}</b><span>${esc(VOICE_STARTERS[k][i])}</span></li>`).join("")}</ol></div>`;
       const undecided = G.some(g => !productOf(g));
       return (undecided ? `<div class="vg-choices"><b>從這六種產品選一個</b>${PRODUCTS.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : "") + `<div class="vg-layout"><section class="voice-guide" data-pager data-pager-fit data-pager-ms="12000">${col(0, "用過這個產品", "回想一次自己用它的經驗，每題寫一句")}${col(1, "沒用過：勾「我沒用過」", "改寫看過別人用的情況，或想問的問題；第 3 題是猜的，網站會標「還要查證」")}<div class="vg-col"><h3>寫你們這組的產品</h3><p>${undecided ? "未定的組由代表在平板上選" : "每個人寫自己的經驗，不要照抄別人"}</p><div class="vg-prods">${G.map(g => `<span><b>${g} 組</b>${esc(productOf(g) || "未定")}</span>`).join("")}</div></div></section>
-        <section class="vg-wall"><div class="sc-hint">心聲牆・已交 ${v.length} 張・不顯示座號</div><div class="sc-notes" data-pager>${v.slice(-12).reverse().map(r => `<div class="sc-note v"><b>${esc(r.sent.product || "未標示產品")}</b>${(r.sent.a || []).map(t => `<div>${esc(t)}</div>`).join("")}</div>`).join("") || `<p class="muted">寫完按「送出心聲卡」，就會出現在這裡。</p>`}</div></section></div>`;
+        <section class="vg-wall"><div class="sc-hint">心聲牆・已交 ${v.length} 張・依小組排・不顯示座號</div>${voiceWall(v, G)}</section></div>`;
     }
     case "cards": {
       const seg = x.seg || 1;
@@ -915,7 +945,8 @@ function formFocus(p, g) {
       <div class="sc-hint"><b>最不方便的情況　</b>${esc(d.pain || "（還沒寫）")}</div>
       <div class="sc-stages">${STAGES.map((s, i) => `<div><b><i>${i + 1}</i>${s}</b><span>${esc((d.stages || [])[i] || "（還沒寫）")}</span></div>`).join("")}</div></div>`;
   }
-  return `<div class="sc-focus"><div class="sc-focus-head"><span class="sc-tag gold">第 ${g} 組</span><b>${esc(d.target || "（還沒寫）")}</b></div>
+  const prod = productOf(g);
+  return `<div class="sc-focus"><div class="sc-focus-head"><span class="sc-tag gold">第 ${g} 組</span>${prod ? `<span class="sc-tag">${esc(prod)}</span>` : ""}<b>${esc(d.target || "（還沒寫）")}</b></div>
     <div class="sc-hint"><b>依什麼特性分　</b>${esc(d.basis || "")}</div>
     <ul class="sc-lines" data-pager="tail" style="padding:0">${(d.needs || []).filter(Boolean).map((n, i) => `<li>下節想確認的需求 ${i + 1}：${esc(n)}</li>`).join("")}</ul></div>`;
 }
@@ -964,21 +995,20 @@ function judgeScreen(p, x) {
 function gloveScreen(x) {
   const round = x.round || 1;
   let h = `<div style="display:grid;grid-template-columns:${x.published ? "minmax(0,1fr) minmax(0,1fr)" : "1fr"};gap:calc(2 * var(--u));flex:1;min-height:0"><div class="stack" style="gap:calc(1 * var(--u));min-height:0">`;
-  h += `<div class="sc-hint"><b>${x.phase === "reset" ? "道具復位・準備第二輪（30 秒）" : round === 1 ? "第一輪：戴手套，45 秒" : "第二輪：換人，一樣戴手套，一隻手抓著椅背，只能用單手，45 秒"}</b></div>`;
+  h += `<div class="sc-hint"><b>${x.phase === "reset" ? "道具復位・準備第二輪（30 秒）" : round === 1 ? "第一輪：戴手套，45 秒" : "第二輪：同一人，一樣戴手套，一隻手抓著椅背，只能用單手，45 秒"}</b></div>`;
   if (x.published) {
     // 公布時左欄改放卡住的原因：數字之外，看得出卡套要往哪裡改
     const g = gloveStats(T.responses, groupsMap());
     h += `<div class="sc-big">卡在哪裡？（點這個原因的組數）</div><div class="sc-legend"><span><i style="background:var(--green-2)"></i>第一輪</span><span><i style="background:var(--gold)"></i>第二輪</span></div><div class="glove-why" data-pager>${GLOVE_LABELS.map((l, i) => { const rows = gloveReasonRows(g, i);
       return `<div class="gw"><b>${i + 1}. ${esc(l)}</b>${rows.length ? rows.map(r => `<span>${esc(r.c)}<em class="r1" aria-label="第一輪 ${r.n1} 組">${r.n1}</em><em class="r2" aria-label="第二輪 ${r.n2} 組">${r.n2}</em></span>`).join("") : `<span class="muted">沒有人選原因</span>`}</div>`; }).join("")}</div>`;
   } else {
-    h += `<div class="sc-hint"><b>第${round === 1 ? "一" : "二"}輪操作者</b>　${gloveOperators(groupsMap(), round).map(o => `第 ${o.g} 組 ${o.seat} 號`).join("・")}</div>`;
     h += `<ul class="sc-lines" data-pager="tail" style="padding:0">${GLOVE_ACTIONS.map((a, i) => `<li>${i + 1}. ${esc(a)}</li>`).join("")}</ul>`;
     if (x.phase === "reset") h += `<div class="sc-hint">${esc(GLOVE_RESET)}。讓兩輪從相同狀態開始。</div>`;
   }
   h += `</div>`;
   if (x.published) {
     const g = gloveStats(T.responses, groupsMap()); const max = Math.max(1, g.total);
-    h += `<div class="stack"><div class="sc-hint">同組任一觀察員回報卡住或未完成，就計 1 組；未回報不代表順利。兩輪換人，結果只作討論線索，不能證明單手是唯一原因。</div><div class="sc-big">哪些操作讓使用者卡住？（組數，最多 ${g.total} 組）</div><div class="sc-legend"><span><i style="background:var(--green-2)"></i>第一輪：戴手套</span><span><i style="background:var(--gold)"></i>第二輪：戴手套＋單手</span></div>
+    h += `<div class="stack"><div class="sc-hint">同組任一觀察員回報卡住或未完成，就計 1 組；未回報不代表順利。兩輪是同一人，第二輪會比較熟練，結果只作討論線索，不能證明單手是唯一原因。</div><div class="sc-big">哪些操作讓使用者卡住？（組數，最多 ${g.total} 組）</div><div class="sc-legend"><span><i style="background:var(--green-2)"></i>第一輪：戴手套</span><span><i style="background:var(--gold)"></i>第二輪：戴手套＋單手</span></div>
       <div class="sc-chart">${GLOVE_LABELS.map((l, i) => `<div class="col"><div class="bars2"><div class="b r1" style="height:${g.stats[1][i] / max * 100}%"><span>${g.stats[1][i]}</span></div><div class="b r2" style="height:${g.stats[2][i] / max * 100}%"><span>${g.stats[2][i]}</span></div></div><div class="cap">${esc(l)}</div></div>`).join("")}</div></div>`;
   }
   return h + `</div>`;
@@ -987,11 +1017,12 @@ function triScreen(p, x) {
   const ev = p.evidence;
   let evh = esc(ev.text);
   if (ev.kind === "glove") { const g = gloveStats(T.responses, groupsMap()), top = gloveReasonRows(g, 0).slice(0, 3);
-    evh += `<div class="sc-big" style="margin-top:calc(.6 * var(--u))">${esc(GLOVE_LABELS[0])}：第一輪 ${g.stats[1][0]} 組卡住、第二輪 ${g.stats[2][0]} 組卡住（共 ${g.total} 組）</div>${top.length ? `<div>卡在：${top.map(r => `${esc(r.c)}（第一輪 ${r.n1}・第二輪 ${r.n2} 組）`).join("、")}</div>` : ""}`; }
+    const max = Math.max(1, g.total);
+    evh += `<div class="sc-evbars"><div>${esc(GLOVE_LABELS[0])}・卡住的組數（共 ${g.total} 組）</div>${[1, 2].map(n => `<div class="evidence-bar"><span>第 ${n} 輪</span><span class="trk"><i style="width:${g.stats[n][0] / max * 100}%;background:${n === 1 ? "#2d6952" : "#e3ad34"}"></i></span><strong>${g.stats[n][0]} 組</strong></div>`).join("")}</div>${top.length ? `<div>卡在：${top.map(r => `${esc(r.c)}（第一輪 ${r.n1}・第二輪 ${r.n2} 組）`).join("、")}</div>` : ""}`; }
   if (ev.kind === "wall") {
     const texts = voiceTexts(T.responses).flat();
     const hits = texts.filter(t => ev.words.some(w => t.includes(w)));
-    evh += `<div class="sc-big" style="margin-top:calc(.6 * var(--u))">心聲卡共 ${texts.length} 句，提到顏色、圖案、外觀的有 ${hits.length} 句</div>${hits.slice(0, 3).map(t => `<div>「${esc(t)}」</div>`).join("")}`;
+    evh += `<div class="sc-evbars"><div>心聲卡共 ${texts.length} 句</div><div class="evidence-bar"><span>提到顏色、圖案、外觀</span><span class="trk"><i style="width:${hits.length / Math.max(1, texts.length) * 100}%;background:#e3ad34"></i></span><strong>${hits.length} 句</strong></div></div>${hits.slice(0, 3).map(t => `<div>「${esc(t)}」</div>`).join("")}`;
   }
   let h = `<div class="sc-quote">待判斷的句子：「${esc(p.quote)}」</div><div class="sc-evid"><b>證據　</b>${evh}</div>`;
   h += `<div class="sc-colors">${Object.entries(COLORS).map(([k, c]) => `<div style="background:var(--c-${k})"><b>${c.label}（${c.name}）</b>　${esc(c.desc)}</div>`).join("")}</div>`;
@@ -1018,7 +1049,7 @@ function enterKey(el) {
   return el.tagName + "|" + el.className + "|" + el.textContent;
 }
 function screenSwap(html) {
-  const growSel = ".sc-bar .fill, .sc-chart .b, .evidence-row i";
+  const growSel = ".sc-bar .fill, .sc-chart .b, .evidence-row i, .sc-evbars i";
   const grow = [...app.querySelectorAll(growSel)].map(e => e.style.width || e.style.height);
   const page = T.session ? st().page : null, entering = page !== scPage; scPage = page;
   app.innerHTML = html;
@@ -1206,7 +1237,7 @@ document.addEventListener("click", async e => {
       if (a === "archive") { r = await rpc("lesson_teacher_archive", { p_token: T.token, p_id: t.dataset.id }); toast(r && r.ok ? "已從清單移除" : "沒有成功"); await loadSessions(); break; }
       const s2 = JSON.parse(JSON.stringify(T.session.state || {})); s2.pages = s2.pages || {};
       if (a === "resetpage") { s2.pages[p.id] = { resetAt: Clock.now() }; if (p.id === "2-2" || p.type === "glove") s2.timer = null; }
-      else { const keep = { products: s2.products, classKey: s2.classKey }; Object.keys(s2).forEach(k => delete s2[k]); Object.assign(s2, keep, { page: L().pages[0].id, pages: {}, resetAt: Clock.now() }); }
+      else { const keep = { products: s2.products, classKey: s2.classKey, geminiUrl: s2.geminiUrl };   /* Gemini 連結是一學期設定一次的，重來也保留 */ Object.keys(s2).forEach(k => delete s2[k]); Object.assign(s2, keep, { page: L().pages[0].id, pages: {}, resetAt: Clock.now() }); }
       r = await rpc("lesson_teacher_reset", { p_token: T.token, p_id: T.sid, p_page: a === "resetpage" ? p.id : null, p_state: s2, p_logout: a === "resetall" });
       toast(r && r.ok ? (a === "resetpage" ? `${p.id} 已重設` : "整堂課已重設，請學生重新輸入座號") : "沒有成功，請再按一次");
       await refresh(); break;
@@ -1296,6 +1327,14 @@ document.addEventListener("change", async e => {
     const r = await rpc("lesson_teacher_update", { p_token: T.token, p_id: T.sid, p_rev: null, p_state: null, p_reps: reps });
     toast(r && r.ok ? `第 ${t.dataset.g} 組改由 ${t.value} 號送出` : "沒有成功"); await refresh();
   }
+  if (t.dataset.bind === "gloveop") {
+    const g = t.dataset.g, r = +t.dataset.r, seat = +t.value;
+    const ok = await patchState(s => { const x = pg(s, "2-2");
+      // 其他組也一併存下現在預覽的人選，學生平板和控制台才會一致
+      fillGloveOps(x, r); x.ops[r][g] = seat;
+      x.opsManual = Object.assign({}, x.opsManual); x.opsManual[r] = Object.assign({}, x.opsManual[r], { [g]: true }); });
+    toast(ok ? `第 ${g} 組第${r === 1 ? "一" : "二"}輪改由 ${seat} 號操作` : "沒有成功"); return;
+  }
   if (t.dataset.bind === "aiop") {
     const ai = Object.assign({}, T.session.ai_ops || {}); ai[t.dataset.g] = +t.value;
     const r = await rpc("lesson_teacher_update", { p_token: T.token, p_id: T.sid, p_rev: null, p_state: null, p_ai: ai });
@@ -1319,10 +1358,22 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && T.
 window.addEventListener("online", () => { pollFails = 0; if (T.sid) startPoll(); });
 boot();
 
+/* 心聲牆：每組一區（組別、產品、張數＋該組的卡），放不下時一次顯示一兩組、自動輪播 */
+function voiceWall(v, G) {
+  const gm = groupsMap(), inG = (r, g) => String(gm[r.owner.slice(1)]) === String(g);
+  const secs = G.map(g => ({ g, cards: v.filter(r => inG(r, g)) }));
+  const rest = v.filter(r => !G.some(g => inG(r, g)));
+  if (rest.length) secs.push({ g: null, cards: rest });
+  const card = r => `<div class="sc-note v">${(r.sent.a || []).map(t => `<div>${esc(t)}</div>`).join("")}</div>`;
+  return `<div class="vg-gwall" data-pager data-pager-fit data-pager-ms="10000">${secs.map(c => {
+    const prod = c.g === null ? "" : productOf(c.g) || (c.cards[0] && c.cards[0].sent.product) || "";
+    return `<section class="vg-gsec"><h4><b>${c.g === null ? "未分組" : `第 ${c.g} 組`}</b>${prod ? `<span>${esc(prod)}</span>` : ""}<em>已交 ${c.cards.length} 張</em></h4><div class="vg-gcards">${c.cards.slice().reverse().map(card).join("") || `<p class="muted">還沒有人送出</p>`}</div></section>`;
+  }).join("")}</div>`;
+}
 function evidenceChart() {
   const x = PS("2-2");
   if (!gloveCanPublish(x) && !x.published) return `<div class="sc-hint">手套挑戰第二輪尚未結束：請先完成操作及觀察紀錄，再回來看統計。</div>`;
   const g = gloveStats(T.responses, groupsMap());
   if (!personResponses(T.responses, "2-2").some(r => r.sent && (r.sent.r1 || r.sent.r2))) return `<div class="sc-hint">尚未收到手套挑戰的觀察紀錄，暫無統計圖。請先送出兩輪紀錄。</div>`;
-  return `<section class="evidence-chart"><h3>本班手套挑戰｜卡住的組數（全班 ${g.total} 組）</h3><p>第一輪：戴手套　／　第二輪：戴手套＋單手</p>${GLOVE_LABELS.map((l, i) => { const why = gloveReasonRows(g, i); return `<div class="evidence-row"><b>${esc(l)}</b>${[1,2].map(n => `<div class="evidence-bar"><span>第 ${n} 輪</span><i style="width:${g.stats[n][i] / Math.max(1,g.total) * 65}%;background:${n === 1 ? "#2d6952" : "#e3ad34"}"></i><strong>${g.stats[n][i]} 組</strong></div>`).join("")}${why.length ? `<p>卡在：${why.slice(0, 2).map(r => `${esc(r.c)}（第一輪 ${r.n1}・第二輪 ${r.n2} 組）`).join("、")}</p>` : ""}</div>`; }).join("")}<p>同組任一人回報卡住或未完成就計 1 組；未回報不等於順利。原因是組員點選的，還要配合觀察或詢問確認。</p></section>`;
+  return `<section class="evidence-chart"><h3>本班手套挑戰｜卡住的組數（全班 ${g.total} 組）</h3><p>第一輪：戴手套　／　第二輪：戴手套＋單手</p>${GLOVE_LABELS.map((l, i) => { const why = gloveReasonRows(g, i); return `<div class="evidence-row"><b>${esc(l)}</b>${[1,2].map(n => `<div class="evidence-bar"><span>第 ${n} 輪</span><span class="trk"><i style="width:${g.stats[n][i] / Math.max(1,g.total) * 100}%;background:${n === 1 ? "#2d6952" : "#e3ad34"}"></i></span><strong>${g.stats[n][i]} 組</strong></div>`).join("")}${why.length ? `<p>卡在：${why.slice(0, 2).map(r => `${esc(r.c)}（第一輪 ${r.n1}・第二輪 ${r.n2} 組）`).join("、")}</p>` : ""}</div>`; }).join("")}<p>同組任一人回報卡住或未完成就計 1 組；未回報不等於順利。原因是組員點選的，還要配合觀察或詢問確認。</p></section>`;
 }

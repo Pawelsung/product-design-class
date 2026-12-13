@@ -299,11 +299,11 @@
           case "wall": put("p" + seat, { text: pick(p.id === "2-1" ? ["出國旅行的人，在飯店想喝熱水的時候會用", "上班族，在辦公室泡茶時會用", "爬山的人，想少背一點重量的時候", "小學生，在午休時喝一點水", "長輩出門散步，口渴時喝一點"] : ["珍珠卡在吸管，吸到臉都紅了", "耳機掉進捷運月台縫", "書包拉鍊卡住，上課遲到", "水壺打翻在課本上", "卡冊放卡時把卡片折到", "手把按鍵太遠按不到"]) }); break;
           case "presort": { const ok = Math.random() < .55; const o = STAGES.slice(); if (!ok) { const i = Math.floor(Math.random() * 5); [o[i], o[i + 1]] = [o[i + 1], o[i]]; } put("p" + seat, { order: o }); break; }
           case "wsq": put("p" + seat, simWSQ(p)); break;
-          case "feedback": put("p" + seat, { a: p.questions.map((_, i) => pick(["我覺得是測試修正，因為大家急著上線，結果 bug 很多。", "第 3 列放錯，調查困擾應該在規劃，因為規劃要先找出使用者的問題。", "單手的人需要一手就能打開蓋子，我是從手套挑戰第二輪知道的。", "我相信第 2 條，因為心聲卡有人寫過；我還不相信第 5 條，因為沒有資料。", "我們請 AI 列需求，然後用心聲卡逐條檢查。"])) }); break;
+          case "feedback": put("p" + seat, { a: p.questions.map((_, i) => pick(["我覺得是測試修正，因為大家急著上線，結果 bug 很多。", "第 3 列放錯，調查困擾應該在規劃，因為規劃要先找出使用者的問題。", "手指不靈活的人，在拿迴紋針這種小東西的時候，需要東西大一點、好抓。我是從手套挑戰第一輪知道的，戴手套時迴紋針一直拿不起來。", "我相信第 2 條，因為心聲卡有人寫過；我還不相信第 5 條，因為沒有資料。", "我們請 AI 列需求，然後用心聲卡逐條檢查。"])) }); break;
           case "survey": put("p" + seat, { conf: pick(p.items[0].options), verify: pick(["問家人", "上網找兩個來源比對", "自己觀察使用的人"]), how: [pick(p.items[2].options)], role: pick(p.items[3].options) }); break;
           case "glove": {
             const r = () => Math.random() < .55 ? "順利完成" : Math.random() < .7 ? "卡住了" : "時間到沒做完";
-            const ops = n => gloveOperator(G[g] || [], n) === seat;
+            const ops = n => gloveOpOf(pstate(s.state, p.id), G[g] || [], n, g) === seat;
             const why = i => GLOVE_REASONS[i].filter(() => Math.random() < .35).slice(0, 2);
             const rnd = (n, first) => { const o = {}; [first, r(), r()].forEach((a, i) => { o["a" + i] = a; if (a === "卡住了") { const c = why(i); o["c" + i] = c.length ? c : [GLOVE_REASONS[i][0]]; } }); if (ops(n)) o.op = true; return o; };
             put("p" + seat, { r1: rnd(1, r()), r2: rnd(2, Math.random() < .3 ? "順利完成" : "卡住了") }); break;

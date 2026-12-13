@@ -207,9 +207,9 @@ const LESSONS = {
       { id: "2-8", type: "aicompare", time: "19–25 分", title: "AI 也列一份，比比看", scope: "g", slot: "2-8", linger: true,
         prompt: "我們想改良〔產品〕。不同的人使用〔產品〕時，各會有什麼需求？只列 6 條，每條格式是「誰：需要什麼」，不要開頭和結尾的說明。" },
       { id: "2-9a", type: "tricolor", time: "25–31 分", title: "三色牌・第 1 句", publish: true, sample: true,
-        quote: "只能用一隻手的人，需要不靠別人幫忙，就能把卡片從卡套抽出來、夾上迴紋針再插回去。", evidence: { kind: "glove", text: "本班手套挑戰：「卡套抽卡、夾紅色迴紋針」第一輪、第二輪各有幾組卡住，卡在哪裡" } },
+        quote: "只能用一隻手的人，需要能自己把卡片從卡套抽出來、夾上迴紋針，再插回去，不用別人幫忙。", evidence: { kind: "glove", text: "本班手套挑戰：「卡套抽卡、夾紅色迴紋針」第一輪、第二輪各有幾組卡住，卡在哪裡" } },
       { id: "2-9b", type: "tricolor", time: "25–31 分", title: "三色牌・第 2 句", publish: true, sample: true,
-        quote: "女生都喜歡粉紅色、有可愛圖案的水壺。", evidence: { kind: "wall", text: "本班心聲牆：有沒有人提到顏色、圖案？", words: ["顏色", "圖案", "粉", "可愛", "外觀", "樣式", "好看"] } },
+        quote: "女生都喜歡粉紅色、有可愛圖案的水壺。", evidence: { kind: "wall", text: "本班心聲牆：有沒有人提到顏色、圖案？", words: ["顏色", "色", "圖案", "粉", "可愛", "外觀", "造型", "樣式", "樣子", "好看", "醜"] } },
       { id: "2-9c", type: "tricolor", time: "25–31 分", title: "三色牌・第 3 句", publish: true, sample: true,
         quote: "上班族比較喜歡大容量的水壺。", evidence: { kind: "text", text: "2-1 的新聞：有人的媽媽上班用 120 毫升的小保溫瓶帶冰塊；我們班沒有上班族的心聲卡。" } },
       { id: "2-9d", type: "tricolor", time: "備用句", title: "三色牌・備用句", publish: true, sample: true, optional: true,
@@ -220,7 +220,7 @@ const LESSONS = {
         pair: [["使用者", "範圍很廣，所有可能用到這個產品的人"], ["目標客群", "依年齡、使用情境、習慣等特性分類後，你最想服務的那一群"]], foot: "課本 p.41" },
       { id: "2-12", type: "form", time: "31–40 分", title: "我們的目標客群", scope: "g", slot: "2-12",
         fields: [
-          { key: "target", kind: "text", label: "1. 我們的產品主要做給", placeholder: "例如：每天騎腳踏車上學的國中生" },
+          { key: "target", kind: "text", label: "1. 我們的〔產品〕主要做給", placeholder: "例如：每天騎腳踏車上學的國中生" },
           { key: "basis", kind: "text", label: "2. 我們是依什麼特性分的", placeholder: "例如使用情境、年齡、習慣" },
           { key: "needs", kind: "list3", label: "3. 下節問卷想確認的 3 個需求" }
         ], card: ["target", "basis", "needs"] },
@@ -232,6 +232,8 @@ const LESSONS = {
         ],
         // 灰字只給句型，不給內容；2-8 的 AI 條列和顏色會顯示在題目上方
         hints: ["＿＿的人，在＿＿的時候，需要＿＿。我是從＿＿知道的。", "我相信第＿條，因為……\n我還不相信第＿條，因為……", "我們請 AI ＿＿，然後我們＿＿。"],
+        // 題目下方固定顯示的範例：故意換成卡冊以外的情境，看得懂格式但抄不到答案
+        examples: ["例：一手撐著傘的人，在從書包拿東西的時候，需要拉鍊一手就拉得開。我是從心聲卡知道的。"],
         ref: "2-8" }
     ]
   },
@@ -408,9 +410,9 @@ const LESSONS = {
       { id: "2-8", type: "aicompare", cycle: 2, mode: "共學", time: "24–29 分", title: "AI 也列一份，比比看", scope: "g", slot: "2-8", linger: true, claim: { what: "條" },
         prompt: "我們想改良〔產品〕。不同的人使用〔產品〕時，各會有什麼需求？只列 6 條，每條格式是「誰：需要什麼」，不要開頭和結尾的說明。" },
       { id: "2-9a", type: "tricolor", cycle: 2, mode: "互學", time: "29–34 分", title: "三色牌・第 1 句", publish: true, sample: true,
-        quote: "只能用一隻手的人，需要不靠別人幫忙，就能把卡片從卡套抽出來、夾上迴紋針再插回去。", evidence: { kind: "glove", text: "本班手套挑戰：「卡套抽卡、夾紅色迴紋針」第一輪、第二輪各有幾組卡住，卡在哪裡" } },
+        quote: "只能用一隻手的人，需要能自己把卡片從卡套抽出來、夾上迴紋針，再插回去，不用別人幫忙。", evidence: { kind: "glove", text: "本班手套挑戰：「卡套抽卡、夾紅色迴紋針」第一輪、第二輪各有幾組卡住，卡在哪裡" } },
       { id: "2-9b", type: "tricolor", cycle: 2, mode: "互學", time: "29–34 分", title: "三色牌・第 2 句", publish: true, sample: true,
-        quote: "女生都喜歡粉紅色、有可愛圖案的水壺。", evidence: { kind: "wall", text: "本班心聲牆：有沒有人提到顏色、圖案？", words: ["顏色", "圖案", "粉", "可愛", "外觀", "樣式", "好看"] } },
+        quote: "女生都喜歡粉紅色、有可愛圖案的水壺。", evidence: { kind: "wall", text: "本班心聲牆：有沒有人提到顏色、圖案？", words: ["顏色", "色", "圖案", "粉", "可愛", "外觀", "造型", "樣式", "樣子", "好看", "醜"] } },
       { id: "2-9c", type: "tricolor", cycle: 2, mode: "互學", time: "時間夠再做", optional: true, title: "三色牌・第 3 句", publish: true, sample: true,
         quote: "上班族比較喜歡大容量的水壺。", evidence: { kind: "text", text: "2-1 的新聞：有人的媽媽上班用 120 毫升的小保溫瓶帶冰塊；我們班沒有上班族的心聲卡。" } },
       { id: "2-9d", type: "tricolor", cycle: 2, mode: "互學", time: "備用句", title: "三色牌・備用句", publish: true, sample: true, optional: true,
@@ -422,7 +424,7 @@ const LESSONS = {
       { id: "2-12", type: "form", cycle: 2, mode: "共學", time: "36–42 分", title: "我們的目標客群", scope: "g", slot: "2-12",
         lead: "每人先提一個分群特性（例如使用情境、通勤方式、用多久），組員互相檢查「這是特性，還是刻板印象？」；3 個需求都要指得出 2-7 清單上的來源。",
         fields: [
-          { key: "target", kind: "text", label: "1. 我們的產品主要做給", placeholder: "例如：每天騎腳踏車上學的國中生" },
+          { key: "target", kind: "text", label: "1. 我們的〔產品〕主要做給", placeholder: "例如：每天騎腳踏車上學的國中生" },
           { key: "basis", kind: "text", label: "2. 我們是依什麼特性分的", placeholder: "例如使用情境、年齡、習慣" },
           { key: "needs", kind: "list3src", label: "3. 下節問卷想確認的 3 個需求（每條選出清單上的來源）" }
         ], card: ["target", "basis", "needs"] },
@@ -434,6 +436,8 @@ const LESSONS = {
         ],
         // 灰字只給句型，不給內容；2-8 的 AI 條列和顏色會顯示在題目上方
         hints: ["＿＿的人，在＿＿的時候，需要＿＿。我是從＿＿知道的。", "我相信第＿條，因為……\n我還不相信第＿條，因為……", "我們請 AI ＿＿，然後我們＿＿。"],
+        // 題目下方固定顯示的範例：故意換成卡冊以外的情境，看得懂格式但抄不到答案
+        examples: ["例：一手撐著傘的人，在從書包拿東西的時候，需要拉鍊一手就拉得開。我是從心聲卡知道的。"],
         ref: "2-8" }
     ]
   }

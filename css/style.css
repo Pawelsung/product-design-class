@@ -257,6 +257,9 @@ body.screen { background: var(--white); overflow: hidden; }
 .sc-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(1.2 * var(--u)); }
 .sc-g { background: var(--card); border-radius: calc(1 * var(--u)); padding: calc(1.2 * var(--u)) calc(1.4 * var(--u)); display: flex; flex-direction: column; gap: calc(.5 * var(--u)); font-size: calc(1.45 * var(--u)); min-height: calc(9 * var(--u)); }
 .sc-g h3 { font-size: calc(2 * var(--u)); color: var(--green); display: flex; justify-content: space-between; align-items: center; gap: calc(1 * var(--u)); }
+/* 2-12：組名不折行，產品名太長時截斷（例如「無線耳機（含充電盒）」） */
+.sc-g h3 .sc-gname { white-space: nowrap; flex-shrink: 0; }
+.sc-g h3 .sc-prod { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sc-g.first { background: var(--gold-soft); outline: calc(.25 * var(--u)) solid var(--gold); }
 .sc-g.ok { outline: calc(.2 * var(--u)) solid var(--ok); }
 .sc-g.bad { outline: calc(.2 * var(--u)) solid var(--red); }
@@ -433,9 +436,27 @@ body.screen .sc:not(.sc-cover) { background-color: #FBFCFB; background-image: li
 .evidence-chart h3, .evidence-chart p { margin:.25em 0; }
 .evidence-chart { font-size:calc(1.35 * var(--u)); }
 .evidence-row { display:inline-block; vertical-align:top; width:32%; padding:calc(.4 * var(--u)); }
-.evidence-bar { display:flex; gap:calc(.5 * var(--u)); align-items:center; height:calc(1.7 * var(--u)); }
-.evidence-bar i { display:block; height:calc(1 * var(--u)); min-width:2px; }
-.evidence-bar strong { white-space:nowrap; }
+/* 橫條：灰色底條＝全班組數（或全部句數），色條是卡住的組數；0 也看得到空的底條 */
+.evidence-bar { display:flex; gap:calc(.6 * var(--u)); align-items:center; margin:calc(.35 * var(--u)) 0; line-height:1.2; }
+.evidence-bar > span:first-child { white-space:nowrap; flex-shrink:0; }
+.evidence-bar .trk { flex:1; min-width:calc(6 * var(--u)); height:calc(1.2 * var(--u)); background:#dfe5e1; border-radius:calc(.6 * var(--u)); overflow:hidden; }
+.evidence-bar .trk i { display:block; height:100%; border-radius:inherit; }
+.evidence-bar strong { white-space:nowrap; min-width:3em; }
+.sc-evbars { margin-top:calc(.6 * var(--u)); max-width:calc(60 * var(--u)); }
+.sc-evbars .evidence-bar .trk { height:calc(1.6 * var(--u)); }
+/* 心聲牆依小組分區 */
+.vg-gwall { position:relative; display:flex; flex-direction:column; gap:calc(.7 * var(--u)); flex:1; min-height:0; overflow:hidden; }
+.vg-gsec { background:var(--card); border-radius:calc(.8 * var(--u)); padding:calc(.6 * var(--u)) calc(.9 * var(--u)); display:flex; flex-direction:column; gap:calc(.5 * var(--u)); }
+.vg-gsec h4 { margin:0; display:flex; align-items:baseline; gap:calc(.8 * var(--u)); font-size:var(--f18); color:var(--green); line-height:1.25; }
+.vg-gsec h4 span { color:var(--ink); }
+.vg-gsec h4 em { font-style:normal; font-weight:400; color:var(--muted); margin-left:auto; white-space:nowrap; }
+.vg-gcards { display:flex; flex-direction:column; gap:calc(.4 * var(--u)); }
+.vg-gcards .sc-note.v { max-width:none; width:auto; transform:none; padding:calc(.5 * var(--u)) calc(.8 * var(--u)); }
+.vg-gcards .muted { font-size:var(--f18); margin:0; }
+/* 一張卡的幾句接成一段，用「／」分開，一組的卡才放得進同一頁 */
+.vg-gcards .sc-note.v div { display:inline; }
+.vg-gcards .sc-note.v div + div { border:0; margin:0; padding:0; }
+.vg-gcards .sc-note.v div + div::before { content:"／"; color:var(--muted); }
 
 .evidence-chart ~ .sc-opts { display:flex; flex-direction:row; gap:calc(1 * var(--u)); }
 .evidence-chart ~ .sc-opts span { flex:1; }
@@ -772,6 +793,10 @@ body.screen { --f18: max(calc(2 * var(--u)), 3.36vh); --f24: max(calc(2.65 * var
 .banner.pick.me { background: var(--gold); color: #3B2600; font-size: 1.05rem; animation: pick-pulse 1.2s ease-in-out 2; }
 @keyframes pick-pulse { 50% { transform: scale(1.02); } }
 .banner.claim { background: var(--blue-soft); }
+/* 2-2p 帶入頁：手套挑戰操作者的大字提醒 */
+.banner.glove-op { display: grid; gap: 4px; padding: 16px 18px; }
+.banner.glove-op b { font-size: 1.4rem; line-height: 1.3; }
+.banner.glove-op.claim { background: var(--gold); color: #3B2600; }
 .claim-tbl { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: .82rem; color: var(--muted); }
 .claim-tbl .me { color: var(--blue); font-weight: 700; }
 .chip.claim { background: var(--blue); color: #fff; margin-left: 6px; }

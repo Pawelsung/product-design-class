@@ -374,6 +374,15 @@ function infoView(p) {
   if (p.kinTask) return kinTask(ps(p));
   if (p.story) return needStory(p, ps(p));
   let h = "";
+  // 2-2p 帶入頁：老師一進這頁就指定了第一輪操作者，輪到的人大字提醒，其他人知道是誰
+  if (p.id === "2-2p") {
+    const x = pstate(S.session.state, "2-2"), seats = mySeats();
+    if (x.ops && x.ops[1] && seats.length) {
+      const op = gloveOpOf(x, seats, 1, S.group);
+      h += op === S.seat ? `<div class="banner claim glove-op"><b>接下來的手套挑戰由你戴手套操作（兩輪都是你）</b><span>先不要動道具，等老師說明。其他組員會在旁邊觀察。</span></div>`
+        : `<div class="banner info glove-op"><b>手套挑戰由 ${op} 號戴手套操作（兩輪同一人）</b><span>你是觀察員，等一下要看清楚哪一步卡住。</span></div>`;
+    }
+  }
   if (p.defs) h += defsHTML();
   h += p.panels ? panelImage(p, ps(p)) : img(p.imgFirst && !ps(p).step ? p.imgFirst : p.img);
   if (p.ask) h += `<div class="banner info"><b>想一想　</b>${esc(p.ask)}</div>`;
@@ -446,26 +455,29 @@ function formView(p) {
   const v = val(p), ed = isEditor(p);
   let h = memberNote(p);
   if (p.lead) h += `<div class="banner info">${esc(p.lead)}</div>`;
+  // 2-12：欄位文字裡的〔產品〕換成這組在 2-6 選的產品；還沒選時字面寫「產品」，並提醒請老師設定
+  const prod = product(), lab = f => fillProduct(f.label, prod || "產品");
+  if (!prod && p.fields.some(f => /〔產品〕/.test(f.label))) h += `<div class="banner wait"><b>還不知道你們這組的產品</b>　請舉手請老師在控制台設定，設定好這裡會自動更新。</div>`;
   const mineSt = p.claim ? claimsOf(mySeats(), STAGES.length, S.seat) : [];
   if (p.claim) h += claimNote(STAGES.length, "階段", "先想好你認領的階段要做什麼，輪流說給組員聽；送出代表念一遍，大家同意再送出。", STAGES.map((s, i) => `${i + 1} ${s}`));
   p.fields.forEach(f => {
     if (f.kind === "product") {
       const pr = v.product || {};
-      h += `<div><label class="lab">${esc(f.label)}</label><div class="pillset">${[...PRODUCTS, "其他"].map(x => `<button data-act="prod" data-v="${esc(x)}" aria-pressed="${pr.choice === x}" ${dis(ed)}>${esc(x)}</button>`).join("")}</div>
+      h += `<div><label class="lab">${esc(lab(f))}</label><div class="pillset">${[...PRODUCTS, "其他"].map(x => `<button data-act="prod" data-v="${esc(x)}" aria-pressed="${pr.choice === x}" ${dis(ed)}>${esc(x)}</button>`).join("")}</div>
         ${pr.choice === "其他" ? `<input type="text" id="f-other" data-bind="f" data-k="product.other" placeholder="自己輸入產品" value="${esc(pr.other || "")}" ${dis(ed)} style="margin-top:8px">` : ""}</div>`;
     } else if (f.kind === "text") {
-      h += `<div><label class="lab" for="f-${f.key}">${esc(f.label)}</label><input type="text" id="f-${f.key}" data-bind="f" data-k="${f.key}" placeholder="${esc(f.placeholder || "")}" value="${esc(v[f.key] || "")}" ${dis(ed)}></div>`;
+      h += `<div><label class="lab" for="f-${f.key}">${esc(lab(f))}</label><input type="text" id="f-${f.key}" data-bind="f" data-k="${f.key}" placeholder="${esc(f.placeholder || "")}" value="${esc(v[f.key] || "")}" ${dis(ed)}></div>`;
     } else if (f.kind === "stages") {
       const a = v[f.key] || [];
-      h += `<div><label class="lab">${esc(f.label)}</label><p class="small muted" style="margin:0 0 6px">${f.note ? esc(f.note) + " " : ""}後面幾節還會再修改。</p><div class="stack">${STAGES.map((s, i) => { const hint = f.hints && f.hints[i]; return `<div class="stagebox ${mineSt.includes(i) ? "mine" : ""}"><label for="f-st${i}"><b>${i + 1}　${s}</b>${hint ? `<span>${esc(hint[0])}</span>` : ""}</label><input type="text" id="f-st${i}" data-bind="f" data-k="${f.key}.${i}" placeholder="${esc(hint ? hint[1] : "")}" value="${esc(a[i] || "")}" ${dis(ed)}></div>`; }).join("")}</div></div>`;
+      h += `<div><label class="lab">${esc(lab(f))}</label><p class="small muted" style="margin:0 0 6px">${f.note ? esc(f.note) + " " : ""}後面幾節還會再修改。</p><div class="stack">${STAGES.map((s, i) => { const hint = f.hints && f.hints[i]; return `<div class="stagebox ${mineSt.includes(i) ? "mine" : ""}"><label for="f-st${i}"><b>${i + 1}　${s}</b>${hint ? `<span>${esc(hint[0])}</span>` : ""}</label><input type="text" id="f-st${i}" data-bind="f" data-k="${f.key}.${i}" placeholder="${esc(hint ? hint[1] : "")}" value="${esc(a[i] || "")}" ${dis(ed)}></div>`; }).join("")}</div></div>`;
     } else if (f.kind === "list3src") {
       const a = v[f.key] || [], src = v.needSrc || [];
       const own = S.grp.find(r => r.page === "2-7"), list = (own && (own.sent || own.data) && (own.sent || own.data).needs) || [];
-      h += `<div><label class="lab">${esc(f.label)}</label><div class="stack">${[0, 1, 2].map(i => `<div class="needsrc"><input type="text" id="f-l${i}" data-bind="f" data-k="${f.key}.${i}" placeholder="需求 ${i + 1}" value="${esc(a[i] || "")}" ${dis(ed)}>
+      h += `<div><label class="lab">${esc(lab(f))}</label><div class="stack">${[0, 1, 2].map(i => `<div class="needsrc"><input type="text" id="f-l${i}" data-bind="f" data-k="${f.key}.${i}" placeholder="需求 ${i + 1}" value="${esc(a[i] || "")}" ${dis(ed)}>
         ${ed ? `<select id="f-s${i}" data-bind="fsrc" data-i="${i}" aria-label="需求 ${i + 1} 的來源"><option value="">來源：清單第幾條？</option>${list.map((n, k) => `<option value="${k + 1}" ${String(src[i]) === String(k + 1) ? "selected" : ""}>清單第 ${k + 1} 條：${esc(n.who || "")}・${esc(n.need || "")}</option>`).join("")}<option value="other" ${src[i] === "other" ? "selected" : ""}>不在清單上（要再查證）</option></select>` : roField(src[i] ? (src[i] === "other" ? "來源：不在清單上（要再查證）" : `來源：清單第 ${src[i]} 條`) : "", "來源：還沒選")}</div>`).join("")}</div>${list.length ? "" : `<p class="small muted">找不到你們組 2-7 的需求清單，來源可以先選「不在清單上」。</p>`}</div>`;
     } else if (f.kind === "list3") {
       const a = v[f.key] || [];
-      h += `<div><label class="lab">${esc(f.label)}</label><div class="stack">${[0, 1, 2].map(i => `<input type="text" id="f-l${i}" data-bind="f" data-k="${f.key}.${i}" placeholder="需求 ${i + 1}" value="${esc(a[i] || "")}" ${dis(ed)}>`).join("")}</div></div>`;
+      h += `<div><label class="lab">${esc(lab(f))}</label><div class="stack">${[0, 1, 2].map(i => `<input type="text" id="f-l${i}" data-bind="f" data-k="${f.key}.${i}" placeholder="需求 ${i + 1}" value="${esc(a[i] || "")}" ${dis(ed)}>`).join("")}</div></div>`;
     }
   });
   const ok = p.id === "1-8" ? v.product && v.product.choice && (v.product.choice !== "其他" || (v.product.other || "").trim()) && (v.pain || "").trim()
@@ -489,7 +501,7 @@ function feedbackView(p) {
     h += lines.length ? `<div class="card stack"><b>AI 幫你們組列的需求（${esc(p.ref)}），和你們當時標的顏色</b>${lines.map((l, i) => { const c = j[l] && COLORS[j[l].c] ? j[l].c : null; return `<div class="small">${i + 1}．${esc(l)}　${c ? `<span class="chip" style="background:var(--c-${c});color:#fff">${COLORS[c].label}</span>` : `<span class="chip">沒標</span>`}</div>`; }).join("")}</div>`
       : `<p class="small muted">找不到你們組在 ${esc(p.ref)} 的紀錄，請回想 AI 列的需求來寫。</p>`;
   }
-  h += p.questions.map((q, i) => `<div><label class="lab" for="fb-${i}">${i + 1}. ${esc(q)}</label><textarea id="fb-${i}" data-bind="fb" data-i="${i}" placeholder="${esc((p.hints && p.hints[i]) || "")}" ${dis(ed)}>${esc(a[i] || "")}</textarea></div>`).join("");
+  h += p.questions.map((q, i) => `<div><label class="lab" for="fb-${i}">${i + 1}. ${esc(q)}</label>${p.examples && p.examples[i] ? `<p class="small muted">${esc(p.examples[i])}</p>` : ""}<textarea id="fb-${i}" data-bind="fb" data-i="${i}" placeholder="${esc((p.hints && p.hints[i]) || "")}" ${dis(ed)}>${esc(a[i] || "")}</textarea></div>`).join("");
   h += `<div class="row"><button class="btn go" data-act="send" ${dis(ed && p.questions.every((_, i) => (a[i] || "").trim()))}>送出回饋</button>${statusBox(p)}</div>`;
   return h;
 }
@@ -497,10 +509,11 @@ function feedbackView(p) {
 /* 2-2 手套挑戰 */
 function gloveView(p) {
   const v = val(p), ed = isEditor(p), s = ps(p), round = s.round || 1;
-  const seats = mySeats(), opSeat = gloveOperator(seats, round), isOp = opSeat === S.seat;
+  const seats = mySeats(), opSeat = gloveOpOf(s, seats, round, S.group), isOp = opSeat === S.seat;
   let h = `<div class="soft"><b>三個動作</b>（開始前，空的小夾鏈袋已經壓緊）<ol style="margin:6px 0 0 1.2em;padding:0">${GLOVE_ACTIONS.map(a => `<li>${esc(a)}</li>`).join("")}</ol></div>`;
-  h += `<div class="banner info">${s.phase === "reset" ? `道具復位・準備第二輪（30 秒）：${GLOVE_RESET}` : round === 1 ? "第一輪：戴手套，45 秒" : "第二輪：換人，一樣戴手套，一隻手抓著椅背，只能用單手，45 秒"}</div>`;
-  h += `<div class="banner ${isOp ? "claim" : "info"}"><b>${isOp ? `第${round === 1 ? "一" : "二"}輪由你戴手套操作` : `第${round === 1 ? "一" : "二"}輪操作者：${opSeat} 號`}</b>　${isOp ? "照三個動作做。做完後，也選一選你覺得哪一步卡住、卡在哪裡。" : "其他人照分工觀察，不要出手幫忙。"}</div>`;
+  h += `<div class="banner info">${s.phase === "reset" ? `道具復位・準備第二輪（30 秒）：${GLOVE_RESET}` : round === 1 ? "第一輪：戴手套，45 秒" : "第二輪：同一人，一樣戴手套，一隻手抓著椅背，只能用單手，45 秒"}</div>`;
+  if (!(s.ops && s.ops[round])) h += `<div class="banner wait"><b>還沒指定操作者</b>　老師按下開始時，輪到的人平板會顯示「由你戴手套操作」。</div>`;
+  else h += `<div class="banner ${isOp ? "claim" : "info"}"><b>${isOp ? `第${round === 1 ? "一" : "二"}輪由你戴手套操作` : `第${round === 1 ? "一" : "二"}輪操作者：${opSeat} 號`}</b>　${isOp ? "照三個動作做。做完後，也選一選你覺得哪一步卡住、卡在哪裡。" : "其他人照分工觀察，不要出手幫忙。"}</div>`;
   // 觀察分工在「扣掉本輪操作者」的人裡分：4 人以上時前三位各盯一個動作、第 4 位計時、再多的人補盯；3 人以下不設計時員
   const others = seats.filter(x => x !== opSeat), k = others.indexOf(S.seat);
   const timerAt = others.length >= 4 ? 3 : -1, actOf = i => i === timerAt ? null : timerAt >= 0 && i > timerAt ? (i - 1) % 3 : i % 3;
@@ -877,7 +890,7 @@ document.addEventListener("click", async e => {
       const r = +t.dataset.r, k = "r" + r, i = t.dataset.i, o = Object.assign({}, v[k]);
       if (a === "glove") { o["a" + i] = t.dataset.v; if (t.dataset.v !== "卡住了") delete o["c" + i]; }
       else { const cs = (o["c" + i] || []).filter(c => c !== t.dataset.v); if (cs.length === (o["c" + i] || []).length) cs.push(t.dataset.v); o["c" + i] = GLOVE_REASONS[+i].filter(c => cs.includes(c)); }
-      if (gloveOperator(mySeats(), r) === S.seat) o.op = true; else delete o.op;
+      if (gloveOpOf(ps(p), mySeats(), r, S.group) === S.seat) o.op = true; else delete o.op;
       v[k] = o; setVal(p, null, v); queueDraft(p); render(true); break;
     }
     case "groupproduct": {
