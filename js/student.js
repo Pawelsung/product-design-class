@@ -575,7 +575,7 @@ function cardsView(p) {
   if (seg === 2) h += `</details>`;
   // 第二段：整理需求
   const repB = repSeat(p.slot2);
-  h += `<div class="card stack"><h2 style="font-size:1.1rem">需求清單（至少 3 條）</h2>`;
+  h += `<div class="card stack"><h2 style="font-size:1.1rem">需求清單（至少 1 條）</h2>`;
   if (seg < 2) { h += `<p class="muted small">等老師進到第二段，由 ${repB} 號整理需求。</p></div>`; return h; }
   const ed = isEditor(p, "needs");
   if (p.claim) { const labels = [...S.voices.map((_, i) => `心聲卡 ${i + 1}`), ...cards.map(c => ROLE_CARDS[c].name.split(" ")[0] + " 角色卡")]; if (labels.length) h += claimNote(labels.length, "", "每人至少把一張卡轉寫成一條需求：誰、在什麼情況下、需要什麼，標出來源。輪流念出來，大家一起問「這條是哪張卡說的？還是我們猜的？」送出代表打進清單。", labels); }
@@ -599,7 +599,7 @@ function cardsView(p) {
   }).join("");
   if (ed) h += `<button class="btn ghost" data-act="addneed">＋ 再加一條</button>`;
   const filled = list.filter(n => (n.who || "").trim() && (n.need || "").trim());
-  h += `<div class="row"><button class="btn go" data-act="sendpart" data-part="needs" ${dis(ed && filled.length >= 3)}>送出需求清單</button>${statusBox(p, "needs")}</div></div>`;
+  h += `<div class="row"><button class="btn go" data-act="sendpart" data-part="needs" ${dis(ed && filled.length >= 1)}>送出需求清單</button>${statusBox(p, "needs")}</div></div>`;
   return h;
 }
 
@@ -857,7 +857,11 @@ document.addEventListener("click", async e => {
   switch (a) {
     case "vote": setVal(p, null, { choice: t.dataset.v }); save(p, null, true); break;
     case "send": save(p, null, true); break;
-    case "sendpart": save(p, t.dataset.part, true); break;
+    case "sendpart": {
+      // 需求清單只送寫了的那幾條，沒填的空格不要變成空白需求
+      if (t.dataset.part === "needs") { const ns = (val(p, "needs") || []).filter(n => (n.who || "").trim() && (n.need || "").trim()); if (ns.length) setVal(p, "needs", ns); }
+      save(p, t.dataset.part, true); break;
+    }
     case "pick": { const i = v.order.indexOf(null); if (i >= 0) { v.order[i] = t.dataset.n; setVal(p, null, v); queueDraft(p); render(true); } break; }
     case "unpick": v.order[+t.dataset.i] = null; setVal(p, null, v); queueDraft(p); render(true); break;
     case "sortsend": {
