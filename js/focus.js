@@ -96,8 +96,8 @@ const FocusStudent = {
     this.busy = true; clearTimeout(this.retryT);
     rpc("lesson_focus", this.args()).then(r => {
       this.busy = false;
-      // 課堂結束、平板被登出、輸入不對：再送也沒用，當作完成
-      if (r && (r.ok || ["NO_SESSION", "NOT_ACTIVE", "BAD_INPUT"].includes(r.error))) { this.done = key; this.fails = 0; this.push(); }
+      // 只有網路斷線才重試；課堂結束、平板被登出、伺服器錯誤（例如資料庫還沒更新）再送也沒用，當作完成
+      if (!r || r.ok || r.error !== "NETWORK") { this.done = key; this.fails = 0; this.push(); }
       else this.retryT = setTimeout(() => this.push(), retryDelay(++this.fails));
     });
   },
