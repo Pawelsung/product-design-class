@@ -492,7 +492,7 @@ function feedbackView(p) {
     h += lines.length ? `<div class="card stack"><b>AI 幫你們組列的需求（${esc(p.ref)}），和你們當時標的顏色</b>${lines.map((l, i) => { const c = j[l] && COLORS[j[l].c] ? j[l].c : null; return `<div class="small">${i + 1}．${esc(l)}　${c ? `<span class="chip" style="background:var(--c-${c});color:#fff">${COLORS[c].label}</span>` : `<span class="chip">沒標</span>`}</div>`; }).join("")}</div>`
       : `<p class="small muted">找不到你們組在 ${esc(p.ref)} 的紀錄，請回想 AI 列的需求來寫。</p>`;
   }
-  h += p.questions.map((q, i) => `<div><label class="lab" for="fb-${i}">${i + 1}. ${esc(q)}</label><textarea id="fb-${i}" data-bind="fb" data-i="${i}" placeholder="${esc((p.hints && p.hints[i]) || "")}" ${dis(ed)}>${esc(a[i] || "")}</textarea></div>`).join("");
+  h += p.questions.map((q, i) => `<div><label class="lab" for="fb-${i}">${i + 1}. ${esc(q)}</label>${p.examples && p.examples[i] ? `<p class="small muted">${esc(p.examples[i])}</p>` : ""}<textarea id="fb-${i}" data-bind="fb" data-i="${i}" placeholder="${esc((p.hints && p.hints[i]) || "")}" ${dis(ed)}>${esc(a[i] || "")}</textarea></div>`).join("");
   h += `<div class="row"><button class="btn go" data-act="send" ${dis(ed && p.questions.every((_, i) => (a[i] || "").trim()))}>送出回饋</button>${statusBox(p)}</div>`;
   return h;
 }
