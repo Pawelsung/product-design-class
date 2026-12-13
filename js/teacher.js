@@ -987,11 +987,12 @@ function triScreen(p, x) {
   const ev = p.evidence;
   let evh = esc(ev.text);
   if (ev.kind === "glove") { const g = gloveStats(T.responses, groupsMap()), top = gloveReasonRows(g, 0).slice(0, 3);
-    evh += `<div class="sc-big" style="margin-top:calc(.6 * var(--u))">${esc(GLOVE_LABELS[0])}：第一輪 ${g.stats[1][0]} 組卡住、第二輪 ${g.stats[2][0]} 組卡住（共 ${g.total} 組）</div>${top.length ? `<div>卡在：${top.map(r => `${esc(r.c)}（第一輪 ${r.n1}・第二輪 ${r.n2} 組）`).join("、")}</div>` : ""}`; }
+    const max = Math.max(1, g.total);
+    evh += `<div class="sc-evbars"><div>${esc(GLOVE_LABELS[0])}・卡住的組數（共 ${g.total} 組）</div>${[1, 2].map(n => `<div class="evidence-bar"><span>第 ${n} 輪</span><i style="width:${g.stats[n][0] / max * 60}%;background:${n === 1 ? "#2d6952" : "#e3ad34"}"></i><strong>${g.stats[n][0]} 組</strong></div>`).join("")}</div>${top.length ? `<div>卡在：${top.map(r => `${esc(r.c)}（第一輪 ${r.n1}・第二輪 ${r.n2} 組）`).join("、")}</div>` : ""}`; }
   if (ev.kind === "wall") {
     const texts = voiceTexts(T.responses).flat();
     const hits = texts.filter(t => ev.words.some(w => t.includes(w)));
-    evh += `<div class="sc-big" style="margin-top:calc(.6 * var(--u))">心聲卡共 ${texts.length} 句，提到顏色、圖案、外觀的有 ${hits.length} 句</div>${hits.slice(0, 3).map(t => `<div>「${esc(t)}」</div>`).join("")}`;
+    evh += `<div class="sc-evbars"><div>心聲卡共 ${texts.length} 句</div><div class="evidence-bar"><span>提到顏色、圖案、外觀</span><i style="width:${hits.length / Math.max(1, texts.length) * 60}%;background:#e3ad34"></i><strong>${hits.length} 句</strong></div></div>${hits.slice(0, 3).map(t => `<div>「${esc(t)}」</div>`).join("")}`;
   }
   let h = `<div class="sc-quote">待判斷的句子：「${esc(p.quote)}」</div><div class="sc-evid"><b>證據　</b>${evh}</div>`;
   h += `<div class="sc-colors">${Object.entries(COLORS).map(([k, c]) => `<div style="background:var(--c-${k})"><b>${c.label}（${c.name}）</b>　${esc(c.desc)}</div>`).join("")}</div>`;
@@ -1018,7 +1019,7 @@ function enterKey(el) {
   return el.tagName + "|" + el.className + "|" + el.textContent;
 }
 function screenSwap(html) {
-  const growSel = ".sc-bar .fill, .sc-chart .b, .evidence-row i";
+  const growSel = ".sc-bar .fill, .sc-chart .b, .evidence-row i, .sc-evbars i";
   const grow = [...app.querySelectorAll(growSel)].map(e => e.style.width || e.style.height);
   const page = T.session ? st().page : null, entering = page !== scPage; scPage = page;
   app.innerHTML = html;
