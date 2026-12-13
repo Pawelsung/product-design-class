@@ -446,26 +446,29 @@ function formView(p) {
   const v = val(p), ed = isEditor(p);
   let h = memberNote(p);
   if (p.lead) h += `<div class="banner info">${esc(p.lead)}</div>`;
+  // 2-12：欄位文字裡的〔產品〕換成這組在 2-6 選的產品；還沒選時字面寫「產品」，並提醒請老師設定
+  const prod = product(), lab = f => fillProduct(f.label, prod || "產品");
+  if (!prod && p.fields.some(f => /〔產品〕/.test(f.label))) h += `<div class="banner wait"><b>還不知道你們這組的產品</b>　請舉手請老師在控制台設定，設定好這裡會自動更新。</div>`;
   const mineSt = p.claim ? claimsOf(mySeats(), STAGES.length, S.seat) : [];
   if (p.claim) h += claimNote(STAGES.length, "階段", "先想好你認領的階段要做什麼，輪流說給組員聽；送出代表念一遍，大家同意再送出。", STAGES.map((s, i) => `${i + 1} ${s}`));
   p.fields.forEach(f => {
     if (f.kind === "product") {
       const pr = v.product || {};
-      h += `<div><label class="lab">${esc(f.label)}</label><div class="pillset">${[...PRODUCTS, "其他"].map(x => `<button data-act="prod" data-v="${esc(x)}" aria-pressed="${pr.choice === x}" ${dis(ed)}>${esc(x)}</button>`).join("")}</div>
+      h += `<div><label class="lab">${esc(lab(f))}</label><div class="pillset">${[...PRODUCTS, "其他"].map(x => `<button data-act="prod" data-v="${esc(x)}" aria-pressed="${pr.choice === x}" ${dis(ed)}>${esc(x)}</button>`).join("")}</div>
         ${pr.choice === "其他" ? `<input type="text" id="f-other" data-bind="f" data-k="product.other" placeholder="自己輸入產品" value="${esc(pr.other || "")}" ${dis(ed)} style="margin-top:8px">` : ""}</div>`;
     } else if (f.kind === "text") {
-      h += `<div><label class="lab" for="f-${f.key}">${esc(f.label)}</label><input type="text" id="f-${f.key}" data-bind="f" data-k="${f.key}" placeholder="${esc(f.placeholder || "")}" value="${esc(v[f.key] || "")}" ${dis(ed)}></div>`;
+      h += `<div><label class="lab" for="f-${f.key}">${esc(lab(f))}</label><input type="text" id="f-${f.key}" data-bind="f" data-k="${f.key}" placeholder="${esc(f.placeholder || "")}" value="${esc(v[f.key] || "")}" ${dis(ed)}></div>`;
     } else if (f.kind === "stages") {
       const a = v[f.key] || [];
-      h += `<div><label class="lab">${esc(f.label)}</label><p class="small muted" style="margin:0 0 6px">${f.note ? esc(f.note) + " " : ""}後面幾節還會再修改。</p><div class="stack">${STAGES.map((s, i) => { const hint = f.hints && f.hints[i]; return `<div class="stagebox ${mineSt.includes(i) ? "mine" : ""}"><label for="f-st${i}"><b>${i + 1}　${s}</b>${hint ? `<span>${esc(hint[0])}</span>` : ""}</label><input type="text" id="f-st${i}" data-bind="f" data-k="${f.key}.${i}" placeholder="${esc(hint ? hint[1] : "")}" value="${esc(a[i] || "")}" ${dis(ed)}></div>`; }).join("")}</div></div>`;
+      h += `<div><label class="lab">${esc(lab(f))}</label><p class="small muted" style="margin:0 0 6px">${f.note ? esc(f.note) + " " : ""}後面幾節還會再修改。</p><div class="stack">${STAGES.map((s, i) => { const hint = f.hints && f.hints[i]; return `<div class="stagebox ${mineSt.includes(i) ? "mine" : ""}"><label for="f-st${i}"><b>${i + 1}　${s}</b>${hint ? `<span>${esc(hint[0])}</span>` : ""}</label><input type="text" id="f-st${i}" data-bind="f" data-k="${f.key}.${i}" placeholder="${esc(hint ? hint[1] : "")}" value="${esc(a[i] || "")}" ${dis(ed)}></div>`; }).join("")}</div></div>`;
     } else if (f.kind === "list3src") {
       const a = v[f.key] || [], src = v.needSrc || [];
       const own = S.grp.find(r => r.page === "2-7"), list = (own && (own.sent || own.data) && (own.sent || own.data).needs) || [];
-      h += `<div><label class="lab">${esc(f.label)}</label><div class="stack">${[0, 1, 2].map(i => `<div class="needsrc"><input type="text" id="f-l${i}" data-bind="f" data-k="${f.key}.${i}" placeholder="需求 ${i + 1}" value="${esc(a[i] || "")}" ${dis(ed)}>
+      h += `<div><label class="lab">${esc(lab(f))}</label><div class="stack">${[0, 1, 2].map(i => `<div class="needsrc"><input type="text" id="f-l${i}" data-bind="f" data-k="${f.key}.${i}" placeholder="需求 ${i + 1}" value="${esc(a[i] || "")}" ${dis(ed)}>
         ${ed ? `<select id="f-s${i}" data-bind="fsrc" data-i="${i}" aria-label="需求 ${i + 1} 的來源"><option value="">來源：清單第幾條？</option>${list.map((n, k) => `<option value="${k + 1}" ${String(src[i]) === String(k + 1) ? "selected" : ""}>清單第 ${k + 1} 條：${esc(n.who || "")}・${esc(n.need || "")}</option>`).join("")}<option value="other" ${src[i] === "other" ? "selected" : ""}>不在清單上（要再查證）</option></select>` : roField(src[i] ? (src[i] === "other" ? "來源：不在清單上（要再查證）" : `來源：清單第 ${src[i]} 條`) : "", "來源：還沒選")}</div>`).join("")}</div>${list.length ? "" : `<p class="small muted">找不到你們組 2-7 的需求清單，來源可以先選「不在清單上」。</p>`}</div>`;
     } else if (f.kind === "list3") {
       const a = v[f.key] || [];
-      h += `<div><label class="lab">${esc(f.label)}</label><div class="stack">${[0, 1, 2].map(i => `<input type="text" id="f-l${i}" data-bind="f" data-k="${f.key}.${i}" placeholder="需求 ${i + 1}" value="${esc(a[i] || "")}" ${dis(ed)}>`).join("")}</div></div>`;
+      h += `<div><label class="lab">${esc(lab(f))}</label><div class="stack">${[0, 1, 2].map(i => `<input type="text" id="f-l${i}" data-bind="f" data-k="${f.key}.${i}" placeholder="需求 ${i + 1}" value="${esc(a[i] || "")}" ${dis(ed)}>`).join("")}</div></div>`;
     }
   });
   const ok = p.id === "1-8" ? v.product && v.product.choice && (v.product.choice !== "其他" || (v.product.other || "").trim()) && (v.pain || "").trim()

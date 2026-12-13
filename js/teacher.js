@@ -836,9 +836,10 @@ function screenBody(p, x) {
     case "form": {
       if (x.focus) return formFocus(p, x.focus);
       return `<div class="sc-groups" data-pager>${G.map(g => { const r = groupResponse(T.responses, p.id, g); const d = r && r.sent;
-        if (!d) return `<div class="sc-g wait"><h3>第 ${g} 組</h3><span>${PS(p.id).open ? "討論中…" : "等待開始"}</span></div>`;
+        const tag = p.id !== "1-8" && productOf(g) ? `<span class="sc-tag sc-prod">${esc(productOf(g))}</span>` : "";
+        if (!d) return `<div class="sc-g wait"><h3><span class="sc-gname">第 ${g} 組</span>${tag}</h3><span>${PS(p.id).open ? "討論中…" : "等待開始"}</span></div>`;
         if (p.id === "1-8") return `<div class="sc-g"><h3>第 ${g} 組</h3><b style="font-size:calc(2 * var(--u))">${esc(productText(d.product))}</b><span>${esc(d.pain || "")}</span><span class="muted">六個階段已寫 ${(d.stages || []).filter(x => (x || "").trim()).length} / 6 格</span></div>`;
-        return `<div class="sc-g"><h3>第 ${g} 組</h3><b>${esc(d.target || "")}</b><span class="muted">依 ${esc(d.basis || "")}</span><span>${(d.needs || []).filter(Boolean).map((n, i) => `${i + 1}. ${esc(n)}`).join("<br>")}</span></div>`; }).join("")}</div>`;
+        return `<div class="sc-g"><h3><span class="sc-gname">第 ${g} 組</span>${tag}</h3><b>${esc(d.target || "")}</b><span class="muted">依 ${esc(d.basis || "")}</span><span>${(d.needs || []).filter(Boolean).map((n, i) => `${i + 1}. ${esc(n)}`).join("<br>")}</span></div>`; }).join("")}</div>`;
     }
     case "feedback": {
       const n = personResponses(T.responses, p.id).filter(r => r.sent).length;
@@ -915,7 +916,8 @@ function formFocus(p, g) {
       <div class="sc-hint"><b>最不方便的情況　</b>${esc(d.pain || "（還沒寫）")}</div>
       <div class="sc-stages">${STAGES.map((s, i) => `<div><b><i>${i + 1}</i>${s}</b><span>${esc((d.stages || [])[i] || "（還沒寫）")}</span></div>`).join("")}</div></div>`;
   }
-  return `<div class="sc-focus"><div class="sc-focus-head"><span class="sc-tag gold">第 ${g} 組</span><b>${esc(d.target || "（還沒寫）")}</b></div>
+  const prod = productOf(g);
+  return `<div class="sc-focus"><div class="sc-focus-head"><span class="sc-tag gold">第 ${g} 組</span>${prod ? `<span class="sc-tag">${esc(prod)}</span>` : ""}<b>${esc(d.target || "（還沒寫）")}</b></div>
     <div class="sc-hint"><b>依什麼特性分　</b>${esc(d.basis || "")}</div>
     <ul class="sc-lines" data-pager="tail" style="padding:0">${(d.needs || []).filter(Boolean).map((n, i) => `<li>下節想確認的需求 ${i + 1}：${esc(n)}</li>`).join("")}</ul></div>`;
 }

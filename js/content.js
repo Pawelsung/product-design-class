@@ -220,7 +220,7 @@ const LESSONS = {
         pair: [["使用者", "範圍很廣，所有可能用到這個產品的人"], ["目標客群", "依年齡、使用情境、習慣等特性分類後，你最想服務的那一群"]], foot: "課本 p.41" },
       { id: "2-12", type: "form", time: "31–40 分", title: "我們的目標客群", scope: "g", slot: "2-12",
         fields: [
-          { key: "target", kind: "text", label: "1. 我們的產品主要做給", placeholder: "例如：每天騎腳踏車上學的國中生" },
+          { key: "target", kind: "text", label: "1. 我們的〔產品〕主要做給", placeholder: "例如：每天騎腳踏車上學的國中生" },
           { key: "basis", kind: "text", label: "2. 我們是依什麼特性分的", placeholder: "例如使用情境、年齡、習慣" },
           { key: "needs", kind: "list3", label: "3. 下節問卷想確認的 3 個需求" }
         ], card: ["target", "basis", "needs"] },
@@ -422,7 +422,7 @@ const LESSONS = {
       { id: "2-12", type: "form", cycle: 2, mode: "共學", time: "36–42 分", title: "我們的目標客群", scope: "g", slot: "2-12",
         lead: "每人先提一個分群特性（例如使用情境、通勤方式、用多久），組員互相檢查「這是特性，還是刻板印象？」；3 個需求都要指得出 2-7 清單上的來源。",
         fields: [
-          { key: "target", kind: "text", label: "1. 我們的產品主要做給", placeholder: "例如：每天騎腳踏車上學的國中生" },
+          { key: "target", kind: "text", label: "1. 我們的〔產品〕主要做給", placeholder: "例如：每天騎腳踏車上學的國中生" },
           { key: "basis", kind: "text", label: "2. 我們是依什麼特性分的", placeholder: "例如使用情境、年齡、習慣" },
           { key: "needs", kind: "list3src", label: "3. 下節問卷想確認的 3 個需求（每條選出清單上的來源）" }
         ], card: ["target", "basis", "needs"] },

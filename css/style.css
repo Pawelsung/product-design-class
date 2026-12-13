@@ -257,6 +257,9 @@ body.screen { background: var(--white); overflow: hidden; }
 .sc-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(1.2 * var(--u)); }
 .sc-g { background: var(--card); border-radius: calc(1 * var(--u)); padding: calc(1.2 * var(--u)) calc(1.4 * var(--u)); display: flex; flex-direction: column; gap: calc(.5 * var(--u)); font-size: calc(1.45 * var(--u)); min-height: calc(9 * var(--u)); }
 .sc-g h3 { font-size: calc(2 * var(--u)); color: var(--green); display: flex; justify-content: space-between; align-items: center; gap: calc(1 * var(--u)); }
+/* 2-12：組名不折行，產品名太長時截斷（例如「無線耳機（含充電盒）」） */
+.sc-g h3 .sc-gname { white-space: nowrap; flex-shrink: 0; }
+.sc-g h3 .sc-prod { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sc-g.first { background: var(--gold-soft); outline: calc(.25 * var(--u)) solid var(--gold); }
 .sc-g.ok { outline: calc(.2 * var(--u)) solid var(--ok); }
 .sc-g.bad { outline: calc(.2 * var(--u)) solid var(--red); }
