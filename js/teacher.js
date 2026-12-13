@@ -722,7 +722,7 @@ function dataTab() {
     ${tokensBox()}
     <details class="box" id="d-pin" ${T.weakPin ? "open" : ""}><summary>更改老師 PIN</summary>${T.weakPin ? `<div class="banner wait" style="margin-top:8px">目前的 PIN 不到 8 碼，比較好猜，請改成 8 碼以上。</div>` : ""}<div class="row" style="margin-top:8px"><input type="password" id="newpin" inputmode="numeric" placeholder="新 PIN（至少 8 碼）" style="flex:1;min-width:0"><button class="btn" data-act="setpin">更改</button></div><p class="small muted">不能是同一個數字或連號（例如 12345678）。改了之後，這台以外的老師裝置都會登出，要用新 PIN 重新登入。</p></details>
     <details class="box" id="d-danger"><summary>重來或結束這堂課</summary><div class="stack" style="margin-top:8px">
-      <p class="small">整堂課重來：清空這堂課所有作答，學生要重新輸入座號，頁面回到第一頁。分組、產品和課堂代碼保留。</p><button class="btn stop" data-act="resetall">整堂課重來</button>
+      <p class="small">整堂課重來：清空這堂課所有作答，學生要重新輸入座號，頁面回到第一頁。分組、產品、Gemini 連結和課堂代碼保留。</p><button class="btn stop" data-act="resetall">整堂課重來</button>
       <p class="small">結束這堂課：學生不能再登入，作答資料保留。</p><button class="btn stop" data-act="close">結束這堂課（學生不能再登入）</button></div></details>`;
 }
 
@@ -1237,7 +1237,7 @@ document.addEventListener("click", async e => {
       if (a === "archive") { r = await rpc("lesson_teacher_archive", { p_token: T.token, p_id: t.dataset.id }); toast(r && r.ok ? "已從清單移除" : "沒有成功"); await loadSessions(); break; }
       const s2 = JSON.parse(JSON.stringify(T.session.state || {})); s2.pages = s2.pages || {};
       if (a === "resetpage") { s2.pages[p.id] = { resetAt: Clock.now() }; if (p.id === "2-2" || p.type === "glove") s2.timer = null; }
-      else { const keep = { products: s2.products, classKey: s2.classKey }; Object.keys(s2).forEach(k => delete s2[k]); Object.assign(s2, keep, { page: L().pages[0].id, pages: {}, resetAt: Clock.now() }); }
+      else { const keep = { products: s2.products, classKey: s2.classKey, geminiUrl: s2.geminiUrl };   /* Gemini 連結是一學期設定一次的，重來也保留 */ Object.keys(s2).forEach(k => delete s2[k]); Object.assign(s2, keep, { page: L().pages[0].id, pages: {}, resetAt: Clock.now() }); }
       r = await rpc("lesson_teacher_reset", { p_token: T.token, p_id: T.sid, p_page: a === "resetpage" ? p.id : null, p_state: s2, p_logout: a === "resetall" });
       toast(r && r.ok ? (a === "resetpage" ? `${p.id} 已重設` : "整堂課已重設，請學生重新輸入座號") : "沒有成功，請再按一次");
       await refresh(); break;
