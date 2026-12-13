@@ -374,6 +374,15 @@ function infoView(p) {
   if (p.kinTask) return kinTask(ps(p));
   if (p.story) return needStory(p, ps(p));
   let h = "";
+  // 2-2p 帶入頁：老師一進這頁就指定了第一輪操作者，輪到的人大字提醒，其他人知道是誰
+  if (p.id === "2-2p") {
+    const x = pstate(S.session.state, "2-2"), seats = mySeats();
+    if (x.ops && x.ops[1] && seats.length) {
+      const op = gloveOpOf(x, seats, 1, S.group);
+      h += op === S.seat ? `<div class="banner claim glove-op"><b>接下來的手套挑戰，第一輪由你戴手套操作</b><span>先不要動道具，等老師說明。其他組員會在旁邊觀察。</span></div>`
+        : `<div class="banner info glove-op"><b>第一輪由 ${op} 號戴手套操作</b><span>你是觀察員，等一下要看清楚哪一步卡住。</span></div>`;
+    }
+  }
   if (p.defs) h += defsHTML();
   h += p.panels ? panelImage(p, ps(p)) : img(p.imgFirst && !ps(p).step ? p.imgFirst : p.img);
   if (p.ask) h += `<div class="banner info"><b>想一想　</b>${esc(p.ask)}</div>`;

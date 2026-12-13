@@ -189,12 +189,16 @@ async function patchState(fn) {
   return false;
 }
 function pg(s, id) { s.pages[id] = s.pages[id] || {}; return s.pages[id]; }
-/* 手套挑戰操作者：老師沒手動指定的組，依「現在有登入的人」重挑一次，存進頁面狀態，學生平板照這份顯示 */
+/* 手套挑戰操作者：還沒指定、或指定的人沒登入（而組裡有別人登入）的組，依「現在有登入的人」挑，存進頁面狀態，學生平板照這份顯示 */
 function fillGloveOps(x, round) {
   const G = groupSeats(groupsMap()), on = activeSeats();
   x.ops = Object.assign({}, x.ops); x.ops[round] = Object.assign({}, x.ops[round]);
   const manual = (x.opsManual && x.opsManual[round]) || {};
-  Object.keys(G).forEach(g => { if (manual[g] && G[g].includes(+x.ops[round][g])) return; x.ops[round][g] = glovePickOp(G[g], on, round, round === 2 ? gloveOpOf(x, G[g], 1, g) : null); });
+  Object.keys(G).forEach(g => {
+    const cur = +x.ops[round][g];
+    if (G[g].includes(cur) && (manual[g] || on.includes(cur) || !G[g].some(s => on.includes(s)))) return;   // 老師指定的、或已指定且有登入的，不換人
+    x.ops[round][g] = glovePickOp(G[g], on, round, round === 2 ? gloveOpOf(x, G[g], 1, g) : null);
+  });
 }
 /* 控制台顯示用：已經存了就用存的，還沒按該輪就先預覽「現在按下去會挑到誰」 */
 function gloveOpShown(x, round, g, seats) {
@@ -203,7 +207,9 @@ function gloveOpShown(x, round, g, seats) {
 }
 const act = {
   // 從「上課前」頁按下一頁時，若還沒開始計時就自動開始
-  go: id => patchState(s => { const from = pageById(T.session.lesson, s.page); if (!s.classStart && from && from.type === "login" && id !== s.page) s.classStart = Clock.now(); s.page = id; }),
+  go: id => patchState(s => { const from = pageById(T.session.lesson, s.page); if (!s.classStart && from && from.type === "login" && id !== s.page) s.classStart = Clock.now(); s.page = id;
+    // 進到手套挑戰帶入頁（或直接跳到 2-2）就先指定第一輪操作者，學生平板馬上看得到
+    if ((id === "2-2p" || id === "2-2") && pageById(T.session.lesson, "2-2")) { const x = pg(s, "2-2"); if (!x.round || x.round === 1) fillGloveOps(x, 1); } }),
   open: id => patchState(s => { const x = pg(s, id); x.open = true; x.ended = false; x.openedAt = x.openedAt || Clock.now(); }),
   end: id => patchState(s => { const x = pg(s, id); x.open = false; x.ended = true; }),
   reopen: id => patchState(s => { const x = pg(s, id); x.open = true; x.ended = false; x.published = false; x.openedAt = x.openedAt || Clock.now(); }),
@@ -445,8 +451,16 @@ function bottomBar(p, x, prevP, nextP) {
   const main = mainAction(p, x);
   return `<div class="t-bar ${main ? "" : "two"}"><button class="btn" data-act="go" data-v="${prevP ? prevP.id : ""}" ${dis(!!prevP)} aria-label="上一頁">‹ 上一頁</button>${main}<button class="btn ${main ? "" : "primary"} nx" data-act="go" data-v="${nextP ? nextP.id : ""}" ${dis(!!nextP)}><span>下一頁 ›</span>${nextP ? `<small>${esc(nextP.id)} ${esc(nextP.title)}</small>` : ""}</button></div>`;
 }
+/* 手套挑戰各組操作者：2-2p 帶入頁和 2-2 都顯示，老師可以直接換人 */
+function gloveOpsTable(x, or) {
+  const G = groupSeats(groupsMap()), on = activeSeats(), saved = !!(x.ops && x.ops[or]);
+  return `<div class="t-sec"><h3>第${or === 1 ? "一" : "二"}輪操作者</h3><p class="small muted">${saved ? "已通知各組操作者的平板。要換人就直接改，平板會跟著更新；沒登入的人不會收到通知。" : `進到這一頁時，會從當下有登入的組員裡指定，並通知本人的平板。現在可以先改。`}</p>
+    <div class="t-list">${Object.keys(G).map(Number).sort((a, b) => a - b).map(g => { const cur = gloveOpShown(x, or, g, G[g]);
+      return `<div class="it"><span><b>第 ${g} 組</b></span><span class="row" style="gap:6px">${on.includes(cur) ? "" : `<span class="chip warn">未登入</span>`}<select data-bind="gloveop" data-g="${g}" data-r="${or}" style="width:auto" aria-label="第 ${g} 組第${or === 1 ? "一" : "二"}輪操作者">${G[g].map(s => `<option value="${s}" ${cur === s ? "selected" : ""}>${s} 號${on.includes(s) ? "" : "（未登入）"}</option>`).join("")}</select></span></div>`; }).join("")}</div></div>`;
+}
 function controls(p, x) {
   let h = "";
+  if (p.id === "2-2p") h += gloveOpsTable(PS("2-2"), 1);
   if (p.kinTask) {
     const n = Math.max(0, Math.min(4, Number(x.step) || 0));
     const labels = ["認識產品", "限制與成本", "討論任務", "揭曉結果", "帶回自己的產品"];
@@ -460,11 +474,7 @@ function controls(p, x) {
       <button class="btn ${x.phase === "r2" ? "primary" : ""}" data-act="glove" data-v="r2">第二輪（45 秒）</button></div>
       <div class="row"><button class="btn ${x.published ? "" : "gold"}" data-act="publish" ${dis(x.published || gloveCanPublish(x))}>${x.published ? "收起長條圖" : "公布長條圖"}</button>${x.open ? `<button class="btn stop" data-act="end">結束作答</button>` : ""}</div></div>`;
     // 操作者：顯示「第二輪」的時機是復位或第二輪進行中，其他時候顯示第一輪
-    const or = x.phase === "reset" || x.round === 2 ? 2 : 1, G = groupSeats(groupsMap()), on = activeSeats();
-    const saved = !!(x.ops && x.ops[or]);
-    h += `<div class="t-sec"><h3>第${or === 1 ? "一" : "二"}輪操作者</h3><p class="small muted">${saved ? "已通知各組的操作者平板。要換人就直接改，平板會跟著更新。" : `按「${or === 1 ? "第一輪" : "第二輪"}」時，會從當下有登入的組員裡指定，並通知本人的平板。現在可以先改。`}</p>
-      <div class="t-list">${Object.keys(G).map(Number).sort((a, b) => a - b).map(g => { const cur = gloveOpShown(x, or, g, G[g]);
-        return `<div class="it"><span><b>第 ${g} 組</b></span><span class="row" style="gap:6px">${on.includes(cur) ? "" : `<span class="chip warn">未登入</span>`}<select data-bind="gloveop" data-g="${g}" data-r="${or}" style="width:auto" aria-label="第 ${g} 組第${or === 1 ? "一" : "二"}輪操作者">${G[g].map(s => `<option value="${s}" ${cur === s ? "selected" : ""}>${s} 號${on.includes(s) ? "" : "（未登入）"}</option>`).join("")}</select></span></div>`; }).join("")}</div></div>`;
+    h += gloveOpsTable(x, x.phase === "reset" || x.round === 2 ? 2 : 1);
     h += `<p class="small muted">第二輪結束後，先按「結束作答」，再公布統計。保留填寫與討論時間。</p>`;
     return h;
   }
