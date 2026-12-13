@@ -110,7 +110,11 @@
       const s = db.sessions.find(x => x.id === a.p_id); if (s) { if (a.p_state) s.state = a.p_state; s.rev++; }
       return { ok: true };
     },
-    lesson_teacher_close: (db, a) => { const s = db.sessions.find(x => x.id === a.p_id); if (s) s.active = !!a.p_active; return { ok: true }; },
+    lesson_teacher_close: (db, a) => {
+      const s = db.sessions.find(x => x.id === a.p_id);
+      if (s && a.p_active && db.sessions.some(o => o.code === s.code && o.active && o.id !== s.id)) return { ok: false, error: "CODE_IN_USE" };
+      if (s) s.active = !!a.p_active; return { ok: true };
+    },
     lesson_teacher_archive: (db, a) => { const s = db.sessions.find(x => x.id === a.p_id); if (s) { s.archived = true; s.active = false; } return { ok: true }; },
     lesson_teacher_device: (db, a) => {
       const d = db.devices.find(x => x.session_id === a.p_id && x.device === a.p_device); if (!d) return { ok: false };

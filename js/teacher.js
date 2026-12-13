@@ -143,6 +143,12 @@ function liveWatch() {
   else if (T.mode === "console" && moved) liveSync("auto");
   else if (Date.now() - liveAt > 15000) liveSync("read");
 }
+/* 已結束的課：頂端標出來，可以按「恢復這堂課」接著上（資料庫 lesson_teacher_close 帶 p_active = true） */
+function endedAlert() {
+  if (!T.session || T.session.active !== false) return "";
+  return `<div class="t-alert"><b>這堂課已結束，學生不能登入</b><span class="small">要接著上這堂課，按「恢復這堂課」。作答資料都還在；學生的班級網址會改接到這堂，平板約 20 秒內會自動進來。</span>
+    <div class="row"><button class="btn gold sm" data-act="reopen">恢復這堂課</button></div></div>`;
+}
 const liveElsewhere = () => !!(T.live && T.live.key && T.live.active && !T.live.mine && T.live.code);
 function liveAlert() {
   if (!liveElsewhere()) return "";
@@ -323,7 +329,7 @@ function consoleView() {
   const p = curP(), s = T.session;
   let h = `<div class="t-head"><span class="code">${s.code}</span><b>${esc(lessonFull(s.lesson))}</b><span class="small">${esc(s.class_label)}</span>${FocusTeacher.badge()}<span class="spacer"></span><span class="mono t-elapsed" data-elapsed hidden></span><span class="mono" data-timer></span></div>
   <div id="netbar" class="banner bad" style="border-radius:0" ${T.net ? "hidden" : ""}>網路中斷，重新連線中…</div><div class="t-wrap">`;
-  h += pendingAlerts() + liveAlert() + FocusTeacher.alert();
+  h += endedAlert() + pendingAlerts() + liveAlert() + FocusTeacher.alert();
   h += `<div class="t-tabs">${[["class", "上課"], ["groups", "分組"], ["login", "登入"], ["data", "資料"]].map(([k, l]) => `<button data-act="tab" data-v="${k}" aria-pressed="${T.tab === k}">${l}</button>`).join("")}</div>`;
   if (T.tab === "class") h += classTab(p);
   if (T.tab === "groups") h += groupsTab();
@@ -659,7 +665,7 @@ function loginTab() {
   h += `<div class="t-sec"><h3>平板（輸錯座號時，按「登出這台」讓學生重新輸入）</h3><div class="t-list">${devs.map(d => `<div class="it"><span><b>${esc(d.seat)} 號</b>　<span class="small muted">${d.status === "pending" ? "等待允許" : "最後連線 " + fmtClock(d.seen_ms)}</span></span>
     <span class="row">${d.status === "pending" ? `<button class="btn go sm" data-act="dev" data-d="${esc(d.device)}" data-v="allow">允許</button>` : ""}<button class="btn ghost sm" data-act="dev" data-d="${esc(d.device)}" data-v="logout">登出這台</button></span></div>`).join("") || `<p class="small muted">還沒有平板登入。</p>`}</div></div>`;
   const v = T.live, fixed = !!st().classKey;
-  const where = !fixed || !v ? "" : !v.active ? `<br><b>這堂課已結束，學生網址不會接到這裡。</b>`
+  const where = !fixed || !v ? "" : !v.active ? `<br><b>這堂課已結束，學生網址不會接到這裡。要接著上，按上面的「恢復這堂課」。</b>`
     : v.mine ? `<br><b>學生網址目前接到這堂課。</b>` : `<br><b>學生網址目前接到另一堂：${esc(lessonName(v.lesson))}（代碼 ${esc(v.code)}）。</b>`;
   h += `<div class="soft small">${fixed ? "學生網址（這個班每堂課都用同一個）" : "學生網址"}：<span class="mono">${esc(studentLink())}</span>${where}<br>也可以打開學生網址，輸入課堂代碼 <b class="mono">${T.session.code}</b>。</div>`;
   return h;
@@ -1110,6 +1116,13 @@ document.addEventListener("click", async e => {
     case "go": if (t.dataset.v) act.go(t.dataset.v); break;
     case "classstart": act.classStart(t.dataset.v === "1"); break;
     case "livehere": liveSync("force"); break;
+    case "reopen": {
+      t.disabled = true;
+      const r = await rpc("lesson_teacher_close", { p_token: T.token, p_id: T.sid, p_active: true });
+      if (r && r.ok) { toast("這堂課已恢復"); await refresh(); liveSync("force"); }
+      else { t.disabled = false; toast(r && r.error === "CODE_IN_USE" ? "這個課堂代碼已經被另一堂課使用，請開新的一堂" : "沒有成功，請再按一次"); }
+      break;
+    }
     case "recsheet": recSheet(); break;
     case "recgroups": recOpenGroups(t.dataset.v); break;
     case "open": act.open(p.id); break;

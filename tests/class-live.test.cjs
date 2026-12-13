@@ -49,5 +49,15 @@ vm.runInContext(`(async () => {
   T.live = { ok: true, key: 'K1', active: false, mine: false, code: b.code, lesson: 11 };
   if (liveAlert()) throw Error('結束的課不該跳改接提醒');
   if (!loginTab().includes('這堂課已結束')) throw Error('登入分頁要寫已結束');
-  console.log('Passed: class URL follows teacher (auto / busy / force / closed fallback), console alert, login tab text');
+
+  // 已結束的課：頂端提醒＋恢復這堂課
+  if (endedAlert()) throw Error('開著的課不該有已結束提醒');
+  T.session.active = false;
+  if (!endedAlert().includes('data-act="reopen"')) throw Error('已結束的課要有恢復按鈕');
+  r = await rpc('lesson_teacher_close', { p_token: 'demo', p_id: b.id, p_active: true }); eq(r.ok, true, '恢復結束的課');
+  r = await live(b.id, 'force'); eq(r.mine, true, '恢復後班級網址接到這堂'); eq(await find(), b.code, '班級網址接到恢復的課');
+  await rpc('lesson_teacher_close', { p_token: 'demo', p_id: b.id, p_active: false });
+  const db2 = JSON.parse(localStorage.getItem('pdc-demo-db')); db2.sessions.find(x => x.id === a.id).code = b.code; localStorage.setItem('pdc-demo-db', JSON.stringify(db2));
+  r = await rpc('lesson_teacher_close', { p_token: 'demo', p_id: b.id, p_active: true }); eq(r.error, 'CODE_IN_USE', '代碼被別堂用了就不能恢復');
+  console.log('Passed: class URL follows teacher (auto / busy / force / closed fallback), console alert, login tab text, reopen ended class');
 })().catch(e => { console.error(e); process.exitCode = 1; });`, Object.assign(ctx, { process }));
