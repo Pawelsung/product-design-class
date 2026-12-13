@@ -880,7 +880,7 @@ function screenBody(p, x) {
       const col = (k, title, sub) => `<div class="vg-col"><h3>${title}</h3><p>${sub}</p><ol>${VOICE_GUIDES[k].map((q, i) => `<li><b>${esc(q)}</b><span>${esc(VOICE_STARTERS[k][i])}</span></li>`).join("")}</ol></div>`;
       const undecided = G.some(g => !productOf(g));
       return (undecided ? `<div class="vg-choices"><b>從這六種產品選一個</b>${PRODUCTS.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : "") + `<div class="vg-layout"><section class="voice-guide" data-pager data-pager-fit data-pager-ms="12000">${col(0, "用過這個產品", "回想一次自己用它的經驗，每題寫一句")}${col(1, "沒用過：勾「我沒用過」", "改寫看過別人用的情況，或想問的問題；第 3 題是猜的，網站會標「還要查證」")}<div class="vg-col"><h3>寫你們這組的產品</h3><p>${undecided ? "未定的組由代表在平板上選" : "每個人寫自己的經驗，不要照抄別人"}</p><div class="vg-prods">${G.map(g => `<span><b>${g} 組</b>${esc(productOf(g) || "未定")}</span>`).join("")}</div></div></section>
-        <section class="vg-wall"><div class="sc-hint">心聲牆・已交 ${v.length} 張・不顯示座號</div><div class="sc-notes" data-pager>${v.slice(-12).reverse().map(r => `<div class="sc-note v"><b>${esc(r.sent.product || "未標示產品")}</b>${(r.sent.a || []).map(t => `<div>${esc(t)}</div>`).join("")}</div>`).join("") || `<p class="muted">寫完按「送出心聲卡」，就會出現在這裡。</p>`}</div></section></div>`;
+        <section class="vg-wall"><div class="sc-hint">心聲牆・已交 ${v.length} 張・依小組排・不顯示座號</div>${voiceWall(v, G)}</section></div>`;
     }
     case "cards": {
       const seg = x.seg || 1;
@@ -1018,11 +1018,11 @@ function triScreen(p, x) {
   let evh = esc(ev.text);
   if (ev.kind === "glove") { const g = gloveStats(T.responses, groupsMap()), top = gloveReasonRows(g, 0).slice(0, 3);
     const max = Math.max(1, g.total);
-    evh += `<div class="sc-evbars"><div>${esc(GLOVE_LABELS[0])}・卡住的組數（共 ${g.total} 組）</div>${[1, 2].map(n => `<div class="evidence-bar"><span>第 ${n} 輪</span><i style="width:${g.stats[n][0] / max * 60}%;background:${n === 1 ? "#2d6952" : "#e3ad34"}"></i><strong>${g.stats[n][0]} 組</strong></div>`).join("")}</div>${top.length ? `<div>卡在：${top.map(r => `${esc(r.c)}（第一輪 ${r.n1}・第二輪 ${r.n2} 組）`).join("、")}</div>` : ""}`; }
+    evh += `<div class="sc-evbars"><div>${esc(GLOVE_LABELS[0])}・卡住的組數（共 ${g.total} 組）</div>${[1, 2].map(n => `<div class="evidence-bar"><span>第 ${n} 輪</span><span class="trk"><i style="width:${g.stats[n][0] / max * 100}%;background:${n === 1 ? "#2d6952" : "#e3ad34"}"></i></span><strong>${g.stats[n][0]} 組</strong></div>`).join("")}</div>${top.length ? `<div>卡在：${top.map(r => `${esc(r.c)}（第一輪 ${r.n1}・第二輪 ${r.n2} 組）`).join("、")}</div>` : ""}`; }
   if (ev.kind === "wall") {
     const texts = voiceTexts(T.responses).flat();
     const hits = texts.filter(t => ev.words.some(w => t.includes(w)));
-    evh += `<div class="sc-evbars"><div>心聲卡共 ${texts.length} 句</div><div class="evidence-bar"><span>提到顏色、圖案、外觀</span><i style="width:${hits.length / Math.max(1, texts.length) * 60}%;background:#e3ad34"></i><strong>${hits.length} 句</strong></div></div>${hits.slice(0, 3).map(t => `<div>「${esc(t)}」</div>`).join("")}`;
+    evh += `<div class="sc-evbars"><div>心聲卡共 ${texts.length} 句</div><div class="evidence-bar"><span>提到顏色、圖案、外觀</span><span class="trk"><i style="width:${hits.length / Math.max(1, texts.length) * 100}%;background:#e3ad34"></i></span><strong>${hits.length} 句</strong></div></div>${hits.slice(0, 3).map(t => `<div>「${esc(t)}」</div>`).join("")}`;
   }
   let h = `<div class="sc-quote">待判斷的句子：「${esc(p.quote)}」</div><div class="sc-evid"><b>證據　</b>${evh}</div>`;
   h += `<div class="sc-colors">${Object.entries(COLORS).map(([k, c]) => `<div style="background:var(--c-${k})"><b>${c.label}（${c.name}）</b>　${esc(c.desc)}</div>`).join("")}</div>`;
@@ -1358,10 +1358,22 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && T.
 window.addEventListener("online", () => { pollFails = 0; if (T.sid) startPoll(); });
 boot();
 
+/* 心聲牆：每組一區（組別、產品、張數＋該組的卡），放不下時一次顯示一兩組、自動輪播 */
+function voiceWall(v, G) {
+  const gm = groupsMap(), inG = (r, g) => String(gm[r.owner.slice(1)]) === String(g);
+  const secs = G.map(g => ({ g, cards: v.filter(r => inG(r, g)) }));
+  const rest = v.filter(r => !G.some(g => inG(r, g)));
+  if (rest.length) secs.push({ g: null, cards: rest });
+  const card = r => `<div class="sc-note v">${(r.sent.a || []).map(t => `<div>${esc(t)}</div>`).join("")}</div>`;
+  return `<div class="vg-gwall" data-pager data-pager-fit data-pager-ms="10000">${secs.map(c => {
+    const prod = c.g === null ? "" : productOf(c.g) || (c.cards[0] && c.cards[0].sent.product) || "";
+    return `<section class="vg-gsec"><h4><b>${c.g === null ? "未分組" : `第 ${c.g} 組`}</b>${prod ? `<span>${esc(prod)}</span>` : ""}<em>已交 ${c.cards.length} 張</em></h4><div class="vg-gcards">${c.cards.slice().reverse().map(card).join("") || `<p class="muted">還沒有人送出</p>`}</div></section>`;
+  }).join("")}</div>`;
+}
 function evidenceChart() {
   const x = PS("2-2");
   if (!gloveCanPublish(x) && !x.published) return `<div class="sc-hint">手套挑戰第二輪尚未結束：請先完成操作及觀察紀錄，再回來看統計。</div>`;
   const g = gloveStats(T.responses, groupsMap());
   if (!personResponses(T.responses, "2-2").some(r => r.sent && (r.sent.r1 || r.sent.r2))) return `<div class="sc-hint">尚未收到手套挑戰的觀察紀錄，暫無統計圖。請先送出兩輪紀錄。</div>`;
-  return `<section class="evidence-chart"><h3>本班手套挑戰｜卡住的組數（全班 ${g.total} 組）</h3><p>第一輪：戴手套　／　第二輪：戴手套＋單手</p>${GLOVE_LABELS.map((l, i) => { const why = gloveReasonRows(g, i); return `<div class="evidence-row"><b>${esc(l)}</b>${[1,2].map(n => `<div class="evidence-bar"><span>第 ${n} 輪</span><i style="width:${g.stats[n][i] / Math.max(1,g.total) * 65}%;background:${n === 1 ? "#2d6952" : "#e3ad34"}"></i><strong>${g.stats[n][i]} 組</strong></div>`).join("")}${why.length ? `<p>卡在：${why.slice(0, 2).map(r => `${esc(r.c)}（第一輪 ${r.n1}・第二輪 ${r.n2} 組）`).join("、")}</p>` : ""}</div>`; }).join("")}<p>同組任一人回報卡住或未完成就計 1 組；未回報不等於順利。原因是組員點選的，還要配合觀察或詢問確認。</p></section>`;
+  return `<section class="evidence-chart"><h3>本班手套挑戰｜卡住的組數（全班 ${g.total} 組）</h3><p>第一輪：戴手套　／　第二輪：戴手套＋單手</p>${GLOVE_LABELS.map((l, i) => { const why = gloveReasonRows(g, i); return `<div class="evidence-row"><b>${esc(l)}</b>${[1,2].map(n => `<div class="evidence-bar"><span>第 ${n} 輪</span><span class="trk"><i style="width:${g.stats[n][i] / Math.max(1,g.total) * 100}%;background:${n === 1 ? "#2d6952" : "#e3ad34"}"></i></span><strong>${g.stats[n][i]} 組</strong></div>`).join("")}${why.length ? `<p>卡在：${why.slice(0, 2).map(r => `${esc(r.c)}（第一輪 ${r.n1}・第二輪 ${r.n2} 組）`).join("、")}</p>` : ""}</div>`; }).join("")}<p>同組任一人回報卡住或未完成就計 1 組；未回報不等於順利。原因是組員點選的，還要配合觀察或詢問確認。</p></section>`;
 }
