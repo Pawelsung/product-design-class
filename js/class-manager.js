@@ -119,7 +119,10 @@ const CM = {
       state.products={};(r.responses||[]).filter(x=>x.page==='1-8' && x.owner[0]==='g').forEach(x=>{const d=x.sent||x.data;if(d?.product)state.products[x.owner.slice(1)]=productText(d.product);}); }
     const imp=LESSONS[f.lesson]?.importFrom;
     if(imp && f.from) { const r=await rpc('lesson_teacher_poll',{p_token:T.token,p_id:f.from,p_with_private:false});if(!r?.ok){f.error='無法讀取上一節的資料，請稍後再試或改選「不帶入」。';render(true);return;}
-      state[imp.key]={};(r.responses||[]).filter(x=>x.page===imp.page && x.owner[0]==='g').forEach(x=>{const d=x.sent||x.data;if(d&&JSON.stringify(d)!=='{}')state[imp.key][x.owner.slice(1)]=d;}); }
+      /* imp.all（獨立研究）：把上一堂帶著的舊資料和上一堂每一頁的小組作答都帶過來，存成 state[key][組別][頁面代號] */
+      if(imp.all){ const old=r.session?.state?.[imp.key]; state[imp.key]=old&&typeof old==='object'?JSON.parse(JSON.stringify(old)):{};
+        (r.responses||[]).filter(x=>x.owner[0]==='g').forEach(x=>{const d=x.sent||x.data;if(d&&JSON.stringify(d)!=='{}')(state[imp.key][x.owner.slice(1)]=state[imp.key][x.owner.slice(1)]||{})[x.page]=d;}); }
+      else { state[imp.key]={};(r.responses||[]).filter(x=>x.page===imp.page && x.owner[0]==='g').forEach(x=>{const d=x.sent||x.data;if(d&&JSON.stringify(d)!=='{}')state[imp.key][x.owner.slice(1)]=d;}); } }
     if(CM.saving) return;CM.saving=true;render(true);
     const r=await rpc('lesson_create',{p_token:T.token,p_lesson:f.lesson,p_label:f.label,p_seats:CM.present(f).length,p_groups:map,p_reps:roles.reps,p_ai:roles.ai,p_state:state});
     CM.saving=false;
