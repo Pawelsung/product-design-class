@@ -160,7 +160,9 @@ async function save(p, part, send) {
   } else {
     S.status[key] = "error:" + (r && r.error || "NETWORK");
   }
-  render(true);
+  // 自動存草稿時學生多半還在打字：不強制重畫，否則輸入框被換掉，鍵盤收起、注音選字中斷。
+  // 狀態文字由 renderLive 更新；按「送出」是學生自己按的，才強制重畫。
+  render(!!send);
   poll();
 }
 function statusHTML(p, part) {
@@ -966,7 +968,7 @@ document.addEventListener("input", e => {
     case "fb": { const a = (v.a || []).slice(); a[+t.dataset.i] = t.value; v.a = a; break; }
     case "voice": { const a = (v.a || []).slice(); a[+t.dataset.i] = t.value; v.a = a; break; }
     case "need": { part = "needs"; const n = (val(p, "needs") || []).slice(); n[+t.dataset.i] = Object.assign({}, n[+t.dataset.i], { [t.dataset.k]: t.value }); setVal(p, "needs", n); queueDraft(p, "needs"); refreshButtons(); return; }
-    case "airaw": { part = "ai"; const ai = Object.assign({}, val(p, "ai")); ai.raw = t.value; ai.lines = parseAILines(t.value); setVal(p, "ai", ai); queueDraft(p, "ai"); if (!composing) render(true); else pendingRender = true; return; }
+    case "airaw": { part = "ai"; const ai = Object.assign({}, val(p, "ai")); ai.raw = t.value; ai.lines = parseAILines(t.value); setVal(p, "ai", ai); queueDraft(p, "ai"); if (!composing && /^insertFrom(Paste|Drop)/.test(e.inputType || "")) render(true); else { pendingRender = true; refreshButtons(); } return; }
     case "triwhy": v.why = t.value; break;
     case "wsq": v[t.dataset.k] = t.value; break;
     case "wsqsp": v[t.dataset.k] = Object.assign({}, v[t.dataset.k], { [t.dataset.f]: t.value }); break;
