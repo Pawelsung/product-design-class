@@ -161,29 +161,13 @@
   const flat = p => { if (!FL.has(p)) { const a = []; p.cards.forEach((c, i) => { for (let r = 0; r <= revs(c); r++) a.push([i, r]); }); FL.set(p, a); } return FL.get(p); };
   const at = (p, s) => { const a = flat(p); return a[Math.max(0, Math.min(a.length - 1, s || 0))]; };
 
-  /* 圖示（照老師簡報的白色剪影風格重畫） */
-  const MAN = `<circle cx="50" cy="12" r="9.5"/><rect x="29" y="24" width="42" height="12" rx="6"/><rect x="29" y="24" width="8" height="36" rx="4"/><rect x="63" y="24" width="8" height="36" rx="4"/><rect x="39" y="24" width="22" height="40" rx="3"/><rect x="39" y="56" width="10" height="42" rx="5"/><rect x="51" y="56" width="10" height="42" rx="5"/>`;
-  const WOMAN = `<circle cx="50" cy="12" r="9.5"/><path d="M42 24h16l13 44H29z" stroke-width="4" stroke-linejoin="round"/><path d="M41 27L30 56M59 27l11 29" stroke-width="7" fill="none"/><rect x="40" y="66" width="9" height="32" rx="4.5"/><rect x="51" y="66" width="9" height="32" rx="4.5"/>`;
-  const WALK = `<circle cx="52" cy="12" r="9.5"/><path d="M52 30L47 58" stroke-width="17" fill="none"/><path d="M47 58L34 76L30 95M48 58L62 76L68 95" stroke-width="9" fill="none" stroke-linejoin="round"/><path d="M50 29L34 42L26 46M56 29L70 38L72 54" stroke-width="7" fill="none" stroke-linejoin="round"/>`;
-  const svg = (w, body) => `<svg viewBox="0 0 ${w} 100" fill="#fff" stroke="#fff" stroke-width="0" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
-  const RS_ICONS = {
-    one: svg(100, MAN),
-    two: svg(190, `<g>${WOMAN}</g><g transform="translate(90 0)">${MAN}</g>`),
-    three: svg(290, `<g>${WALK}</g><g transform="translate(95 0)">${MAN}</g><g transform="translate(290 0) scale(-1 1)">${WALK}</g>`),
-    idea: svg(100, `<path d="M50 4C30 4 18 20 18 36c0 16 12 22 16 42h32c4-20 16-26 16-42C82 20 70 4 50 4z"/><rect x="36" y="81" width="28" height="5" rx="2.5"/><rect x="38" y="88" width="24" height="5" rx="2.5"/><rect x="44" y="94" width="12" height="4" rx="2"/><g fill="#111" stroke="none"><circle cx="38" cy="32" r="9"/><circle cx="50" cy="28" r="10"/><circle cx="62" cy="32" r="9"/><circle cx="42" cy="42" r="8"/><circle cx="56" cy="42" r="9"/><rect x="44" y="46" width="7" height="10" rx="3"/></g><path d="M33 33q6-5 11 0t10-1M48 22q4 5-1 9M56 34q6-3 10 2M38 43q6 3 11-1M54 46q5 2 9-3" stroke="#fff" stroke-width="1.6" fill="none"/>`),
-    book: svg(130, `<path d="M6 30Q32 26 50 42V92Q32 78 6 80z"/><path d="M98 30Q72 26 54 42V92Q72 78 98 80z"/><path d="M76 62L122 12" stroke="#F0B840" stroke-width="8" stroke-linecap="butt" fill="none"/><path d="M70 69l3-10 6 6z" fill="#F0B840" stroke="#F0B840" stroke-width="1"/><path d="M112 23l6 6" stroke="#222" stroke-width="2"/>`),
-    search: svg(100, `<circle cx="40" cy="40" r="29" fill="none" stroke-width="9"/><path d="M61 62L88 94" stroke-width="12" fill="none"/>`),
-    scope: svg(100, `<path d="M34 6L42 4L60 52L48 56z"/><path d="M57 30C86 40 88 74 62 86" stroke-width="9" fill="none" stroke-linecap="butt"/><rect x="34" y="58" width="40" height="7" rx="2" transform="rotate(-16 54 61)"/><path d="M40 72l34-10" stroke-width="7" fill="none"/><path d="M20 98l5-13h52l5 13z"/><circle cx="50" cy="70" r="3" fill="#111" stroke="none"/>`),
-    trophy: svg(100, `<path d="M28 8h44c0 32-8 46-22 50C36 54 28 40 28 8z"/><path d="M30 14C10 12 10 38 34 46M70 14c20-2 20 24-4 32" stroke-width="5" fill="none"/><rect x="45" y="56" width="10" height="20"/><rect x="36" y="74" width="28" height="9"/><path d="M26 96l6-12h36l6 12z"/>`),
-    mind: svg(100, `<path d="M26 98C32 80 16 70 16 44C16 18 36 4 56 4c20 0 30 16 30 34l9 17-9 4v12c0 9-8 9-16 9l-2 18z"/><g fill="none" stroke="#7ED957" stroke-width="2.6"><ellipse cx="52" cy="40" rx="22" ry="8"/><ellipse cx="52" cy="40" rx="22" ry="8" transform="rotate(60 52 40)"/><ellipse cx="52" cy="40" rx="22" ry="8" transform="rotate(120 52 40)"/></g><circle cx="52" cy="40" r="3.2" fill="#7ED957" stroke="none"/>`)
-  };
   function cardHTML(c, r) {
     let h = c.h ? `<h2 class="rsl-h">${esc(c.h)}</h2>` : "";
     if (c.big) h += `<p class="rsl-big">${esc(c.big)}</p>`;
     if (c.sub) h += `<p class="rsl-sub">${esc(c.sub)}</p>`;
     if (c.lines) h += `<ul class="rsl-ul">${c.lines.map((l, i) => `<li class="${!c.reveal || i < r ? "on" : ""}">${esc(l)}</li>`).join("")}</ul>`;
     if (c.icons) {
-      const one = (o, i) => `<span class="${i < r ? "on" : ""}${i === r - 1 ? " now" : ""}">${RS_ICONS[o.svg] || esc(o.ic || "")}</span>`;
+      const one = (o, i) => `<span class="${i < r ? "on" : ""}${i === r - 1 ? " now" : ""}">${esc(o.ic)}</span>`;
       let k = 0; const rows = (c.rows || [c.icons.length]).map(n => `<div>${c.icons.slice(k, k += n).map((o, j) => one(o, k - n + j)).join("")}</div>`).join("");
       h += `<div class="rsl-ic">${rows}</div><p class="rsl-icq">${r ? esc(c.icons[r - 1].q) : "&nbsp;"}</p>`;
     }
@@ -203,13 +187,12 @@
 .rsl-sub { color: var(--muted); margin: 4px 0; }
 .rsl-ul { margin: 6px 0; padding-left: 1.3em; display: grid; gap: 6px; }
 .rsl-ul li { visibility: hidden; } .rsl-ul li.on { visibility: visible; }
-.rsl-ic { display: grid; gap: 14px; margin: 8px 0; padding: 16px 10px; border-radius: 14px; background: linear-gradient(#000, #3a3a3a); }
-.rsl-ic > div { display: flex; justify-content: space-around; align-items: center; }
-.rsl-ic span { visibility: hidden; display: flex; padding: 5px 8px; border-radius: 10px; color: #fff; font-size: 2rem; } .rsl-ic span.on { visibility: visible; } .rsl-ic span.now { outline: 3px solid #F0B840; }
-.rsl-ic svg { height: 64px; width: auto; display: block; }
+.rsl-ic { display: grid; gap: 10px; margin: 8px 0; }
+.rsl-ic > div { display: flex; justify-content: center; gap: 10px; }
+.rsl-ic span { visibility: hidden; flex: 0 1 8.5rem; text-align: center; white-space: nowrap; font-size: 2.1rem; line-height: 1.25; padding: 8px 6px; border-radius: 14px; background: var(--white); border: 2px solid var(--line); } .rsl-ic span.on { visibility: visible; } .rsl-ic span.now { border-color: var(--green); background: var(--card); box-shadow: 0 0 0 3px var(--green); }
 .rsl-icq { font-size: 1.15rem; font-weight: 800; color: var(--green); min-height: 1.6em; margin: 6px 0; }
-.rsl-sc .rsl-ic { gap: calc(1.6 * var(--u)); margin: 0; padding: calc(1.6 * var(--u)) calc(2 * var(--u)); border-radius: calc(1.4 * var(--u)); }
-.rsl-sc .rsl-ic span { padding: calc(.6 * var(--u)) calc(1 * var(--u)); border-radius: calc(1 * var(--u)); outline-width: calc(.4 * var(--u)); font-size: calc(6 * var(--u)); } .rsl-sc .rsl-ic svg { height: calc(7.4 * var(--u)); }
+.rsl-sc .rsl-ic, .rsl-sc .rsl-ic > div { gap: calc(1.4 * var(--u)); } .rsl-sc .rsl-ic { margin: 0; }
+.rsl-sc .rsl-ic span { flex-basis: calc(24 * var(--u)); font-size: calc(6.4 * var(--u)); padding: calc(.7 * var(--u)) calc(1 * var(--u)); border-radius: calc(1.4 * var(--u)); border-width: calc(.25 * var(--u)); } .rsl-sc .rsl-ic span.now { box-shadow: 0 0 0 calc(.4 * var(--u)) var(--green); }
 .rsl-sc .rsl-icq { font-size: calc(3.4 * var(--u)); min-height: 1.5em; margin: 0; }
 .rsl-sc { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: calc(1 * var(--u)); padding: 0 calc(3 * var(--u)); min-height: 0; position: relative; }
 .rsl-sc .rsl-h { font-size: calc(3.6 * var(--u)); margin: 0; }
