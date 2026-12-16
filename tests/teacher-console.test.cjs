@@ -198,3 +198,11 @@ test("上課一直按的都在底部：揭曉、公布、換圖、分段、放�
   assert.match(dock(801, "e1-sort"), /data-op="go10"/);
   assert.match(dock(801, "e1-prep", { step: 1 }), /上一步/);
 });
+
+test("下一句提詞在底部最上面，只有一句提詞時不出現", () => {
+  const { app, run, T } = classroom("1-6", {});
+  assert.match(app.innerHTML, /<footer class="nb-dock"><button class="nb-next" data-act="cue"/);
+  assert.equal((app.innerHTML.match(/data-act="cue"/g) || []).length, 1);
+  T.priv.notes["1-6"] = ["只有一句"]; run("render(true)");
+  assert.doesNotMatch(app.innerHTML, /data-act="cue"/);
+});

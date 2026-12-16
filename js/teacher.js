@@ -469,14 +469,20 @@ function nbProgress(p, x) {
   const summary = missing.length ? `${missing.length} ${unit}未${verb}` : total ? `全部已${verb}` : own ? own.empty : "尚未分組";
   return { all, verb, missing, summary, label, total, count: total - missing.length, list: missing.map(n => group ? `第 ${n} 組` : `${n} 號`).join("、") };
 }
+// 老師提詞的下一句：放在底部固定列最上面（學生看不到），和投影用的「下一行」分開
+function cueButton(p) {
+  const lines = T.priv ? noteLines(p.id).filter(l => l.t.trim()) : [];
+  if (lines.length < 2) return "";
+  const i = T.cue < lines.length ? T.cue : 0, next = lines[i + 1] || lines[0];
+  return `<button class="nb-next" data-act="cue" data-v="${(i + 1) % lines.length}">${nbIcon("lock")}<small>${i + 1 === lines.length ? "提詞第一句" : "下一句提詞"}　${i + 1}/${lines.length}</small><span>${esc(next.t)}</span>${nbIcon("next")}</button>`;
+}
 function nbNotes(p) {
   const lines = T.priv ? noteLines(p.id).filter(l => l.t.trim()) : [];
-  const i = T.cue < lines.length ? T.cue : 0, line = lines[i], next = lines[i + 1] || lines[0], len = line ? line.t.length : 0;
+  const i = T.cue < lines.length ? T.cue : 0, line = lines[i], len = line ? line.t.length : 0;
   return `<section class="nb-notes"><div class="nb-label"><span>${nbIcon("lock")}教師提詞・不投影</span>
     <button data-act="noteedit" aria-label="編輯教師提詞" ${dis(T.priv)}>${nbIcon("pencil")}</button></div>
     <div class="nb-cue${!line ? " none" : len > 60 ? " xlong" : len > 17 ? " long" : len > 13 ? " mid" : ""}" aria-live="polite"><span class="nc-${line ? line.c : ""}">${esc(line ? line.t : T.priv ? "這一頁沒有提詞，點鉛筆可以加" : "正在讀取提詞…")}</span></div>
-    ${lines.length > 1 ? `<button class="nb-next" data-act="cue" data-v="${(i + 1) % lines.length}"><small>${i + 1 === lines.length ? "第一句" : "下一句"}　${i + 1}/${lines.length}</small><span>${esc(next.t)}</span>${nbIcon("next")}</button>
-    <details class="nb-extra nb-all" id="allnotes-${p.id}"${T.allNotes ? " data-auto" : ""}><summary>全部提詞（${lines.length} 句）</summary>${lines.map(l => `<div class="note-line nc-${l.c}">${esc(l.t)}</div>`).join("")}</details>` : ""}</section>`;
+    ${lines.length > 1 ? `<details class="nb-extra nb-all" id="allnotes-${p.id}"${T.allNotes ? " data-auto" : ""}><summary>全部提詞（${lines.length} 句）</summary>${lines.map(l => `<div class="note-line nc-${l.c}">${esc(l.t)}</div>`).join("")}</details>` : ""}</section>`;
 }
 // 頁名下面的一句話：這一頁現在的狀態，以及接下來按哪一個
 function nextTip(p, x, { ans, publish, ready, label }) {
@@ -565,7 +571,7 @@ function classTab(p) {
   const closed = ans && !x.open && (x.ended || x.published) && action[0] !== "glove";
   const sub = !closed ? `<span>${esc(hint)}</span>`
     : `<button data-act="reopen">重新開放</button>${ready ? (nextP ? `<button data-act="go" data-v="${nextP.id}">略過公布，下一頁</button>` : "") : (publish && x.published ? `<button data-act="publish">收起結果</button>` : "") + `<span>${esc(hint)}</span>`}`;
-  h += `<footer class="nb-dock"><div class="nb-status"><strong>${status}</strong>
+  h += `<footer class="nb-dock">${cueButton(p)}<div class="nb-status"><strong>${status}</strong>
     <button class="nb-timer" data-act="sheet" data-v="timer">${nbIcon("timer")}倒數<span data-timer></span></button>${canPick(p) ? `<button class="nb-timer" data-act="sheet" data-v="pick">點將</button>` : ""}</div>
     ${ans || p.type === "login" ? `<button class="nb-progress" data-act="sheet" data-v="progress"><div class="nb-count"><span>${stats.label}　${stats.count} / ${stats.total}</span><span>${stats.summary}${nbIcon("next")}</span></div><div class="nb-track"><i style="width:${stats.total ? stats.count * 100 / stats.total : 0}%"></i></div></button>` : ""}
     ${dockRow(p, x)}<div class="nb-go"><button class="nb-side" data-act="go" data-v="${prevP ? prevP.id : ""}" ${dis(!!prevP)} aria-label="上一頁${prevP ? "：" + esc(prevP.title) : ""}">${nbIcon("back")}<small>上一頁</small></button><button class="btn nb-action" data-act="${actName}" data-v="${value === undefined ? "" : value}">${nbIcon(icon)}<span>${esc(label)}</span></button>${actName === "go" ? "" : `<button class="nb-side" data-act="go" data-v="${nextP ? nextP.id : ""}" ${dis(!!nextP)} aria-label="下一頁${nextP ? "：" + esc(nextP.title) : ""}">${nbIcon("next")}<small>下一頁</small></button>`}</div><div class="nb-hint">${sub}</div></footer>`;
@@ -1369,7 +1375,7 @@ document.addEventListener("click", async e => {
   const t = e.target.closest("[data-act]");
   if (!t || t.disabled) return;
   // 底部主按鈕按完會換成下一個動作：擋掉連按，才不會「開始」馬上變「結束」
-  if (t.dataset.act !== "sheet" && e.target.closest(".nb-dock")) {
+  if (!["sheet", "cue"].includes(t.dataset.act) && e.target.closest(".nb-dock")) {
     if (T.busy || Date.now() < T.actionAfter) return;
     T.actionAfter = Date.now() + 650;
   }

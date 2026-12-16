@@ -241,3 +241,21 @@ body:has(.nb-dock) .toast{bottom:calc(275px + env(safe-area-inset-bottom,0px));w
  .nb-acts{margin-top:8px}.nb-acts+.nb-go{padding-bottom:6px}
  .notebook:has(.nb-acts){padding-bottom:calc(330px + var(--nb-safe))}
 }
+
+/* 下一句提詞：底部最上面一條（老師自己看的，和投影的按鈕分開） */
+.notebook .nb-dock button.nb-next{width:100%;min-height:46px;margin:0;padding:0 2px 4px;border:0;border-bottom:1px solid #afbaa4;background:none;font-size:16px}
+@media(min-height:511px){.notebook:has(.nb-dock .nb-next){padding-bottom:calc(376px + var(--nb-safe))}}
+@media(max-height:510px){.notebook .nb-dock button.nb-next{grid-column:1/-1;min-height:40px}}
+/* 手機橫拿：左邊提詞、狀態、進度，右邊按鈕，底部才不會蓋住整個畫面 */
+@media(max-height:510px){
+ .nb-dock{max-width:none;grid-template-columns:2fr 3fr;grid-auto-flow:dense;align-items:center;gap:4px 18px}
+ .notebook .nb-dock button.nb-next,.nb-status,.nb-progress{grid-column:1;grid-row:auto}
+ .notebook .nb-dock button.nb-next{min-height:40px;font-size:15px}
+ .nb-dock .nb-status{min-height:40px}.nb-dock .nb-count{min-height:34px}
+ .nb-dock .nb-acts,.nb-dock .nb-go,.nb-dock .nb-hint{grid-column:2;grid-row:auto;margin:0}
+ .nb-dock .nb-hint{min-height:28px}.nb-dock .nb-hint:not(:has(button)){display:none}
+ .notebook .nb-hint button{min-height:28px}
+ .notebook .nb-go .nb-action{min-height:48px;font-size:18px}
+ .notebook{padding-bottom:calc(200px + var(--nb-safe))}
+}
+.nb-next i:first-child{margin-left:0}
