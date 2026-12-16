@@ -12,6 +12,7 @@
      screenMount(p, x, api) // 投影每次重畫後呼叫
      controls(p, x, api)    // → 老師控制台額外的按鈕區 HTML
      teacherClick(p, el, api)   // 老師（控制台或投影）點了 data-act="tool" 的元素
+     tally(p, api)          // → { all, done, empty }：誰該交、誰交了（不給就看有沒有送出；empty 是 all 為空時的說明）
      progress(p, api)       // → 控制台「作答進度」HTML（不給就用預設）
      summary(p, data)       // → CSV 一格文字
      demo(p, { seat, g, state })  // → 示範模式「模擬全班作答」用的一份範例資料（個人頁有 seat；小組頁只有 g）

@@ -42,7 +42,7 @@ function setup() {
     calls.push(args.p_id);
     return structuredClone(polls[args.p_id]);
   };
-  const click = (act, v, confirm) => handlers.click({ target: { closest: () => ({ dataset: { act, v, confirm } }) } });
+  const click = (act, v, confirm) => handlers.click({ target: { closest: q => q === "[data-act]" ? { dataset: { act, v, confirm } } : null } });
   const select = (v, value) => handlers.change({ target: { dataset: { bind: "recsel", v }, value } });
   return { ctx, click, select, run, polls, calls, files, popups, T };
 }

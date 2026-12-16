@@ -202,7 +202,7 @@ const FocusTeacher = {
     if (bad.length) h += `<div class="t-alert focus-alert" role="status"><b>離開課堂頁面：${new Set(bad.map(a => a.seat)).size} 人</b><span>${bad.map(who).join("、")}</span><span class="small">${[...new Set(bad.map(a => FOCUS_KIND[a.kind]))].join("、")}。學生回來時會看到自己離開了多久。</span></div>`;
     const soft = [];
     if (ok.length) soft.push(`允許的離開：${ok.map(a => `${esc(a.seat)} 號${a.kind === "gemini" ? "用 Gemini" : a.kind === "link" ? "開課程連結" : "查資料"}（<span data-away="${esc(a.since_ms)}"></span>）`).join("、")}`);
-    if (off.length) soft.push(`斷線：${off.map(s => s + " 號").join("、")}`);
+    if (off.length) soft.push(off.length > 8 ? `斷線：${off.slice(0, 6).map(s => s + " 號").join("、")}等 ${off.length} 台` : `斷線：${off.map(s => s + " 號").join("、")}`);
     if (soft.length) h += `<div class="focus-soft small">${soft.join("<br>")}</div>`;
     return h;
   },

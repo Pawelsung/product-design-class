@@ -531,12 +531,17 @@
       const cur = x.cur || {};
       return `<div class="rs-sc"><p class="rs-now">第 ${esc(now)} 組報告${p.limit ? `　<span style="font-size:.6em;color:var(--muted)">${esc(p.limit)}</span>` : ""}</p><div class="rs-grid fill">${(p.from || []).map(id => { const pd = pageDef(id), s = sumHTML(pd, cur[id]); return s ? `<div class="rs-card"${(p.from || []).length === 1 ? ` style="columns:2"` : ""}><h4>${esc(pd.title)}</h4>${s}</div>` : ""; }).join("")}</div></div>`;
     },
+    // 每輪到一組，台下的人都要給一次回饋；正在報告的那一組不用
+    tally(p, api) {
+      const now = api.PS(p.id).now; if (!now) return { all: [], done: [], empty: "還沒有組上台" };
+      return { all: api.seats().filter(s => String(api.seatGroup(s)) !== String(now)), done: api.people(p.id).filter(r => has((((r.sent || r.data) || {})[now] || {}).good)).map(r => +r.owner.slice(1)), empty: "沒有台下的人" };
+    },
     progress(p, api) { const now = api.PS(p.id).now; if (!now) return `<p class="small muted">還沒有組上台。</p>`; const n = api.people(p.id).filter(r => has((((r.sent || r.data) || {})[now] || {}).good)).length; return `<p class="small">第 ${esc(now)} 組：已收到 ${n} 則回饋。</p>`; },
     controls(p, x, api) {
       const done = x.done || [];
       return `<div class="t-sec"><h3>輪到哪一組</h3><div class="row">${api.gids().map(g => `<button class="btn sm ${String(x.now) === String(g) ? "primary" : done.includes(String(g)) ? "ghost" : ""}" data-act="tool" data-op="now" data-g="${g}">第 ${g} 組${done.includes(String(g)) ? " ✓" : ""}</button>`).join("")}</div>
         <div class="row"><button class="btn sm gold" data-act="tool" data-op="fb" ${x.now ? "" : "disabled"}>${x.showFb ? "投影回到這組的作答" : "收回饋：顯示在投影並發給這一組"}</button></div>
-        <p class="small muted">點組別，投影就換成那一組的作答，其他人的平板出現回饋欄。要計時可以用下方的「倒數計時」。</p></div>` + pdfCtl(p);
+        <p class="small muted">點組別，投影就換成那一組的作答，其他人的平板出現回饋欄。要計時可以按底部的「倒數」。</p></div>` + pdfCtl(p);
     },
     async teacherClick(p, el, api) {
       if (commonTeacherClick(p, el, api)) return;
