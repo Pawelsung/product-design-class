@@ -381,7 +381,7 @@
     v.conds = v.conds || ["", "", ""]; v.trials = v.trials || [];
     return v;
   }
-  const UI = {};
+  const UI = toolLocal({});
   registerTool("rdata", {
     answerable: true,
     student(p, api) {

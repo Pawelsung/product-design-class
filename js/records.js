@@ -1,7 +1,7 @@
 /* 學習紀錄：整班分析表（CSV）與每組學習紀錄（可列印、存 PDF）
    第 1、2 節是兩堂不同的課堂，這裡把同一班的兩堂合在一起看。 */
 
-const REC = { loading: false, list: null, sel: {}, data: {} };
+const REC = { loading: false, list: null, listFailed: false, sel: {}, data: {}, exporting: "", error: "", csvError: "" };
 
 // 同一班的課堂：班級代號相同；舊課堂沒有代號時，用班級名稱比對
 function recSameClass(s) {
@@ -11,10 +11,11 @@ function recSameClass(s) {
 }
 async function recLoad() {
   if (REC.loading) return;
-  REC.loading = true;
+  REC.loading = true; REC.listFailed = false;
   try {
     const r = await rpc("lesson_teacher_sessions", { p_token: T.token });
-    REC.list = (Array.isArray(r) ? r : []).filter(recSameClass);
+    if (!Array.isArray(r)) { REC.listFailed = true; return; }
+    REC.list = r.filter(recSameClass);
     [1, 2].forEach(n => {
       if (REC.sel[n] !== undefined) return;
       const cur = lessonCh(T.session.lesson) === n ? REC.list.find(s => s.id === T.sid) : null;
@@ -23,31 +24,25 @@ async function recLoad() {
       const latest = all.find(s => lessonV2(s.lesson) === lessonV2(T.session.lesson)) || all[0];
       REC.sel[n] = (cur || latest || {}).id || "";
     });
-    await recFetch();
+  } catch {
+    REC.listFailed = true;
   } finally { REC.loading = false; render(true); }
 }
-async function recFetch() {
-  for (const n of [1, 2]) {
-    const id = REC.sel[n];
-    if (!id) { REC.data[n] = null; continue; }
-    if (REC.data[n] && REC.data[n].session.id === id) continue;
-    const r = await rpc("lesson_teacher_poll", { p_token: T.token, p_id: id, p_with_private: false });
-    REC.data[n] = r && r.session ? { session: r.session, responses: r.responses || [] } : null;
-  }
-}
 function recPanel() {
+  if (REC.listFailed) return `<p role="alert">無法讀取課堂清單。</p><button class="btn" data-act="recload">重新讀取清單</button>`;
   if (!REC.list) { if (!REC.loading) recLoad(); return `<p class="small muted">載入這一班的課堂中…</p>`; }
   const opt = n => {
     const list = REC.list.filter(s => lessonCh(s.lesson) === n);
-    return `<label class="small">第 ${n} 節<select data-bind="recsel" data-v="${n}" style="margin-top:4px"><option value="">不使用</option>${list.map(s => `<option value="${s.id}" ${REC.sel[n] === s.id ? "selected" : ""}>${esc(s.label || "")}${lessonV2(s.lesson) ? "（新版）" : ""}｜${fmtDate(s.created_at)}｜代碼 ${esc(s.code)}${s.id === T.sid ? "（這一堂）" : ""}</option>`).join("")}</select></label>`;
+    return `<label class="small">第 ${n} 節<select data-bind="recsel" data-v="${n}" ${dis(!REC.exporting)} style="margin-top:4px"><option value="">不使用</option>${list.map(s => `<option value="${s.id}" ${REC.sel[n] === s.id ? "selected" : ""}>${esc(s.label || "")}${lessonV2(s.lesson) ? "（新版）" : ""}｜${fmtDate(s.created_at)}｜代碼 ${esc(s.code)}${s.id === T.sid ? "（這一堂）" : ""}</option>`).join("")}</select></label>`;
   };
-  const ok = REC.data[1] || REC.data[2];
+  const ok = (REC.sel[1] || REC.sel[2]) && !REC.exporting;
   return `<p class="small muted">把同一班第 1、2 節的作答合在一起。預設用每一節最近的一堂，測試用的課堂可以換掉。</p>${opt(1)}${opt(2)}
-    ${REC.loading ? `<p class="small muted">讀取中…</p>` : ""}
-    <button class="btn" data-act="recsheet" ${dis(ok && !REC.loading)}>下載整班分析表（Excel 可開）</button>
-    <p class="small muted">一個學生一列、一題一欄，依組別排序。小組題會填進每個組員那一列；1-5、1-6、1-7 自動算對錯；最後兩欄留給你填分數和備註。</p>
-    <div class="row"><button class="btn" data-act="recgroups" data-v="teacher" ${dis(ok && !REC.loading)}>每組學習紀錄（老師版）</button><button class="btn" data-act="recgroups" data-v="student" ${dis(ok && !REC.loading)}>每組學習紀錄（發給學生）</button></div>
-    <p class="small muted">一組一頁，可以列印或存成 PDF。老師版含每個組員的個人作答和課堂回饋；發給學生的版本只有小組作答和公布過的答案。</p>`;
+    ${REC.exporting && REC.exporting !== "csv" ? `<p role="status">讀取最新作答中…</p>` : ""}
+    ${REC.error ? `<p role="alert">${esc(REC.error)}</p>` : ""}
+    <button class="btn" data-act="recsheet" ${dis(ok)}>下載整班分析表（Excel 可開）</button>
+    <p class="small muted">一個學生一列、一題一欄，依組別排序。小組題會填進每個組員那一列。1-5 依搶答紀錄，1-6、1-7 依最後送出的答案計分，草稿不計分。最後兩欄留給你填分數和備註。</p>
+    <div class="row"><button class="btn" data-act="recgroups" data-v="teacher" ${dis(ok)}>每組學習紀錄（老師版）</button><button class="btn" data-act="recgroups" data-v="student" ${dis(ok)}>每組學習紀錄（發給學生）</button></div>
+    <p class="small muted">一組一頁，可以列印或存成 PDF。老師版含每個組員的個人作答和課堂回饋；組員不同時分開列印。學生版只含已送出的小組作答、搶答結果及公布過的答案。</p>`;
 }
 function fmtDate(iso) { if (!iso) return ""; const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}`; }
 
@@ -56,10 +51,11 @@ function fmtDate(iso) { if (!iso) return ""; const d = new Date(iso); return `${
 const recLesson = n => (REC.data[n] && REC.data[n].session.lesson) || n;
 const recKey = id => privGet(T.priv, recLesson(+String(id).split("-")[0]), id) || {};
 function recSort(r) {
-  const at = (r && r.attempts) || [];
+  // 1-5 用獨立的搶答流程，正式搶答可能只有 attempts，沒有 sent。
+  const at = r?.attempts || [];
   if (!at.length) return "沒有搶答";
-  const ok = at.find(a => a.orderOk && a.descOk);
-  return ok ? `第 ${ok.n} 次答對（${fmtSec(ok.ms)}）` : `${at.length} 次都有錯`;
+  const i = at.findIndex(a => a.orderOk && a.descOk);
+  return i >= 0 ? `第 ${at[i].n || i + 1} 次答對（${fmtSec(at[i].ms)}）` : `${at.length} 次都有錯`;
 }
 const judgeLabel = a => !a || !a.v ? "沒有作答" : a.v === "對" ? "放對" : a.v === "錯" ? `放錯 → ${a.to || "？"}` : "太籠統";
 const judgeHit = (r, a) => !!r && !!a && r.v === a.v && (a.v !== "錯" || r.to === a.to);
@@ -104,11 +100,12 @@ function recSheet() {
     const prod = (REC.data[2] && ((REC.data[2].session.state || {}).products || {})[g2]) || (REC.data[1] && ((REC.data[1].session.state || {}).products || {})[g1]) || "";
     const line = [seat, g1 ? `第 ${g1} 組` : "", g2 ? `第 ${g2} 組` : "", prod];
     cols.forEach(c => {
-      const r = recRow(c.n, c.p, seat), d = recData(r);
-      if (c.kind === "text") line.push(!r ? "" : (r.sent ? "" : "（草稿）") + (r.hidden ? "（已隱藏）" : "") + summarize(c.p, d));
-      if (c.kind === "sort") line.push(recSort(r));
-      if (c.kind === "vote") line.push(!d || !d.choice ? "" : d.choice === recKey("1-6").answer ? "對" : "錯");
-      if (c.kind === "judge") line.push(recJudgeCount(d));
+      const r = recRow(c.n, c.p, seat);
+      if (c.kind === "text") line.push(!r ? "" : (r.sent ? "" : "（草稿）") + (r.hidden ? "（已隱藏）" : "") + summarize(c.p, recData(r)));
+      else if (c.kind === "sort") line.push(recSort(r));
+      else if (!r?.sent) line.push("未交");
+      else if (c.kind === "vote") line.push(!r.sent.choice ? "" : r.sent.choice === recKey("1-6").answer ? "對" : "錯");
+      else if (c.kind === "judge") line.push(recJudgeCount(r.sent));
     });
     line.push("", "");
     rows.push(line);
@@ -122,7 +119,9 @@ function recSheet() {
 
 /* ---- 每組學習紀錄 ---- */
 function recDetail(p, d, r, showAns = true) {
+  if (p.type === "sort" && !d && r?.attempts?.length) return `<p><b>${esc(recSort(r))}</b></p>`;
   if (!d) return `<span class="m">沒有作答</span>`;
+  showAns = showAns && !!r?.sent;
   const draft = r && !r.sent ? `<span class="m">（草稿，沒有送出）</span> ` : "";
   switch (p.type) {
     case "judge": {
@@ -147,20 +146,26 @@ function recDetail(p, d, r, showAns = true) {
   }
 }
 function recGroupsHTML(mode) {
-  const groups = new Set();
-  [1, 2].forEach(n => { const D = REC.data[n]; if (D) Object.values(D.session.groups || {}).forEach(g => groups.add(+g)); });
+  const teams = lessonTeams(fullGroups(REC.data[1]?.session), fullGroups(REC.data[2]?.session));
   const label = T.session.class_label || "";
   let body = "";
-  [...groups].sort((a, b) => a - b).forEach(g => {
-    body += `<section><h1>${esc(label)}　第 ${g} 組　學習紀錄</h1><p class="m">產品設計的流程｜第 1、2 節</p>`;
-    [1, 2].forEach(n => {
-      const D = REC.data[n]; if (!D) return;
-      const members = groupSeats(D.session.groups || {})[g] || [];
+  teams.forEach(({members, groups}) => {
+    const lessons = Object.keys(groups).map(Number);
+    const title = lessons.length === 2 && groups[1] === groups[2]
+      ? `第 ${groups[1]} 組`
+      : lessons.map(n => `第 ${n} 節第 ${groups[n]} 組`).join("、");
+    body += `<section><h1>${esc(label)}　${title}　學習紀錄</h1><p class="m">產品設計的流程｜組員座號 ${members.join("、")}</p>`;
+    lessons.forEach(n => {
+      const D = REC.data[n], g = groups[n];
+      const came = members.filter(s => D.session.groups[s] !== undefined), off = members.filter(s => !came.includes(s));
       const prod = ((D.session.state || {}).products || {})[g];
-      body += `<h2>${esc((LESSONS[D.session.lesson] || LESSONS[n]).title)}</h2><p class="m">${fmtDate(D.session.created_at)}｜組員座號：${members.join("、") || "—"}${prod ? `｜產品：${esc(prod)}` : ""}</p>`;
+      body += `<h2>${esc((LESSONS[D.session.lesson] || LESSONS[n]).title)}</h2><p class="m">${fmtDate(D.session.created_at)}｜出席：${came.join("、") || "—"}${off.length ? `｜請假：${off.join("、")}` : ""}${prod ? `｜產品：${esc(prod)}` : ""}</p>`;
       recPages(n).forEach(p => {
         if (p.scope === "g") {
-          const r = D.responses.find(x => x.page === p.id && x.owner === "g" + g);
+          const row = D.responses.find(x => x.page === p.id && x.owner === "g" + g);
+          // 搶答紀錄獨立於草稿。學生版可列搶答結果，但不附尚未送出的排序。
+          const r = mode === "teacher" || row?.sent ? row
+            : p.type === "sort" && row?.attempts?.length ? { attempts: row.attempts } : null;
           if (p.optional && !r) return; // 備用頁沒用到就不列
           // 發給學生的版本：老師在課堂上公布過的題目才附答案
           const shown = mode === "teacher" || !!(((D.session.state || {}).pages || {})[p.id] || {}).published;
@@ -186,11 +191,55 @@ h1{font-size:20px;margin:0}h2{font-size:16px;margin:18px 0 2px;color:#2C4A3C;bor
 table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid #D4DDD7;padding:4px 6px;vertical-align:top;text-align:left}
 p{margin:2px 0}ol{margin:4px 0;padding-left:1.4em}
 @media print{.bar{display:none}body{padding:0}}
-</style></head><body><div class="bar"><button onclick="print()">列印／存成 PDF</button>　<span class="m">${mode === "teacher" ? "老師版：含個人作答與課堂回饋，不要發給學生" : "發給學生的版本：只有小組作答與公布過的答案"}</span></div>${body || "<p>還沒有作答資料。</p>"}</body></html>`;
+</style></head><body><div class="bar"><button onclick="print()">列印／存成 PDF</button>　<span class="m">${mode === "teacher" ? "老師版：含個人作答與課堂回饋，不要發給學生" : "發給學生的版本：只含已送出的小組作答與公布過的答案。組員不同時分開列印"}</span></div>${body || "<p>還沒有作答資料。</p>"}</body></html>`;
 }
-function recOpenGroups(mode) {
-  // 手機瀏覽器只允許在按下的當下開新視窗，所以資料要先讀好
-  const url = URL.createObjectURL(new Blob([recGroupsHTML(mode)], { type: "text/html;charset=utf-8" }));
-  const w = window.open(url, "_blank");
-  if (!w) location.href = url;
+// 匯出按下當下才讀取作答。每一節都成功後，才一起交給匯出程式。
+async function recExport(mode, pageId) {
+  if (REC.exporting) return;
+  const { sid, token, session } = T;
+  const raw = mode === "csv";
+  const selected = raw ? { [session.lesson]: sid } : { ...REC.sel };
+  // 每頁的 CSV 只抓現在這一堂（任何課程都可以）；學習紀錄才是第 1、2 節各一堂
+  const lessons = raw ? [session.lesson] : [1, 2].filter(n => selected[n]);
+  if (!lessons.length) return;
+  const errorKey = raw ? "csvError" : "error";
+  REC[errorKey] = ""; REC.exporting = mode;
+  let popup;
+  try {
+    // 手機瀏覽器只允許在點擊當下開啟新視窗。失敗時關閉空白頁。
+    if (mode === "teacher" || mode === "student") {
+      popup = window.open("", "_blank");
+      if (popup) popup.document.body.textContent = "讀取最新作答中…";
+    }
+    render(true);
+    const data = {};
+    await Promise.all(lessons.map(async n => {
+      const r = await rpc("lesson_teacher_poll", { p_token: token, p_id: selected[n], p_with_private: false }).catch(() => null);
+      if (r && r.ok !== false && r.session?.id === selected[n] && (raw ? r.session.lesson : lessonCh(r.session.lesson)) === n && Array.isArray(r.responses)) {
+        data[n] = { session: r.session, responses: r.responses };
+      }
+    }));
+    if (sid !== T.sid || token !== T.token || popup?.closed) return;
+    const failed = lessons.filter(n => !data[n]);
+    if (failed.length) {
+      REC[errorKey] = `無法讀取${raw ? "這堂課" : failed.map(n => "第 " + n + " 節").join("、")}的最新作答，未匯出。請再按一次匯出按鈕重試。`;
+      return;
+    }
+    if (raw) downloadCSV(pageId, data[session.lesson]);
+    else {
+      REC.data = data;
+      if (mode === "sheet") recSheet();
+      else {
+        const url = URL.createObjectURL(new Blob([recGroupsHTML(mode)], { type: "text/html;charset=utf-8" }));
+        if (popup) { popup.location.replace(url); popup = null; }
+        else location.href = url;
+      }
+    }
+  } catch {
+    REC[errorKey] = "匯出失敗，請再按一次匯出按鈕重試。";
+  } finally {
+    if (popup && !popup.closed) popup.close();
+    REC.exporting = ""; REC.data = {};
+    render(true);
+  }
 }

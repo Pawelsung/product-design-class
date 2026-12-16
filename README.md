@@ -127,7 +127,14 @@ PDF 在瀏覽器本機產生：A4 直式、每頁 2×3 張、有組別標籤與�
 - `node tests/focus.test.cjs`：離開提醒的資料庫規則（不到 5 秒不算、登出的平板不算）、老師紅框／標頭／斷線、投影三種顯示、每頁開關、課後紀錄與 CSV，以及學生端什麼時候算離開（切分頁、側邊欄、嵌入影片、確認視窗、Gemini、可以離開的頁、整堂關閉）。
 - 資料庫：`db/class_profiles.sql` 為此次已套用的變更來源。資料表不直接開放讀寫，RPC 使用既有老師 token 與版本號避免覆蓋。
 - 修改 JS／CSS 後執行 `bash tools/bump-version.sh`，一次更新 `index.html`、`teacher.html` 的資源版本，並確認 GitHub Pages 實際部署完成。
-- 忘了更新版本號的防呆：`bash tools/check-version.sh` 會在「改了 `css/`、`js/` 卻沒換 `?v=`」時擋下。每份 clone 執行一次 `git config core.hooksPath .githooks`，之後每次 commit 都會自動檢查；GitHub 上的 PR 與 push 到 main 也會跑同樣的檢查和 `class-manager` 測試（`.github/workflows/check-version.yml`）。
+- `node --test tests/*.cjs`：一次跑完全部測試（GitHub 上也是跑這一行）。另外還有：
+  - `student-drafts`：學生平板換座號、換組、換課堂、老師重設後，看不到上一個人的草稿、成績和錄音；斷線不清掉作答。
+  - `classroom-concurrency`：30 台平板同時送出，斷線重試不會重複或漏掉。
+  - `records`：匯出前重抓最新作答、任何一節讀不到就不匯出、草稿不計分。
+  - `lesson-teams`：第 2 節帶入產品看組員，不看組號；有人請假也對得上。
+  - `teacher-poll`：控制台斷線重連、登出後清掉畫面、作答中不能公布。
+  - `click-actions`：每個按鈕的動作名稱不重複，而且都有人處理。
+- 忘了更新版本號的防呆：`bash tools/check-version.sh` 會在「改了 `css/`、`js/` 卻沒換 `?v=`」時擋下。每份 clone 執行一次 `git config core.hooksPath .githooks`，之後每次 commit 都會自動檢查；GitHub 上的 PR 與 push 到 main 也會跑同樣的檢查和全部測試（`.github/workflows/check-version.yml`）。
 
 ## 老師登入與公用電腦
 

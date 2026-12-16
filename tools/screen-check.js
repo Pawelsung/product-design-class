@@ -54,7 +54,7 @@
     opt = opt || {};
     const pages = { [page]: ps || {} };
     if (lesson === 2) pages["2-2"] = pages["2-2"] || { round: 2, phase: "r2", ended: true, published: true };
-    T.token = "x"; T.sid = "x";
+    T.token = null; T.sid = "x"; // 沒有憑證就不會輪詢，檢查到一半不會被換掉
     T.session = { id: "x", code: "0000", lesson, label: "示範班", class_label: "九年 16 班", seats: 30, groups: G, reps: R[lesson].reps, ai_ops: R[lesson].ai, rev: 1,
       state: { page, pages, products: opt.noProducts ? {} : { 1: "水壺", 2: "書包", 3: "遊戲手把", 4: "雨傘", 5: "鉛筆盒", 6: "耳機", 7: "水壺", 8: "書包" } } };
     T.devices = seats.map(s => ({ seat: s, device: "d" + s, status: "active", seen_ms: Date.now() }));
@@ -94,6 +94,45 @@
     return { min: Math.round(min * 10) / 10, h1: h1 ? Math.round(PT(parseFloat(getComputedStyle(h1).fontSize)) * 10) / 10 : null, sub: sub ? Math.round(PT(parseFloat(getComputedStyle(sub).fontSize)) * 10) / 10 : null, small, off: [...new Set(off)].slice(0, 6), pager: [...sc.querySelectorAll("[data-pager]")].map(e => e.dataset.pages || "1").join("/") };
   }
 
+  // 等字型、圖片與排版就緒，僅在測試中將有限次動畫推進到結尾。
+  async function settle() {
+    const sc = document.querySelector(".sc");
+    await Promise.all([...sc.querySelectorAll("img")].map(img => img.decode()));
+    await document.fonts.ready;
+    for (const animation of sc.getAnimations({subtree: true})) {
+      if (Number.isFinite(animation.effect.getComputedTiming().endTime)) animation.finish();
+    }
+    await new Promise(resolve => requestAnimationFrame(resolve));
+  }
+  async function checkPages() {
+    await settle();
+    const result = measure();
+    const boxes = [...document.querySelectorAll(".sc [data-pager]")];
+    const count = Math.max(1, ...boxes.map(box => +box.dataset.pages || 1));
+    for (let page = 0; page < count; page++) {
+      if (page) {
+        boxes.forEach((_, i) => { PAGER.idx[i] = page; });
+        runPagers();
+        await settle();
+      }
+      for (const box of boxes) {
+        const dots = box.querySelector(":scope > .pg-dots:not([hidden])");
+        const bottom = dots ? dots.getBoundingClientRect().top : box.getBoundingClientRect().bottom;
+        const items = box.querySelectorAll(box.dataset.pagerItems || ":scope > :not(.pg-dots)");
+        for (const item of items) {
+          if (item.hidden || !item.getClientRects().length) continue;
+          const over = item.getBoundingClientRect().bottom - bottom;
+          if (over > 1.5) {
+            result.off.push(box.className + " 第" + (page + 1) + "頁+" + Math.ceil(over));
+            break;
+          }
+        }
+      }
+    }
+    if (count > 1) { PAGER.idx = {}; runPagers(); }
+    return result;
+  }
+
   window.screenShow = show;
   window.screenMeasure = measure;
   window.screenStates = states;
@@ -103,7 +142,7 @@
       if (only && !p.id.startsWith(only)) continue;
       for (const [name, ps] of states(p)) {
         let m;
-        try { show(lesson, p.id, ps); await new Promise(r => setTimeout(r, 60)); m = measure(); } catch (e) { m = { err: e.message }; }
+        try { show(lesson, p.id, ps); m = await checkPages(); } catch (e) { m = { err: e.message }; }
         const bad = m.err || m.min < 17.9 || (m.h1 && m.h1 < 31.9) || (m.sub && m.sub < 23.9) || (m.off && m.off.length);
         if (!bad) { rows.ok = (rows.ok || 0) + 1; continue; }
         rows.push((bad ? "✗ " : "✓ ") + p.id + " " + name + " | min " + m.min + " h1 " + m.h1 + " sub " + m.sub + (m.pager ? " | 分頁 " + m.pager : "") + (m.err ? " | ERR " + m.err : "") + (m.off && m.off.length ? " | 超出 " + m.off.join(" ") : "") + (m.small && Object.keys(m.small).length ? " | 小字 " + Object.entries(m.small).slice(0, 4).map(([k, v]) => k + "=" + v).join(" ") : ""));

@@ -903,3 +903,47 @@ body.screen .demo-badge { top: auto; bottom: 6px; }
 .focus-rec summary { cursor: pointer; }
 .focus-rec ul { margin: 6px 0 0; padding-left: 1.2em; }
 .sc-away { align-self: center; background: var(--red-ink); color: #fff; font-weight: 700; border-radius: calc(.8 * var(--u)); padding: calc(.2 * var(--u)) calc(1.2 * var(--u)); }
+
+/* 學生端：鍵盤焦點與橫向螢幕登入 */
+.st-main :focus-visible {
+  outline: 3px solid #184db5;
+  outline-offset: 3px;
+  scroll-margin-block: 6rem;
+}
+.st-main .login-box { width: 100%; min-width: 0; }
+.st-seat .login-box { margin: 0 auto; gap: 10px; }
+.st-seat .seat-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+.st-seat .seat-entry input { min-width: 0; }
+.st-seat .roster-grid { margin: 0; }
+.st-seat .roster-grid button[aria-pressed="false"] { color: #354b41; }
+@media (min-width: 880px) {
+  .st-main.st-seat {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+    max-width: 1120px;
+    gap: 28px;
+    align-items: start;
+    padding-bottom: 16px;
+  }
+  .st-seat .login-box { max-width: none; }
+}
+
+/* 4:3 投影的角色卡活動保留分頁列空間，不縮小文字。 */
+@media (max-aspect-ratio: 3/2) {
+  .sc-body:has(> .sc-seg) { gap: calc(.5 * var(--u)); }
+  .sc-seg ~ .activity-guide { padding-block: calc(.4 * var(--u)); }
+  .sc-seg ~ .sc-groups.compact .sc-g { line-height: 1.22; padding-block: calc(.45 * var(--u)); }
+}
+
+/* 2-4：長條圖、三種方法、兩個選項都要放得下，投票人數排在選項右邊，不另外占一行 */
+.sc-optrow { display: flex; align-items: center; gap: calc(1.2 * var(--u)); }
+.sc-optrow .sc-opts { flex: 1; flex-direction: row; gap: calc(1 * var(--u)); }
+.sc-optrow .sc-opts span { flex: 1; }
+.sc-optrow .sc-vcount { display: block; white-space: nowrap; font-size: var(--f18); }
+.sc-optrow .sc-vcount b { font-size: var(--f21); }
+.sc-optrow .sc-vcount span { display: none; }
+@media (max-aspect-ratio: 3/2) {
+  .screen .kin-cards { gap: calc(.6 * var(--u)); }
+  .screen .kin-cards article { padding-block: calc(.5 * var(--u)); }
+  .screen .kin-cards p { line-height: 1.3; }
+}

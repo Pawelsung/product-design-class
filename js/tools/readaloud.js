@@ -7,10 +7,11 @@
 (function () {
   const PTS = { y: 1, g: 2, p: 3 };
   const CNAME = { y: "黃", g: "綠", p: "粉" };
-  const G = {};     // 每一頁的排句進度（只在這台平板）：{ cur, s: { 句子 id: { used: [k], miss } } }
-  const REC = {};   // 錄音機：key = 頁面 id + 句子 id
-  const URLS = {};  // 錄好的聲音（blob 網址，只在這台平板）
+  const G = toolLocal({});     // 每一頁的排句進度（只在這台平板）：{ cur, s: { 句子 id: { used: [k], miss } } }
+  const REC = toolLocal({});   // 錄音機：key = 頁面 id + 句子 id
+  const URLS = toolLocal({});  // 錄好的聲音（blob 網址，只在這台平板）
   let recKey = null, recTimer = null;
+  toolLocal(() => { clearTimeout(recTimer); recKey = null; });
 
   const entryPts = e => (PTS[e.c] || 0) * (e.vol ? 2 : 1);
   const groupTotal = list => (list || []).reduce((s, e) => s + entryPts(e), 0);

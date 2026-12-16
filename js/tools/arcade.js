@@ -5,8 +5,8 @@
          對戰不扣命，答錯鎖 2 秒。每接好一條就存草稿 part "duel"：{ id, done, ok, ms }，投影顯示兩條進度條賽跑，先接完的人獲勝。
    學生資料（個人）：{ best: { score, ms }, tries, duel: { id, done, ok, ms, n } } */
 (function () {
-  const G = {};        // 單人遊戲（每頁一份，只在這台平板）
-  const D = {};        // 對戰遊戲（key = duel.id）
+  const G = toolLocal({});        // 單人遊戲（每頁一份，只在這台平板）
+  const D = toolLocal({});        // 對戰遊戲（key = duel.id）
   let tick = null, stick = null;
   const PICK = { a: null, b: null };  // 老師控制台下拉選單目前選的座號
 

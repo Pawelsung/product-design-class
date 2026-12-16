@@ -3,7 +3,7 @@
    答對就念出一句英文。主關卡全部做完算一局：一次就對的張數＝分數，取最佳成績（同分比時間）。
    學生資料（個人）：{ best: { score, total, ms }, tries, challenge: { score, total } }，有更好的成績才送出。 */
 (function () {
-  const G = {}; // 每一頁的遊戲進度（只在這台平板）
+  const G = toolLocal({}); // 每一頁的遊戲進度（只在這台平板）
   function newGame(p, challenge) {
     const cards = p.cards.filter(c => !!c.challenge === !!challenge);
     return { challenge: !!challenge, order: TT.shuffle(cards.map(c => c.id)), i: 0, step: "pn", clean: true, score: 0, placed: [], start: Date.now(), msg: null, done: false };

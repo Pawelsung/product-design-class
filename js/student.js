@@ -1,4 +1,4 @@
-/* 學生平板 */
+/* 學生裝置 */
 const qs = new URLSearchParams(location.search);
 let CODE = (qs.get("c") || "").replace(/\D/g, "");
 let KEY = (qs.get("k") || "").trim();
@@ -15,57 +15,122 @@ const S = {
 };
 const app = document.getElementById("app");
 
+/* 換人後即使又登入同一座號，也不能接受前一次登入尚未完成的回應。 */
+let generation = 0, pollSeq = 0, findSeq = 0;
+let pollFailures = 0, findFailures = 0;
+let pollTimer = null, findTimer = null, lastFind = 0;
+function clearStudent() {
+  generation++; pollSeq++; findSeq++;
+  clearTimeout(pollTimer);
+  clearTimeout(findTimer);
+  for (const job of pendingSaves.values()) cancelSave(job);
+  clearToolLocal(); // 工具頁只存在這台的進度、錄音
+  Object.assign(S, {
+    seat: null, seatInput: "", group: null, session: null, mine: [], grp: [], voices: [],
+    local: {}, status: {}, linger: null, flip: {}, lastPage: null, lastRenderedPage: null, msg: ""
+  });
+  composing = pendingRender = false;
+  lastHTML = ""; // 即使新舊畫面 HTML 相同，也要替換仍帶有輸入值的欄位。
+}
+function switchClass(code, message = "") {
+  clearStudent();
+  pollFailures = 0;
+  S.net = true;
+  CODE = code;
+  if (CODE) LS.set("lesson-code", CODE); else LS.del("lesson-code");
+  S.phase = CODE ? "loading" : KEY ? "waitclass" : "code";
+  S.msg = message;
+  render(true);
+}
+
 /* ---------- 固定的班級 QR code：找這個班目前正在上的課 ---------- */
-let findTimer = null, lastFind = 0;
 async function findClass() {
   clearTimeout(findTimer);
+  const seq = ++findSeq;
   lastFind = Date.now();
   const r = await rpc("lesson_find", { p_key: KEY });
-  if (r && r.ok && r.code) {
-    if (r.code !== CODE) { CODE = r.code; LS.set("lesson-code", CODE); S.phase = "loading"; S.msg = ""; render(true); }
-    poll(); return;
+  if (seq !== findSeq) return;
+  if (!r?.ok) {
+    if (!CODE) { S.net = false; renderLive(); }
+    findTimer = setTimeout(findClass, retryDelay(++findFailures));
+    return;
   }
-  if (r && r.ok && !r.code) { S.phase = "waitclass"; render(true); }
+  findFailures = 0; S.net = true;
+  if (r.code) {
+    if (r.code !== CODE || S.phase === "loading") { switchClass(r.code); poll(); }
+    return;
+  }
+  if (CODE || S.phase !== "waitclass") switchClass(""); else renderLive(); // 已經在等開課就不重畫
   findTimer = setTimeout(findClass, 3000);
 }
 
 /* ---------- 輪詢 ---------- */
-let pollTimer = null, pollFails = 0;
 async function poll() {
   clearTimeout(pollTimer);
   if (!CODE) return;
+  const seq = ++pollSeq;
   const r = await rpc("lesson_poll", { p_code: CODE, p_device: DEVICE });
-  if (!r || r.ok === false) {
-    if (r && r.error === "NO_SESSION") {
-      if (KEY) { CODE = ""; findClass(); return; }
-      S.phase = "code"; S.msg = "找不到課堂代碼 " + CODE + "，請確認投影上的代碼。"; CODE = ""; LS.del("lesson-code"); render(true); return;
-    }
-    S.net = false; renderLive(); schedule(retryDelay(++pollFails)); return;
+  if (seq !== pollSeq) return;
+  // 撤銷優先於網路恢復，回應即使缺少課堂資料也要立即清空前一人的畫面。
+  if ((r?.status === "revoked" || r?.error === "NOT_ACTIVE") && !r.session) {
+    switchClass(CODE);
+    schedule(1500);
+    return;
   }
-  S.net = true; pollFails = 0;
+  // 暫時性的空白回應或非 JSON 回應不能清掉目前的登入與草稿。
+  if (!r || r.ok === false || !r.session ||
+      (r.status === "active" && (!LESSONS[r.session.lesson] || !r.session.state || !r.seat || !r.group))) {
+    if (r && r.error === "NO_SESSION") {
+      switchClass("", KEY ? "" : "找不到課堂代碼 " + CODE + "，請確認投影上的代碼。");
+      if (KEY) findClass();
+      return;
+    }
+    S.net = false; renderLive(); schedule(retryDelay(++pollFailures)); return;
+  }
+  S.net = true;
+  pollFailures = 0;
   Clock.sync(r.now);
   const prevPhase = S.phase;
-  if (r.status === "active") {
-    S.phase = "active"; S.seat = r.seat; S.group = r.group; S.session = r.session;
+  const nextPhase = r.status === "active" || r.status === "pending" ? r.status : "seat";
+  const changed = prevPhase !== nextPhase || sessionKey(S.session) !== sessionKey(r.session)
+    || (nextPhase !== "seat" && S.seat !== r.seat) || (nextPhase === "active" && S.group !== r.group);
+  const oldPage = prevPhase === "active" ? curPage() : null;
+  const oldKey = oldPage && dkey(oldPage);
+  if (changed) clearStudent();
+  S.phase = nextPhase;
+  S.session = r.session;
+  if (nextPhase !== "seat") S.seat = r.seat;
+  if (nextPhase === "active") {
+    S.group = r.group;
     S.mine = r.mine || []; S.grp = r.grp || []; S.voices = r.voices || [];
-  } else if (r.status === "pending") { S.phase = "pending"; S.seat = r.seat; S.session = r.session; }
-  else {
-    if (prevPhase === "active" || prevPhase === "pending") S.msg = r.status === "revoked" ? "這台平板已經被登出，請重新輸入座號。" : "";
-    S.phase = "seat"; S.session = r.session;
+  } else if (r.status === "revoked" && (prevPhase === "active" || prevPhase === "pending")) {
+    S.msg = "這台裝置已經被登出，請重新輸入座號。";
   }
-  const pg = S.phase === "active" ? effPageId() : null;
-  const force = prevPhase !== S.phase || pg !== S.lastPage;
-  S.lastPage = pg;
+  for (const job of pendingSaves.values()) {
+    if (job.key !== dkey(job.p, job.part)) { cancelSave(job); continue; }
+    if (isEditor(job.p, job.part)) continue;
+    // 老師收票時，已經按下送出的那一筆等伺服器回覆，學生才看得到有沒有送成功。只取消還沒送的草稿。
+    clearTimeout(job.timer); job.timer = null;
+    if (!job.sending) cancelSave(job);
+  }
   if (S.linger && !pstate(S.session.state, S.linger).open) S.linger = null;
+  const pg = S.phase === "active" ? effPageId() : null;
+  const force = changed || pg !== S.lastPage || (oldPage && oldKey !== dkey(oldPage));
+  S.lastPage = pg;
+  if (force) lastHTML = "";
   render(force);
   FocusStudent.sync();
   schedule(document.hidden ? 5000 : 1500);
-  if (KEY && Date.now() - lastFind > 20000) { lastFind = Date.now(); rpc("lesson_find", { p_key: KEY }).then(f => { if (f && f.ok && f.code && f.code !== CODE) { CODE = f.code; LS.set("lesson-code", CODE); S.phase = "loading"; S.local = {}; render(true); poll(); } }); }
+  if (KEY && Date.now() - lastFind > 20000) findClass();
 }
 function schedule(ms) { clearTimeout(pollTimer); pollTimer = setTimeout(poll, ms); }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+function reconnect() {
+  if (CODE) poll();
+  else if (KEY) findClass();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) reconnect(); });
 // 網路一恢復就馬上重抓，不必等退避時間
-window.addEventListener("online", () => { pollFails = 0; poll(); });
+window.addEventListener("online", () => { pollFailures = findFailures = 0; reconnect(); });
 
 /* ---------- 目前頁面與身分 ---------- */
 function lessonNo() { return S.session && S.session.lesson; }
@@ -75,7 +140,7 @@ function effPageId() {
   return (st.hold && st.hold[S.group]) || st.page || LESSONS[lessonNo()].pages[0].id;
 }
 function curPage() { return pageById(lessonNo(), effPageId()) || LESSONS[lessonNo()].pages[0]; }
-function ps(p) { return pstate(S.session.state, p.id); }
+function ps(p) { return pstate(S.session?.state, p.id); } // 登出後工具的計時器可能還會再跑一次
 function repSeat(slot) { return S.session.reps && S.session.reps[slot] && S.session.reps[slot][S.group]; }
 function aiSeat() { return S.session.ai_ops && S.session.ai_ops[S.group]; }
 function iAmRep(slot) { return repSeat(slot) === S.seat; }
@@ -88,8 +153,14 @@ function curSlot() { const p = curPage(); return p.scope === "g" ? (p.type === "
 function myRoleMap() { return sessionGroupRoles(S.session, S.group, curSlot()); }
 function myRoles() { return myRoleMap()[S.seat] || []; }
 
-/* 老師重設後，舊草稿不能再跑回來：草稿的鑰匙帶上重設時間 */
-function dkey(p, part) { const st = S.session.state || {}; return p.id + (p.type === "tricolor" ? ".individual" : "") + (part ? "." + part : "") + "@" + (st.resetAt || 0) + "." + (pstate(st, p.id).resetAt || 0); }
+/* 四碼可能重複使用。舊課堂若缺少唯一 ID，就只在本次登入暫存。 */
+function sessionId(s) { return s?.id || s?.state?.draftId; }
+function sessionKey(s) {
+  return JSON.stringify([CODE, sessionId(s), s?.lesson, s?.state?.classKey, s?.state?.resetAt || 0]);
+}
+function dkey(p, part) {
+  return JSON.stringify([sessionKey(S.session), S.seat, S.group, p.id, part || null, ps(p).resetAt || 0]);
+}
 /* 本地草稿：編輯者用本地值，其他組員一律看伺服器的值 */
 function isEditor(p, part) {
   if (!isOpen(p)) return false;
@@ -107,7 +178,7 @@ function val(p, part) {
   const sd = (server(p) || {}).data || {};
   const sv = part ? sd[part] : sd;
   if (!isEditor(p, part) || !(key in S.local)) {
-    const ls = LS.get(`draft:${CODE}:${S.seat}:${key}`, null);
+    const ls = sessionId(S.session) && LS.get("draft:" + key, null);
     S.local[key] = isEditor(p, part) && ls && !hasContent(sv) ? ls : JSON.parse(JSON.stringify(sv ?? (part ? null : {})));
   }
   return S.local[key];
@@ -116,7 +187,7 @@ function hasContent(v) { return v !== null && v !== undefined && JSON.stringify(
 function setVal(p, part, v) {
   const key = dkey(p, part);
   S.local[key] = v;
-  LS.set(`draft:${CODE}:${S.seat}:${key}`, v);
+  if (sessionId(S.session)) LS.set("draft:" + key, v);
 }
 
 function fillDefaults(p, v) {
@@ -128,27 +199,43 @@ function fillDefaults(p, v) {
 }
 
 /* ---------- 存檔 ---------- */
-const draftTimers = {};
+const pendingSaves = new Map();
 function slotFor(p, part) { if (p.type === "cards" && part === "needs") return p.slot2; return p.slot || null; }
-function queueDraft(p, part) {
+function saveJob(p, part) {
   const key = dkey(p, part);
-  clearTimeout(draftTimers[key]);
-  S.status[key] = "draft"; renderLive();
-  draftTimers[key] = setTimeout(() => save(p, part, false), 900);
+  const job = pendingSaves.get(key) || { key, p, part };
+  clearTimeout(job.timer);
+  job.timer = null;
+  pendingSaves.set(key, job);
+  return job;
+}
+function cancelSave(job) {
+  pendingSaves.delete(job.key);
+  clearTimeout(job.timer);
+  clearTimeout(job.retry);
+  if (job.wake) job.wake();
+  delete S.status[job.key];
+}
+function queueDraft(p, part) {
+  const job = saveJob(p, part);
+  S.status[job.key] = "draft"; renderLive();
+  job.timer = setTimeout(() => {
+    if (pendingSaves.get(job.key) === job) save(p, part, false);
+  }, 900);
 }
 async function save(p, part, send) {
-  const key = dkey(p, part);
-  clearTimeout(draftTimers[key]);
-  const value = S.local[key];
-  const req = send ? uid() : null;
+  if (S.phase !== "active" || !isEditor(p, part)) return;
+  const job = saveJob(p, part);
+  const { key } = job;
+  const value = JSON.parse(JSON.stringify(val(p, part)));
+  const args = { p_code: CODE, p_device: DEVICE, p_page: p.id, p_kind: p.scope === "g" ? "g" : "p", p_part: part || null, p_value: value, p_send: !!send, p_req: send ? uid() : null, p_slot: slotFor(p, part) };
   S.status[key] = send ? "sending" : "saving"; render();
-  let r;
-  for (let i = 0; i < (send ? 4 : 1); i++) {
-    r = await rpc("lesson_save", { p_code: CODE, p_device: DEVICE, p_page: p.id, p_kind: p.scope === "g" ? "g" : "p", p_part: part || null, p_value: value, p_send: !!send, p_req: req, p_slot: slotFor(p, part) });
-    if (r && r.ok) break;
-    if (!r || r.error !== "NETWORK") break;
-    await new Promise(res => setTimeout(res, 1200));
-  }
+  // 同一題同一欄位依序送出，後續打字不會改到已排隊的內容。
+  const request = job.last ? job.last.then(() => submit(job, args)) : submit(job, args);
+  job.last = request; job.sending = job.sending || !!send;
+  const r = await request;
+  if (pendingSaves.get(key) !== job || request !== job.last || job.timer) return;
+  pendingSaves.delete(key);
   if (r && r.ok) {
     S.status[key] = send ? "sent" : "saved";
     // 先把伺服器狀態更新成剛送出的內容，避免閃回舊資料
@@ -164,6 +251,17 @@ async function save(p, part, send) {
   // 狀態文字由 renderLive 更新；按「送出」是學生自己按的，才強制重畫。
   render(!!send);
   poll();
+}
+async function submit(job, args) {
+  for (let i = 0; pendingSaves.get(job.key) === job; i++) {
+    const r = await rpc("lesson_save", args);
+    if (pendingSaves.get(job.key) !== job || !args.p_send || r?.error !== "NETWORK" || i === 3) return r;
+    await new Promise(resolve => {
+      job.wake = resolve;
+      job.retry = setTimeout(resolve, 1200);
+    });
+    job.wake = null;
+  }
 }
 function statusHTML(p, part) {
   const key = dkey(p, part);
@@ -181,6 +279,7 @@ function statusHTML(p, part) {
     if (same(local, sentVal)) return `<span class="sent">已送出 ✓ ${fmtClock(row.sent_ms)}</span>`;
     return `<span class="dirty">有修改還沒送出</span><span>上次送出 ${fmtClock(row.sent_ms)}</span>`;
   }
+  if (st === "draft") return `<span>草稿尚未同步</span>`;
   if (st === "saving") return `<span>儲存草稿…</span>`;
   if (hasContent(local)) return `<span>草稿（已自動儲存）</span>`;
   return "";
@@ -201,15 +300,30 @@ function render(force) {
   pendingRender = false;
   const a = document.activeElement, id = a && a.id, sel = a && "selectionStart" in a ? [a.selectionStart, a.selectionEnd] : null;
   const y = window.scrollY;
-  const html = view();
+  const notice = S.phase === "active" || S.phase === "code" ? "" :
+    `<div id="netbar" role="status" class="banner bad" ${S.net ? "hidden" : ""}>連線暫時中斷，正在重試…</div>`;
+  const html = notice + view();
   if (html === lastHTML) { renderLive(); return; }
   lastHTML = html;
   app.innerHTML = html;
   if (S.phase === "active") { const tp = curPage(), tool = toolOf(tp); if (tool && tool.studentMount) try { tool.studentMount(tp, SAPI); } catch (err) { console.error(err); } }
   const pageNow = S.phase === "active" ? effPageId() : S.phase;
-  window.scrollTo(0, S.lastRenderedPage === pageNow ? y : 0);
+  const samePage = S.lastRenderedPage === pageNow;
+  window.scrollTo(0, samePage ? y : 0);
   S.lastRenderedPage = pageNow;
-  if (id) { const n = document.getElementById(id); if (n && !n.disabled) { n.focus({ preventScroll: true }); if (sel && n.setSelectionRange) try { n.setSelectionRange(sel[0], sel[1]); } catch (e) {} } }
+  // 重畫後只在同一頁找回原控制項，避免鍵盤操作跳回頁首。
+  let target;
+  if (samePage && id) target = document.getElementById(id);
+  else if (samePage && a?.dataset?.act) {
+    target = Array.from(app.querySelectorAll("[data-act]")).find(node =>
+      Object.entries(a.dataset).every(([key, value]) => node.dataset[key] === value));
+  } else if (!samePage && (pageNow === "code" || pageNow === "seat")) {
+    target = document.getElementById(pageNow + "-in");
+  }
+  if (target && !target.disabled) {
+    target.focus({ preventScroll: samePage });
+    if (sel && sel[0] != null && target.setSelectionRange) target.setSelectionRange(...sel);
+  }
   renderLive();
 }
 function renderLive() {
@@ -218,7 +332,10 @@ function renderLive() {
   if (el && t && t.end) { const left = (t.end - Clock.now()) / 1000; el.textContent = fmtLeft(left); el.classList.toggle("low", left <= 30); el.hidden = left <= -2; }
   const nb = document.getElementById("netbar"); if (nb) nb.hidden = S.net;
   document.querySelectorAll("[data-status]").forEach(el => {
-    const p = pageById(lessonNo(), el.dataset.page); if (p) el.innerHTML = statusHTML(p, el.dataset.part || null);
+    const p = pageById(lessonNo(), el.dataset.page);
+    if (!p) return;
+    const html = statusHTML(p, el.dataset.part || null);
+    if (el.innerHTML !== html) el.innerHTML = html;
   });
 }
 setInterval(renderLive, 500);
@@ -228,7 +345,7 @@ function view() {
   if (S.phase === "waitclass") return `<div class="st-main">${coverCard(null, "", `<div class="cv-ok">等老師開課<br><span>老師開始上課後會自動進入，不用重新掃描。班級代號 ${esc(KEY)}</span></div>`)}</div>`;
   if (S.phase === "loading") return `<div class="st-main"><p class="muted">連線中…</p></div>`;
   if (S.phase === "seat") return seatView();
-  if (S.phase === "pending") return `<div class="st-main">${coverCard(S.session && S.session.lesson, S.session && S.session.label)}<div class="login-box" style="margin-top:0"><h1>等老師確認</h1><p>${S.seat} 號已經在另一台平板登入。老師按「允許」後，這台就能開始用，之前送出的作答都還在。</p><p class="muted small">如果你輸錯座號，請舉手請老師幫你登出這台。</p></div></div>`;
+  if (S.phase === "pending") return `<div class="st-main">${coverCard(S.session && S.session.lesson, S.session && S.session.label)}<div class="login-box" style="margin-top:0"><h1>等老師確認</h1><p>${S.seat} 號已經在另一台裝置登入。老師按「允許」後，這台就能開始用，之前送出的作答都還在。</p><p class="muted small">如果你輸錯座號，請舉手請老師幫你登出這台。</p></div></div>`;
   const p = curPage();
   const st = S.session.state || {};
   const t = st.timer;
@@ -242,7 +359,7 @@ function view() {
     h += rs === S.seat ? `<span class="tag me">這一題由你送出</span>` : rs ? `<span class="tag">這一題由 ${rs} 號送出</span>` : "";
   }
   h += t && t.end ? `<span class="timer" data-timer></span>` : "";
-  h += `</div><div id="netbar" class="banner bad" style="border-radius:0" ${S.net ? "hidden" : ""}>網路中斷，正在重新連線…你寫的內容會先存在這台平板。</div>`;
+  h += `</div><div id="netbar" role="status" class="banner bad" style="border-radius:0" ${S.net ? "hidden" : ""}>網路中斷，正在重新連線…你寫的內容會先存在這台裝置。</div>`;
   h += FocusStudent.note();
   h += `<div class="st-main">`;
   h += lingerBanner(p);
@@ -285,12 +402,12 @@ function gate(p) {
   if (s.ended || s.published) return `<div class="banner info">老師已結束作答，內容不能再修改。</div>`;
   return `<div class="banner wait"><b>等老師按「開始」</b>　現在只能看，還不能作答。</div>`;
 }
-function statusBox(p, part) { return `<div class="status-line" data-status data-page="${p.id}" ${part ? `data-part="${part}"` : ""}>${statusHTML(p, part)}</div>`; }
+function statusBox(p, part) { return `<div class="status-line" role="status" data-status data-page="${p.id}" ${part ? `data-part="${part}"` : ""}>${statusHTML(p, part)}</div>`; }
 function memberNote(p, slot) {
   if (p.scope !== "g") return "";
   const rs = repSeat(slot || p.slot);
   const others = (groupSeats(S.session.groups || {})[S.group] || []).filter(n => n !== S.seat);
-  if (rs === S.seat) return `<div class="banner rep"><b>這一題由你操作、送出</b>　你的畫面會同步到組員的平板。先問問${others.length ? " " + others.join("、") + " 號" : "組員"}的想法，大家同意再按送出。</div>`;
+  if (rs === S.seat) return `<div class="banner rep"><b>這一題由你操作、送出</b>　你的畫面會同步到組員的裝置。先問問${others.length ? " " + others.join("、") + " 號" : "組員"}的想法，大家同意再按送出。</div>`;
   return `<div class="banner info"><b>你是組員：</b>畫面同步顯示 ${rs || "代表"} 號的作答，選項都看得到。把你的想法說給 ${rs || "代表"} 號聽，幫忙一起完成，由 ${rs || "代表"} 號送出。</div>`;
 }
 const dis = ok => ok ? "" : "disabled";
@@ -578,10 +695,10 @@ function cardsView(p) {
     h += `<div class="rolecards">${cards.map(c => { const rc = ROLE_CARDS[c]; return `<div class="rolecard"><h3>${esc(rc.name)}</h3><div>${esc(rc.say)}</div><div class="small"><b>想一想：</b>${esc(rc.think)}</div>${rc.img ? img(rc.img) : ""}<div class="note">${ROLE_NOTE}</div></div>`; }).join("")}</div>`;
     if (d.swap) h += `<p class="small muted">已換過一次卡（${esc(ROLE_CARDS[d.swap.from].name)} → ${esc(ROLE_CARDS[d.swap.to].name)}）</p>`;
     else if (canA) {
-      const sw = S.local["2-7.swap"] || { card: "", reason: "", other: "" };
+      const sw = S.local[dkey(p, "swap")] || { card: "", reason: "", other: "" };
       h += `<details class="box"><summary>真的用不上？換一張（每組限一次）</summary><div class="stack" style="margin-top:8px">
-        <select id="sw-card" data-bind="swap" data-k="card"><option value="">要換掉哪一張？</option>${cards.map(c => `<option value="${c}" ${String(sw.card) === String(c) ? "selected" : ""}>${esc(ROLE_CARDS[c].name)}</option>`).join("")}</select>
-        <select id="sw-reason" data-bind="swap" data-k="reason"><option value="">換卡原因</option>${["這個情境不會用到這個產品", "其他"].map(r => `<option ${sw.reason === r ? "selected" : ""}>${r}</option>`).join("")}</select>
+        <select id="sw-card" aria-label="要換掉的角色卡" data-bind="swap" data-k="card"><option value="">要換掉哪一張？</option>${cards.map(c => `<option value="${c}" ${String(sw.card) === String(c) ? "selected" : ""}>${esc(ROLE_CARDS[c].name)}</option>`).join("")}</select>
+        <select id="sw-reason" aria-label="換卡原因" data-bind="swap" data-k="reason"><option value="">換卡原因</option>${["這個情境不會用到這個產品", "其他"].map(r => `<option ${sw.reason === r ? "selected" : ""}>${r}</option>`).join("")}</select>
         ${sw.reason === "其他" ? `<input type="text" id="sw-other" data-bind="swap" data-k="other" placeholder="其他原因" value="${esc(sw.other)}">` : ""}
         <button class="btn" data-act="swap" ${dis(sw.card && sw.reason && (sw.reason !== "其他" || sw.other.trim()))}>換一張</button></div></details>`;
     }
@@ -601,9 +718,9 @@ function cardsView(p) {
   h += list.map((n, i) => {
     const src = n.src || {};
     return `<div class="needrow"><b>第 ${i + 1} 條</b>
-      <input type="text" id="n-${i}-who" data-bind="need" data-i="${i}" data-k="who" placeholder="誰：例如 上課一整天的學生" value="${esc(n.who || "")}" ${dis(ed)}>
-      <input type="text" id="n-${i}-when" data-bind="need" data-i="${i}" data-k="when" placeholder="在什麼情況下：例如 下午在座位上" value="${esc(n.when || "")}" ${dis(ed)}>
-      <input type="text" id="n-${i}-need" data-bind="need" data-i="${i}" data-k="need" placeholder="需要什麼：寫需要，不要只寫功能名稱" value="${esc(n.need || "")}" ${dis(ed)}>
+      <input type="text" id="n-${i}-who" aria-label="需求 ${i + 1}，誰" data-bind="need" data-i="${i}" data-k="who" placeholder="誰：例如 上課一整天的學生" value="${esc(n.who || "")}" ${dis(ed)}>
+      <input type="text" id="n-${i}-when" aria-label="需求 ${i + 1}，在什麼情況下" data-bind="need" data-i="${i}" data-k="when" placeholder="在什麼情況下：例如 下午在座位上" value="${esc(n.when || "")}" ${dis(ed)}>
+      <input type="text" id="n-${i}-need" aria-label="需求 ${i + 1}，需要什麼" data-bind="need" data-i="${i}" data-k="need" placeholder="需要什麼：寫需要，不要只寫功能名稱" value="${esc(n.need || "")}" ${dis(ed)}>
       <div class="small muted">來源（可複選）</div>
       <div class="srcset">
         ${S.voices.map((_, k) => `<label><input type="checkbox" data-act="src" data-i="${i}" data-t="voice" data-v="${k + 1}" ${(src.voice || []).includes(k + 1) ? "checked" : ""} ${dis(ed)}>心聲卡 ${k + 1}</label>`).join("")}
@@ -827,37 +944,59 @@ function codeView() {
   return `<div class="st-main"><div class="login-box"><h1>課堂登入</h1>
     <label class="lab" for="code-in">輸入投影上的課堂代碼（4 位數）</label>
     <input type="text" inputmode="numeric" id="code-in" data-bind="code" maxlength="4" value="${esc(S.codeInput)}" autocomplete="off">
-    ${S.msg ? `<div class="banner bad">${esc(S.msg)}</div>` : ""}
+    ${S.msg ? `<div class="banner bad" role="alert">${esc(S.msg)}</div>` : ""}
     <button class="btn primary block" data-act="code" ${dis(S.codeInput.length === 4)}>下一步</button></div></div>`;
 }
 function seatView() {
   const allowed = sessionSeatNumbers(S.session);
-  return `<div class="st-main">${coverCard(S.session && S.session.lesson, S.session && S.session.label)}<div class="login-box" style="margin-top:0"><h1>輸入你的座號</h1>
-    <p class="muted small">課堂代碼 ${esc(CODE)}</p>
-    <p class="small muted">點選你的座號，或在下面輸入。沒有顯示的座號可能未列入名單或今天請假。</p><div class="roster-grid">${allowed.map(n=>`<button data-act="chooseseat" data-v="${n}" aria-pressed="${+S.seatInput===n}">${n}</button>`).join("")}</div>
-    <input type="text" inputmode="numeric" id="seat-in" data-bind="seat" maxlength="3" value="${esc(S.seatInput)}" autocomplete="off" placeholder="座號">
-    ${S.msg ? `<div class="banner bad">${esc(S.msg)}</div>` : ""}
-    <button class="btn primary block" data-act="join" ${dis(allowed.includes(+S.seatInput))}>登入</button>
+  return `<div class="st-main st-seat">${coverCard(S.session.lesson, S.session.label)}<div class="login-box">
+    <h1><label for="seat-in">輸入你的座號</label></h1>
+    <p class="muted small">課堂代碼 ${esc(CODE)}・輸入座號後按 Enter，或點選下方座號再登入。</p>
+    <div class="seat-entry">
+      <input type="text" inputmode="numeric" id="seat-in" data-bind="seat" maxlength="3" value="${esc(S.seatInput)}" autocomplete="off" placeholder="座號">
+      <button class="btn primary" data-act="join" ${dis(allowed.includes(+S.seatInput))}>登入</button>
+    </div>
+    ${S.msg ? `<div class="banner bad" role="alert">${esc(S.msg)}</div>` : ""}
+    <div class="roster-grid">${allowed.map(n=>`<button data-act="chooseseat" data-v="${n}" aria-pressed="${+S.seatInput===n}">${n}</button>`).join("")}</div>
+    <p class="small muted">找不到座號？請老師確認今天的出席名單。</p>
     <button class="btn ghost sm" data-act="changecode">換一個課堂代碼</button></div></div>`;
 }
 
 /* ---------- 事件 ---------- */
+document.addEventListener("keydown", e => {
+  if (e.key !== "Enter" || composing || e.isComposing || e.repeat) return;
+  const action = e.target.id === "code-in" ? "code" : e.target.id === "seat-in" ? "join" : null;
+  if (!action) return;
+  e.preventDefault();
+  document.querySelector(`[data-act="${action}"]`)?.click();
+});
 document.addEventListener("click", async e => {
   const t = e.target.closest("[data-act]");
   if (!t || t.disabled) return;
   const a = t.dataset.act;
-  if (a === "code") { CODE = S.codeInput; LS.set("lesson-code", CODE); S.msg = ""; S.phase = "loading"; render(true); poll(); return; }
-  if (a === "changecode") { CODE = ""; KEY = ""; LS.del("lesson-code"); LS.del("lesson-class"); S.phase = "code"; S.msg = ""; render(true); return; }
-  if (a === "chooseseat") { S.seatInput=t.dataset.v;render(true);return; }
+  const login = generation;
+  if (a === "code") { switchClass(S.codeInput); poll(); return; }
+  if (a === "changecode") { KEY = ""; LS.del("lesson-class"); switchClass(""); return; }
+  if (a === "chooseseat") {
+    S.seatInput = t.dataset.v;
+    S.msg = "";
+    lastHTML = "";
+    render(true);
+    document.querySelector('[data-act="join"]')?.focus();
+    return;
+  }
   if (a === "join") {
     t.disabled = true;
     const r = await rpc("lesson_join", { p_code: CODE, p_seat: +S.seatInput, p_device: DEVICE });
+    if (login !== generation) return;
     if (r && r.ok) { S.msg = ""; poll(); }
-    else { S.msg = r && r.error === "BAD_SEAT" ? "這個座號不在今天的出席名單，請確認或請老師協助。" : "登入失敗，請再試一次。"; render(true); }
+    else { lastHTML = ""; S.msg = r && r.error === "BAD_SEAT" ? "這個座號不在今天的出席名單，請確認或請老師協助。" : "登入失敗，請再試一次。"; render(true); }
     return;
   }
   if (S.phase !== "active") return;
   const p = curPage();
+  const key = dkey(p);
+  const stale = () => login !== generation || key !== dkey(p);
   if (a === "linger") { S.linger = t.dataset.page; S.lastPage = S.linger; render(true); window.scrollTo(0, 0); return; }
   if (a === "unlinger") { S.linger = null; S.lastPage = effPageId(); render(true); window.scrollTo(0, 0); return; }
   if (a === "copy") {
@@ -882,6 +1021,7 @@ document.addEventListener("click", async e => {
     case "sortsend": {
       t.disabled = true;
       const r = await rpc("lesson_sort_submit", { p_code: CODE, p_device: DEVICE, p_order: v.order, p_desc: v.desc, p_req: uid() });
+      if (stale()) return;
       if (!r || !r.ok) toast(r && r.error === "CLOSED" ? "老師已經結束作答。" : r && r.error === "NO_TRIES" ? "兩次機會已經用完。" : "沒有送出成功，請再按一次。");
       poll(); break;
     }
@@ -899,6 +1039,7 @@ document.addEventListener("click", async e => {
       if (!confirm(`確定全組都寫「${t.dataset.v}」嗎？選好後不能自己改。`)) break;
       t.disabled = true;
       const r = await rpc("lesson_save", { p_code: CODE, p_device: DEVICE, p_page: p.id, p_kind: "g", p_part: null, p_value: { groupProduct: t.dataset.v }, p_send: true, p_req: uid(), p_slot: p.slot });
+      if (stale()) return;
       if (!r || !r.ok) toast(r && r.error === "CLOSED" ? "老師還沒按開始。" : r && r.error === "NOT_REP" ? "產品要由代表選。" : "沒有選成功，請再按一次。");
       poll(); break;
     }
@@ -906,12 +1047,14 @@ document.addEventListener("click", async e => {
     case "draw": {
       t.disabled = true;
       const r = await rpc("lesson_draw_cards", { p_code: CODE, p_device: DEVICE, p_swap: null, p_reason: null, p_req: uid() });
+      if (stale()) return;
       if (!r || !r.ok) toast("抽卡失敗，請再按一次。"); poll(); break;
     }
     case "swap": {
-      const sw = S.local["2-7.swap"] || {};
+      const sw = S.local[dkey(p, "swap")] || {};
       t.disabled = true;
       const r = await rpc("lesson_draw_cards", { p_code: CODE, p_device: DEVICE, p_swap: +sw.card, p_reason: sw.reason === "其他" ? "其他：" + sw.other : sw.reason, p_req: uid() });
+      if (stale()) return;
       if (!r || !r.ok) toast(r && r.error === "NO_SWAP" ? "已經換過一次了。" : "換卡失敗，請再按一次。"); poll(); break;
     }
     case "addneed": { const n = (val(p, "needs") || []).slice(); n.push({}); setVal(p, "needs", n); queueDraft(p, "needs"); render(true); break; }
@@ -945,10 +1088,12 @@ document.addEventListener("input", e => {
   const t = e.target, b = t.dataset.bind;
   if (!b) return;
   if (b === "code") { S.codeInput = t.value.replace(/\D/g, "").slice(0, 4); if (t.value !== S.codeInput) t.value = S.codeInput; const btn = document.querySelector('[data-act="code"]'); if (btn) btn.disabled = S.codeInput.length !== 4; return; }
-  if (b === "seat") { S.seatInput = t.value.replace(/\D/g, "").slice(0, 3); if (t.value !== S.seatInput) t.value = S.seatInput; const btn = document.querySelector('[data-act="join"]'); const n = +S.seatInput; if (btn) btn.disabled = !sessionSeatNumbers(S.session).includes(n); return; }
+  if (b === "seat") { S.seatInput = t.value.replace(/\D/g, "").slice(0, 3); if (t.value !== S.seatInput) t.value = S.seatInput; const btn = document.querySelector('[data-act="join"]'); const n = +S.seatInput; if (btn) btn.disabled = !sessionSeatNumbers(S.session).includes(n);
+    document.querySelectorAll('[data-act="chooseseat"]').forEach(el => el.setAttribute("aria-pressed", +el.dataset.v === n));
+    return; }
   if (S.phase !== "active") return;
   const p = curPage();
-  if (b === "swap") { const sw = Object.assign({ card: "", reason: "", other: "" }, S.local["2-7.swap"]); sw[t.dataset.k] = t.value; S.local["2-7.swap"] = sw; if (t.tagName === "SELECT") render(true); else refreshButtons(); return; }
+  if (b === "swap") { const key = dkey(p, "swap"); const sw = Object.assign({ card: "", reason: "", other: "" }, S.local[key]); sw[t.dataset.k] = t.value; S.local[key] = sw; if (t.tagName === "SELECT") render(true); else refreshButtons(); return; }
   let part = null;
   const v = val(p);
   fillDefaults(p, v);
@@ -994,10 +1139,10 @@ function refreshButtons() {
     if (cur && ["send", "sendpart", "sortsend", "hand", "swap"].includes(nb.dataset.act)) cur.disabled = nb.disabled;
   });
 }
-function toast(msg) { const d = document.createElement("div"); d.className = "toast"; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+function toast(msg) { const d = document.createElement("div"); d.className = "toast"; d.setAttribute("role", "status"); d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
 
 // 離開提醒（js/focus.js）：已登入上課中才記錄
-FocusStudent.init({ ok: () => S.phase === "active" && !!S.session, state: () => S.session.state, page: () => effPageId(), code: () => CODE, device: () => DEVICE });
+FocusStudent.init({ ok: () => S.phase === "active" && !!S.session, state: () => S.session?.state, page: () => effPageId(), code: () => CODE, device: () => DEVICE });
 render(true);
 if (KEY) findClass(); else if (CODE) poll();
 Object.values(IMAGES).forEach(src => { const i = new Image(); i.src = src; });

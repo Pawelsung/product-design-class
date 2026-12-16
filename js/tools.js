@@ -35,6 +35,16 @@ function registerTool(type, def) {
     const s = document.createElement("style"); s.dataset.tool = type; s.textContent = def.css; document.head.appendChild(s);
   }
 }
+/* 只放在這台平板的進度、成績、錄音（不進資料庫）：換人登入時要清掉，下一位才不會看到、聽到上一位的。
+   用法：const G = toolLocal({});  需要另外收尾的傳函式：toolLocal(() => { … }); */
+const TOOL_LOCAL = [];
+function toolLocal(o) { TOOL_LOCAL.push(o); return o; }
+function clearToolLocal() {
+  TOOL_LOCAL.forEach(o => {
+    if (typeof o === "function") { o(); return; }
+    Object.keys(o).forEach(k => { const v = o[k], rec = v && (v.rec || v); if (rec && typeof rec.stop === "function") rec.stop(); delete o[k]; });
+  });
+}
 function toolOf(p) { return p && TOOLS[p.type] || null; }
 
 /* ---------- 共用小工具 ---------- */

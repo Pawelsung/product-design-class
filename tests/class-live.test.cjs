@@ -53,7 +53,7 @@ vm.runInContext(`(async () => {
   // 已結束的課：頂端提醒＋恢復這堂課
   if (endedAlert()) throw Error('開著的課不該有已結束提醒');
   T.session.active = false;
-  if (!endedAlert().includes('data-act="reopen"')) throw Error('已結束的課要有恢復按鈕');
+  if (!endedAlert().includes('data-act="reopenclass"')) throw Error('已結束的課要有恢復按鈕');
   r = await rpc('lesson_teacher_close', { p_token: 'demo', p_id: b.id, p_active: true }); eq(r.ok, true, '恢復結束的課');
   r = await live(b.id, 'force'); eq(r.mine, true, '恢復後班級網址接到這堂'); eq(await find(), b.code, '班級網址接到恢復的課');
   await rpc('lesson_teacher_close', { p_token: 'demo', p_id: b.id, p_active: false });
