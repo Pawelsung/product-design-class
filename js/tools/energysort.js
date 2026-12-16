@@ -76,9 +76,9 @@
       const board = TT.rankBoard(TT.groupAvg(rows, api.groupsMap(), r => r.sent.best.score), "/ " + total);
       return `<div class="es-sc">${rulesBox(p, true)}<div class="es-sc-side"><div class="sc-hint">各組平均最佳成績（一次就對的張數）・已完成 ${rows.length} / ${api.T.session.seats} 人</div>${board}</div></div>`;
     },
-    controls(p, x) {
+    dock(p, x) {
       if (x.open) return "";
-      return `<div class="t-sec"><button class="btn go" data-act="tool" data-op="go10">開始作答＋倒數 ${p.minutes || 10} 分鐘</button></div>`;
+      return `<button data-act="tool" data-op="go10">開始作答＋倒數 ${p.minutes || 10} 分鐘</button>`;
     },
     async teacherClick(p, el, api) {
       if (el.dataset.op === "go10") await api.patchState(s => { const x = api.pg(s, p.id); x.open = true; x.ended = false; x.openedAt = x.openedAt || Clock.now(); const sec = (p.minutes || 10) * 60; s.timer = { end: Clock.now() + sec * 1000, total: sec }; });

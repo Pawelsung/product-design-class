@@ -151,10 +151,13 @@
           ${worst === it.id ? `<span class="hh-badge">最多人選錯 Most missed</span>` : ""}<span class="ic">${it.icon}</span>${TT.bi(plainEn(it), plainZh(it))}
           <span class="pct">${r === null ? "—" : Math.round(r * 100) + "%"}</span><span class="bar"><span style="width:${r === null ? 0 : r * 100}%"></span></span><span class="n">${S[it.id].n} 人作答</span></button>`; }).join("")}</div></div>`;
     },
-    controls(p, x, api) {
+    dock(p, x, api) {
+      if (!hasRules(p)) return "";
       const on = api && api.people ? showRules(p, x, api) : !!x.rules;
-      const rules = hasRules(p) ? `<div class="t-sec"><h3>投影畫面</h3><div class="pillset"><button data-act="tool" data-op="rules" data-v="1" aria-pressed="${on && !x.focus}">📋 活動說明</button><button data-act="tool" data-op="rules" data-v="0" aria-pressed="${!on && !x.focus}">📊 作答統計</button></div></div>` : "";
-      return `${rules}<div class="t-sec"><h3>放大一台家電到投影（代表上台念；再按一次收回）</h3><div class="pillset">${(p.items || []).map(it => `<button data-act="tool" data-op="focus" data-id="${esc(it.id)}" aria-pressed="${x.focus === it.id}">${it.icon} ${esc(plainZh(it))}</button>`).join("")}</div></div>`;
+      return `<button data-act="tool" data-op="rules" data-v="1" aria-pressed="${on && !x.focus}">📋 活動說明</button><button data-act="tool" data-op="rules" data-v="0" aria-pressed="${!on && !x.focus}">📊 作答統計</button>`;
+    },
+    controls(p, x) {
+      return `<div class="t-sec"><h3>放大一台家電到投影（代表上台念；再按一次收回）</h3><div class="pillset">${(p.items || []).map(it => `<button data-act="tool" data-op="focus" data-id="${esc(it.id)}" aria-pressed="${x.focus === it.id}">${it.icon} ${esc(plainZh(it))}</button>`).join("")}</div></div>`;
     },
     async teacherClick(p, el, api) {
       if (el.dataset.op === "focus") { const id = el.dataset.id || null; await api.patchState(s => { const x = api.pg(s, p.id); x.focus = id && x.focus !== id ? id : null; }); }

@@ -11,6 +11,7 @@
      screen(p, x, api)      // → 投影畫面 HTML（x＝這一頁的狀態 state.pages[id]）
      screenMount(p, x, api) // 投影每次重畫後呼叫
      controls(p, x, api)    // → 老師控制台額外的按鈕區 HTML
+     dock(p, x, api)        // → 上課時一直按的按鈕（底部主按鈕上面那一列）：一列的 HTML，或幾列的陣列
      teacherClick(p, el, api)   // 老師（控制台或投影）點了 data-act="tool" 的元素
      tally(p, api)          // → { all, done, empty }：誰該交、誰交了（不給就看有沒有送出；empty 是 all 為空時的說明）
      progress(p, api)       // → 控制台「作答進度」HTML（不給就用預設）

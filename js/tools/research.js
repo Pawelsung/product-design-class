@@ -348,9 +348,10 @@
       if (f0 && f0.kind === "list") { const all = rows.flatMap(r => (r.sent[f0.key] || []).filter(has)); return `<div class="rs-sc"><div class="sc-hint">不顯示座號。已送出 ${rows.length} 人，共 ${all.length} 條</div><div class="rs-chips">${all.slice(0, 60).map(t => `<span>${esc(cut(t, 30))}</span>`).join("")}</div></div>`; }
       return `<div class="rs-sc"><div class="sc-hint">不顯示座號。已送出 ${rows.length} 人</div><div class="rs-grid">${rows.slice(0, 18).map(r => `<div class="rs-card sent">${f0 ? fieldSum(f0, r.sent[f0.key]) : sumHTML(p, r.sent)}</div>`).join("")}</div></div>`;
     },
+    dock(p, x) { return p.peer ? `<button class="${x.share ? "" : "main"}" data-act="tool" data-op="share">${x.share ? "重新發下各組作答" : "發下各組作答"}</button>` : ""; },
     controls(p, x, api) {
       let h = "";
-      if (p.peer) h += `<div class="t-sec"><h3>互看</h3><div class="row"><button class="btn ${x.share ? "" : "primary"}" data-act="tool" data-op="share">${x.share ? "重新發下各組作答" : "發下各組作答"}</button></div><p class="small muted">把各組在「${esc((pageDef(p.peer.from) || {}).title || "")}」的作答發到平板，每${p.scope === "g" ? "組" : "人"}會看到後面 ${p.peer.n || 1} 組的。先按這個，再按「開始作答」。</p></div>`;
+      if (p.peer) h += `<div class="t-sec"><h3>互看</h3><p class="small muted">把各組在「${esc((pageDef(p.peer.from) || {}).title || "")}」的作答發到平板，每${p.scope === "g" ? "組" : "人"}會看到後面 ${p.peer.n || 1} 組的。先按底部的「發下各組作答」，再按「開始作答」。</p></div>`;
       if (p.verdict) {
         const vd = x.verdict || {};
         h += `<div class="t-sec"><h3>逐組檢核</h3>${api.gids().map(g => { const d = (api.group(p.id, g) || {}).data, v = vd[g]; return `<details class="box" id="d-rsv-${p.id}-${g}"><summary>第 ${g} 組　${v ? (v.ok ? "✓ 通過" : "再檢查") : "還沒看"}</summary><div class="stack" style="margin-top:8px">${sumHTML(p, d) || `<p class="small muted">還沒填。</p>`}<input id="rsv-${p.id}-${g}" type="text" maxlength="120" placeholder="評語（可不寫）" value="${esc((v && v.note) || "")}"><div class="row"><button class="btn go sm" data-act="tool" data-op="ok" data-g="${g}">通過</button><button class="btn gold sm" data-act="tool" data-op="no" data-g="${g}">再檢查</button></div></div></details>`; }).join("")}</div>`;
@@ -537,11 +538,13 @@
       return { all: api.seats().filter(s => String(api.seatGroup(s)) !== String(now)), done: api.people(p.id).filter(r => has((((r.sent || r.data) || {})[now] || {}).good)).map(r => +r.owner.slice(1)), empty: "沒有台下的人" };
     },
     progress(p, api) { const now = api.PS(p.id).now; if (!now) return `<p class="small muted">還沒有組上台。</p>`; const n = api.people(p.id).filter(r => has((((r.sent || r.data) || {})[now] || {}).good)).length; return `<p class="small">第 ${esc(now)} 組：已收到 ${n} 則回饋。</p>`; },
-    controls(p, x, api) {
+    dock(p, x, api) {
       const done = x.done || [];
-      return `<div class="t-sec"><h3>輪到哪一組</h3><div class="row">${api.gids().map(g => `<button class="btn sm ${String(x.now) === String(g) ? "primary" : done.includes(String(g)) ? "ghost" : ""}" data-act="tool" data-op="now" data-g="${g}">第 ${g} 組${done.includes(String(g)) ? " ✓" : ""}</button>`).join("")}</div>
-        <div class="row"><button class="btn sm gold" data-act="tool" data-op="fb" ${x.now ? "" : "disabled"}>${x.showFb ? "投影回到這組的作答" : "收回饋：顯示在投影並發給這一組"}</button></div>
-        <p class="small muted">點組別，投影就換成那一組的作答，其他人的平板出現回饋欄。要計時可以按底部的「倒數」。</p></div>` + pdfCtl(p);
+      return [`<span>上台</span>` + api.gids().map(g => `<button data-act="tool" data-op="now" data-g="${g}" aria-pressed="${String(x.now) === String(g)}">${g} 組${done.includes(String(g)) ? " ✓" : ""}</button>`).join(""),
+        `<button data-act="tool" data-op="fb" ${x.now ? "" : "disabled"}>${x.showFb ? "投影回到這組的作答" : "收回饋並投影"}</button>`];
+    },
+    controls(p) {
+      return `<p class="small muted">點底部的組別，投影就換成那一組的作答，其他人的平板出現回饋欄。「收回饋並投影」會顯示在投影，也發給這一組。</p>` + pdfCtl(p);
     },
     async teacherClick(p, el, api) {
       if (commonTeacherClick(p, el, api)) return;

@@ -217,17 +217,20 @@
         const key = `${p.id}:${x.step}`; if (YT.said !== key) { YT.said = key; const it = c.items[r - 1]; if (it && it.say) TT.speak(it.say.en); }
       }
     },
+    dock(p, x) {
+      const a = flat(p), c = p.cards[a[Math.min(a.length - 1, x.step || 0)][0]];
+      return c.kind === "youtube" && !c.noembed ? `<span>影片</span><button data-act="tool" data-op="yt" data-cmd="play">▶ 播放</button><button data-act="tool" data-op="yt" data-cmd="pause">⏸ 暫停</button><button data-act="tool" data-op="yt" data-cmd="restart">⟲ 從頭</button>` : "";
+    },
     controls(p, x, api) {
       const a = flat(p), n = Math.min(a.length - 1, x.step || 0), [ci] = a[n], c = p.cards[ci];
       const first = k => a.findIndex(s => s[0] === k);
       let h = `<div class="t-sec"><h3>講解卡 ${ci + 1} / ${p.cards.length}</h3>
-        <div class="row"><button class="btn" data-act="step" data-v="${Math.max(0, n - 1)}" ${n > 0 ? "" : "disabled"}>← 上一步</button><button class="btn primary" data-act="step" data-v="${Math.min(a.length - 1, n + 1)}" ${n < a.length - 1 ? "" : "disabled"}>下一步 →</button></div>
         <div class="ls-t-cards">${p.cards.map((k, i) => `<button data-act="step" data-v="${first(i)}" aria-pressed="${i === ci}"><span class="n">${i + 1}</span>${esc(cardTitle(k))}</button>`).join("")}</div>`;
       if (c.note) h += `<p class="ls-t-note">💡 ${esc(c.note)}</p>`;
       if (c.kind === "youtube") {
         h += c.noembed
           ? `<p class="small">這支影片不能嵌入。<a href="${esc(ytWatch(c))}" target="_blank" rel="noopener">在 YouTube 開啟</a>（${seg(c)}）</p>`
-          : `<div class="row"><span class="small muted">投影上的影片（${seg(c)}）：</span><button class="btn sm" data-act="tool" data-op="yt" data-cmd="play">▶ 播放</button><button class="btn sm" data-act="tool" data-op="yt" data-cmd="pause">⏸ 暫停</button><button class="btn sm" data-act="tool" data-op="yt" data-cmd="restart">⟲ 從頭</button></div><p class="small muted">投影上播不出來時（影片擁有者不允許在別的網站播放），投影會自動改成「在 YouTube 開啟」。備用：<a href="${esc(ytWatch(c))}" target="_blank" rel="noopener">在這台開 YouTube</a></p>`;
+          : `<p class="small muted">投影上播不出來時（影片擁有者不允許在別的網站播放），投影會自動改成「在 YouTube 開啟」。備用：<a href="${esc(ytWatch(c))}" target="_blank" rel="noopener">在這台開 YouTube</a></p>`;
       }
       return h + `</div>`;
     },

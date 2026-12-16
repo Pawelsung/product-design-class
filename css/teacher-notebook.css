@@ -11,7 +11,7 @@ body:has(.notebook), .nb-sheet {
   --nb-serif:"Noto Serif TC","Songti TC","PMingLiU",serif;
   --nb-safe:env(safe-area-inset-bottom,0px);
   --nb-gutter:clamp(16px,4.35vw,24px);
-  --font:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  --font:"ZevHeiTC-N Web","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
 }
 .notebook {
   color:var(--nb-ink);
@@ -211,3 +211,33 @@ body:has(.nb-dock) .toast{bottom:calc(275px + env(safe-area-inset-bottom,0px));w
 /* 選單也會在「登入」分頁打開，那裡沒有 .notebook */
 .nb-sheet-head button{min-height:44px;border:0;background:none;color:inherit;padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:24px}
 .att + .soft{margin-top:18px}
+
+/* ---------- 上課頁也固定顯示四個分頁，位置和其他分頁一樣 ---------- */
+.notebook .t-tabs{background:none;border:0;border-bottom:1px solid var(--nb-rule);border-radius:0;padding:0;gap:0}
+.notebook .t-tabs button{min-height:48px;font-size:17px;border-radius:0;color:var(--nb-muted)}
+.notebook .t-tabs button[aria-pressed="true"]{background:none;color:var(--nb-ink);box-shadow:inset 0 -4px 0 #f8cf62}
+.notebook .nb-extra .t-sec{padding:0;border:0;background:none}
+.notebook .nb-extra .t-sec>h3{display:none}
+.notebook .nb-extra .btn.stop{background:none;color:#963825;border:1px solid #963825}
+.t-lesson details.box:last-child{border-bottom:0}
+
+/* 底部：這一頁上課時一直按的 */
+.nb-acts{display:flex;gap:6px;margin-top:10px;align-items:center}
+.nb-acts>span{font-size:15px;font-weight:600;flex:none}
+.notebook .nb-dock .nb-acts button{flex:1 1 auto;min-width:0;min-height:44px;padding:4px 6px;border:1px solid #8fa08c;border-radius:12px;background:#fffdf5;color:var(--nb-ink);font:600 16px/1.2 var(--font);cursor:pointer}
+.notebook .nb-dock .nb-acts .main{flex:2 1 auto;border:2px solid var(--nb-deep);font-weight:700;font-size:18px}
+.notebook .nb-dock .nb-acts [aria-pressed="true"]{background:var(--nb-deep);color:#fffef8;border-color:var(--nb-deep)}
+.notebook .nb-dock .nb-acts button:disabled{opacity:.4}
+.nb-acts+.nb-go{margin-top:8px}
+.nb-status .nb-timer+.nb-timer{margin-left:0}
+@media(max-height:510px){.nb-acts{grid-column:1/-1;margin:0}.notebook .nb-dock .nb-acts button{white-space:nowrap;font-size:15px}}
+/* 多一列按鈕時，其他列收緊，底部不要佔掉太多畫面 */
+@media(min-height:511px){
+ .nb-dock:has(.nb-acts) .nb-status{min-height:46px}
+ .nb-dock:has(.nb-acts) .nb-status strong{font-size:22px}
+ .nb-dock:has(.nb-acts) .nb-count{min-height:36px;font-size:17px}
+ .nb-dock:has(.nb-acts) .nb-track{height:8px}
+ .nb-dock:has(.nb-acts) .nb-hint:not(:has(button)){display:none}
+ .nb-acts{margin-top:8px}.nb-acts+.nb-go{padding-bottom:6px}
+ .notebook:has(.nb-acts){padding-bottom:calc(330px + var(--nb-safe))}
+}
