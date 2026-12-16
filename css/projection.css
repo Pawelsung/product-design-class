@@ -1,0 +1,140 @@
+/* 教室投影專用。沿用課程字級、封面字體與工具內的狀態色。 */
+body.screen .sc:not(.sc-cover), body.screen .sc-cover {
+  --ink: #123d30;
+  --green: #184533;
+  --muted: #486052;
+  --line: #c6c9b9;
+  --chip: #e3ebdb;
+  background: #fcf7ed;
+  color: var(--ink);
+}
+body.screen .sc-body:has(.evidence-chart) { gap: calc(.5 * var(--u)); }
+body.screen .sc-top { border-bottom-color: var(--green); }
+body.screen .sc-pid { font-size: var(--f21); border-radius: .25em; }
+body.screen .sc :is(.sc-state, .sc-time, .sc-count) {
+  background: none;
+  color: var(--green);
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+body.screen .sc-state::before {
+  content: "";
+  display: inline-block;
+  width: .6em;
+  height: .6em;
+  margin-right: .36em;
+  border-radius: 50%;
+  background: #808878;
+}
+body.screen .sc-state.live::before { background: #38815a; }
+body.screen .sc .sc-count { color: #943e24; font-size: calc(3 * var(--u)); white-space: nowrap; }
+body.screen .sc .sc-count.low { color: #a1301b; background: #ffe3b2; }
+body.screen .sc-count.last { animation: none; }
+body.screen .sc-count.last::before { content: "剩 "; font-size: var(--f18); }
+body.screen .sc .sc-time { border-left: .08em solid var(--line); padding-left: .7em; }
+body.screen .sc-foot { border-top: 1px solid #a9b4a4; color: var(--muted); }
+body.screen .sc-imgwrap .side { background: transparent; border: 0; }
+body.screen .sc :is(.sc-hint, .sc-answer, .sc-def) { background: var(--chip); color: var(--ink); }
+body.screen .sc :is(.sc-g, .sc-note, .sc-conclude) { box-shadow: none; }
+body.screen .sc-imgwrap .side .sc-big:first-child { font-size: var(--f24); }
+body.screen .sc-imgwrap .side .sc-opts { margin-block: .5em; }
+
+/* 封面插畫與座號保留原本的深色襯底，避免淺色線稿消失。 */
+body.screen .sc-cover { border: 0; box-shadow: none; }
+body.screen .sc-cover :is(.cv-title, .cv-meta, .cv-date, .cv-agenda b) { color: var(--green); }
+body.screen .sc-cover .cv-row { border-bottom: .12em solid var(--green); padding-bottom: .4em; }
+body.screen .sc-cover .cv-qr { background: white; border: 1px solid var(--line); box-shadow: none; }
+body.screen .sc-cover .cv-agenda { border-color: #9fae9d; }
+body.screen .sc-cover :is(.cv-art, .cv-seats) { background: var(--board); border-radius: .45em; padding: .4em; }
+body.screen .sc-cover .cv-seats { color: #fcf7ed; }
+
+/* 圖片投票：進度與答案統計使用相同閱讀方向。 */
+body.screen .sc-vcount { color: var(--green); font-variant-numeric: tabular-nums; }
+body.screen .sc-vcount > div:first-child { display: inline; }
+body.screen .sc-imgwrap .sc-vcount, body.screen .sc-case .sc-vcount {
+  border-top: .08em solid var(--line);
+  padding-top: .65em;
+  gap: .5em;
+}
+body.screen .sc-progress { background: #dce1d2; height: .56em; border-radius: 1em; overflow: hidden; }
+body.screen .sc-progress i { display: block; background: #286348; height: 100%; border-radius: inherit; width: 0; transition: width .2s ease-out; }
+
+/* 有課本引言的案例題。預留底欄，公布前後保留題圖與題幹。 */
+body.screen .sc-case {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 53% minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) 22%;
+  align-items: center;
+  column-gap: 3%;
+}
+body.screen .sc-case > img { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
+body.screen .sc-question { font-size: calc(3.1 * var(--u)); line-height: 1.42; font-weight: 700; margin-bottom: .65em; }
+body.screen .sc-question mark { color: inherit; background: linear-gradient(transparent 65%, #ffda75 65% 94%, transparent 94%); }
+body.screen .sc-case .sc-vcount b { font-size: 2.35em; color: var(--ink); }
+body.screen .sc-case :is(.sc-context, .sc-answer) {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: 1em;
+  line-height: 1.5;
+  padding-block: .7em;
+}
+body.screen .sc-context { border-top: 1px solid #9fae9d; }
+body.screen .sc-context b { padding-right: 1em; border-right: .08em solid var(--line); }
+body.screen .sc-case :is(.sc-context, .sc-answer) b { flex: none; }
+body.screen .sc-case.published .sc-question { font-size: var(--f24); margin-bottom: .4em; }
+body.screen .sc-case .sc-bar { grid-template-columns: 7em 1fr 1.6em; }
+body.screen .sc:has(.sc-memo) .sc-case .sc-question { font-size: var(--f24); line-height: 1.2; margin-bottom: .25em; }
+body.screen .sc:has(.sc-memo) .sc-case .sc-bars { gap: .1em; }
+
+/* 同頁資料更新不重播進場，換題只淡入一次。 */
+@keyframes sheet-in { from { opacity: 0; } to { opacity: 1; } }
+body.screen .sc.sc-enter { animation: sheet-in .18s ease-out; }
+body.screen .sc.sc-enter :is(.sc-top, .sc-sub, .sc-body > *, .cv-left, .cv-right),
+body.screen .sc.sc-enter .sc-body *, body.screen .sc .is-new { animation: none !important; }
+body.screen .sc-bar .fill { transition-duration: .2s; }
+@media (prefers-reduced-motion: reduce) {
+  body.screen .sc, body.screen .sc * { animation: none !important; transition: none !important; }
+}
+
+/* 各課程的投影說明與圖例也沿用正文下限。 */
+body.screen .sc :is(
+  .sc-rolelegend div, .sc-rolelegend b, .sc-wsq-row b, .sc-wsq-row .wsq-tag, .seatdot,
+  .rs-card h4, .rs-card .small, .rs-bar > span, .rs-tb th, .rs-sc th,
+  .ls-head small, .ls-spk, .ls-say, .ls-say span,
+  .as-g, .as-now, .as-legend, .gl-sc-side, .gl-sc-ratio .bi, .gl-sc-side .zh,
+  .arc-sc-chain, .arc-sc-chain i, .arc-sc-chain span, .arc-sc-rule .bi, .arc-sc-rule .zh,
+  .eb-sq-app b, .eb-sq-app .mono, .eb-sq .vs, .eb-sq-r, .e2-pattern small,
+  .ra-sc-s .no, .ra-sc-s .tx span, .ra-legend .c, .tt-rank-row .n,
+  .fd-card h3, .fd-wait, .stm-sc-tip, .stm-sc-tip .zh, .stm-sc-flow,
+  .eq-cell b, .eq-cell small, .eq-conv b, .es-sc h4 small, .opts i,
+  .ct-board th, .ct-board .zh, .ct-gn, .ct-board .ct-g
+) { font-size: var(--f18); }
+body.screen .sc .sc-rolelegend div { line-height: 1.24; }
+body.screen .sc .gl-sc { grid-template-columns: 1fr 1.2fr; grid-template-rows: minmax(0, 1fr); }
+body.screen .sc .gl-sc-side { gap: .1em; line-height: 1.1; }
+body.screen .sc .gl-sc-meter { grid-template-columns: 7em 1fr 4em; }
+body.screen .sc .gl-sc-m { padding-block: .12em; }
+body.screen .sc .as-sc { gap: .16em; }
+body.screen .sc .as-row { padding-block: .18em; }
+body.screen .sc .ct-board { border-spacing: 0 .16em; line-height: 1.1; }
+body.screen .sc .ct-board td { padding-block: .12em; }
+body.screen .sc .ct-board .ct-g { height: 1.55em; }
+body.screen .sc :is(.tt-rank-row, .tt-rank-row .note, .eb-sc-h, .eb-wait,
+  .es-score, .eq-conv small, .e2-tag small, .ls-body b small, .stm-sc-g b, .stm-sc-g .sc-tag) { font-size: var(--f18); }
+body.screen .ls-body .bi .zh { font-size: max(.85em, var(--f18)); }
+body.screen .ls-yt-slot img { display: block; }
+body.screen .sc .es-sc { grid-template-columns: 1.36fr 1fr; }
+body.screen .sc .es-rules-html.big { padding: .5em; line-height: 1.15; }
+body.screen .sc .eq-cell { padding: .35em; }
+body.screen .es-rules .eq-col small { display: block; }
+body.screen .sc .es-rules .ics { letter-spacing: 0; line-height: 1.14; }
+body.screen .sc .tt-rank-row { gap: .35em; line-height: 1.12; }
+body.screen .sc .gl-sc-ratio b { line-height: 1; }
+body.screen .sc .stm-sc-intro { gap: .3em; line-height: 1.2; }
+body.screen .sc .rs-bar { grid-template-columns: 53% 1fr; line-height: 1.12; }

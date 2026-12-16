@@ -311,6 +311,16 @@ function render(force) {
   if (T.mode === "screen" && T.phase === "screen") {
     const html = screenView();
     if (html !== lastHTML) { screenSwap(html); lastHTML = html; const tp = T.session && curP(), tool = toolOf(tp); if (tool && tool.screenMount) try { tool.screenMount(tp, PS(tp.id), TAPI); } catch (err) { console.error(err); } }
+    // 投票進行時，畫面骨架不含即時票數，輪詢只更新數字和進度。
+    const count = app.querySelector("[data-vote-count]");
+    if (count) {
+      const p = curP(), { n } = voteTally(T.responses, p.id, p.options);
+      if (count.textContent !== String(n)) {
+        count.textContent = n;
+        const fill = app.querySelector(".sc-progress i");
+        if (fill) fill.style.width = Math.min(100, n / Math.max(1, T.session.seats) * 100) + "%";
+      }
+    }
     renderLive(); return;
   }
   // 換頁、換分頁：提詞回到第一句、收起面板、捲回最上面
@@ -1021,7 +1031,7 @@ function screenView() {
   const p = curP(), x = PS(p.id);
   if (p.type === "login") return loginScreen(p);
   let h = `<div class="sc"><div class="sc-top"><span class="sc-pid">${esc(p.id)}</span><h1>${esc(p.title)}</h1>`;
-  if (answerable(p)) h += `<span class="sc-state ${x.open ? "live" : ""}">${x.open ? "作答中" : x.published ? "已公布" : x.ended ? "已結束" : "尚未開始"}</span>`;
+  if (answerable(p)) h += `<span class="sc-state ${x.open ? "live" : ""}">${x.open ? "作答中" : x.published ? "已公布" : x.ended ? (p.type === "vote" ? "已收票" : "已結束") : "尚未開始"}</span>`;
   h += `<span class="sc-count" data-timer hidden></span><span class="sc-time">${esc(p.time)}</span></div>`;
   if (p.sub && p.type !== "wall") h += `<div class="sc-sub">${esc(p.sub)}</div>`;
   const memo = x.memo && memoOf(p.id);
@@ -1065,9 +1075,20 @@ function screenBody(p, x) {
   const G = gids();
   switch (p.type) {
     case "vote": {
-      const t = voteTally(T.responses, p.id, p.options);
-      const result = x.published ? bars(p.options, t.counts, t.n, x.answer) + (x.answer ? `<div class="sc-answer"><b>答案：${esc(x.answer)}</b>${x.why ? `<span>${esc(x.why)}</span>` : ""}</div>` : "")
-        : `<div class="sc-opts">${p.options.length <= 2 ? p.options.map(o => `<span>${esc(o)}</span>`).join("") : ""}</div><div class="sc-vcount"><b>${t.n}</b> / ${T.session.seats} 人已投票<span>${x.open ? "投票中，結果等老師公布" : "等老師開始投票"}</span></div>`;
+      const t = x.published && voteTally(T.responses, p.id, p.options);
+      const waiting = x.open ? "投票中，結果等老師公布" : x.ended ? "已停止收票，等待老師公布" : "等老師開始投票";
+      const answer = x.published && x.answer ? `<div class="sc-answer"><b>答案：${esc(x.answer)}</b>${x.why ? `<span>${esc(x.why)}</span>` : ""}</div>` : "";
+      const votes = x.published ? bars(p.options, t.counts, t.n, x.answer)
+        : `<div class="sc-vcount"><div><b data-vote-count></b> / ${T.session.seats} 人已投票</div>${p.intro3 ? "" : '<div class="sc-progress"><i></i></div>'}<span>${waiting}</span></div>`;
+      if (p.intro && p.img && p.question && p.options.length > 2) {
+        const parts = p.intro.split("：");
+        const label = parts.length > 1 ? `<b>${esc(parts.shift()).replace(" 改造", "<br>改造")}</b>` : "";
+        const question = esc(p.question).replace(/，/g, "，<br>").replace(/「([^」]+)」/, "「<mark>$1</mark>」");
+        const context = `<div class="sc-context">${label}<div>${esc(parts.join("："))}</div></div>`;
+        return `<section class="sc-case${x.published ? " published" : ""}"><img src="${IMAGES[p.img]}" alt="${esc(p.title)}">
+          <div><div class="sc-question">${question}</div>${votes}</div>${x.published ? answer : context}</section>`;
+      }
+      const result = x.published ? votes + answer : `<div class="sc-opts">${p.options.length <= 2 ? p.options.map(o => `<span>${esc(o)}</span>`).join("") : ""}</div>${votes}`;
       if (p.intro3) {
         const concl = x.step ? p.lines.slice(0, Math.max(0, x.step - p.intro3.length)) : [];
         if (concl.length) return `<div class="sc-hint">${esc(p.question)}</div>${result}<section class="sc-conclude"><h3>結論</h3><ol>${concl.map(l => `<li>${esc(l)}</li>`).join("")}</ol></section>`;

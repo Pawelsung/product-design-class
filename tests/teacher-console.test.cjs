@@ -206,3 +206,30 @@ test("下一句提詞在底部最上面，只有一句提詞時不出現", () =>
   T.priv.notes["1-6"] = ["只有一句"]; run("render(true)");
   assert.doesNotMatch(app.innerHTML, /data-act="cue"/);
 });
+
+test("投影先顯示進度，收票後等待公布，私人提詞與答案不提前出現", () => {
+  for (const lesson of [1, 11]) {
+    const { run, T } = classroom("1-6", {}, lesson);
+    const show = state => {
+      T.session.state.pages["1-6"] = state;
+      const html = run("screenView()");
+      assert.doesNotMatch(html, /第一句|測試答案|測試說明/);
+      return html;
+    };
+    assert.match(show({}), /等老師開始投票/);
+    const live = show({ open: true });
+    assert.match(live, /data-vote-count/);
+    assert.match(live, /sc-progress/);
+    assert.match(live, /<mark>包裝很難撕<\/mark>/);
+    T.responses = [{ page: "1-6", owner: "p1", sent: { choice: "規劃" } }];
+    assert.equal(show({ open: true }), live, "票數更新不應重建題圖與文字");
+    const closed = show({ ended: true, answer: "規劃", why: "公開說明" });
+    assert.match(closed, /已停止收票，等待老師公布/);
+    assert.doesNotMatch(closed, /等老師開始投票|sc-bars|公開說明/);
+    assert.doesNotMatch(show({ ended: true, published: true }), /sc-answer|✓/);
+    const published = show({ ended: true, published: true, answer: "規劃", why: "公開說明" });
+    assert.match(published, /共 1 人投票/);
+    assert.match(published, /答案：規劃.*公開說明/);
+    assert.doesNotMatch(published, /sc-progress/);
+  }
+});
