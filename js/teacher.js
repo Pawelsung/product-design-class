@@ -201,7 +201,8 @@ async function fillMissingReps() {
 /* ---------- 寫入 ---------- */
 /* 這一頁進行到哪個階段：開放、收票、公布、手套第幾輪、重設過幾次 */
 const pageStage = x => JSON.stringify([!!x.open, !!x.ended, !!x.published, x.round, x.phase, x.resetAt]);
-async function patchState(fn) {
+// more(s)：要和狀態一起存的分組、代表、人數（改出缺席用），同一次寫入，不會只存到一半
+async function patchState(fn, more) {
   if (T.busy || !T.session) return false;
   const { token, sid } = T, page = curP().id, before = pageStage(PS(page));
   T.busy = true; document.body.classList.add("busy");
@@ -212,10 +213,15 @@ async function patchState(fn) {
       const s = JSON.parse(JSON.stringify(T.session.state || {}));
       s.pages = s.pages || {};
       fn(s);
-      const r = await rpc("lesson_teacher_update", { p_token: token, p_id: sid, p_rev: T.session.rev, p_state: s });
+      const extra = more ? more(s) : null;
+      const r = await rpc("lesson_teacher_update", Object.assign({ p_token: token, p_id: sid, p_rev: T.session.rev, p_state: s }, extra));
       if (!canPoll(token, sid) || !T.session) return false;
       if (r && r.ok) {
-        if (!(r.rev < T.session.rev)) { T.session.state = s; T.session.rev = r.rev; render(true); } // 輪詢可能已經先拿到更新的狀態
+        if (!(r.rev < T.session.rev)) {
+          T.session.state = s; T.session.rev = r.rev;
+          if (extra) Object.assign(T.session, { groups: extra.p_groups, reps: extra.p_reps, ai_ops: extra.p_ai, seats: extra.p_seats });
+          render(true);
+        } // 輪詢可能已經先拿到更新的狀態
         return true;
       }
       if (r && r.error === "CONFLICT") { await refresh(); if (!canPoll(token, sid) || !T.session) return false; continue; }
@@ -521,7 +527,7 @@ function classTab(p) {
       ${p.options.map((name, j) => `<div><span>${esc(name)}</span><progress aria-label="${esc(name)}" max="${votes.n || 1}" value="${votes.counts[j]}"></progress><b>${votes.counts[j]} 票</b></div>`).join("")}
       ${x.answer ? `<p>答案：${esc(x.answer)}</p>` : ""}</section>`;
   }
-  h += "<!--tip-->" + nbNotes(p);
+  h += "<!--tip-->" + (p.type === "login" ? attendanceBox() : "") + nbNotes(p);
   const extra = controls(p, x);
   if (extra) h += `<details class="nb-extra" id="extra-${p.id}"${extraOpen(p) ? " data-auto" : ""}><summary>活動操作</summary>${extra}</details>`;
   h += pickBox(p, x);
@@ -559,7 +565,7 @@ function classTab(p) {
     <button class="nb-timer" data-act="sheet" data-v="timer">${nbIcon("timer")}倒數<span data-timer></span></button></div>
     ${ans || p.type === "login" ? `<button class="nb-progress" data-act="sheet" data-v="progress"><div class="nb-count"><span>${stats.label}　${stats.count} / ${stats.total}</span><span>${stats.summary}${nbIcon("next")}</span></div><div class="nb-track"><i style="width:${stats.total ? stats.count * 100 / stats.total : 0}%"></i></div></button>` : ""}
     <div class="nb-go"><button class="nb-side" data-act="go" data-v="${prevP ? prevP.id : ""}" ${dis(!!prevP)} aria-label="上一頁${prevP ? "：" + esc(prevP.title) : ""}">${nbIcon("back")}<small>上一頁</small></button><button class="btn nb-action" ${ready ? "disabled" : ""} data-act="${actName}" data-v="${value === undefined ? "" : value}">${nbIcon(icon)}<span>${esc(label)}</span></button>${actName === "go" ? "" : `<button class="nb-side" data-act="go" data-v="${nextP ? nextP.id : ""}" ${dis(!!nextP)} aria-label="下一頁${nextP ? "：" + esc(nextP.title) : ""}">${nbIcon("next")}<small>下一頁</small></button>`}</div><div class="nb-hint">${sub}</div></footer>`;
-  return h + (T.sheet ? sheetView(p, x, { main, spare, prevP, nextP, stats, vote, publish }) : "");
+  return h + (T.sheet && !T.sheet.startsWith("seat:") ? sheetView(p, x, { main, spare, prevP, nextP, stats, vote, publish }) : "");
 }
 /* 從下方滑出的面板：目錄、倒數、進度、確認結束、換頁、提詞編輯、課堂工具 */
 function sheetView(p, x, { main, spare, prevP, nextP, stats, vote, publish }) {
@@ -823,6 +829,86 @@ function missingList(a) {
   return miss.length ? `<div class="small">還沒登入：${miss.map(s => s + " 號").join("、")}</div>` : "";
 }
 
+/* ---------- 出缺席：上課中隨時能改 ----------
+   出席的座號就是 session.groups 裡有的座號；缺席的座號留在 state.roster，原本的組別記在 state.baseGroups。 */
+const rosterSeats = () => [...new Set([...(st().roster || []).map(Number), ...sessionSeatNumbers(T.session)])].sort((a, b) => a - b);
+function attendanceBox() {
+  const here = sessionSeatNumbers(T.session), on = activeSeats();
+  return `<section class="t-sec att"><h3>出席 ${here.length} 人・已登入 ${on.length} 人</h3>
+    <div class="att-grid">${rosterSeats().map(n => {
+      const k = !here.includes(n) ? "off" : on.includes(n) ? "on" : "wait";
+      const ask = seatDevices(n).some(d => d.status === "pending");
+      return `<button data-act="attend" data-v="${n}" class="${k}${ask ? " ask" : ""}" aria-label="${n} 號，${k === "off" ? "缺席" : k === "on" ? "已登入" : "待登入"}${ask ? "，有平板等待允許" : ""}，${seatDevices(n).length ? "點一下開選單" : k === "off" ? "點一下改成出席" : "點一下改成缺席"}">${n}</button>`;
+    }).join("")}</div>
+    <p class="att-key small"><span><i class="on"></i>已登入</span><span><i class="wait"></i>待登入</span><span><i class="off"></i>缺席</span></p>
+    <p class="small muted">點灰色或虛線：切換缺席、出席。<br>點綠色：登出平板，或改成缺席。</p></section>${seatSheet()}`;
+}
+const seatDevices = n => T.devices.filter(d => d.seat === n && d.status !== "revoked");
+// 點到有平板的座號：從下方滑出小選單
+function seatSheet() {
+  const n = +(/^seat:(\d+)$/.exec(T.sheet || "") || [])[1]; if (!n) return "";
+  const devs = seatDevices(n), on = devs.find(d => d.status === "active"), here = sessionSeatNumbers(T.session).includes(n);
+  const dev = (d, v, cls, label) => `<button class="btn ${cls}" data-act="dev" data-d="${esc(d.device)}" data-v="${v}">${label}</button>`;
+  let body = `<p>${here ? `第 ${groupsMap()[n]} 組` : "缺席"}・${on ? `已登入，最後連線 ${fmtClock(on.seen_ms)}` : "還沒登入"}</p>`;
+  devs.filter(d => d.status === "pending").forEach(d => { body += `<p><b>有另一台平板要用這個座號登入。</b></p><div class="row">${dev(d, "allow", "go", "允許，換成這台")}${dev(d, "deny", "ghost", "不允許")}</div>`; });
+  if (on) body += dev(on, "logout", "block", "登出平板") + `<p class="small">輸錯座號時用。登出後，學生可以重新輸入座號。</p>`;
+  body += `<button class="btn block" data-act="setatt" data-v="${n}" data-on="${here ? "" : "1"}">${here ? "改成缺席" : "改成出席"}</button>${here ? `<p class="small">${on ? "會一起登出平板，" : ""}已經寫的作答會保留。</p>` : ""}`;
+  return `<dialog class="nb-sheet" aria-labelledby="sheet-title"><div class="nb-sheet-head"><h2 id="sheet-title">${n} 號</h2><button data-act="dismiss" aria-label="關閉">${nbIcon("close")}</button></div><div class="nb-body">${body}</div></dialog>`;
+}
+/* 改一個座號的出缺席，算出新的分組和代表。只動那一組：缺席的人是代表才換人，回來的人不會搶走代表。 */
+function attendanceChange(session, state, seat, present) {
+  const groups = Object.assign({}, session.groups), reps = JSON.parse(JSON.stringify(session.reps || {})), ai = Object.assign({}, session.ai_ops);
+  const base = Object.assign({}, state.baseGroups || groups);
+  let g = +groups[seat];
+  if (present && !g) {
+    // 回原本的組；上課中重新分過組、原本的組已經不在，就補到人最少的組
+    const G = groupSeats(groups), ids = Object.keys(G).map(Number), same = fullGroups({ groups, state }) === state.baseGroups;
+    g = +base[seat];
+    if (!g || (!same && !ids.includes(g))) g = ids.sort((a, b) => G[a].length - G[b].length || a - b)[0] || 1;
+    groups[seat] = g;
+  } else if (!present && g) delete groups[seat];
+  if (g) base[seat] = g;
+  const S = groupSeats(groups)[g] || [], made = buildRoles(groups, session.lesson);
+  const pick = (want, avoid) => S.includes(want) && !avoid.includes(want) ? want : S.find(n => !avoid.includes(n)) || S[0];
+  if (g) {
+    if (made.ai[g] || ai[g]) {
+      if (!S.length) delete ai[g];
+      else if (!S.includes(+ai[g])) ai[g] = pick(made.ai[g], Object.values(reps).map(r => +r[g]).filter(n => S.includes(n)));
+    }
+    new Set([...Object.keys(reps), ...Object.keys(made.reps)]).forEach(slot => {
+      const r = reps[slot] = reps[slot] || {};
+      if (!S.length) delete r[g]; else if (!S.includes(+r[g])) r[g] = pick((made.reps[slot] || {})[g], [+ai[g]]);
+    });
+  }
+  return { groups, base, reps, ai };
+}
+async function setAttendance(seat, present) {
+  const here = sessionSeatNumbers(T.session), sid = T.sid;
+  if (here.includes(seat) === present) return;
+  if (!present && here.length === 1) { toast("至少要有一位學生出席"); return; }
+  const roster = rosterSeats();
+  let c;
+  const ok = await patchState(s => {
+    c = attendanceChange(T.session, s, seat, present);
+    s.roster = [...new Set([...roster, ...Object.keys(c.groups).map(Number)])].sort((a, b) => a - b);
+    s.absent = s.roster.filter(n => !c.groups[n]);
+    s.baseGroups = c.base;
+    if (!present && s.pick && +s.pick.seat === seat) s.pick = null; // 投影上正點到他，一起收起來
+  }, () => ({ p_groups: c.groups, p_reps: c.reps, p_ai: c.ai, p_seats: Object.keys(c.groups).length }));
+  if (!ok || T.sid !== sid) return;
+  CM.sessionEdit = null; // 正在調整的分組還是舊名單，不能再存回去
+  let left = 0;
+  if (!present) {
+    await refresh(); if (T.sid !== sid) return;
+    for (const d of T.devices.filter(x => x.seat === seat && x.status !== "revoked")) {
+      const r = await rpc("lesson_teacher_device", { p_token: T.token, p_id: sid, p_device: d.device, p_action: "logout" });
+      if (!r || !r.ok) left++;
+    }
+  }
+  toast(left ? `${seat} 號已改成缺席，但平板沒有登出，請再點一次號碼，按「登出平板」` : present ? `${seat} 號出席，在第 ${c.groups[seat]} 組，可以登入了` : `${seat} 號已改成缺席`);
+  await refresh();
+}
+
 function groupsTab() {
   const G = groupSeats(groupsMap());
   // 一、這堂課的分組：名單、AI 操作員、調整
@@ -842,11 +928,7 @@ function groupsTab() {
   return h;
 }
 function loginTab() {
-  const a = activeSeats();
-  let h = `<div class="t-sec"><h3>已登入 ${a.length} / ${T.session.seats}</h3><div class="seatgrid-t">${sessionSeatNumbers(T.session).map(s => `<span class="${a.includes(s) ? "on" : T.devices.some(d => d.seat === s && d.status === "pending") ? "warn" : ""}">${s}</span>`).join("")}</div></div>`;
-  const devs = T.devices.filter(d => d.status !== "revoked").sort((x, y) => x.seat - y.seat);
-  h += `<div class="t-sec"><h3>平板（輸錯座號時，按「登出這台」讓學生重新輸入）</h3><div class="t-list">${devs.map(d => `<div class="it"><span><b>${esc(d.seat)} 號</b>　<span class="small muted">${d.status === "pending" ? "等待允許" : "最後連線 " + fmtClock(d.seen_ms)}</span></span>
-    <span class="row">${d.status === "pending" ? `<button class="btn go sm" data-act="dev" data-d="${esc(d.device)}" data-v="allow">允許</button>` : ""}<button class="btn ghost sm" data-act="dev" data-d="${esc(d.device)}" data-v="logout">登出這台</button></span></div>`).join("") || `<p class="small muted">還沒有平板登入。</p>`}</div></div>`;
+  let h = attendanceBox();
   const v = T.live, fixed = !!st().classKey;
   const where = !fixed || !v ? "" : !v.active ? `<br><b>這堂課已結束，學生網址不會接到這裡。要接著上，按上面的「恢復這堂課」。</b>`
     : v.mine ? `<br><b>學生網址目前接到這堂課。</b>` : `<br><b>學生網址目前接到另一堂：${esc(lessonName(v.lesson))}（代碼 ${esc(v.code)}）。</b>`;
@@ -1365,9 +1447,17 @@ document.addEventListener("click", async e => {
     case "qfocus": patchState(s => { const x = pg(s, p.id); x.focusQ = x.focusQ === t.dataset.v ? null : t.dataset.v; }); break;
     case "qdone": patchState(s => { const x = pg(s, p.id), d = (x.done || []).filter(v => v !== t.dataset.v); if (d.length === (x.done || []).length) d.push(t.dataset.v); x.done = d; }); break;
     case "hold": { const g = +t.dataset.g; act.hold(g, st().hold && st().hold[g] ? null : "2-8"); break; }
+    case "attend": {
+      const n = +t.dataset.v;
+      if (seatDevices(n).length) { T.sheet = "seat:" + n; render(true); } else await setAttendance(n, !sessionSeatNumbers(T.session).includes(n));
+      break;
+    }
+    case "setatt": T.sheet = null; render(true); await setAttendance(+t.dataset.v, !!t.dataset.on); break;
     case "dev": {
       const r = await rpc("lesson_teacher_device", { p_token: T.token, p_id: T.sid, p_device: t.dataset.d, p_action: t.dataset.v });
-      if (!r || !r.ok) toast("沒有成功，請再按一次"); await refresh(); break;
+      if (!r || !r.ok) toast("沒有成功，請再按一次");
+      else if ((T.sheet || "").startsWith("seat:")) { toast({ allow: "已允許新的平板登入", logout: "平板已登出" }[t.dataset.v] || "已拒絕"); dismissSheet(); }
+      await refresh(); break;
     }
     case "hide": await teacherWrite(p.id, t.dataset.o, null, null, { p_hidden: t.dataset.v === "1" }); break;
     case "backup": {

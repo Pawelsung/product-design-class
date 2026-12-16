@@ -69,8 +69,6 @@ body:not(.screen):not(:has(.notebook)) {
   & .roster-grid { grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px; }
   & .roster-grid button { border-radius:9px; font-size:17px; padding:0; background:none; color:var(--muted); border-color:var(--line); }
   & .roster-grid button[aria-pressed="true"] { background:#dce8d5; color:var(--ink); border-color:#8fae8c; font-weight:700; }
-  & .roster-grid.attendance button { background:#fffdf5; color:var(--ink); }
-  & .roster-grid.attendance button[aria-pressed="true"] { background:#ffdc85; color:#623606; border-color:#976224; font-size:15px; line-height:1.2; }
   & .seat-pill { background:#fffdf5; border-color:var(--line); color:var(--ink); }
   & .seat-pill.selected { background:#ffdc85; outline:2px solid var(--green); }
 }
