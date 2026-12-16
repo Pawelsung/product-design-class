@@ -4,7 +4,7 @@
            p.instant：送出後馬上看到對錯（自學頁）；否則老師按「公布」才看到。資料 { a: { 題號: 選項 }, done }。
    rform   表單頁（個人，或小組 scope "g"）：p.fields = [{ key, kind, label, ... }]
            kind：text、long、num、link、list（n 條）、table（cols、rows 列）、choice（options）、check（options，可複選）。opt: true 可不填。
-           p.private 不上投影；p.show = [頁面代號] 把本組在別頁（或前幾堂帶入）的作答顯示在上方；
+           p.private 不上投影；p.read = [段落] 放在題目上方的閱讀文字；p.show = [頁面代號] 把本組在別頁（或前幾堂帶入）的作答顯示在上方；
            p.peer = { from, n } 互看：老師按「發下各組作答」後，每組（或每人）看到後面 n 組在 from 頁的作答再填欄位，欄位存成 key@組別；
            p.got = 互看頁代號：把前一堂別組寫給本組的意見顯示在上方；
            p.verdict 檢核：老師在控制台逐組按通過／再檢查並寫評語（存在頁面狀態 verdict[組]）；p.pdf 學生可列印自己的學習單。
@@ -290,7 +290,7 @@
     answerable: true,
     student(p, api) {
       const v = api.val(p) || {}, ed = edOf(p, api), x = api.ps(p);
-      let h = roNote(p, api) + (p.lead ? `<div class="soft small" style="margin-bottom:10px">${esc(p.lead)}</div>` : "") + ctxHTML(p, api);
+      let h = roNote(p, api) + (p.lead ? `<div class="soft small" style="margin-bottom:10px">${esc(p.lead)}</div>` : "") + (p.read ? `<div class="rs-read">${p.read.map(t => `<p>${esc(t)}</p>`).join("")}</div>` : "") + ctxHTML(p, api);
       const vd = p.verdict && (x.verdict || {})[api.S.group];
       if (vd) h += `<div class="banner ${vd.ok ? "ok" : "wait"}">老師檢核（${fmtClock(vd.t)}）：${vd.ok ? "通過，可以開始。" : "請再檢查。"}${vd.note ? "　" + esc(vd.note) : ""}</div>`;
       if (p.peer) {

@@ -3,7 +3,7 @@ Object.assign(LESSONS, {
   7041: {
     period: "4 週第 1", title: "第 4 週第 1 堂｜公平的實驗", chip: "獨立研究・實驗基本功｜第 4 週", book: RS_BOOK,
     agenda: ["自學：三種變因", "找碴：老師的不公平實驗", "換你判斷：誰是自變項"],
-    usesAI: false, slots: [],
+    usesAI: false, slots: [], importFrom: rsFrom(7032),
     pages: [
       { id: "r41-0", type: "login", time: "上課前", title: "公平的實驗", sub: "七年級獨立研究｜第 4 週第 1 堂" },
 
