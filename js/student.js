@@ -24,10 +24,11 @@ function clearStudent() {
   clearTimeout(pollTimer);
   clearTimeout(findTimer);
   for (const job of pendingSaves.values()) cancelSave(job);
+  tried.clear();
   clearToolLocal(); // 工具頁只存在這台的進度、錄音
   Object.assign(S, {
     seat: null, seatInput: "", group: null, session: null, mine: [], grp: [], voices: [],
-    local: {}, status: {}, linger: null, flip: {}, lastPage: null, lastRenderedPage: null, msg: ""
+    local: {}, status: {}, linger: null, flip: {}, lastPage: null, lastRenderedPage: null, sortRequest: null, msg: ""
   });
   composing = pendingRender = false;
   lastHTML = ""; // 即使新舊畫面 HTML 相同，也要替換仍帶有輸入值的欄位。
@@ -96,6 +97,7 @@ async function poll() {
     || (nextPhase !== "seat" && S.seat !== r.seat) || (nextPhase === "active" && S.group !== r.group);
   const oldPage = prevPhase === "active" ? curPage() : null;
   const oldKey = oldPage && dkey(oldPage);
+  const oldAccess = oldPage && editAccess(oldPage);
   if (changed) clearStudent();
   S.phase = nextPhase;
   S.session = r.session;
@@ -115,7 +117,8 @@ async function poll() {
   }
   if (S.linger && !pstate(S.session.state, S.linger).open) S.linger = null;
   const pg = S.phase === "active" ? effPageId() : null;
-  const force = changed || pg !== S.lastPage || (oldPage && oldKey !== dkey(oldPage));
+  const force = changed || pg !== S.lastPage ||
+    (oldPage && (oldKey !== dkey(oldPage) || oldAccess !== editAccess(oldPage)));
   S.lastPage = pg;
   if (force) lastHTML = "";
   render(force);
@@ -173,13 +176,37 @@ function isEditor(p, part) {
   if (p.type === "cards") return part === "needs" ? iAmRep(p.slot2) && ps(p).seg === 2 : iAmRep(p.slot);
   return iAmRep(p.slot);
 }
+// 收票、代表換人或 AI 交接時，即使鍵盤開著也要更新可操作的欄位。
+function editAccess(p) {
+  return [isOpen(p), isEditor(p), isEditor(p, "needs"), isEditor(p, "ai")].join("/");
+}
+function serverValue(p, part) {
+  const data = server(p)?.data || {};
+  return part ? data[part] : data;
+}
 function val(p, part) {
   const key = dkey(p, part);
-  const sd = (server(p) || {}).data || {};
-  const sv = part ? sd[part] : sd;
-  if (!isEditor(p, part) || !(key in S.local)) {
-    const ls = sessionId(S.session) && LS.get("draft:" + key, null);
-    S.local[key] = isEditor(p, part) && ls && !hasContent(sv) ? ls : JSON.parse(JSON.stringify(sv ?? (part ? null : {})));
+  const sv = serverValue(p, part);
+  // 唯讀期間不把伺服器快照當成下一次開放時的編輯稿。
+  if (!isEditor(p, part)) {
+    delete S.local[key];
+    return JSON.parse(JSON.stringify(sv ?? (part ? null : {})));
+  }
+  if (!(key in S.local)) {
+    const stored = sessionId(S.session);
+    const draft = stored && p.scope !== "g" && LS.get("pending:" + key, null);
+    const legacy = stored && !draft && !hasContent(sv) && LS.get("draft:" + key, null);
+    // 個人修改只在伺服器仍為編輯起點，或是這台先前寫入的內容時復原。多人共用欄位仍以伺服器為準。
+    if (draft && typeof draft === "object" && "value" in draft && !same(draft.value, sv) &&
+        (same(draft.base, sv) || (draft.tried || []).includes(mark(sv)))) {
+      S.local[key] = draft.value;
+      S.status[key] = "draft";
+    } else if (legacy) {
+      S.local[key] = legacy;
+      S.status[key] = "draft";
+    } else {
+      S.local[key] = JSON.parse(JSON.stringify(sv ?? (part ? null : {})));
+    }
   }
   return S.local[key];
 }
@@ -187,7 +214,9 @@ function hasContent(v) { return v !== null && v !== undefined && JSON.stringify(
 function setVal(p, part, v) {
   const key = dkey(p, part);
   S.local[key] = v;
-  if (sessionId(S.session)) LS.set("draft:" + key, v);
+  if (!sessionId(S.session)) return;
+  if (p.scope === "g") LS.set("draft:" + key, v);
+  else LS.set("pending:" + key, { base: serverValue(p, part), tried: tried.get(key), value: v });
 }
 
 function fillDefaults(p, v) {
@@ -200,6 +229,15 @@ function fillDefaults(p, v) {
 
 /* ---------- 存檔 ---------- */
 const pendingSaves = new Map();
+/* 這台寫過、伺服器可能已經收下的內容。回覆中斷時不知道有沒有存進去，重整後要認得出那是自己的舊稿。
+   只記短短的指紋，斷線很久也不會塞滿儲存空間。 */
+const tried = new Map();
+function mark(v) {
+  const s = canon(v);
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0;
+  return s.length + ":" + h;
+}
 function slotFor(p, part) { if (p.type === "cards" && part === "needs") return p.slot2; return p.slot || null; }
 function saveJob(p, part) {
   const key = dkey(p, part);
@@ -234,7 +272,18 @@ async function save(p, part, send) {
   const request = job.last ? job.last.then(() => submit(job, args)) : submit(job, args);
   job.last = request; job.sending = job.sending || !!send;
   const r = await request;
-  if (pendingSaves.get(key) !== job || request !== job.last || job.timer) return;
+  if (pendingSaves.get(key) !== job) return;
+  if (r?.ok && p.scope !== "g" && sessionId(S.session)) {
+    const draft = LS.get("pending:" + key, null);
+    tried.set(key, [mark(value)]); // 伺服器現在就是這一筆，更早的不用再記
+    if (draft && same(draft.value, value)) {
+      LS.del("pending:" + key);
+      LS.del("draft:" + key);
+    } else if (draft) {
+      LS.set("pending:" + key, { base: value, tried: tried.get(key), value: draft.value });
+    }
+  }
+  if (request !== job.last || job.timer) return;
   pendingSaves.delete(key);
   if (r && r.ok) {
     S.status[key] = send ? "sent" : "saved";
@@ -254,6 +303,10 @@ async function save(p, part, send) {
 }
 async function submit(job, args) {
   for (let i = 0; pendingSaves.get(job.key) === job; i++) {
+    if (args.p_kind === "p") {
+      const list = tried.get(job.key) || [], m = mark(args.p_value);
+      if (!list.includes(m)) tried.set(job.key, [...list, m]);
+    }
     const r = await rpc("lesson_save", args);
     if (pendingSaves.get(job.key) !== job || !args.p_send || r?.error !== "NETWORK" || i === 3) return r;
     await new Promise(resolve => {
@@ -267,7 +320,7 @@ function statusHTML(p, part) {
   const key = dkey(p, part);
   const st = S.status[key] || "";
   const row = server(p);
-  const local = S.local[key];
+  const local = S.local[key] ?? serverValue(p, part);
   const sentVal = row && row.sent ? (part ? row.sent[part] : row.sent) : null;
   if (st === "sending") return `<span>送出中…</span>`;
   if (st.startsWith("error:")) {
@@ -535,6 +588,7 @@ function sortView(p) {
     <button class="nm ${n ? "filled" : ""}" data-act="unpick" data-i="${i}" ${dis(ed && n)}>${n ? esc(n) : `第 ${i + 1} 個階段`}</button>
     ${ed ? `<select id="sd-${i}" data-bind="sortdesc" data-i="${i}" aria-label="第 ${i + 1} 格的說明"><option value="">選說明…</option>${codes.map(c => `<option value="${c}" ${v.desc[i] === c ? "selected" : ""}>${c}　${esc(DESC_CARDS[c])}</option>`).join("")}</select>` : roField(v.desc[i] ? `${v.desc[i]}　${DESC_CARDS[v.desc[i]]}` : "", "還沒選說明")}
   </div></div>`).join("")}</div>`;
+  if (S.sortRequest?.busy) return `<fieldset disabled style="border:0;margin:0;padding:0;min-width:0">${h}</fieldset><p role="status">送出中…</p>`;
   if (!won && left > 0) h += `<button class="btn go block" data-act="sortsend" ${dis(ed && v.order.every(Boolean) && v.desc.every(Boolean))}>送出（第 ${att.length + 1} 次，共 2 次）</button>`;
   return h;
 }
@@ -681,7 +735,7 @@ function voiceView(p) {
 /* 2-7 唸卡、抽卡、整理需求 */
 function cardsView(p) {
   const s = ps(p), seg = s.seg || 1, row = server(p) || {}, d = row.data || {};
-  const cards = d.cards || [];
+  const cards = Array.isArray(d.cards) ? d.cards.map(c => /^\d+$/.test(String(c)) ? Number(c) : 0) : [];
   let h = activityGuide(seg === 1 ? "cards1" : "cards2", lessonV2(lessonNo()));
   if (seg === 2) h += `<details><summary>查看同組心聲卡與抽到的角色卡（參考資料）</summary>`;
   h += `<div class="card stack"><h2 style="font-size:1.1rem">我們組的心聲卡（${S.voices.length} 張）</h2>`;
@@ -692,12 +746,12 @@ function cardsView(p) {
   h += `<div class="card stack"><h2 style="font-size:1.1rem">角色卡</h2><p class="small muted">由 ${repA} 號唸卡，唸完按「抽卡」，抽兩張角色卡。</p>`;
   if (!cards.length) h += seg === 1 ? `<button class="btn gold" data-act="draw" ${dis(canA)}>抽卡</button>` : `<p class="muted small">這組沒有抽角色卡。</p>`;
   else {
-    h += `<div class="rolecards">${cards.map(c => { const rc = ROLE_CARDS[c]; return `<div class="rolecard"><h3>${esc(rc.name)}</h3><div>${esc(rc.say)}</div><div class="small"><b>想一想：</b>${esc(rc.think)}</div>${rc.img ? img(rc.img) : ""}<div class="note">${ROLE_NOTE}</div></div>`; }).join("")}</div>`;
-    if (d.swap) h += `<p class="small muted">已換過一次卡（${esc(ROLE_CARDS[d.swap.from].name)} → ${esc(ROLE_CARDS[d.swap.to].name)}）</p>`;
+    h += `<div class="rolecards">${cards.map(c => { const rc = roleCard(c); return `<div class="rolecard"><h3>${esc(rc.name)}</h3><div>${esc(rc.say)}</div><div class="small"><b>想一想：</b>${esc(rc.think)}</div>${rc.img ? img(rc.img) : ""}<div class="note">${ROLE_NOTE}</div></div>`; }).join("")}</div>`;
+    if (d.swap) h += `<p class="small muted">已換過一次卡（${esc(roleCard(d.swap.from).name)} → ${esc(roleCard(d.swap.to).name)}）</p>`;
     else if (canA) {
       const sw = S.local[dkey(p, "swap")] || { card: "", reason: "", other: "" };
       h += `<details class="box"><summary>真的用不上？換一張（每組限一次）</summary><div class="stack" style="margin-top:8px">
-        <select id="sw-card" aria-label="要換掉的角色卡" data-bind="swap" data-k="card"><option value="">要換掉哪一張？</option>${cards.map(c => `<option value="${c}" ${String(sw.card) === String(c) ? "selected" : ""}>${esc(ROLE_CARDS[c].name)}</option>`).join("")}</select>
+        <select id="sw-card" aria-label="要換掉的角色卡" data-bind="swap" data-k="card"><option value="">要換掉哪一張？</option>${cards.map(c => `<option value="${c}" ${String(sw.card) === String(c) ? "selected" : ""}>${esc(roleCard(c).name)}</option>`).join("")}</select>
         <select id="sw-reason" aria-label="換卡原因" data-bind="swap" data-k="reason"><option value="">換卡原因</option>${["這個情境不會用到這個產品", "其他"].map(r => `<option ${sw.reason === r ? "selected" : ""}>${r}</option>`).join("")}</select>
         ${sw.reason === "其他" ? `<input type="text" id="sw-other" data-bind="swap" data-k="other" placeholder="其他原因" value="${esc(sw.other)}">` : ""}
         <button class="btn" data-act="swap" ${dis(sw.card && sw.reason && (sw.reason !== "其他" || sw.other.trim()))}>換一張</button></div></details>`;
@@ -710,7 +764,7 @@ function cardsView(p) {
   h += `<div class="card stack"><h2 style="font-size:1.1rem">需求清單（至少 1 條）</h2>`;
   if (seg < 2) { h += `<p class="muted small">等老師進到第二段，由 ${repB} 號整理需求。</p></div>`; return h; }
   const ed = isEditor(p, "needs");
-  if (p.claim) { const labels = [...S.voices.map((_, i) => `心聲卡 ${i + 1}`), ...cards.map(c => ROLE_CARDS[c].name.split(" ")[0] + " 角色卡")]; if (labels.length) h += claimNote(labels.length, "", "每人至少把一張卡轉寫成一條需求：誰、在什麼情況下、需要什麼，標出來源。輪流念出來，大家一起問「這條是哪張卡說的？還是我們猜的？」送出代表打進清單。", labels); }
+  if (p.claim) { const labels = [...S.voices.map((_, i) => `心聲卡 ${i + 1}`), ...cards.map(c => roleCard(c).name.split(" ")[0] + " 角色卡")]; if (labels.length) h += claimNote(labels.length, "", "每人至少把一張卡轉寫成一條需求：誰、在什麼情況下、需要什麼，標出來源。輪流念出來，大家一起問「這條是哪張卡說的？還是我們猜的？」送出代表打進清單。", labels); }
   h += memberNote(p, p.slot2);
   const needs = val(p, "needs") || [];
   const list = needs.length ? needs : [{}, {}, {}];
@@ -724,7 +778,7 @@ function cardsView(p) {
       <div class="small muted">來源（可複選）</div>
       <div class="srcset">
         ${S.voices.map((_, k) => `<label><input type="checkbox" data-act="src" data-i="${i}" data-t="voice" data-v="${k + 1}" ${(src.voice || []).includes(k + 1) ? "checked" : ""} ${dis(ed)}>心聲卡 ${k + 1}</label>`).join("")}
-        ${cards.map(c => `<label><input type="checkbox" data-act="src" data-i="${i}" data-t="role" data-v="${c}" ${(src.role || []).includes(c) ? "checked" : ""} ${dis(ed)}>${esc(ROLE_CARDS[c].name)}</label>`).join("")}
+        ${cards.map(c => `<label><input type="checkbox" data-act="src" data-i="${i}" data-t="role" data-v="${c}" ${(src.role || []).includes(c) ? "checked" : ""} ${dis(ed)}>${esc(roleCard(c).name)}</label>`).join("")}
         <label><input type="checkbox" data-act="src" data-i="${i}" data-t="glove" ${src.glove ? "checked" : ""} ${dis(ed)}>手套挑戰</label>
         <label><input type="checkbox" data-act="src" data-i="${i}" data-t="guess" ${src.guess ? "checked" : ""} ${dis(ed)}>自己猜的</label>
       </div></div>`;
@@ -1019,10 +1073,35 @@ document.addEventListener("click", async e => {
     case "pick": { const i = v.order.indexOf(null); if (i >= 0) { v.order[i] = t.dataset.n; setVal(p, null, v); queueDraft(p); render(true); } break; }
     case "unpick": v.order[+t.dataset.i] = null; setVal(p, null, v); queueDraft(p); render(true); break;
     case "sortsend": {
-      t.disabled = true;
-      const r = await rpc("lesson_sort_submit", { p_code: CODE, p_device: DEVICE, p_order: v.order, p_desc: v.desc, p_req: uid() });
-      if (stale()) return;
-      if (!r || !r.ok) toast(r && r.error === "CLOSED" ? "老師已經結束作答。" : r && r.error === "NO_TRIES" ? "兩次機會已經用完。" : "沒有送出成功，請再按一次。");
+      // 排序只有兩次機會。先等已出發的草稿，避免它晚到而清掉伺服器的 last_req。
+      if (S.sortRequest?.busy) return;
+      const attempt = server(p)?.attempts?.length || 0;
+      const signature = JSON.stringify([key, attempt, v.order, v.desc]);
+      const req = S.sortRequest?.signature === signature ? S.sortRequest.id : uid();
+      const args = { p_code: CODE, p_device: DEVICE, p_order: v.order.slice(), p_desc: v.desc.slice(), p_req: req };
+      S.sortRequest = { signature, id: req, busy: true };
+      render(true);
+      const draft = pendingSaves.get(key);
+      if (draft) {
+        clearTimeout(draft.timer);
+        draft.timer = null;
+        if (draft.last) await draft.last;
+        else cancelSave(draft);
+      }
+      if (login !== generation) return;
+      if (stale() || !isEditor(p) || (server(p)?.attempts?.length || 0) !== attempt) {
+        S.sortRequest = null;
+        render(true);
+        return;
+      }
+      const r = await rpc("lesson_sort_submit", args);
+      if (login !== generation) return;
+      if (r?.ok && !stale()) await poll();
+      if (login !== generation) return;
+      S.sortRequest.busy = false;
+      render(true);
+      if (stale() || r?.ok) return;
+      toast(r?.error === "CLOSED" ? "老師已經結束作答。" : r?.error === "NO_TRIES" ? "兩次機會已經用完。" : "送出結果尚未確認，請再按一次。");
       poll(); break;
     }
     case "jv": { v.rows = v.rows || []; v.rows[+t.dataset.i] = Object.assign({}, v.rows[+t.dataset.i], { v: t.dataset.v }); setVal(p, null, v); queueDraft(p); render(true); break; }
@@ -1040,7 +1119,7 @@ document.addEventListener("click", async e => {
       t.disabled = true;
       const r = await rpc("lesson_save", { p_code: CODE, p_device: DEVICE, p_page: p.id, p_kind: "g", p_part: null, p_value: { groupProduct: t.dataset.v }, p_send: true, p_req: uid(), p_slot: p.slot });
       if (stale()) return;
-      if (!r || !r.ok) toast(r && r.error === "CLOSED" ? "老師還沒按開始。" : r && r.error === "NOT_REP" ? "產品要由代表選。" : "沒有選成功，請再按一次。");
+      if (!r || !r.ok) { t.disabled = false; toast(r && r.error === "CLOSED" ? "老師還沒按開始。" : r && r.error === "NOT_REP" ? "產品要由代表選。" : "沒有選成功，請再按一次。"); }
       poll(); break;
     }
     case "unused": v.unused = t.checked; setVal(p, null, v); queueDraft(p); render(true); break;
@@ -1048,14 +1127,16 @@ document.addEventListener("click", async e => {
       t.disabled = true;
       const r = await rpc("lesson_draw_cards", { p_code: CODE, p_device: DEVICE, p_swap: null, p_reason: null, p_req: uid() });
       if (stale()) return;
-      if (!r || !r.ok) toast("抽卡失敗，請再按一次。"); poll(); break;
+      if (!r || !r.ok) { t.disabled = false; toast("抽卡失敗，請再按一次。"); }
+      poll(); break;
     }
     case "swap": {
       const sw = S.local[dkey(p, "swap")] || {};
       t.disabled = true;
       const r = await rpc("lesson_draw_cards", { p_code: CODE, p_device: DEVICE, p_swap: +sw.card, p_reason: sw.reason === "其他" ? "其他：" + sw.other : sw.reason, p_req: uid() });
       if (stale()) return;
-      if (!r || !r.ok) toast(r && r.error === "NO_SWAP" ? "已經換過一次了。" : "換卡失敗，請再按一次。"); poll(); break;
+      if (!r || !r.ok) { t.disabled = false; toast(r && r.error === "NO_SWAP" ? "已經換過一次了。" : "換卡失敗，請再按一次。"); }
+      poll(); break;
     }
     case "addneed": { const n = (val(p, "needs") || []).slice(); n.push({}); setVal(p, "needs", n); queueDraft(p, "needs"); render(true); break; }
     case "src": {

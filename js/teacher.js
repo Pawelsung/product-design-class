@@ -393,7 +393,7 @@ function renderPace() {
   pe.className = "pace " + cls;
 }
 setInterval(renderLive, 500);
-function toast(msg) { const d = document.createElement("div"); d.className = "toast"; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+function toast(msg) { const d = document.createElement("div"); d.className = "toast"; d.setAttribute("role", "status"); d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
 const dis = ok => ok ? "" : "disabled";
 
 /* 登入與課堂清單 */
@@ -995,7 +995,7 @@ function summarize(p, d) {
     case "feedback": return (d.a || []).map((x, i) => `${i + 1}. ${x}`).join("｜");
     case "glove": return [1, 2].map(r => { const o = d["r" + r]; if (!o) return ""; const why = i => [...(o["c" + i] || []), o["w" + i]].filter(Boolean).join("、"); return `第${r}輪${o.op ? "（操作者）" : ""}：` + [0, 1, 2].map(i => `${o["a" + i] || "未填"}${why(i) ? "（" + why(i) + "）" : ""}`).join("、"); }).filter(Boolean).join("｜");
     case "voice": return d.groupProduct ? "全組選定產品：" + d.groupProduct : (d.unused ? "［沒用過］" : "") + (d.a || []).join("｜");
-    case "cards": return `角色卡：${(d.cards || []).map(c => ROLE_CARDS[c].name).join("、")}${d.swap ? "（換卡：" + d.swap.reason + "）" : ""}｜需求：${(d.needs || []).map(n => `${n.who || ""}／${n.when || ""}／${n.need || ""}`).join("；")}`;
+    case "cards": return `角色卡：${(d.cards || []).map(c => roleCard(c).name).join("、")}${d.swap ? "（換卡：" + d.swap.reason + "）" : ""}｜需求：${(d.needs || []).map(n => `${n.who || ""}／${n.when || ""}／${n.need || ""}`).join("；")}`;
     case "aicompare": return `AI：${((d.ai || {}).lines || []).join("；")}｜判斷：${Object.entries(d.judge || {}).map(([k, v]) => `${k}=${v.t || ""}${v.c ? COLORS[v.c].label : ""}`).join("；")}`;
     case "tricolor": return `${d.c ? COLORS[d.c].label : ""}｜${d.why || ""}`;
     case "pickone": return `${d.line || ""}｜${d.c ? COLORS[d.c].label : ""}｜${d.why || ""}`;
@@ -1154,7 +1154,7 @@ function screenBody(p, x) {
       const seg = x.seg || 1;
       return `<div class="sc-seg"><span class="${seg === 1 ? "on" : ""}">第一段　唸卡、抽角色卡</span><span class="${seg === 2 ? "on" : ""}">第二段　整理需求</span></div>` + activityGuide(seg === 1 ? "cards1" : "cards2") + `<div class="sc-groups compact" data-pager>${G.map(g => { const r = groupResponse(T.responses, p.id, g); const d = (r && r.data) || {}; const needs = d.needs || [];
         const onlyGuess = needs.filter(n => n.src && n.src.guess && !(n.src.voice || []).length && !(n.src.role || []).length && !n.src.glove).length;
-        return `<div class="sc-g"><h3>第 ${g} 組 ${onlyGuess ? `<span class="sc-tag y">${onlyGuess} 條只靠猜</span>` : r && r.sent ? `<span class="sc-tag ok">需求 ${needs.length} 條</span>` : ""}</h3>${seg === 1 ? `<span>同組心聲卡 ${personResponses(T.responses, "2-6").filter(r => r.sent && !r.hidden && groupsMap()[r.owner.slice(1)] == g).length} 張</span><span>${(d.cards || []).length ? "角色卡：" + d.cards.map(c => esc(ROLE_CARDS[c].name)).join("、") : "還沒抽角色卡"}</span>` : (needs.length ? needs.slice(0, 2).map(n => `<span class="clip"><b>${esc(n.who || "誰？")}</b>・${esc(n.when || "情境待補")}：${esc(n.need || "需求待補")}</span>`).join("") + (needs.length > 2 ? `<span class="muted">…另 ${needs.length - 2} 條</span>` : "") : `<span class="muted">等待整理代表填寫至少三條需求</span>`)}</div>`; }).join("")}</div>`;
+        return `<div class="sc-g"><h3>第 ${g} 組 ${onlyGuess ? `<span class="sc-tag y">${onlyGuess} 條只靠猜</span>` : r && r.sent ? `<span class="sc-tag ok">需求 ${needs.length} 條</span>` : ""}</h3>${seg === 1 ? `<span>同組心聲卡 ${personResponses(T.responses, "2-6").filter(r => r.sent && !r.hidden && groupsMap()[r.owner.slice(1)] == g).length} 張</span><span>${(d.cards || []).length ? "角色卡：" + d.cards.map(c => esc(roleCard(c).name)).join("、") : "還沒抽角色卡"}</span>` : (needs.length ? needs.slice(0, 2).map(n => `<span class="clip"><b>${esc(n.who || "誰？")}</b>・${esc(n.when || "情境待補")}：${esc(n.need || "需求待補")}</span>`).join("") + (needs.length > 2 ? `<span class="muted">…另 ${needs.length - 2} 條</span>` : "") : `<span class="muted">等待整理代表填寫至少三條需求</span>`)}</div>`; }).join("")}</div>`;
     }
     case "aicompare": return activityGuide("ai", lessonV2(T.session.lesson)) + `<div class="sc-groups compact tight" data-pager>${G.map(g => { const r = groupResponse(T.responses, p.id, g); const ai = (r && r.data && r.data.ai) || {}; const j = (r && r.data && r.data.judge) || {}; const lines = ai.lines || [];
         const done = lines.filter(l => j[l] && j[l].t && j[l].c).length;

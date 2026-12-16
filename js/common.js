@@ -41,6 +41,11 @@ function todayZh(d) {
   d = d || new Date(Clock.now());
   return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日（${"日一二三四五六"[d.getDay()]}）`;
 }
+// 舊紀錄裡的卡號可能不在目前的牌組，其他卡和需求仍可閱讀、匯出。
+function roleCard(id) {
+  return /^\d+$/.test(String(id)) && ROLE_CARDS[+id] ? ROLE_CARDS[+id] :
+    { name: "未知角色卡", say: "找不到這張角色卡，請告訴老師。", think: "" };
+}
 function titleBreak(t) { return esc(t).replace(/，/g, "，<br>"); }
 /* 每一節的首頁插圖卡（學生平板用） */
 function coverCard(lesson, label, extra) {
@@ -57,7 +62,10 @@ function coverCard(lesson, label, extra) {
 function fmtClock(ms) { if (!ms) return ""; const d = new Date(ms); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
 function fmtLeft(sec) { sec = Math.max(0, Math.ceil(sec)); return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0"); }
 function fmtSec(ms) { return (Math.round(ms / 100) / 10).toFixed(1) + " 秒"; }
-const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+// 資料庫（jsonb）會重排欄位，比對前先把欄位排成同一個順序。
+const canon = v => JSON.stringify(v ?? null, (k, x) => x && typeof x === "object" && !Array.isArray(x)
+  ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x);
+const same = (a, b) => canon(a) === canon(b);
 
 /* 伺服器時間：用輪詢回來的 now 校正 */
 const Clock = {

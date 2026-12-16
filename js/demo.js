@@ -207,6 +207,10 @@
       const c = ctx(db, a.p_code, a.p_device); if (c.err) return { ok: false, error: c.err };
       const err = can(c.s, "1-5", "g", null, "1-5", c.seat, c.g); if (err) return { ok: false, error: err };
       const r = row(db, c.s.id, "1-5", "g" + c.g, true), att = r.attempts || [];
+      if (a.p_req && r.last_req === a.p_req && att.length) {
+        const last = att[att.length - 1];
+        return { ok: true, orderOk: last.orderOk, descOk: last.descOk, left: 2 - att.length };
+      }
       if (att.length >= 2 || att.some(x => x.orderOk && x.descOk)) return { ok: false, error: "NO_TRIES" };
       const k = DEMO_PRIVATE["1-5"].key, opened = (c.s.state.pages["1-5"] || {}).openedAt || now();
       const at = { order: a.p_order, desc: a.p_desc, orderOk: JSON.stringify(a.p_order) === JSON.stringify(k.order), descOk: JSON.stringify(a.p_desc) === JSON.stringify(k.desc), ms: now() - opened, n: att.length + 1, by: c.seat };
