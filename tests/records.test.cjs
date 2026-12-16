@@ -142,3 +142,15 @@ test("整堂重設保留課堂草稿識別碼，更新重設版本", async () =>
   assert.equal(state.draftId, "sample-id");
   assert.ok(state.resetAt > 0);
 });
+
+test("無效角色卡不會中斷投影、下載摘要或學習紀錄", () => {
+  const { run, T } = setup();
+  T.session.lesson = 2;
+  T.responses = [{ page: "2-7", owner: "g1", data: { cards: [0, 1] } }];
+  run('const page = pageById(2, "2-7"), data = T.responses[0].data');
+  for (const expr of ["screenBody(page, {})", "summarize(page, data)", "recDetail(page, data)"]) {
+    const result = run(expr);
+    assert.match(result, /未知角色卡/);
+    assert.match(result, /通勤族/);
+  }
+});

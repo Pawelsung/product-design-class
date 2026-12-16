@@ -136,7 +136,7 @@ function recDetail(p, d, r, showAns = true) {
       if (Array.isArray(d[f.key])) return `<p><b>${esc(f.label)}</b></p><ol>${d[f.key].map((x, i) => `<li>${esc(x)}${f.kind === "list3src" && (d.needSrc || [])[i] ? `（${esc(srcText(d.needSrc[i]))}）` : ""}</li>`).join("")}</ol>`;
       return `<p><b>${esc(f.label)}</b>：${esc(d[f.key] || "")}</p>`;
     }).join("");
-    case "cards": return draft + `<p><b>角色卡</b>：${esc((d.cards || []).map(c => ROLE_CARDS[c].name).join("、") || "沒有抽")}${d.swap ? `（換過一次：${esc(d.swap.reason)}）` : ""}</p><ol>${(d.needs || []).map(n => { const s = n.src || {}; const src = [(s.voice || []).map(v => "心聲卡 " + v).join("、"), (s.role || []).map(c => ROLE_CARDS[c].name).join("、"), s.glove ? "手套挑戰" : "", s.guess ? "自己猜的" : ""].filter(Boolean).join("、");
+    case "cards": return draft + `<p><b>角色卡</b>：${esc((d.cards || []).map(c => roleCard(c).name).join("、") || "沒有抽")}${d.swap ? `（換過一次：${esc(d.swap.reason)}）` : ""}</p><ol>${(d.needs || []).map(n => { const s = n.src || {}; const src = [(s.voice || []).map(v => "心聲卡 " + v).join("、"), (s.role || []).map(c => roleCard(c).name).join("、"), s.glove ? "手套挑戰" : "", s.guess ? "自己猜的" : ""].filter(Boolean).join("、");
       return `<li>${esc(n.who || "")}，${esc(n.when || "")}，需要${esc(n.need || "")}${src ? `<br><span class="m">來源：${esc(src)}</span>` : ""}</li>`; }).join("")}</ol>`;
     case "aicompare": { const lines = (d.ai && d.ai.lines) || [], j = d.judge || {};
       return draft + `<ol>${lines.map(l => { const x = j[l] || {}; return `<li>${esc(l)}<br><span class="m">我們有想到嗎：${esc(x.t || "—")}｜${x.c ? COLORS[x.c].label + "（" + COLORS[x.c].name + "）" : "沒標"}</span></li>`; }).join("")}</ol>`; }

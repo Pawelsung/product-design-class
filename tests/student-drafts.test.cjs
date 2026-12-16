@@ -50,7 +50,7 @@ function tablet(store = new Map()) {
     app, calls, document, run, store, replies,
     poll(reply) { replies.push(reply); return run("poll()"); },
     type(value) { events.input.forEach(cb => cb({ target: { dataset: { bind: "wall" }, value } })); },
-    click(act) { return Promise.all(events.click.map(cb => cb({ target: { closest: q => q === "[data-act]" ? { dataset: { act } } : null } }))); },
+    click(act, button = { dataset: { act } }) { return Promise.all(events.click.map(cb => cb({ target: { closest: q => q === "[data-act]" ? button : null } }))); },
     hasTimer(ms) { return [...timers.values()].includes(ms); },
     fire(ms) {
       const timer = [...timers.keys()].find(t => timers.get(t) === ms);
@@ -261,4 +261,140 @@ test("老師收票時已經按下送出的作答，要讓學生看到送出結�
   await sending;
   assert.equal(t.run("S.status[dkey(curPage())]"), "error:CLOSED");
   assert.equal(t.run("pendingSaves.size"), 0);
+});
+
+function withAnswer(text) {
+  return { ...active({ id: null, draftId: "class-a" }), mine: [{ page: "1-2", data: { text } }] };
+}
+
+test("舊稿已同步，離線修改後重整只在伺服器仍為舊稿時復原，不自動送出", async () => {
+  const t = tablet();
+  await t.poll(withAnswer("舊稿"));
+  t.type("離線修改");
+  t.replies.push({ ok: false, error: "NETWORK" }, withAnswer("舊稿"));
+  t.fire(900);
+  await flush();
+  const reload = tablet(t.store);
+  await reload.poll(withAnswer("舊稿"));
+  assert.match(reload.app.innerHTML, /離線修改/);
+  assert.match(reload.app.innerHTML, /尚未同步/);
+  assert.equal(reload.calls.length, 1);
+  const changed = tablet(t.store);
+  await changed.poll(withAnswer("另一台新稿"));
+  assert.equal(changed.run("val(curPage()).text"), "另一台新稿");
+});
+
+test("儲存期間繼續打字，前一筆成功後重整仍能取回最新修改", async () => {
+  const t = tablet(), first = deferred();
+  await t.poll(withAnswer("原稿"));
+  t.type("第一筆");
+  t.replies.push(first.promise);
+  t.fire(900);
+  t.type("第二筆");
+  first.resolve({ ok: true });
+  await flush();
+  const reload = tablet(t.store);
+  await reload.poll(withAnswer("第一筆"));
+  assert.equal(reload.run("val(curPage()).text"), "第二筆");
+});
+
+test("老師收票時輸入框仍有焦點也要鎖定，重新開放可接續未同步內容", async () => {
+  const t = tablet();
+  await t.poll(withAnswer("原稿"));
+  t.type("新稿");
+  t.document.activeElement = { tagName: "TEXTAREA" };
+  const closed = withAnswer("原稿");
+  closed.session.state.pages["1-2"] = { ended: true };
+  await t.poll(closed);
+  assert.match(t.app.innerHTML, /<textarea[^>]*disabled/);
+  assert.equal(t.hasTimer(900), false);
+  await t.poll(withAnswer("原稿"));
+  assert.match(t.app.innerHTML, /新稿/);
+});
+
+test("抽卡失敗且輪詢畫面相同時，原按鈕可再次操作", async () => {
+  const t = tablet();
+  const reply = active();
+  reply.session.lesson = 2;
+  reply.session.state.page = "2-7";
+  reply.session.state.pages["2-7"] = { open: true };
+  reply.session.reps = { "2-7a": { 1: 1 } };
+  await t.poll(reply);
+  assert.match(t.app.innerHTML, /data-act="draw"/);
+  t.replies.push({ ok: false, error: "NETWORK" }, reply);
+  t.run("toast = () => {}");
+  const button = { dataset: { act: "draw" } };
+  await t.click("draw", button);
+  assert.equal(button.disabled, false);
+});
+
+test("排序送出後不再補寫舊草稿，連線中斷重試沿用同一次作答編號", async () => {
+  const t = tablet(), reply = active();
+  reply.session.state.page = "1-5";
+  reply.session.state.pages["1-5"] = { open: true };
+  reply.session.reps = { "1-5": { 1: 1 } };
+  await t.poll(reply);
+  t.run('toast = () => {}; setVal(curPage(), null, {order: STAGES.slice(), desc: DESC_ORDER.slice()}); queueDraft(curPage())');
+  t.replies.push({ ok: false, error: "NETWORK" }, reply, { ok: true }, reply);
+  await t.click("sortsend");
+  assert.equal(t.hasTimer(900), false);
+  await t.click("sortsend");
+  const requests = t.calls.filter(c => c.fn === "lesson_sort_submit");
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].args.p_req, requests[1].args.p_req);
+});
+
+test("舊版草稿可讀，成功儲存後不會再把它當作未同步修改", async () => {
+  const t = tablet();
+  await t.poll(active());
+  t.run('LS.set("draft:" + dkey(curPage()), { text: "舊版草稿" })');
+  const reload = tablet(t.store);
+  await reload.poll(active());
+  assert.match(reload.app.innerHTML, /舊版草稿/);
+  reload.type("更新");
+  reload.replies.push({ ok: true }, { ...active(), mine: [{ page: "1-2", data: { text: "更新" } }] });
+  reload.fire(900);
+  await flush();
+  assert.equal([...t.store.keys()].some(k => /^(draft|pending):/.test(k)), false);
+});
+
+test("草稿已存進伺服器但回覆中斷，繼續打字後重整仍保留最新內容", async () => {
+  const t = tablet();
+  await t.poll(withAnswer("原稿"));
+  // 兩次存檔都沒收到回覆，其實第一筆已經存進伺服器
+  for (const text of ["第一筆", "第二筆"]) {
+    t.type(text);
+    t.replies.push({ ok: false, error: "NETWORK" }, { ok: false, error: "NETWORK" });
+    t.fire(900);
+    await flush();
+  }
+  t.type("第三筆");
+  const reload = tablet(t.store);
+  await reload.poll(withAnswer("第一筆"));
+  assert.equal(reload.run("val(curPage()).text"), "第三筆");
+});
+
+test("草稿存檔成功但還沒輪詢就斷線，繼續打字後重整仍保留最新內容", async () => {
+  const t = tablet(), first = deferred();
+  await t.poll(withAnswer("原稿"));
+  t.type("第一筆");
+  t.replies.push(first.promise);
+  t.fire(900);
+  t.type("第二筆");
+  first.resolve({ ok: true });
+  await flush();
+  t.replies.push({ ok: false, error: "NETWORK" }, { ok: false, error: "NETWORK" });
+  t.fire(900);
+  await flush();
+  t.type("第三筆");
+  const reload = tablet(t.store);
+  await reload.poll(withAnswer("第一筆"));
+  assert.equal(reload.run("val(curPage()).text"), "第三筆");
+});
+
+test("資料庫回傳的欄位順序不同，仍視為同一份內容", () => {
+  const t = tablet();
+  assert.equal(t.run('same({ why: "理由", c: "g", src: { b: 1, a: [2, 1] } }, { c: "g", src: { a: [2, 1], b: 1 }, why: "理由" })'), true);
+  assert.equal(t.run("same({ a: [1, 2] }, { a: [2, 1] })"), false);
+  assert.equal(t.run("same(undefined, null)"), true);
 });
