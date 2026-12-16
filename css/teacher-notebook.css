@@ -171,3 +171,21 @@ body:has(.nb-dock) .toast{bottom:calc(275px + env(safe-area-inset-bottom,0px));w
 .nb-seats .draft{background:#cfe0f4;color:#123d62;font-weight:700}
 .nb-sheet .plist-cyc{padding-top:10px}
 .nb-page>span{white-space:nowrap}
+
+/* ---------- 原本控制台常看、常按的，固定放在看得到的地方 ---------- */
+/* 課堂代碼在上，節次與班級在下 */
+.nb-id{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25}
+.nb-id b{font-size:17px;white-space:nowrap}
+.nb-id small{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:13.5px;font-weight:500;color:var(--nb-muted)}
+/* 下一步提示 */
+.notebook .nb-tip{margin:0;padding:9px 2px;border-bottom:1px solid var(--nb-rule);font-size:16px;line-height:1.45}
+/* 全部提詞：保留老師設定的顏色 */
+.nb-all .note-line{font-size:17px;line-height:1.6}
+/* 上一頁｜主動作｜下一頁 */
+.nb-go{display:flex;gap:8px;align-items:stretch;margin-top:12px}
+.notebook .nb-go .nb-action{flex:1;min-width:0;width:auto;margin:0;font-size:clamp(18px,5.3vw,24px);letter-spacing:0;line-height:1.25}
+.notebook .nb-dock button.nb-side{flex:0 0 60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid #8fa08c;border-radius:14px;font-size:19px}
+.nb-side small{font-size:13px;white-space:nowrap}
+.notebook .nb-side:disabled{opacity:.4}
+@media(max-height:750px){.nb-go{margin-top:8px}}
+@media(max-height:510px){.nb-go{grid-column:2;grid-row:1;margin:0}.notebook .nb-go .nb-action{grid-row:auto}}
