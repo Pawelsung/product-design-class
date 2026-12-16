@@ -25,7 +25,7 @@ const T = {
   sessions: [], session: null, devices: [], responses: [], priv: null,
   net: true, pin: "", form: null, backupProduct: {}, busy: false,
   tokens: null, tokensAt: 0,
-  cue: 0, sheet: null, jumpTo: null, actionAfter: 0   // 提詞本：第幾句、開著哪個面板、要換去哪一頁、幾毫秒後才能再按主按鈕
+  cue: 0, sheet: null, jumpTo: null, actionAfter: 0, allNotes: !!LS.get("lesson-all-notes", false)   // 提詞本：第幾句、開著哪個面板、要換去哪一頁、幾毫秒後才能再按主按鈕
 };
 const app = document.getElementById("app");
 if (T.mode === "screen") document.body.classList.add("screen");
@@ -425,7 +425,7 @@ function consoleView() {
   // 上課分頁是提詞本；分組、登入、資料維持原本的版面
   if (T.tab === "class") return `<div class="t-wrap t-console notebook">
     <header class="nb-head"><button class="nb-menu" data-act="sheet" data-v="menu">${nbIcon("menu")}課程目錄</button>
-    <button class="nb-tools" data-act="sheet" data-v="tools" aria-label="課堂工具，${esc(s.class_label)}，${esc(lessonFull(s.lesson))}">${FocusTeacher.badge()}<span>${esc(lessonName(s.lesson))}・${esc(s.class_label)}</span>${nbIcon("more")}</button></header>
+    <button class="nb-tools" data-act="sheet" data-v="tools" aria-label="課堂工具，課堂代碼 ${esc(s.code)}，${esc(s.class_label)}，${esc(lessonFull(s.lesson))}">${FocusTeacher.badge()}<span class="nb-id"><b>代碼 <span class="mono">${esc(s.code)}</span></b><small>${esc(lessonName(s.lesson))}・${esc(s.class_label)}</small></span>${nbIcon("more")}</button></header>
     <div id="netbar" class="banner bad" ${T.net ? "hidden" : ""}>網路中斷，重新連線中…</div>${alerts}${classTab(p)}</div>`;
   let h = `<div class="t-head t-console-head"><span class="code">${s.code}</span><b>${esc(lessonName(s.lesson))}</b><span class="small t-class-label" title="${esc(s.class_label)}">${esc(s.class_label)}</span>${FocusTeacher.badge()}<span class="mono t-elapsed" data-elapsed hidden></span><span class="mono" data-timer></span></div>
   <div id="netbar" class="banner bad" style="border-radius:0" ${T.net ? "hidden" : ""}>網路中斷，重新連線中…</div><div class="t-wrap t-console">`;
@@ -469,7 +469,30 @@ function nbNotes(p) {
   return `<section class="nb-notes"><div class="nb-label"><span>${nbIcon("lock")}教師提詞・不投影</span>
     <button data-act="noteedit" aria-label="編輯教師提詞" ${dis(T.priv)}>${nbIcon("pencil")}</button></div>
     <div class="nb-cue${!line ? " none" : len > 60 ? " xlong" : len > 17 ? " long" : len > 13 ? " mid" : ""}" aria-live="polite"><span class="nc-${line ? line.c : ""}">${esc(line ? line.t : T.priv ? "這一頁沒有提詞，點鉛筆可以加" : "正在讀取提詞…")}</span></div>
-    ${lines.length > 1 ? `<button class="nb-next" data-act="cue" data-v="${(i + 1) % lines.length}"><small>${i + 1 === lines.length ? "第一句" : "下一句"}　${i + 1}/${lines.length}</small><span>${esc(next.t)}</span>${nbIcon("next")}</button>` : ""}</section>`;
+    ${lines.length > 1 ? `<button class="nb-next" data-act="cue" data-v="${(i + 1) % lines.length}"><small>${i + 1 === lines.length ? "第一句" : "下一句"}　${i + 1}/${lines.length}</small><span>${esc(next.t)}</span>${nbIcon("next")}</button>
+    <details class="nb-extra nb-all" id="allnotes-${p.id}"${T.allNotes ? " data-auto" : ""}><summary>全部提詞（${lines.length} 句）</summary>${lines.map(l => `<div class="note-line nc-${l.c}">${esc(l.t)}</div>`).join("")}</details>` : ""}</section>`;
+}
+// 頁名下面的一句話：這一頁現在的狀態，以及接下來按哪一個
+function nextTip(p, x, { ans, publish, ready, label }) {
+  if (p.type === "login") return "等大家登入後，按「下一頁」開始上課。";
+  if (p.kinTask) return "先介紹背景與限制，讓學生討論，再揭曉結果。";
+  const done = "這一頁做完了，可以按「下一頁」。";
+  if (p.type === "glove") {
+    if (x.published) return done;
+    if (!x.phase) return "還沒開始。按「第一輪」，投影開始倒數 45 秒。";
+    if (x.phase === "r1") return "第一輪進行中。結束後按「道具復位」。";
+    if (x.phase === "reset") return "道具復位中。準備好後按「第二輪」。";
+    if (x.open) return "第二輪進行中。學生填完後按「結束作答」。";
+    return "已結束作答。按「公布長條圖」，投影才會顯示統計。";
+  }
+  if (ans) {
+    if (x.open) return `學生正在${p.type === "vote" ? "投票" : "作答"}。大家完成後，按「${label}」。`;
+    if (!x.ended && !x.published) return `學生還不能${p.type === "vote" ? "投票" : "寫"}。按「${label}」開放。`;
+    return ready ? "已結束，結果還沒公布。按「公布」，投影才會顯示。" : done;
+  }
+  const sp = stepInfo(p, x);
+  if (sp && sp.n < sp.total) return sp.hint || (p.slides ? `還有 ${sp.total - sp.n} 張投影片。按「${sp.label}」。` : `投影還有 ${sp.total - sp.n} 行沒揭曉。按「${sp.label}」。`);
+  return sp ? done : "這一頁學生只看投影，講完按「下一頁」。";
 }
 // 進到這一頁就先展開「活動操作」：操作本身就是這一頁的主要工作（計分、選組、互動示範…）
 function extraOpen(p) {
@@ -498,7 +521,7 @@ function classTab(p) {
       ${p.options.map((name, j) => `<div><span>${esc(name)}</span><progress aria-label="${esc(name)}" max="${votes.n || 1}" value="${votes.counts[j]}"></progress><b>${votes.counts[j]} 票</b></div>`).join("")}
       ${x.answer ? `<p>答案：${esc(x.answer)}</p>` : ""}</section>`;
   }
-  h += nbNotes(p);
+  h += "<!--tip-->" + nbNotes(p);
   const extra = controls(p, x);
   if (extra) h += `<details class="nb-extra" id="extra-${p.id}"${extraOpen(p) ? " data-auto" : ""}><summary>活動操作</summary>${extra}</details>`;
   h += pickBox(p, x);
@@ -523,18 +546,19 @@ function classTab(p) {
     hint = publish ? "結束後不會自動公布" : "結束後停止收件";
   } else if (ans && !x.ended && !x.published) {
     action = ["open", vote ? "開始投票" : race ? "開始搶答" : "開始作答", "play"];
-    hint = "開放後學生才能作答";
+    hint = nextP ? "下一頁：" + nextP.id + "　" + nextP.title : "已到最後一頁";
   } else if (ready) action = ["locked", "尚未公布", "lock"];
   else if (p.kinTask && (x.step || 0) < 4) { action = ["step", "下一步", "next", (x.step || 0) + 1]; hint = `Kin 案例　${(x.step || 0) + 1} / 5`; }
   else if (!ans && more) { action = ["step", sp.label, "next", sp.n + 1]; hint = sp.hint || (p.slides ? `第 ${sp.n + 1} / ${sp.total + 1} 張` : `已揭曉 ${sp.n} / ${sp.total}`); }
   const [actName, label, icon, value] = action;
+  h = h.replace("<!--tip-->", () => `<p class="nb-tip" role="status">${esc(nextTip(p, x, { ans, publish, ready, label }))}</p>`);
   const closed = ans && !x.open && (x.ended || x.published) && action[0] !== "glove";
   const sub = !closed ? `<span>${esc(hint)}</span>`
     : `<button data-act="reopen">重新開放</button>${ready ? (nextP ? `<button data-act="go" data-v="${nextP.id}">略過公布，下一頁</button>` : "") : (publish && x.published ? `<button data-act="publish">收起結果</button>` : "") + `<span>${esc(hint)}</span>`}`;
   h += `<footer class="nb-dock"><div class="nb-status"><strong>${status}</strong>
     <button class="nb-timer" data-act="sheet" data-v="timer">${nbIcon("timer")}倒數<span data-timer></span></button></div>
     ${ans || p.type === "login" ? `<button class="nb-progress" data-act="sheet" data-v="progress"><div class="nb-count"><span>${stats.label}　${stats.count} / ${stats.total}</span><span>${stats.summary}${nbIcon("next")}</span></div><div class="nb-track"><i style="width:${stats.total ? stats.count * 100 / stats.total : 0}%"></i></div></button>` : ""}
-    <button class="btn nb-action" ${ready ? "disabled" : ""} data-act="${actName}" data-v="${value === undefined ? "" : value}">${nbIcon(icon)}<span>${esc(label)}</span></button><div class="nb-hint">${sub}</div></footer>`;
+    <div class="nb-go"><button class="nb-side" data-act="go" data-v="${prevP ? prevP.id : ""}" ${dis(!!prevP)} aria-label="上一頁${prevP ? "：" + esc(prevP.title) : ""}">${nbIcon("back")}<small>上一頁</small></button><button class="btn nb-action" ${ready ? "disabled" : ""} data-act="${actName}" data-v="${value === undefined ? "" : value}">${nbIcon(icon)}<span>${esc(label)}</span></button>${actName === "go" ? "" : `<button class="nb-side" data-act="go" data-v="${nextP ? nextP.id : ""}" ${dis(!!nextP)} aria-label="下一頁${nextP ? "：" + esc(nextP.title) : ""}">${nbIcon("next")}<small>下一頁</small></button>`}</div><div class="nb-hint">${sub}</div></footer>`;
   return h + (T.sheet ? sheetView(p, x, { main, spare, prevP, nextP, stats, vote, publish }) : "");
 }
 /* 從下方滑出的面板：目錄、倒數、進度、確認結束、換頁、提詞編輯、課堂工具 */
@@ -571,8 +595,8 @@ function sheetView(p, x, { main, spare, prevP, nextP, stats, vote, publish }) {
       <button class="btn primary" data-act="dismiss">留在本頁</button>`;
   } else {
     title = "課堂工具";
-    body = `<h3>課堂代碼　<span class="mono">${esc(T.session.code)}</span></h3>${tabs()}`;
-    if (!classEnded()) body += st().classStart
+    body = `<h3>課堂代碼　<span class="mono">${esc(T.session.code)}</span></h3><p>${esc(lessonFull(T.session.lesson))}・${esc(T.session.class_label)}</p>${tabs()}`;
+    if (st().classStart || !classEnded()) body += st().classStart
       ? `<details class="box" id="d-clock"><summary>上課計時</summary><div class="stack" style="margin-top:8px"><p class="small">從 ${fmtClock(st().classStart)} 開始計時。按錯或要重來時可以重新計時。</p><div class="row"><button class="btn" data-act="classstart" data-v="1">從現在重新計時</button><button class="btn ghost" data-act="classstart" data-v="0">停止計時</button></div></div></details>`
       : `<button class="btn" data-act="classstart" data-v="1">開始上課計時</button><p class="small">從「上課前」按下一頁也會自動開始。</p>`;
     body += '<button class="btn" data-act="sheet" data-v="timer">倒數計時</button>' + FocusTeacher.settings(p);
@@ -1471,6 +1495,11 @@ document.addEventListener("click", async e => {
   }
 });
 // 打開「老師登入裝置」才去抓清單（重畫時維持打開也會觸發，loadTokens 會略過 30 秒內的重複讀取）
+// 「全部提詞」展開過就記住，換頁也維持展開
+document.addEventListener("toggle", e => {
+  if (!/^allnotes-/.test(e.target.id || "") || !e.target.isConnected || e.target.open === T.allNotes) return;
+  T.allNotes = e.target.open; LS.set("lesson-all-notes", T.allNotes);
+}, true);
 document.addEventListener("toggle", e => { if (e.target.id === "d-devices" && e.target.open) loadTokens(); }, true);
 document.addEventListener("input", e => {
   const t = e.target, b = t.dataset.bind;

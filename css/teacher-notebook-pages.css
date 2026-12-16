@@ -1,0 +1,96 @@
+/* 老師登入、我的班級、開課、分組、登入管理、資料：延續「教師提詞本」。
+   只在 teacher.html 載入；上課分頁（.notebook）和投影（.screen）不受影響。 */
+body:not(.screen):not(:has(.notebook)) {
+  --ink:#123d30; --green:#204d3c; --green-2:#28614d; --muted:#495f4f; --line:#c6ccbb; --chip:#e1e8d4; --white:#fffdf5;
+  --nb-gutter:clamp(16px,4.35vw,24px);
+  --font:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  background:#fcf7ed url("../img/teacher-notebook/paper.webp") center top / 640px;
+  color:var(--ink); font:500 17px/1.5 var(--font); font-variant-numeric:tabular-nums;
+}
+body:not(.screen):not(:has(.notebook)) {
+  & .t-wrap { padding-inline:var(--nb-gutter); gap:0; }
+  & :focus-visible { outline:3px solid #184db5; outline-offset:2px; }
+  & .small { font-size:15px; line-height:1.55; }
+
+  /* 頁首：和提詞本同一條深綠墨線 */
+  & .t-head { background:#fcf7ed; color:var(--ink); box-shadow:none; max-width:560px; margin:auto; padding:max(10px,env(safe-area-inset-top,0px)) 0 8px; width:calc(100% - 2 * var(--nb-gutter)); border-bottom:2px solid var(--ink); min-height:56px; font-size:17px; flex-wrap:nowrap; }
+  & .t-head .code { background:none; color:var(--ink); padding:0; font-size:19px; }
+  & .t-head b { white-space:nowrap; }
+  & .t-head .t-elapsed { background:none; padding:0; }
+  & .t-head .btn.ghost { color:var(--ink); border:0; text-decoration:underline; text-underline-offset:4px; padding:0 4px; }
+
+  /* 大標：手刷黃只給每頁一處 */
+  & .t-wrap > h1, & .t-wrap > h2, & .t-wrap > .t-sec:first-child > h2 { width:fit-content; position:relative; isolation:isolate; font-size:clamp(28px,8.5vw,36px); line-height:1.28; letter-spacing:-.02em; margin:22px 0 14px; }
+  & .t-wrap > h1::after, & .t-wrap > h2::after, & .t-wrap > .t-sec:first-child > h2::after { content:""; position:absolute; z-index:-1; inset:auto -.05em -.17em; height:.36em; background:url("../img/teacher-notebook/marker.webp") center / 100% 1.7em no-repeat; opacity:.82; }
+
+  /* 分頁：底線標示目前位置，不用一整塊白框 */
+  & .t-tabs { background:none; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:0; gap:0; }
+  & .t-tabs button { min-height:52px; font-size:17px; border-radius:0; color:var(--muted); }
+  & .t-tabs button[aria-pressed="true"] { background:none; color:var(--ink); box-shadow:inset 0 -4px 0 #f8cf62; }
+
+  /* 段落：橫線分層 */
+  & .t-sec { gap:12px; padding:20px 0; border-bottom:1px solid var(--line); }
+  & .t-sec > h3 { font-size:20px; font-weight:700; letter-spacing:0; color:var(--ink); }
+  & .t-list .it { min-height:54px; font-size:17px; border-color:var(--line); }
+  & .class-tiles, & .group-board { gap:12px; }
+  & .class-tile { background:none; border:0; border-top:1px solid var(--line); border-radius:0; padding:16px 0; box-shadow:none; }
+  & .class-tile h3 { font-size:23px; }
+  & .course-card, & .group-bin { background:#fffdf5; border:1px solid var(--line); border-radius:12px; box-shadow:none; }
+  & .course-card.on { background:var(--chip); border-color:var(--green); box-shadow:inset 0 0 0 1px var(--green); }
+  & details.box { background:none; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:0; }
+  & details.box > summary { min-height:52px; padding:13px 2px; font-weight:700; cursor:pointer; }
+  & details.box[open] { padding-bottom:18px; }
+  & .soft { background:var(--chip); border-radius:12px; padding:14px 16px; overflow-wrap:anywhere; }
+
+  /* 操作 */
+  & .btn { min-height:46px; border-radius:12px; font-size:17px; color:var(--ink); }
+  & .btn.sm { min-height:44px; font-size:16px; padding:6px 13px; }
+  & .btn.primary { background:var(--green); color:#fffef8; }
+  & .btn.block, & .t-wrap > .btn { border-radius:14px; min-height:56px; font-size:19px; display:flex; align-items:center; justify-content:center; }
+  & .btn.ghost { border:1px solid #8fa08c; color:var(--ink); font-weight:600; }
+  & .btn.stop { background:none; color:#963825; border:1px solid #963825; }
+  & .pillset button { min-height:44px; border-radius:10px; font-size:16px; }
+  & :is(input:not([type=checkbox]),select,textarea) { min-height:48px; background:#fffdf5; border:1px solid #8fa08c; border-radius:10px; font-size:17px; }
+  & input[type=checkbox] { width:22px; height:22px; accent-color:var(--green); flex:none; }
+
+  /* 座號：已交淡綠、請留意鵝黃 */
+  & .seatgrid-t { grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px; }
+  & .seatgrid-t span { font:500 18px/44px var(--font); padding:0; border-radius:9px; background:none; box-shadow:inset 0 0 0 1px var(--line); color:var(--muted); }
+  & .seatgrid-t span.on { background:#dce8d5; color:var(--ink); box-shadow:none; }
+  & .seatgrid-t span.warn { background:#ffdc85; color:#623606; font-weight:700; box-shadow:inset 0 -3px #976224; }
+}
+
+body:not(.screen):not(:has(.notebook)) {
+  & .t-head { background:#fcf7ed url("../img/teacher-notebook/paper.webp") center top / 640px; }
+  /* 每班最常按的是開課，放大；建新班級一學期才一次，改成次要 */
+  & .class-tile .btn.primary { width:100%; min-height:56px; font-size:19px; border-radius:14px; }
+  & .class-tile p { margin:4px 0 12px; color:var(--muted); }
+  & .class-tiles + .btn.primary, & .btn[data-cm="new"] { background:none; color:var(--ink); border:1.5px solid var(--green); }
+  & .roster-grid { grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px; }
+  & .roster-grid button { border-radius:9px; font-size:17px; padding:0; background:none; color:var(--muted); border-color:var(--line); }
+  & .roster-grid button[aria-pressed="true"] { background:#dce8d5; color:var(--ink); border-color:#8fae8c; font-weight:700; }
+  & .roster-grid.attendance button { background:#fffdf5; color:var(--ink); }
+  & .roster-grid.attendance button[aria-pressed="true"] { background:#ffdc85; color:#623606; border-color:#976224; font-size:15px; line-height:1.2; }
+  & .seat-pill { background:#fffdf5; border-color:var(--line); color:var(--ink); }
+  & .seat-pill.selected { background:#ffdc85; outline:2px solid var(--green); }
+}
+
+body:not(.screen):not(:has(.notebook)) {
+  & :is(input:not([type=checkbox]),select,textarea) { padding:10px 12px; }
+  & .t-sec .btn[data-cm="create"] { order:-1; width:100%; min-height:60px; font-size:21px; border-radius:14px; }
+  & .course-filter ~ .pillset button { width:100%; text-align:left; padding:10px 14px; }
+}
+
+body:not(.screen):not(:has(.notebook)) {
+  & .t-sec p, & .t-wrap > p { margin:0; }
+  & .t-wrap > .btn { margin:16px 0 8px; }
+  & .t-wrap > label.row { min-height:48px; margin:8px 0; }
+  & .t-wrap > input { margin-top:22px; }
+}
+
+body:not(.screen):not(:has(.notebook)) {
+  & .t-sec .class-tile p { margin:4px 0 12px; }
+  & .t-wrap > .t-sec:first-child > h2 { margin-top:2px; }
+  & a.btn { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
+  & a.btn.block { display:flex; }
+}
