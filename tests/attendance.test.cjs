@@ -8,9 +8,9 @@ const ROOT = path.join(__dirname, "..");
 const plain = x => JSON.parse(JSON.stringify(x));
 
 function setup(lesson = 2) {
-  const el = { querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }, app = { ...el }, calls = [];
+  const el = { querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }, app = { ...el }, calls = [], clicks = [];
   const ctx = vm.createContext({
-    document: { ...el, hasFocus: () => true, body: { classList: { add() {}, remove() {} }, appendChild() {} }, head: { appendChild() {} }, createElement: () => ({ dataset: {}, setAttribute() {}, remove() {}, style: {}, classList: { add() {} } }), getElementById: id => id === "app" ? app : null },
+    document: { ...el, addEventListener(type, fn, cap) { if (type === "click" && !cap) clicks.push(fn); }, hasFocus: () => true, body: { classList: { add() {}, remove() {} }, appendChild() {} }, head: { appendChild() {} }, createElement: () => ({ dataset: {}, setAttribute() {}, remove() {}, style: {}, classList: { add() {} } }), getElementById: id => id === "app" ? app : null },
     window: { scrollY: 0, scrollTo() {}, addEventListener() {} }, URL, URLSearchParams, console, navigator: {},
     location: { search: "", hostname: "example.invalid", pathname: "/teacher.html", href: "https://example.invalid/teacher.html" },
     setInterval() {}, setTimeout() {}, clearTimeout() {}, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} })
@@ -22,9 +22,10 @@ function setup(lesson = 2) {
   Object.assign(T, { token: "t", sid: "s", phase: "console", priv: { notes: {} }, devices: [], responses: [],
     session: { lesson, code: "1234", rev: 1, seats: 5, active: true, class_label: "測試班", groups, reps: roles.reps, ai_ops: roles.ai,
       state: { page, pages: {}, roster: [1, 2, 3, 4, 5], absent: [], baseGroups: { ...groups }, focus: { off: true } } } });
-  const toasts = []; ctx.toast = m => toasts.push(m); ctx.refresh = async () => {}; ctx.confirm = () => true;
+  const toasts = []; ctx.toast = m => toasts.push(m); ctx.refresh = async () => {};
   ctx.rpc = async (fn, a) => { calls.push([fn, plain(a)]); return { ok: true, rev: (a.p_rev || 0) + 1 }; };
-  return { T, run, ctx, app, calls, toasts, set: (n, here) => run(`setAttendance(${n},${here})`) };
+  const click = async data => { for (const fn of clicks) await fn({ preventDefault() {}, target: { closest: q => q === "[data-act]" ? { dataset: data } : null } }); };
+  return { T, run, ctx, app, calls, toasts, click, set: (n, here) => run(`setAttendance(${n},${here})`) };
 }
 
 test("缺席移出分組與人數；回來時回到原本的組，其他組不動", async () => {
@@ -71,14 +72,34 @@ test("上課中重新分組、原本的組不在了，晚到的補到人最少�
   assert.equal(T.session.groups[5], 3);
 });
 
-test("已登入的先問；按取消不動，確定才登出平板，作答不刪", async () => {
-  const { T, set, ctx, calls } = setup();
+test("點綠色先開選單不直接改；選改成缺席才登出平板，選登出平板不動出席", async () => {
+  const { T, run, calls, click, app } = setup();
   T.devices = [{ device: "d1", seat: 1, status: "active" }, { device: "d2", seat: 2, status: "active" }];
-  ctx.confirm = () => false; await set(1, false);
-  assert.equal(calls.length, 0);
-  ctx.confirm = () => true; await set(1, false);
+  for (const tab of ["login", "class"]) {
+    T.tab = tab; T.sheet = null; run("render(true)");
+    await click({ act: "attend", v: "1" });
+    assert.equal(calls.length, 0); assert.equal(T.sheet, "seat:1");
+    assert.equal((app.innerHTML.match(/<dialog/g) || []).length, 1);
+    assert.match(app.innerHTML, /登出平板[\s\S]*改成缺席/);
+  }
+  await click({ act: "dev", d: "d1", v: "logout" });
+  assert.deepEqual(calls.map(c => c[0]), ["lesson_teacher_device"]); assert.equal(T.session.groups[1], 1); assert.equal(T.sheet, null);
+  calls.length = 0;
+  await click({ act: "setatt", v: "2", on: "" });
   assert.deepEqual(calls.map(c => c[0]), ["lesson_teacher_update", "lesson_teacher_device"]);
-  assert.equal(calls[1][1].p_device, "d1");
+  assert.equal(calls[1][1].p_device, "d2"); assert.equal(T.session.groups[2], undefined); assert.equal(T.sheet, null);
+  await click({ act: "attend", v: "3" }); // 沒有平板：點一下就切換
+  assert.equal(T.session.groups[3], undefined);
+});
+
+test("同座號第二台平板等待允許：號碼有標記，選單裡能允許", async () => {
+  const { T, run, calls, click } = setup();
+  T.devices = [{ device: "d1", seat: 1, status: "active" }, { device: "d9", seat: 1, status: "pending" }];
+  assert.match(run("loginTab()"), /class="on ask"/);
+  T.tab = "login"; run("render(true)"); await click({ act: "attend", v: "1" });
+  assert.match(run("loginTab()"), /data-d="d9" data-v="allow"/);
+  await click({ act: "dev", d: "d9", v: "allow" });
+  assert.deepEqual([calls[0][1].p_device, calls[0][1].p_action], ["d9", "allow"]);
 });
 
 test("最後一位不能改缺席；舊課堂沒有名單也能改回來", async () => {

@@ -2,7 +2,7 @@
 body:has(.notebook), .nb-sheet {
   background: #fcf7ed url("../img/teacher-notebook/paper.webp") center top / 640px;
 }
-.notebook {
+.notebook, .nb-sheet {
   --nb-ink:#123d30;
   --nb-deep:#204d3c;
   --nb-soft:#e1e8d4;
@@ -12,6 +12,8 @@ body:has(.notebook), .nb-sheet {
   --nb-safe:env(safe-area-inset-bottom,0px);
   --nb-gutter:clamp(16px,4.35vw,24px);
   --font:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+}
+.notebook {
   color:var(--nb-ink);
   font:500 17px/1.48 var(--font);
   font-variant-numeric: tabular-nums;
@@ -203,3 +205,9 @@ body:has(.nb-dock) .toast{bottom:calc(275px + env(safe-area-inset-bottom,0px));w
 .notebook .att h3{margin:0;font-size:19px;color:var(--nb-ink);font-weight:700}
 .notebook .att p{margin-bottom:0;font-size:15px}
 @media(min-width:600px){.att-grid{grid-template-columns:repeat(8,minmax(0,1fr))}}
+/* 同座號有第二台平板等待允許 */
+.att .att-grid .ask{position:relative}
+.att .att-grid .ask::after{content:"";position:absolute;top:-5px;right:-5px;width:16px;height:16px;border-radius:50%;background:#e0912b;border:2px solid #fcf7ed;box-sizing:border-box}
+/* 選單也會在「登入」分頁打開，那裡沒有 .notebook */
+.nb-sheet-head button{min-height:44px;border:0;background:none;color:inherit;padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:24px}
+.att + .soft{margin-top:18px}
