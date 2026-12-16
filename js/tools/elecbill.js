@@ -136,7 +136,7 @@
       return `<div class="eb-sc"><div class="eb-sc-l"><div class="sc-hint">🔋 1 度 = 1000 W × 1 h・每度 ${fmt(rate)} 元</div>${qs}</div><div class="eb-sc-r"><h3 class="eb-sc-h">最耗電的家電 Top appliances</h3>${rank}</div></div>`;
     },
     controls(p, x) {
-      return `<div class="t-sec"><h3>投影</h3><p class="small muted">按底部的「公布」：投影揭曉三題答案、猜對率和全班耗電排行。公布前只顯示猜過的人數。</p></div>`;
+      return `<div class="t-sec"><h3>投影</h3><p class="small muted">結束作答後按「公布結果」：投影揭曉三題答案、猜對率和全班耗電排行。公布前只顯示猜過的人數。</p></div>`;
     },
     demo(p, o) {
       const pairs = p.pairs || [], rate = rateOf(p);

@@ -152,8 +152,6 @@ label.lab { display: block; font-weight: 700; font-size: .95rem; margin-bottom: 
 .t-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
 .t-tabs button { border: 0; background: transparent; border-radius: 9px; padding: 8px 2px; font-size: .9rem; color: var(--muted); }
 .t-tabs button[aria-pressed="true"] { background: var(--green); color: #fff; font-weight: 700; }
-.t-now { display: flex; flex-direction: column; gap: 2px; }
-.t-now .t { font-size: 1.2rem; font-weight: 700; }
 .t-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .t-nav .btn { padding: 16px 8px; font-size: 1.05rem; }
 .t-sec { display: flex; flex-direction: column; gap: 8px; }
@@ -519,7 +517,6 @@ body.screen .sc:not(.sc-cover) { background-color: #FBFCFB; background-image: li
 
 /* 上課計時：老師手機標頭與每頁快慢提示 */
 .t-head .t-elapsed { background: rgba(255,255,255,.16); border-radius: 8px; padding: 0 8px; }
-.pace-start { display: flex; flex-direction: column; gap: 6px; }
 .pace { border-radius: 10px; padding: 8px 12px; background: var(--card); font-size: .95rem; }
 .pace.ok { background: var(--ok-soft); color: var(--ok-ink); }
 .pace.fast { background: var(--blue-soft); color: var(--blue); }
@@ -541,12 +538,6 @@ body.screen .sc:not(.sc-cover) { background-color: #FBFCFB; background-image: li
 .jans .small { color: var(--ink); font-weight: 400; margin-top: 2px; }
 
 /* 老師手機：底部固定換頁列 */
-.t-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: grid; grid-template-columns: 1fr 1.3fr 1.3fr; gap: 8px; padding: 10px max(12px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); background: var(--white); border-top: 1px solid var(--line); box-shadow: 0 -4px 12px rgba(0,0,0,.06); }
-.t-bar.two { grid-template-columns: 1fr 2fr; }
-.t-bar .btn { padding: 12px 6px; font-size: 1rem; min-height: 56px; }
-.t-bar .nx { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1.2; min-width: 0; }
-.t-bar .nx small { font-size: .72rem; font-weight: 400; opacity: .85; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (min-width: 600px) { .t-bar { max-width: 560px; margin: 0 auto; border-radius: 14px 14px 0 0; } }
 .t-wrap { padding-bottom: 110px; }
 
 /* 組員畫面：不能按的選項保持清楚好讀，只是不能點 */
@@ -946,4 +937,17 @@ body.screen .demo-badge { top: auto; bottom: 6px; }
   .screen .kin-cards { gap: calc(.6 * var(--u)); }
   .screen .kin-cards article { padding-block: calc(.5 * var(--u)); }
   .screen .kin-cards p { line-height: 1.3; }
+}
+
+/* 教師控制台：保留班碼與計時空間，長班名只佔剩餘寬度。 */
+.t-console-head .t-class-label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 600px) {
+  .t-console-head { gap: 6px; padding-top: max(10px, env(safe-area-inset-top, 0px)); }
+  .t-console-head .t-class-label { min-width: 4em; }
+  .t-console { overflow-wrap: anywhere; padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+  .t-console :is(button, .btn, select, summary) { min-height: 44px; min-width: 44px; max-width: 100%; }
+  .t-console :is(select, textarea, input) { font-size: 16px; }
+  .t-console summary { padding-block: 10px; }
+  .t-console .plist button { align-items: center; }
+  .t-console .note-colors, .t-console .t-list .it { flex-wrap: wrap; }
 }

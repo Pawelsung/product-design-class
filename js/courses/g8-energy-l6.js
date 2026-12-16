@@ -46,7 +46,7 @@ Object.assign(LESSONS, {
         { kind: "big", head: { en: "Time starts now!", zh: "開始計時" }, icon: "⏱️",
           en: "10:00 — Try and fix your car.", zh: "10 分鐘：測試並修正你的車。",
           say: [{ en: "I can make it better by changing the fan.", zh: "我可以改扇葉讓它更好。" }],
-          note: "按控制台下方「倒數計時」，投影右上角會出現紅底倒數。教案：巡視時提醒測試規格（風扇距離、齒輪比、扇葉角度、高度），並示範故障排除。" },
+          note: "按控制台底部「倒數」，投影右上角會出現紅底倒數。教案：巡視時提醒測試規格（風扇距離、齒輪比、扇葉角度、高度），並示範故障排除。" },
         { kind: "html", head: { en: "Contest Rules: How We Score", zh: "競賽評分標準" }, html: e6Rubric(), student: e6Rubric(),
           note: "競賽前說明規則。受風距離在 120／90／60／30 cm 處測；行進速度＝距離 ÷ 秒數。下一頁計分板把四項等第換成分數（A=5…E=1）加總排名。" }
       ] },
