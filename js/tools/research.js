@@ -156,7 +156,7 @@
   }
 
   /* ================= rslides 講解頁 ================= */
-  const revs = c => c.reveal && c.lines ? c.lines.length : 0;
+  const revs = c => c.icons ? c.icons.length : c.reveal && c.lines ? c.lines.length : 0;
   const FL = new WeakMap();
   const flat = p => { if (!FL.has(p)) { const a = []; p.cards.forEach((c, i) => { for (let r = 0; r <= revs(c); r++) a.push([i, r]); }); FL.set(p, a); } return FL.get(p); };
   const at = (p, s) => { const a = flat(p); return a[Math.max(0, Math.min(a.length - 1, s || 0))]; };
@@ -165,6 +165,7 @@
     if (c.big) h += `<p class="rsl-big">${esc(c.big)}</p>`;
     if (c.sub) h += `<p class="rsl-sub">${esc(c.sub)}</p>`;
     if (c.lines) h += `<ul class="rsl-ul">${c.lines.map((l, i) => `<li class="${!c.reveal || i < r ? "on" : ""}">${esc(l)}</li>`).join("")}</ul>`;
+    if (c.icons) h += `<div class="rsl-ic">${c.icons.map((o, i) => `<span class="${i < r ? "on" : ""}${i === r - 1 ? " now" : ""}" aria-hidden="${i < r ? "false" : "true"}">${esc(o.ic)}</span>`).join("")}</div><p class="rsl-icq">${r ? esc(c.icons[r - 1].q) : "&nbsp;"}</p>`;
     if (c.table) h += `<table class="rs-tb rsl-tb"><thead><tr>${c.table.cols.map(x => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${c.table.rows.map(row => `<tr>${row.map(x => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
     return h;
   }
@@ -181,6 +182,11 @@
 .rsl-sub { color: var(--muted); margin: 4px 0; }
 .rsl-ul { margin: 6px 0; padding-left: 1.3em; display: grid; gap: 6px; }
 .rsl-ul li { visibility: hidden; } .rsl-ul li.on { visibility: visible; }
+.rsl-ic { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px 0; text-align: center; }
+.rsl-ic span { font-size: 2.2rem; line-height: 1.3; visibility: hidden; border-radius: 14px; padding: 6px 0; white-space: nowrap; } .rsl-ic span.on { visibility: visible; } .rsl-ic span.now { background: var(--card); outline: 3px solid var(--green); }
+.rsl-icq { font-size: 1.15rem; font-weight: 800; color: var(--green); min-height: 1.6em; margin: 6px 0; }
+.rsl-sc .rsl-ic { gap: calc(1.2 * var(--u)); margin: 0; } .rsl-sc .rsl-ic span { font-size: calc(6.5 * var(--u)); border-radius: calc(1.2 * var(--u)); padding: calc(.3 * var(--u)) 0; }
+.rsl-sc .rsl-icq { font-size: calc(3.4 * var(--u)); min-height: 1.5em; margin: 0; }
 .rsl-sc { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: calc(1 * var(--u)); padding: 0 calc(3 * var(--u)); min-height: 0; position: relative; }
 .rsl-sc .rsl-h { font-size: calc(3.6 * var(--u)); margin: 0; }
 .rsl-sc .rsl-big { font-size: calc(4.4 * var(--u)); line-height: 1.35; margin: 0; }
