@@ -147,6 +147,28 @@ test("別的裝置換頁時，正在編輯的提詞和便條不會被清掉", as
   assert.equal(T.sheet, "notes");
 });
 
+test("上一頁、下一頁、課堂代碼、全部提詞和完整提示都直接看得到", async () => {
+  const { app, click, T, writes } = classroom("1-6", {});
+  const dock = () => /<footer class="nb-dock">[\s\S]*<\/footer>/.exec(app.innerHTML)[0];
+  assert.match(app.innerHTML, /nb-code">1234</);
+  assert.match(app.innerHTML, /id="notes-1-6"[\s\S]*&lt;第一句&gt;[\s\S]*第二句[\s\S]*第三句[\s\S]*<\/details>/);
+  assert.match(dock(), /data-v="1-5" >[\s\S]*上一頁[\s\S]*開始投票[\s\S]*data-v="1-7">[\s\S]*下一頁/);
+  assert.match(dock(), /學生還不能投票，按「開始投票」才會開放。/);
+  await click("open");
+  assert.match(dock(), /投票中。大家投完後，按「結束投票」，結果不會自動公布。/);
+  await click("go", "1-5"); // 作答中按上一頁也要先問
+  assert.equal(T.sheet, "jump");
+  await click("dismiss");
+  await click("confirmend");
+  assert.match(dock(), /按上面的「公布答案與票數」/);
+  assert.match(dock(), /data-v="1-7">[\s\S]*下一頁/);
+  await click("publish");
+  assert.match(dock(), /這一頁做完了，可以按「下一頁」。/);
+  assert.equal((dock().match(/data-act="go" data-v="1-7"/g) || []).length, 1);
+  await click("go", "1-5");
+  assert.equal(writes.at(-1).page, "1-5");
+});
+
 test("所有課程每一頁、每個階段都只有一個主動作，而且一路按下去走得到最後一頁", async () => {
   const { app, click, run, T } = classroom("1-1", {}, 1);
   for (const lesson of run("Object.keys(LESSONS).map(Number)")) {
@@ -157,6 +179,7 @@ test("所有課程每一頁、每個階段都只有一個主動作，而且一�
       for (const sheet of [null, "menu", "timer", "progress", "end", "tools", "jump", "notes"]) {
         T.viewKey = null; run("render(true)"); T.sheet = sheet; run("render(true)");
         assert.equal((app.innerHTML.match(/class="btn nb-action"/g) || []).length, 1, `${lesson} ${p.id} ${sheet}`);
+        assert.match(app.innerHTML, /<p class="nb-tip">[^<]{5,}。?<\/p>/, `${lesson} ${p.id} 沒有提示`);
         assert.doesNotMatch(app.innerHTML, /undefined|NaN|\[object Object\]/, `${lesson} ${p.id} ${JSON.stringify(x)} ${sheet}`);
       }
     }

@@ -171,3 +171,23 @@ body:has(.nb-dock) .toast{bottom:calc(275px + env(safe-area-inset-bottom,0px));w
 .nb-seats .draft{background:#cfe0f4;color:#123d62;font-weight:700}
 .nb-sheet .plist-cyc{padding-top:10px}
 .nb-page>span{white-space:nowrap}
+
+/* 底部：一句話提示，下面是 上一頁｜主按鈕｜下一頁 */
+.nb-tip{margin:9px 0 0;font-size:16px;line-height:1.4;color:var(--nb-ink);overflow-wrap:anywhere}
+.nb-acts{display:flex;gap:8px;margin-top:9px}
+.notebook .nb-acts .nb-action{margin:0;flex:1;width:auto;min-width:0}
+.notebook .nb-side{flex:none;width:64px;min-height:56px;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:#fffdf5;color:var(--nb-ink);border:1px solid #afbaa4;border-radius:14px;font-size:14px;line-height:1.2}
+.notebook .nb-side:disabled{opacity:.45}
+.nb-side .nb-icon{width:20px;height:20px}
+.nb-dock .nb-hint{min-height:34px}
+.nb-code{flex:none;font-family:var(--mono);background:var(--nb-deep);color:#fffef8;border-radius:8px;padding:1px 8px}
+.nb-all{border-bottom:1px solid var(--nb-rule)}
+.nb-all .note-line{font-size:17px;line-height:1.6}
+.notebook{padding-bottom:calc(340px + var(--nb-safe))}
+body:has(.nb-dock) .toast{bottom:calc(315px + env(safe-area-inset-bottom,0px))}
+@media(max-height:750px){.nb-tip{margin-top:6px;font-size:15px}.nb-acts{margin-top:6px}}
+@media(max-height:510px){
+ .nb-tip{grid-column:1;margin:0;font-size:14px}.nb-acts{grid-column:2;grid-row:1;margin:0}
+ .notebook .nb-side{min-height:44px;font-size:12px}.nb-side .nb-icon{display:none}
+ .notebook{padding-bottom:calc(190px + var(--nb-safe))}
+}
