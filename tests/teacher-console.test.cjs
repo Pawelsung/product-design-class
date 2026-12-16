@@ -66,7 +66,7 @@ test("還有人沒交時先列出座號；結束後不公布，答案在公布�
   assert.equal(writes.length, 0);
   await click("confirmend");
   assert.equal(writes.length, 1);
-  assert.match(app.innerHTML, /nb-publish[\s\S]*nb-action" disabled[\s\S]*尚未公布/);
+  assert.match(app.innerHTML, /nb-action" data-act="publish"/);
   assert.doesNotMatch(JSON.stringify(writes), /測試答案|測試說明/);
   await click("publish");
   assert.equal(writes.at(-1).pages["1-6"].answer, "測試答案");
@@ -121,10 +121,10 @@ test("手套挑戰：第二輪結束作答後才出現公布", async () => {
   for (const phase of ["r1", "reset", "r2"]) {
     assert.deepEqual(main(app.innerHTML), ["glove", phase]);
     await click("glove", phase);
-    assert.doesNotMatch(app.innerHTML, /nb-publish/);
+    assert.doesNotMatch(app.innerHTML, /nb-action" data-act="publish"/);
   }
   await click("confirmend");
-  assert.match(app.innerHTML, /nb-publish/);
+  assert.match(app.innerHTML, /nb-action" data-act="publish"/);
 });
 
 test("同學回饋頁：只算台下的人對現在這一組的回饋", () => {
@@ -154,7 +154,7 @@ test("所有課程每一頁、每個階段都只有一個主動作，而且一�
     Object.assign(T.session, { lesson, state: { page: pages[0].id, pages: {}, focus: { off: true } } });
     for (const p of pages) for (const x of [{}, { open: true }, { ended: true }, { ended: true, published: true }]) {
       T.session.state = { page: p.id, pages: { [p.id]: x }, focus: { off: true } };
-      for (const sheet of [null, "menu", "timer", "progress", "end", "tools", "jump", "notes"]) {
+      for (const sheet of [null, "menu", "timer", "progress", "end", "jump", "notes", "pick"]) {
         T.viewKey = null; run("render(true)"); T.sheet = sheet; run("render(true)");
         assert.equal((app.innerHTML.match(/class="btn nb-action"/g) || []).length, 1, `${lesson} ${p.id} ${sheet}`);
         assert.doesNotMatch(app.innerHTML, /undefined|NaN|\[object Object\]/, `${lesson} ${p.id} ${JSON.stringify(x)} ${sheet}`);
@@ -165,10 +165,36 @@ test("所有課程每一頁、每個階段都只有一個主動作，而且一�
     const last = pages.filter(p => !p.optional).at(-1).id; let n = 0;
     while (n++ < 400) {
       const [act, v] = main(app.innerHTML);
-      if (act === "sheet") break;
-      await click(act === "locked" ? "publish" : act, v);
+      if (act === "tab") break;
+      await click(act, v);
       if (T.sheet === "end") await click("confirmend");
     }
     assert.equal(T.session.state.page, last, `第 ${lesson} 課停在 ${T.session.state.page}`);
   }
+});
+
+test("四個分頁在上課頁也一直看得到；原本課堂工具和資料分頁的功能都還在", () => {
+  const { app, run, T } = classroom("1-6", {});
+  T.session.state.focus = {}; T.session.state.classStart = 1;
+  assert.equal((app.innerHTML.match(/data-act="tab"/g) || []).length, 4);
+  const has = (tab, ...acts) => { T.tab = tab; run("render(true)"); acts.forEach(a => assert.ok(app.innerHTML.includes(`data-act="${a}"`), `${tab} 少了 ${a}`)); };
+  has("class", "focusfree", "focusshow", "focusoff", "classstart", "resetpage");
+  has("login", "attend", "classqr", "sessions", "resetall", "close", "setpin");
+  assert.match(app.innerHTML, /在這台開投影畫面[\s\S]*老師登入裝置/);
+  has("data", "csv", "focuslog");
+  assert.match(app.innerHTML, /學習紀錄/);
+  assert.doesNotMatch(app.innerHTML, /data-act="(close|resetall|sessions)"/);
+});
+
+test("上課一直按的都在底部：揭曉、公布、換圖、分段、放大一組、上台組別、影片", () => {
+  const { app, run, T } = classroom("1-6", {});
+  const dock = (lesson, page, x = {}) => { Object.assign(T.session, { lesson, state: { page, pages: { [page]: x }, focus: { off: true } } }); run("render(true)"); return app.innerHTML.split('<footer class="nb-dock">')[1]; };
+  assert.match(dock(2, "2-1", { step: 1 }), /class="main"[^>]*>下一行（1\/5）[\s\S]*全部揭曉[\s\S]*全部收回[\s\S]*nb-action/);
+  assert.match(dock(2, "2-3"), /data-act="panel"/);
+  assert.match(dock(2, "2-7"), /data-act="seg"/);
+  assert.match(dock(2, "2-10"), /data-act="focus"/);
+  assert.match(dock(7022, "r22-talk"), /data-op="now"[\s\S]*data-op="fb"/);
+  assert.match(dock(806, "e6-show", { focus: 1 }), /data-op="prev"[\s\S]*data-op="next"/);
+  assert.match(dock(801, "e1-sort"), /data-op="go10"/);
+  assert.match(dock(801, "e1-prep", { step: 1 }), /上一步/);
 });

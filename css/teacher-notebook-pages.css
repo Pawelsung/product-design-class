@@ -3,7 +3,7 @@
 body:not(.screen):not(:has(.notebook)) {
   --ink:#123d30; --green:#204d3c; --green-2:#28614d; --muted:#495f4f; --line:#c6ccbb; --chip:#e1e8d4; --white:#fffdf5;
   --nb-gutter:clamp(16px,4.35vw,24px);
-  --font:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  --font:"ZevHeiTC-N Web","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
   background:#fcf7ed url("../img/teacher-notebook/paper.webp") center top / 640px;
   color:var(--ink); font:500 17px/1.5 var(--font); font-variant-numeric:tabular-nums;
 }

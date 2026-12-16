@@ -181,10 +181,10 @@
         <p class="stm-sc-flow">✏️ 填空 → 🔊 練習 → 🎤 錄一段 → 📤 送出講稿</p></div>`;
       return `<div class="stm-sc">${intro}<div class="stm-sc-side"><div class="sc-hint">練習好由代表送出講稿；老師選一組，投影就變成大字提詞。已送出 ${sentN} / ${G.length} 組</div><div class="stm-sc-grid">${cards}</div></div></div>`;
     },
-    controls(p, x, api) {
-      const G = api.gids(), f = x.focus ? +x.focus : null;
-      return `<div class="t-sec"><h3>投影提詞：選一組上台</h3><div class="row" style="flex-wrap:wrap;gap:6px">${G.map(g => { const r = api.group(p.id, g); return `<button class="btn sm ${f === g ? "primary" : ""}" data-act="tool" data-op="focus" data-v="${g}">第 ${g} 組${r && r.sent ? " ✓" : ""}</button>`; }).join("")}<button class="btn sm ghost" data-act="tool" data-op="focus" data-v="">回到總覽</button></div>
-        ${f ? `<div class="row" style="margin-top:8px"><button class="btn" data-act="tool" data-op="prev">◀ 上一句</button><button class="btn primary" data-act="tool" data-op="next">下一句 ▶（第 ${(x.line || 0) + 1} 句）</button></div>` : ""}</div>`;
+    dock(p, x, api) {
+      const f = x.focus ? +x.focus : null;
+      return [api.gids().map(g => { const r = api.group(p.id, g); return `<button data-act="tool" data-op="focus" data-v="${g}" aria-pressed="${f === g}">${g} 組${r && r.sent ? " ✓" : ""}</button>`; }).join("") + `<button data-act="tool" data-op="focus" data-v="">總覽</button>`]
+        .concat(f ? `<button data-act="tool" data-op="prev">上一句</button><button class="main" data-act="tool" data-op="next">下一句（第 ${(x.line || 0) + 1} 句）</button>` : []);
     },
     async teacherClick(p, el, api) {
       const op = el.dataset.op;
