@@ -24,7 +24,11 @@ body:not(.screen):not(:has(.notebook)) {
   & .t-wrap > h1::after, & .t-wrap > h2::after, & .t-wrap > .t-sec:first-child > h2::after { content:""; position:absolute; z-index:-1; inset:auto -.05em -.17em; height:.36em; background:url("../img/teacher-notebook/marker.webp") center / 100% 1.7em no-repeat; opacity:.82; }
 
   /* 分頁：底線標示目前位置，不用一整塊白框 */
-  & .t-tabs { background:none; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:0; gap:0; }
+  /* 頁首高度固定，分頁才能剛好接在下面 */
+  & .t-console-head { height:calc(max(10px, env(safe-area-inset-top,0px)) + 46px); white-space:nowrap; }
+  & .t-console .t-tabs { top:calc(max(10px, env(safe-area-inset-top,0px)) + 46px); }
+  & .t-console .t-tabs::before { content:none; }
+  & .t-tabs { background:#fcf7ed url("../img/teacher-notebook/paper.webp") center top / 640px; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:0; gap:0; }
   & .t-tabs button { min-height:52px; font-size:17px; border-radius:0; color:var(--muted); }
   & .t-tabs button[aria-pressed="true"] { background:none; color:var(--ink); box-shadow:inset 0 -4px 0 #f8cf62; }
 

@@ -213,7 +213,11 @@ body:has(.nb-dock) .toast{bottom:calc(275px + env(safe-area-inset-bottom,0px));w
 .att + .soft{margin-top:18px}
 
 /* ---------- 上課頁也固定顯示四個分頁，位置和其他分頁一樣 ---------- */
-.notebook .t-tabs{background:none;border:0;border-bottom:1px solid var(--nb-rule);border-radius:0;padding:0;gap:0}
+/* 四個分頁往下捲時仍固定在最上面（老師 2026-12-16 同意）；有瀏海的手機停在狀態列下方。 */
+html:has(.t-console){scroll-padding-top:120px}
+.t-console .t-tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:4}
+.t-console .t-tabs::before{content:"";position:absolute;inset:auto 0 100%;height:env(safe-area-inset-top,0px);background:#fcf7ed}
+.notebook .t-tabs{background:#fcf7ed url("../img/teacher-notebook/paper.webp") center top / 640px;border:0;border-bottom:1px solid var(--nb-rule);border-radius:0;padding:0;gap:0}
 .notebook .t-tabs button{min-height:48px;font-size:17px;border-radius:0;color:var(--nb-muted)}
 .notebook .t-tabs button[aria-pressed="true"]{background:none;color:var(--nb-ink);box-shadow:inset 0 -4px 0 #f8cf62}
 .notebook .nb-extra .t-sec{padding:0;border:0;background:none}
