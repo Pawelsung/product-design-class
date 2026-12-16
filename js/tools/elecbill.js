@@ -6,7 +6,7 @@
      mine.kwh、mine.cost 是「每天」的度數和電費；每月 = ×30。 */
 (function () {
   const DAYS = 30, MAXBAT = 10;
-  const G = {}; // 這台平板的畫面進度：{ tab: "guess"|"mine", i }
+  const G = toolLocal({}); // 這台平板的畫面進度：{ tab: "guess"|"mine", i }
   const num = v => Math.round(v * 100) / 100;
   const fmt = v => String(num(v));
   const kwhOf = (w, h) => w * h / 1000;

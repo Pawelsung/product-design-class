@@ -6,7 +6,7 @@
    投影：老師在控制台調齒數（課堂狀態 x.demo = { a, b, mode }），投影的大齒輪跟著轉＋全班任務完成人數。 */
 (function () {
   const MIN = 8, MAX = 40, STEP = 4, M = 4.6;  // M：齒輪模數（SVG 單位）
-  const L = {};               // 每頁這台平板目前的齒數與模式
+  const L = toolLocal({});               // 每頁這台平板目前的齒數與模式
   const loc = p => L[p.id] || (L[p.id] = { a: 12, b: 24, mode: "spur" });
   const clamp = n => Math.max(MIN, Math.min(MAX, n));
   const gcd = (x, y) => y ? gcd(y, x % y) : x;

@@ -15,4 +15,4 @@ if [ "${last:2:8}" = "$today" ]; then n=$(( ${last##*-} + 1 )); fi
 new="v=$today-$n"
 sed -i.bak -E "s/v=[0-9]{8}-[0-9]+/$new/g" "${files[@]}"
 rm -f index.html.bak teacher.html.bak
-echo "版本號已更新為 $new（共 $(grep -oh "$new" "${files[@]}" | wc -l | tr -d ' ') 處）"
+echo "版本號已更新為 ${new}（共 $(grep -oh "$new" "${files[@]}" | wc -l | tr -d ' ') 處）"

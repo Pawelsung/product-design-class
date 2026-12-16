@@ -86,6 +86,24 @@ function groupSeats(groupsMap) {
   Object.values(G).forEach(a => a.sort((x, y) => x - y));
   return G;
 }
+/* 一堂課的完整分組：開課時存的 baseGroups 含當天請假的人。
+   上課中改過分組就以改過的為準；舊課堂沒有 baseGroups，只能用出席名單。 */
+function fullGroups(session) {
+  const now = (session && session.groups) || {}, base = session && session.state && session.state.baseGroups;
+  return base && Object.keys(now).every(seat => +base[seat] === +now[seat]) ? base : now;
+}
+// 只合併組員座號完全相同的小組。組號可以不同，組員有變動就分開。
+function lessonTeams(first, second) {
+  const teams = new Map();
+  [first, second].forEach((map, i) => {
+    for (const [id, members] of Object.entries(groupSeats(map))) {
+      const key = members.join(",");
+      if (!teams.has(key)) teams.set(key, { members, groups: {} });
+      teams.get(key).groups[i + 1] = Number(id);
+    }
+  });
+  return [...teams.values()];
+}
 function groupIds(groupsMap) { return Object.keys(groupSeats(groupsMap)).map(Number).sort((a, b) => a - b); }
 function defaultGroups(seats, sizes) {
   const m = {}; let s = 1;

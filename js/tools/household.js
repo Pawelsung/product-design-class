@@ -8,9 +8,10 @@
          投影在還沒有人作答時先顯示說明，老師可以在控制台切換「活動說明／作答統計」（x.rules）。
    課堂狀態：x.focus = 放大的家電 id；x.rules = true／false 投影顯示活動說明（沒設定 = 還沒有人作答時顯示） */
 (function () {
-  const H = {};     // 這台平板的進度：{ cur, s: { id: { input, output, tries, msg } } }
-  const REC = {}, URLS = {};
+  const H = toolLocal({});     // 這台平板的進度：{ cur, s: { id: { input, output, tries, msg } } }
+  const REC = toolLocal({}), URLS = toolLocal({});
   let recKey = null, recTimer = null;
+  toolLocal(() => { clearTimeout(recTimer); recKey = null; });
 
   const plainEn = it => it.en.replace(/\s*\(.*?\)\s*/g, "").trim();
   const plainZh = it => it.zh.replace(/\s*（.*?）\s*/g, "").trim();

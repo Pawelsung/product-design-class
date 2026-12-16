@@ -66,7 +66,7 @@
   /* 老師端：某一組的講稿（優先用送出的版本；有 on/fill 就用最新的帶入資料重新組句） */
   function groupLines(p, api, g) { const r = api.group(p.id, g), d = r && (r.sent || r.data); if (!d) return []; return (Array.isArray(d.on) ? script(d, autoData(api.st(), p, g)) : d.lines) || []; }
 
-  const L = {}; // 每頁只在這台平板的狀態：{ prompt: null|句序, rec, recUrl, recording }
+  const L = toolLocal({}); // 每頁只在這台平板的狀態：{ prompt: null|句序, rec, recUrl, recording }
   const loc = p => L[p.id] = L[p.id] || { prompt: null, rec: null, recUrl: null, recording: false };
   const myState = api => api.S.session.state || {};
 

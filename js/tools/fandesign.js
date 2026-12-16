@@ -58,8 +58,8 @@
     return m;
   }
 
-  const UI = {};          // 每頁目前看哪個分頁（只在這台平板）
-  const prevBars = {};    // 上一次量表的值，重畫時從舊值滑到新值
+  const UI = toolLocal({});          // 每頁目前看哪個分頁（只在這台平板）
+  const prevBars = toolLocal({});    // 上一次量表的值，重畫時從舊值滑到新值
   let spin = { raf: 0, angle: 0, last: 0 };
 
   registerTool("fandesign", {
