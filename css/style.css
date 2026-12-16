@@ -189,6 +189,10 @@ textarea.nc-mark { background: #FBE7A0; font-weight: 700; }
 .t-list { display: flex; flex-direction: column; }
 .t-list .it { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .93rem; }
 .t-list .it:last-child { border-bottom: 0; }
+/* 左邊文字吃剩下的寬度、太長自己換行；右邊按鈕列固定一行不縮。窄螢幕放不下時整排按鈕移到文字下方 */
+.t-list .it:has(> .row:last-child) { flex-wrap: wrap; }
+.t-list .it > :first-child:not(:last-child) { flex: 1 1 14em; min-width: 0; }
+.t-list .it > .row:last-child { flex: none; flex-wrap: nowrap; margin-left: auto; }
 .t-alert { background: var(--red-soft); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .plist { display: flex; flex-direction: column; gap: 2px; }
 .plist button { border: 0; background: transparent; text-align: left; border-radius: 8px; padding: 7px 8px; display: flex; gap: 8px; font-size: .92rem; }
