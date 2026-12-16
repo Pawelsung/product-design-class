@@ -144,8 +144,9 @@ function liveWatch() {
   else if (Date.now() - liveAt > 15000) liveSync("read");
 }
 /* 已結束的課：頂端標出來，可以按「恢復這堂課」接著上（資料庫 lesson_teacher_close 帶 p_active = true） */
+const classEnded = () => !!(T.session && T.session.active === false);
 function endedAlert() {
-  if (!T.session || T.session.active !== false) return "";
+  if (!classEnded()) return "";
   return `<div class="t-alert"><b>這堂課已結束，學生不能登入</b><span class="small">要接著上這堂課，按「恢復這堂課」。作答資料都還在；學生的班級網址會改接到這堂，平板約 20 秒內會自動進來。</span>
     <div class="row"><button class="btn gold sm" data-act="reopen">恢復這堂課</button></div></div>`;
 }
@@ -285,7 +286,7 @@ function renderLive() {
 }
 // 已上課時間，對照目前這一頁的預估時段（例如「20–24 分」）
 function renderPace() {
-  const start = T.session && st().classStart;
+  const start = T.session && !classEnded() && st().classStart; // 按了「結束這堂課」就不再算已上多久
   const el = document.querySelector("[data-elapsed]"), pe = document.querySelector("[data-pace]");
   if (el) { el.hidden = !start; if (start) el.textContent = "已上 " + fmtLeft((Clock.now() - start) / 1000); }
   if (!pe || !start) return;
@@ -370,7 +371,7 @@ function classTab(p) {
   const where = p.optional ? "備用頁" : `第 ${main.indexOf(p) + 1} / ${main.length} 頁`;
   let h = `<div class="t-now"><span class="small muted mono">${p.id}・${esc(p.time)}　${where}</span><span class="t">${esc(p.title)}</span>${p.mode ? `<span class="t-mode"><span class="mode m-${MODES[p.mode].key}">${esc(p.mode)}</span>${p.cycle && L().cycles ? `<span class="small muted">${esc(L().cycles[p.cycle - 1])}</span>` : ""}</span>` : ""}<span class="small muted">投影和全班平板都在這一頁</span></div>`;
   h += nextHint(p, x);
-  h += st().classStart ? `<div class="pace" data-pace></div>`
+  h += classEnded() ? "" : st().classStart ? `<div class="pace" data-pace></div>`
     : `<div class="pace-start"><button class="btn gold" data-act="classstart" data-v="1">開始上課計時</button><span class="small muted">按下後，上方會顯示已經上了多久，每一頁再對照預估時間。從「上課前」頁按下一頁也會自動開始。</span></div>`;
   // 上課中最常看的是追問提示，放在頁名下面
   h += notesBox(p);
@@ -1245,6 +1246,7 @@ document.addEventListener("click", async e => {
     case "close": {
       if (t.dataset.confirm !== "1") { t.dataset.confirm = "1"; t.textContent = "再按一次確定結束"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = "結束這堂課（學生不能再登入）"; }, 4000); break; }
       const r = await rpc("lesson_teacher_close", { p_token: T.token, p_id: T.sid, p_active: false });
+      if (r && r.ok && T.session) { T.session.active = false; render(true); } // 計時和離開提醒馬上停，不等下一次輪詢
       toast(r && r.ok ? "這堂課已結束" : "沒有成功"); break;
     }
     case "noteedit": {

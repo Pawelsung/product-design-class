@@ -167,7 +167,9 @@ const FocusTeacher = {
     this.buzz();
   },
   /* 老師離開後才打開「這頁可以離開」，也一起算允許 */
-  list() { const c = focusConf(st()); return (T.away || []).map(a => Object.assign({}, a, { free: a.free || !!c.free[a.page] })); },
+  /* 按了「結束這堂課」：學生關機後留下的離開紀錄不再顯示（資料分頁的離開紀錄照樣保留） */
+  ended() { return !!(T.session && T.session.active === false); },
+  list() { if (this.ended()) return []; const c = focusConf(st()); return (T.away || []).map(a => Object.assign({}, a, { free: a.free || !!c.free[a.page] })); },
   bad() { return focusConf(st()).off ? [] : this.list().filter(a => focusBad(a, Clock.now())); },
   /* 新出現的離開：Android 手機震動一下（iPhone 的瀏覽器不支援震動） */
   buzz() {
@@ -178,6 +180,7 @@ const FocusTeacher = {
     if (fresh && navigator.vibrate) try { navigator.vibrate([200, 100, 200]); } catch (e) {}
   },
   offline() {
+    if (this.ended()) return [];
     const now = Clock.now(), seats = sessionSeatNumbers(T.session), away = new Set((T.away || []).map(a => a.seat));
     return [...new Set(T.devices.filter(d => d.status === "active" && seats.includes(d.seat) && !away.has(d.seat) && d.seen_ms && now - d.seen_ms > FOCUS_OFFLINE).map(d => d.seat))].sort((a, b) => a - b);
   },
