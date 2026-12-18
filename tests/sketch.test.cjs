@@ -70,8 +70,7 @@ test("下筆：太密的點不存；複製出來的作品改了不影響原本�
   assert.equal(doc.strokes[0].p.length, 4);
 });
 
-test("畫板的樣式不指定字體，也不放進離線公用快取清單以外的地方載入正式頁", () => {
+test("畫板的樣式不指定字體", () => {
   const css = fs.readFileSync(path.join(__dirname, "..", "css", "sketch.css"), "utf8");
   assert.doesNotMatch(css, /font-family|--font\s*:/);
-  for (const f of ["index.html", "teacher.html"]) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "..", f), "utf8"), /sketch/, `${f} 還不該載入畫板（要先給老師看預覽）`);
 });

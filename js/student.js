@@ -137,12 +137,24 @@ window.addEventListener("online", () => { pollFailures = findFailures = 0; recon
 
 /* ---------- 目前頁面與身分 ---------- */
 function lessonNo() { return S.session && S.session.lesson; }
+/* 老師臨時開的畫板（state.sketch = "sk-數字"）：開著的時候全班改看這一頁，關掉就回到原本那一頁。
+   原本那一頁的作答、草稿都用自己的頁面代號存著，不會被動到。 */
+let adhocCache = null;
+function adhocPage() {
+  const st = S.session && S.session.state, id = st && st.sketch;
+  if (typeof id !== "string" || !/^sk-\d+$/.test(id) || !toolOf({ type: "sketch" })) return null;
+  const x = pstate(st, id), title = x.title || "手寫畫板", prompt = x.prompt || "";
+  if (!adhocCache || adhocCache.id !== id || adhocCache.title !== title || adhocCache.prompt !== prompt) adhocCache = { id, type: "sketch", adhoc: true, time: "臨時活動", title, prompt };
+  return adhocCache;
+}
+function pageOf(id) { const a = adhocPage(); return a && a.id === id ? a : pageById(lessonNo(), id); }
 function effPageId() {
-  const st = S.session.state || {};
+  const st = S.session.state || {}, a = adhocPage();
+  if (a) return a.id;
   if (S.linger) return S.linger;
   return (st.hold && st.hold[S.group]) || st.page || LESSONS[lessonNo()].pages[0].id;
 }
-function curPage() { return pageById(lessonNo(), effPageId()) || LESSONS[lessonNo()].pages[0]; }
+function curPage() { return adhocPage() || pageById(lessonNo(), effPageId()) || LESSONS[lessonNo()].pages[0]; }
 function ps(p) { return pstate(S.session?.state, p.id); } // 登出後工具的計時器可能還會再跑一次
 function repSeat(slot) { return S.session.reps && S.session.reps[slot] && S.session.reps[slot][S.group]; }
 function aiSeat() { return S.session.ai_ops && S.session.ai_ops[S.group]; }
@@ -385,7 +397,7 @@ function renderLive() {
   if (el && t && t.end) { const left = (t.end - Clock.now()) / 1000; el.textContent = fmtLeft(left); el.classList.toggle("low", left <= 30); el.hidden = left <= -2; }
   const nb = document.getElementById("netbar"); if (nb) nb.hidden = S.net;
   document.querySelectorAll("[data-status]").forEach(el => {
-    const p = pageById(lessonNo(), el.dataset.page);
+    const p = pageOf(el.dataset.page);
     if (!p) return;
     const html = statusHTML(p, el.dataset.part || null);
     if (el.innerHTML !== html) el.innerHTML = html;
@@ -417,13 +429,14 @@ function view() {
   h += `<div class="st-main">`;
   h += lingerBanner(p);
   h += pickBanner(p);
-  if (p.type !== "login") h += `<div class="st-head"><span class="pg"><b>${esc(p.id)}</b>${esc(p.time)}</span><h1>${esc(p.title)}</h1>${p.sub ? `<span class="muted">${esc(p.sub)}</span>` : ""}</div>`;
+  if (p.type !== "login") h += `<div class="st-head"><span class="pg"><b>${esc(p.adhoc ? "畫板" : p.id)}</b>${esc(p.time)}</span><h1>${esc(p.title)}</h1>${p.sub ? `<span class="muted">${esc(p.sub)}</span>` : ""}</div>`;
   h += gate(p);
   h += body(p);
   h += `</div>`;
   return h;
 }
 function lingerBanner(p) {
+  if (p.adhoc) return ""; // 臨時畫板開著時大家都在這一頁，結束後才回去補做
   if (S.linger) return `<button class="linger" data-act="unlinger">回到老師現在的頁面</button>`;
   const L = LESSONS[lessonNo()];
   const lp = L.pages.find(x => x.linger);

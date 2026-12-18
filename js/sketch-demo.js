@@ -37,6 +37,7 @@
     label(work, seatInfo, anon, index) {
       if (anon) return index === undefined || index === null || index < 0 ? "作品" : "作品 " + rules.letter(index);
       const seat = work ? work.seat : seatInfo ? seatInfo.seat : "";
+      if (work && work.kind === "g") return "第 " + seat + " 組";   // 小組交的作品（課堂上才有）
       const name = seatInfo && seatInfo.name ? " " + seatInfo.name : "";
       return seat + " 號" + name;
     },
