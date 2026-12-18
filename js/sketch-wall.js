@@ -114,10 +114,25 @@
           <button type="button" class="skw-switch" role="switch" aria-checked="${st.anon}" aria-labelledby="skw-anon-l" data-act="skw" data-op="anon"><span>${st.anon ? "開" : "關"}</span></button></div>
         ${st.anon ? `<div class="banner wait">提醒：圖裡手寫的姓名還是看得到，公布前先看一眼。</div>` : ""}`);
 
-      put(part.pub, shown.length
-        ? `<div class="skw-row skw-onair"><div><b>投影正在顯示 ${shown.length} 張</b><div class="skw-note">${E(names(st, shown))}${st.anon ? "（投影上是匿名的）" : ""}</div>
-            ${shown.some(w => !ids.has(w.id)) ? `<div class="skw-note">有人公布後又重交了；投影上還是你公布的那一版。</div>` : ""}</div>${B("unpub", "撤下", "stop")}</div>`
-        : `<div class="skw-row"><div><b>投影還沒公布</b><div class="skw-note">全班現在只看得到「已收到幾份」，看不到任何作品。要公布：在作品牆按「選取」，挑 1～4 張。</div></div></div>`);
+      /* 投影：兩種投放方式。投影上有東西時不能換方式（要先撤下），投影才不會卡在中間 */
+      const onAir = st.wall || shown.length > 0, zoomed = R.screenZoom(st), wallMode = st.mode === "wall";
+      const pill = (m, text) => `<button type="button" data-act="skw" data-op="mode" data-id="${m}" aria-pressed="${st.mode === m}"${onAir && st.mode !== m ? " disabled" : ""}>${text}</button>`;
+      let pub = `<h2 id="skw-pub-h">投影</h2><div class="pillset skw-modes" role="group" aria-label="投放方式">${pill("pick", "挑幾張")}${pill("wall", "全班作品牆")}</div>
+        <p class="skw-note">${wallMode ? "一次把已交的全部放上投影。公布之後才交、或重交的會自動補上，不用再按一次（「挑幾張」則是固定在你公布當下那一版）。" : "選 1～4 張公布。投影固定顯示你公布當下那一版，學生重交也不會換（「全班作品牆」則會自動補上新交的）。"}${onAir ? "　投影中不能換方式，要先撤下。" : ""}</p>`;
+      if (st.wall) {
+        pub += `<div class="skw-row skw-onair"><div><b>投影正在顯示全班作品牆</b><div class="skw-note">${works.length} 張${st.anon ? "（投影上是匿名的）" : ""}・新交的會自動補上</div></div>${B("unpub", "撤下", "stop")}</div>
+          ${zoomed ? `<div class="skw-row skw-zoomed"><div><b>投影正在放大 ${E(nameOf(st, zoomed))}</b>${st.anon ? `<div class="skw-note">投影上寫的是「${E(R.wallLabel(zoomed, null, true))}」</div>` : ""}</div>${B("unzoom", "回到整面牆", "")}</div>`
+            : `<p class="skw-note">要在投影上放大某一張：在下面的作品牆點開那一張，再按「在投影上放大這一張」。也可以直接在投影那台電腦上點。</p>`}`;
+      } else if (wallMode) {
+        pub += `<div class="skw-row"><div><b>投影還沒公布</b><div class="skw-note">全班現在只看得到「已收到幾份」，看不到任何作品。</div></div></div>
+          ${B("askwall", `公布全班作品牆（${works.length} 張）`, "primary block", works.length ? "" : " disabled")}${works.length ? "" : `<p class="skw-note">還沒有人交，沒有作品可以公布。</p>`}`;
+      } else if (shown.length) {
+        pub += `<div class="skw-row skw-onair"><div><b>投影正在顯示 ${shown.length} 張</b><div class="skw-note">${E(names(st, shown))}${st.anon ? "（投影上是匿名的）" : ""}</div>
+            ${shown.some(w => !ids.has(w.id)) ? `<div class="skw-note">有人公布後又重交了；投影上還是你公布的那一版。</div>` : ""}</div>${B("unpub", "撤下", "stop")}</div>`;
+      } else {
+        pub += `<div class="skw-row"><div><b>投影還沒公布</b><div class="skw-note">全班現在只看得到「已收到幾份」，看不到任何作品。要公布：在作品牆按「選取」，挑 1～4 張。</div></div></div>`;
+      }
+      put(part.pub, pub);
 
       put(part.miss, `${miss.length
           ? `<button type="button" class="skw-fold" aria-expanded="${ui.missOpen}" data-act="skw" data-op="miss"><b>還沒交 ${miss.length} 人</b><span>${ui.missOpen ? "收起來" : "看名單"}</span></button>
@@ -127,8 +142,8 @@
 
       const n = ui.picked.length;
       put(part.bar, ui.sel
-        ? `<div class="skw-bar-top"><b aria-live="polite">已選 ${n} 張</b><span class="skw-note">比較要 2～4 張，公布 1～4 張</span></div>
-           <div class="skw-bar-acts">${B("cmp", "並排比較", "", R.canCompare(ui.picked) ? "" : " disabled")}${B("pub", "公布到投影", "primary", n >= 1 && n <= 4 ? "" : " disabled")}${B("cancel", "取消", "ghost")}</div>`
+        ? `<div class="skw-bar-top"><b aria-live="polite">已選 ${n} 張</b><span class="skw-note">${wallMode ? "比較要 2～4 張" : "比較要 2～4 張，公布 1～4 張"}</span></div>
+           <div class="skw-bar-acts">${B("cmp", "並排比較", "", R.canCompare(ui.picked) ? "" : " disabled")}${wallMode ? "" : B("pub", "公布到投影", "primary", n >= 1 && n <= 4 ? "" : " disabled")}${B("cancel", "取消", "ghost")}</div>`
         : `<div class="skw-bar-top"><h2>作品牆<span class="skw-note">　${works.length} 張・點一張可以放大</span></h2>${works.length ? B("sel", "選取", "") : ""}</div>`);
 
       put(part.empty, works.length ? "" : `<div class="skw-empty"><b>還沒有人交</b><p>${st.open ? "學生按「送出」後，作品會一張一張出現在這裡。" : "已經結束收件，而且沒有收到任何作品。"}</p></div>`);
@@ -144,13 +159,13 @@
           li.innerHTML = `<button type="button" class="skw-tile" data-act="skw" data-op="tile" data-id="${E(w.id)}">${frame("skw-thumb", "", "", box.w, box.h, w.id + "|thumb")}<span class="skw-cap"></span></button>`;
         }
         if (grid.children[i] !== li) grid.insertBefore(li, grid.children[i] || null);
-        const btn = li.firstElementChild, img = li.querySelector("img"), on = ui.picked.indexOf(w.id), k = shown.findIndex(x => x.seat === w.seat);
+        const btn = li.firstElementChild, img = li.querySelector("img"), on = ui.picked.indexOf(w.id), k = st.wall ? -1 : shown.findIndex(x => x.seat === w.seat);
         const alt = st.anon ? R.label(w, null, true) : nameOf(st, w) + "的作品";
         if (img.alt !== alt) img.alt = alt;
         btn.classList.toggle("is-picked", on >= 0);
         if (ui.sel) btn.setAttribute("aria-pressed", String(on >= 0)); else btn.removeAttribute("aria-pressed");
         put(li.querySelector(".skw-cap"), `<span class="skw-who"><b>${w.seat} 號</b> ${E((R.seatInfo(st, w.seat) || {}).name || "")}</span>
-          ${w.ver > 1 ? `<span class="chip">第 ${w.ver} 版</span>` : ""}${k >= 0 ? `<span class="chip dark">投影中${st.anon ? "・" + E(R.label(w, null, true, k)) : ""}</span>` : ""}
+          ${w.ver > 1 ? `<span class="chip">第 ${w.ver} 版</span>` : ""}${k >= 0 ? `<span class="chip dark">投影中${st.anon ? "・" + E(R.label(w, null, true, k)) : ""}</span>` : ""}${zoomed && zoomed.seat === w.seat ? `<span class="chip dark">投影放大中</span>` : ""}
           ${ui.sel ? `<span class="skw-tick" aria-hidden="true">${on >= 0 ? on + 1 : ""}</span>` : ""}`);
       });
       lazy(grid);
@@ -186,6 +201,16 @@
       over.querySelectorAll("[data-vp]").forEach(n => { vp[n.dataset.vp] = n; });
       const byId = id => works.find(w => w.id === id) || st.publishedWorks.find(w => w.id === id);
 
+      if (kind === "confirm" && ui.confirm === "wall") {
+        put(vp.top, `<h2 id="skw-ot">要公布全班作品牆嗎？</h2>`);
+        put(vp.stage, "");
+        put(vp.info, `<p>全班都會在投影上看到已交的 <b>${works.length} 張</b>。</p>
+          <p class="skw-note">之後才交、或重交的會自動補上牆，你不會先看過。不放心的話，先結束收件再公布。</p>
+          <div class="banner ${st.anon ? "wait" : "info"}">${st.anon ? "匿名展示開著：投影不顯示姓名和座號。圖裡手寫的姓名還是看得到，公布前先看一眼。" : "現在會顯示姓名和座號。不想顯示的話，先按「先不要」，回去打開「匿名展示」。"}</div>`);
+        put(vp.acts, B("yes", "確定公布", "primary block") + B("no", "先不要", "block"));
+        put(vp.more, "");
+        return;
+      }
       if (kind === "confirm") {
         const list = ui.confirm.map(byId).filter(Boolean);
         put(vp.top, `<h2 id="skw-ot">要公布到投影嗎？</h2>`);
@@ -204,7 +229,7 @@
         put(vp.top, `${B("back", "‹ 回作品牆", "ghost")}<h2 id="skw-ot">並排比較 ${list.length} 張</h2>`);
         put(vp.stage, `<div class="skw-cmp n-${list.length}">${list.map(w => `<figure>${frame("skw-cmp-img", store.url(w.id, "mid"), st.anon ? R.label(w, null, true) : nameOf(st, w) + "的作品")}<figcaption><b>${w.seat} 號</b> ${E((R.seatInfo(st, w.seat) || {}).name || "")}${w.text ? `<span class="skw-note">「${E(w.text)}」</span>` : ""}</figcaption></figure>`).join("")}</div>`);
         put(vp.info, "");
-        put(vp.acts, B("pubcmp", `把這 ${list.length} 張公布到投影`, "primary block"));
+        put(vp.acts, st.mode === "wall" ? "" : B("pubcmp", `把這 ${list.length} 張公布到投影`, "primary block"));
         put(vp.more, "");
         return;
       }
@@ -220,7 +245,9 @@
         ${w.text ? `<p class="skw-text">「${E(w.text)}」</p>` : ""}`);
       put(vp.acts, `<div class="skw-two">${B("prev", "‹ 上一張", "", at > 0 ? "" : " disabled")}${B("next", "下一張 ›", "", at >= 0 && at < works.length - 1 ? "" : " disabled")}</div>
         <div class="skw-two">${B("hd", ui.view.hd ? "看一般大小" : "看清晰版", "", ` aria-pressed="${!!ui.view.hd}"`)}${B("dl", "下載清晰版", "")}</div>
-        ${w.id === newest.id ? B("pub1", "只公布這一張到投影", "primary block") : ""}`);
+        ${w.id !== newest.id ? "" : st.wall
+          ? (st.zoom === w.id ? `<div class="banner ok">投影正在放大這一張。</div>${B("unzoom", "投影回到整面牆", "block")}` : B("zoom", "在投影上放大這一張", "primary block", ` data-id="${E(w.id)}"`))
+          : st.mode === "wall" ? `<p class="skw-note">公布全班作品牆之後，這裡可以讓投影放大這一張。</p>` : B("pub1", "只公布這一張到投影", "primary block")}`);
       put(vp.more, hist.length > 1 ? `<h3>這位學生交過 ${hist.length} 版</h3><div class="pillset">${hist.map(x => `<button type="button" data-act="skw" data-op="ver" data-id="${E(x.id)}" aria-pressed="${x.id === w.id}">第 ${x.ver} 版・${clock(x.at)}</button>`).join("")}</div>` : "");
     }
 
@@ -260,7 +287,12 @@
       pub() { ui.confirm = ui.picked.slice(); },
       pubcmp() { ui.confirm = ui.compare.slice(); },
       pub1() { ui.confirm = [ui.view.id]; },
+      mode(m) { if (m === store.state().mode) return; store.setMode(m); ui.sel = false; ui.picked = []; },
+      askwall() { ui.confirm = "wall"; },
+      zoom(id) { store.zoom(id); toast("投影放大這一張了。"); },
+      unzoom() { store.zoom(null); },
       yes() {
+        if (ui.confirm === "wall") { store.publishWall(); ui.confirm = null; toast("全班作品牆已經公布到投影。"); return; }
         const n = ui.confirm.length;
         store.publish(ui.confirm);
         ui.confirm = null; ui.view = null; ui.compare = null; ui.sel = false; ui.picked = [];
@@ -312,12 +344,76 @@
     rootEl.querySelectorAll("[data-part]").forEach(n => { part[n.dataset.part] = n; });
     watchImages(rootEl);
 
+    const doc = rootEl.ownerDocument, view = doc.defaultView || root;
+    let kind = "", mine = "", lastSeat = 0;
+
+    /* 整面牆：幾張都要一頁放得下、每張盡量大。試每一種欄數，挑圖最大的那種 */
+    function layout(ul, n) {
+      const box = ul.getBoundingClientRect(), W = box.width || 1200, H = box.height || 520, gap = Math.max(4, W * .008);
+      let best = { c: 1, r: Math.max(1, n), iw: 0, fs: 12 };
+      for (let c = 1; c <= Math.max(1, n); c++) {
+        const r = Math.ceil(n / c), cw = (W - gap * (c - 1)) / c, fs = Math.max(11, Math.min(cw * .1, H * .05)), ch = (H - gap * (r - 1)) / r - fs * 1.6;
+        if (ch <= 0) continue;
+        const iw = Math.min(cw, ch * 4 / 3);
+        if (iw > best.iw) best = { c, r, iw, fs };
+      }
+      ul.style.gridTemplateColumns = `repeat(${best.c}, minmax(0, 1fr))`;
+      ul.style.gridTemplateRows = `repeat(${best.r}, minmax(0, 1fr))`;
+      ul.style.gap = gap + "px"; ul.style.fontSize = best.fs + "px";
+    }
+
+    /* 全班作品牆：每個座號一格、位置固定；只補新的、只換重交的那一張，其他已經載好的圖不動 */
+    function drawWall(st, shown) {
+      if (kind !== "wall") {
+        kind = "wall"; part.body.__html = null;
+        part.body.innerHTML = `<div class="skw-sc-wallbox"><ul class="skw-sc-wall" aria-label="全班作品牆"></ul><div class="skw-sc-zoom" hidden></div></div>`;
+      }
+      const ul = part.body.querySelector(".skw-sc-wall"), zoomEl = part.body.querySelector(".skw-sc-zoom"), have = new Map();
+      const seats = new Set(shown.map(w => String(w.seat)));
+      Array.from(ul.children).forEach(li => { if (seats.has(li.dataset.seat)) have.set(li.dataset.seat, li); else li.remove(); });
+      shown.forEach((w, i) => {
+        const label = R.wallLabel(w, R.seatInfo(st, w.seat), st.anon), alt = st.anon ? label : label + "的作品";
+        let li = have.get(String(w.seat));
+        if (!li) {
+          li = doc.createElement("li"); li.dataset.seat = w.seat;
+          li.innerHTML = `<button type="button" class="skw-sc-tile" data-act="skw" data-op="zoom" data-id="">${frame("skw-sc-thumb", "", "", 0, 0, "x")}<span class="skw-sc-tag"></span></button>`;
+        }
+        if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i] || null);
+        const btn = li.firstElementChild, img = li.querySelector("img");
+        if (btn.dataset.id !== w.id) {   // 新的一格，或這個座號重交了：只有這時候才換圖（牆上只用縮圖）
+          btn.dataset.id = w.id; img.removeAttribute("loading");
+          li.querySelector(".skw-frame").classList.remove("is-in", "is-bad");
+          img.src = store.url(w.id, "thumb");
+        }
+        if (img.alt !== alt) img.alt = alt;
+        put(li.querySelector(".skw-sc-tag"), E(label));
+      });
+      if (ul.__n !== shown.length || ul.__size !== view.innerWidth + "x" + view.innerHeight) { ul.__n = shown.length; ul.__size = view.innerWidth + "x" + view.innerHeight; layout(ul, shown.length); }
+
+      /* 放大：蓋在牆上面，牆留著不重載；放大的那一張才載清晰版 */
+      const z = R.screenZoom(st);
+      zoomEl.hidden = !z; ul.inert = !!z;
+      if (z) {
+        const label = R.wallLabel(z, R.seatInfo(st, z.seat), st.anon);
+        lastSeat = z.seat;
+        put(zoomEl, `<button type="button" class="skw-sc-zoomimg" data-act="skw" data-op="unzoom" aria-label="${E(label)}，點一下回到整面牆">${frame("skw-sc-img", store.url(z.id, "full"), "")}</button>
+          <div class="skw-sc-zoombar"><span class="skw-sc-zlabel">${E(label)}</span><button type="button" class="btn" data-act="skw" data-op="unzoom">回到整面牆</button></div>`);
+        if (mine === "zoom") { const b = zoomEl.querySelector(".skw-sc-zoombar button"); if (b) b.focus(); }
+      } else {
+        put(zoomEl, "");
+        if (mine === "unzoom" && lastSeat) { const b = ul.querySelector(`li[data-seat="${lastSeat}"] button`); if (b) b.focus(); }
+      }
+      mine = "";
+    }
+
     function draw() {
-      if (!rootEl.isConnected) return off();
+      if (!rootEl.isConnected) return destroy();
       const st = store.state(), got = st.works.length, need = R.expected(st), shown = R.screenWorks(st);
       put(part.top, `<h1>${E(st.activity.title)}</h1><span class="sc-state ${st.open ? "live" : ""}">${st.open ? "收件中" : "已結束收件"}</span><span class="skw-sc-n" aria-live="polite">已收到 ${got} / ${need} 份</span>`);
       put(part.sub, E(st.activity.prompt));
-      if (!shown.length) {
+      if (st.wall && shown.length) drawWall(st, shown);
+      else if (!shown.length) {
+        kind = "wait";
         /* 公布前：只有進度，任何作品都不顯示 */
         put(part.body, `<div class="skw-sc-wait">
           <div class="skw-sc-big"><b>${got}</b><span>/ ${need} 份</span></div>
@@ -325,18 +421,31 @@
           <div class="sc-hint">${got ? (st.open ? "收到了，等老師公布。還沒交的同學可以繼續畫。" : "已經結束收件，等老師公布。") : st.open ? "還沒有人交。畫好按「送出」，這裡會顯示收到幾份。" : "已經結束收件，沒有收到作品。"}</div>
         </div>`);
       } else {
-        /* 公布後：1 張用清晰版放大，2～4 張並排用預覽；匿名時不出現姓名、座號（alt 也一樣） */
+        kind = "show";
+        /* 挑幾張：1 張用清晰版放大，2～4 張並排用預覽；匿名時不出現姓名、座號（alt 也一樣） */
         const size = shown.length === 1 ? "full" : "mid";
         put(part.body, `<div class="skw-sc-show n-${shown.length}">${shown.map((w, i) => {
           const label = R.label(w, R.seatInfo(st, w.seat), st.anon, i);
           return `<figure class="skw-sc-fig">${frame("skw-sc-img", store.url(w.id, size), st.anon ? label : label + "的作品")}<figcaption>${E(label)}</figcaption></figure>`;
         }).join("")}</div>`);
       }
-      put(part.foot, `<span>課堂手寫畫板</span><span>${shown.length ? (st.anon ? "匿名展示" : "老師公布的作品") : "等老師公布"}</span>`);
+      put(part.foot, `<span>課堂手寫畫板</span><span>${st.wall && shown.length ? (R.screenZoom(st) ? "點圖或按 Esc 回到整面牆" : "全班作品牆・點一張可以放大") + (st.anon ? "・匿名展示" : "") : shown.length ? (st.anon ? "匿名展示" : "老師公布的作品") : "等老師公布"}</span>`);
     }
+    function onClick(e) {
+      const t = e.target.closest('[data-act="skw"]');
+      if (!t || !rootEl.contains(t)) return;
+      mine = t.dataset.op;
+      try { store.zoom(mine === "zoom" ? t.dataset.id : null); } catch (err) { /* 剛好被撤下就不用理 */ }
+      draw();
+    }
+    function onKey(e) { if (e.key === "Escape" && store.state().zoom) { mine = "unzoom"; store.zoom(null); draw(); } }
     const redraw = batch(draw), off = store.subscribe(redraw);
+    rootEl.addEventListener("click", onClick);
+    doc.addEventListener("keydown", onKey);
+    view.addEventListener("resize", redraw);
+    function destroy() { off(); rootEl.removeEventListener("click", onClick); doc.removeEventListener("keydown", onKey); view.removeEventListener("resize", redraw); }
     draw();
-    return { destroy: off, redraw: draw };
+    return { destroy, redraw: draw };
   }
 
   const SKWALL = { mountTeacher, mountScreen };

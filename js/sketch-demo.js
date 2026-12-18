@@ -53,6 +53,13 @@
       return "";
     },
     canPublish(ids, state) { return !rules.publishProblem(ids, state); },
+    /* 作品牆上的代號：照第一次交件的先後編（先到先編），重交、別人補交都不會讓代號跳動 */
+    wallLabel(work, seatInfo, anon) { return rules.label(work, seatInfo, anon, work ? work.rank : undefined); },
+    /* 投影正在放大哪一張：只有作品牆公布中才有；放大的是那個座號的最新版 */
+    screenZoom(state) {
+      if (!state || !state.wall || !state.zoom) return null;
+      return (state.works || []).find(w => w.id === state.zoom) || null;
+    },
     canCompare(ids) { const n = rules.uniq(ids).length; return n >= 2 && n <= 4; },
     /* 還沒交的人：缺席的不算 */
     missing(state) {
@@ -65,8 +72,11 @@
       const done = new Set((state.works || []).map(w => w.seat));
       return (state.seats || []).filter(s => !s.absent || done.has(s.seat)).length;
     },
-    /* 投影能看到的作品：只有老師公布的那幾張（而且是老師看過的那一版）；沒公布就是空的 */
+    /* 投影能看到的作品；沒公布就是空的。
+       「挑幾張」：只有老師公布的那幾張，而且固定是老師看過的那一版。
+       「全班作品牆」：每個座號的最新版，照第一次交件的先後排（重交不會換位置），之後才交的自動補在後面。 */
     screenWorks(state) {
+      if (state && state.wall) return (state.works || []).slice().sort((a, b) => a.rank - b.rank);
       const ids = (state && state.published) || [];
       if (!ids.length) return [];
       const pool = (state.publishedWorks || []).concat(state.works || []);
@@ -225,6 +235,10 @@
 
     const subs = new Set();
     let open = true, anon = false, published = [], late = [];
+    let mode = "pick";          // 投放方式："pick"＝挑幾張、"wall"＝全班作品牆
+    let wall = false;           // 全班作品牆是不是正在投影上
+    let zoomSeat = 0;           // 作品牆上正在放大哪個座號（0＝沒有）；記座號，所以重交後放大的是新版
+    let ranks = new Map();      // 座號 → 第幾個交的（從 0 起算），匿名代號用
     let versions = new Map();   // 座號 → 這個人歷次交的版本
     let blobs = new Map();      // 作品編號 → 三種尺寸的圖
     let urls = new Map();       // 作品編號|尺寸 → 已經給過的網址（第二次直接用，不重抓）
@@ -249,6 +263,8 @@
         publishedWorks: published.map(find).filter(Boolean).map(copy),
         seats: seats.map(s => Object.assign({}, s)),
         works: latest().map(copy),
+        mode, wall,
+        zoom: wall && zoomSeat && versions.has(zoomSeat) ? versions.get(zoomSeat).slice(-1)[0].id : null,
         net: { thumb: Object.assign({}, net.thumb), mid: Object.assign({}, net.mid), full: Object.assign({}, net.full) },
         late: late.slice(),          // 截止後還想交的座號
         simulating: !!sim
@@ -276,7 +292,8 @@
       const images = {}, bytes = {};
       for (const size of ORDER) { const b = data.images && data.images[size]; images[size] = keep(b) || null; bytes[size] = (b && +b.size) || 0; }
       const type = (images.full && images.full.type) || "";
-      const work = { id, seat, ver, at: now(), text: String(data.text || ""), w: +data.w || 0, h: +data.h || 0, bytes,
+      if (!ranks.has(seat)) ranks.set(seat, ranks.size);
+      const work = { id, seat, ver, rank: ranks.get(seat), at: now(), text: String(data.text || ""), w: +data.w || 0, h: +data.h || 0, bytes,
         ext: /jpe?g/.test(type) ? "jpg" : /png/.test(type) ? "png" : "webp", order: ++seq };
       list.push(work); versions.set(seat, list); blobs.set(id, images);
       notify();
@@ -295,14 +312,33 @@
       return u;
     }
 
-    function setOpen(b) { b = !!b; if (b === open) return; open = b; if (b) late = []; else stopSimulate(true); notify(); }
+    function setOpen(b) { b = !!b; if (b === open) return; open = b; if (b) late = []; else { stopSimulate(true); zoomSeat = 0; } notify(); }
     function setAnon(b) { b = !!b; if (b === anon) return; anon = b; notify(); }
     function publish(ids) {
       const list = rules.uniq(ids), why = rules.publishProblem(list, state());
       if (why) throw new Error(why);
-      published = list; notify();
+      published = list; mode = "pick"; wall = false; zoomSeat = 0; notify();
     }
-    function unpublish() { if (!published.length) return; published = []; notify(); }
+    function unpublish() { if (!published.length && !wall) return; published = []; wall = false; zoomSeat = 0; notify(); }
+    /* 換投放方式。投影上有東西的話一律先撤下，投影不會卡在兩種方式中間 */
+    function setMode(m) {
+      m = m === "wall" ? "wall" : "pick";
+      if (m === mode) return;
+      mode = m; published = []; wall = false; zoomSeat = 0; notify();
+    }
+    /* 公布全班作品牆：已交的全部上投影，之後才交、重交的自動補上 */
+    function publishWall() {
+      if (!versions.size) throw new Error("還沒有人交，沒有作品可以公布。");
+      mode = "wall"; wall = true; published = []; zoomSeat = 0; notify();
+    }
+    /* 在投影的作品牆上放大一張（給作品編號；給 null 或不給＝回到整面牆）。老師手機和投影那台都呼叫這個。 */
+    function zoom(workId) {
+      if (workId === null || workId === undefined || workId === "") { if (zoomSeat) { zoomSeat = 0; notify(); } return; }
+      if (!wall) throw new Error("要先公布全班作品牆，才能在投影上放大。");
+      const w = find(String(workId));
+      if (!w) throw new Error("這張作品找不到了，請回作品牆重新點一次。");
+      if (w.seat !== zoomSeat) { zoomSeat = w.seat; notify(); }
+    }
     function resetNet() { net = zeroNet(); notify(); }
 
     function stopSimulate(quiet) {
@@ -345,10 +381,11 @@
       urls.forEach(dropUrl);
       versions = new Map(); blobs = new Map(); urls = new Map();
       open = true; anon = false; published = []; late = []; net = zeroNet();
+      mode = "pick"; wall = false; zoomSeat = 0; ranks = new Map();
       notify();
     }
 
-    return { state, subscribe, history, submit, url, setOpen, setAnon, publish, unpublish, resetNet, simulate, stopSimulate, reset };
+    return { state, subscribe, history, submit, url, setOpen, setAnon, publish, unpublish, setMode, publishWall, zoom, resetNet, simulate, stopSimulate, reset };
   }
 
   let single = null;

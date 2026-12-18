@@ -50,6 +50,14 @@ body:has(.skw-teacher) { background: #fcf7ed; }
 .skw-row + .skw-row, .banner + .skw-row { margin-top: 12px; }
 .skw-row > div { min-width: 0; }
 .skw-row > .btn, .skw-row > .skw-switch { flex: none; }
+.skw-sec > h2 { font-size: 19px; }
+.skw-modes { margin: 6px 0; }
+.skw-modes button { flex: 1 1 0; font-weight: 700; }
+.skw-modes button[aria-pressed="true"] { background: var(--skw-ink); border-color: var(--skw-ink); }
+.skw-modes button:disabled { opacity: .45; cursor: not-allowed; }
+.skw-sec > .btn.block { margin-top: 10px; }
+.skw-sec > .skw-row { margin-top: 10px; }
+.skw-zoomed { background: var(--skw-soft); border-radius: 12px; padding: 10px 12px; }
 .skw-onair { background: var(--gold-soft); border-radius: 12px; padding: 10px 12px; }
 
 /* 開關：關＝空心、開＝深綠 */
@@ -158,3 +166,19 @@ body.screen .skw-sc .skw-sc-wait .sc-hint { background: var(--gold-soft); font-s
 .skw-sc-img .skw-wait { font-size: calc(2 * var(--u)); }
 .skw-sc-fig figcaption { justify-self: start; background: var(--gold-soft); color: var(--ink); font-weight: 700; font-size: var(--f24, calc(2.65 * var(--u))); line-height: 1.25; padding: calc(.2 * var(--u)) calc(1.2 * var(--u)); border-radius: calc(.6 * var(--u)); }
 .skw-sc-show.n-4 .skw-sc-fig figcaption { font-size: var(--f18, calc(2 * var(--u))); }
+
+/* 投影｜全班作品牆：格子數由程式依張數算（js/sketch-wall.js 的 layout），永遠一頁放完、不捲動 */
+.skw-sc-wallbox { position: relative; flex: 1; min-height: 0; display: flex; }
+.skw-sc-wall { flex: 1; min-width: 0; min-height: 0; margin: 0; padding: 0; list-style: none; display: grid; }
+.skw-sc-wall li { min-width: 0; min-height: 0; display: flex; }
+.skw-sc-tile { flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; color: inherit; display: grid; grid-template-rows: minmax(0, 1fr) auto; text-align: left; border-radius: .4em; animation: skw-pop .3s ease-out backwards; }
+.skw-sc-thumb { min-height: 0; border-color: var(--line); border-radius: .4em; }
+.skw-sc-thumb img { position: absolute; inset: 0; }
+.skw-sc-tag { line-height: 1.6; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline: .2em; }
+.skw-sc-tile:hover .skw-sc-thumb { border-color: var(--green); box-shadow: 0 0 0 .12em var(--green); }
+.skw-sc-zoom { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: calc(.6 * var(--u)); background: #fcf7ed; }
+.skw-sc-zoom[hidden] { display: none; }
+.skw-sc-zoomimg { min-height: 0; padding: 0; border: 0; background: none; display: grid; cursor: zoom-out; }
+.skw-sc-zoombar { display: flex; align-items: center; justify-content: space-between; gap: calc(2 * var(--u)); }
+.skw-sc-zlabel { background: var(--gold-soft); color: var(--ink); font-weight: 700; font-size: var(--f24, calc(2.65 * var(--u))); line-height: 1.25; padding: calc(.2 * var(--u)) calc(1.2 * var(--u)); border-radius: calc(.6 * var(--u)); }
+.skw-sc-zoombar .btn { font-size: var(--f18, calc(2 * var(--u))); padding: calc(.5 * var(--u)) calc(1.6 * var(--u)); background: var(--chip); color: var(--ink); }

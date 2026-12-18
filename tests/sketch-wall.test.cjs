@@ -140,6 +140,88 @@ test("同一張圖同一個尺寸第二次用快取，不重複計流量；不�
   assert.equal(store.state().net.thumb.n, 0, "載過的圖重新計算後也不會再抓一次");
 });
 
+test("全班作品牆：公布前投影是空的；公布後是全部最新版，之後才交的自動補上，重交換成新版但位置不動", () => {
+  const { store, give } = setup();
+  assert.equal(store.state().mode, "pick"); assert.equal(store.state().wall, false); assert.equal(store.state().zoom, null);
+  assert.throws(() => store.publishWall(), /還沒有人交/);
+  const a = give(4), b = give(9);
+  store.setMode("wall");
+  assert.deepEqual(R.screenWorks(store.state()), [], "選了作品牆但還沒按公布，投影什麼都沒有");
+  store.publishWall();
+  assert.equal(store.state().wall, true); assert.equal(store.state().open, true, "公布不會順便結束收件");
+  assert.deepEqual(R.screenWorks(store.state()).map(w => w.id), [a.id, b.id]);
+  const c = give(2);
+  assert.deepEqual(R.screenWorks(store.state()).map(w => w.id), [a.id, b.id, c.id], "公布後才交的自動補在後面");
+  const a2 = give(4, "重交");
+  assert.deepEqual(R.screenWorks(store.state()).map(w => w.id), [a2.id, b.id, c.id], "重交換成最新版，位置不變");
+  assert.deepEqual(store.state().published, [], "作品牆不會動到「挑幾張」的名單");
+  store.unpublish();
+  assert.equal(store.state().wall, false);
+  assert.deepEqual(R.screenWorks(store.state()), []);
+  assert.equal(store.state().mode, "wall", "撤下後還留在作品牆這個方式，可以再公布");
+});
+
+test("作品牆的匿名代號先到先編：別人補交、自己重交都不會讓代號跳動，也不含姓名座號", () => {
+  const { store, give } = setup();
+  give(17); give(3); store.publishWall(); store.setAnon(true);
+  const tags = () => Object.fromEntries(R.screenWorks(store.state()).map(w => [w.seat, R.wallLabel(w, R.seatInfo(store.state(), w.seat), true)]));
+  assert.deepEqual(tags(), { 17: "作品 A", 3: "作品 B" });
+  give(8); give(17, "重交"); give(3, "重交");
+  assert.deepEqual(tags(), { 17: "作品 A", 3: "作品 B", 8: "作品 C" });
+  const st = store.state();
+  for (const w of R.screenWorks(st)) { const t = R.wallLabel(w, R.seatInfo(st, w.seat), true); assert.ok(!/\d|號/.test(t) && !t.includes(R.seatInfo(st, w.seat).name), t); }
+  assert.equal(R.wallLabel(st.works[0], R.seatInfo(st, st.works[0].seat), false), st.works[0].seat + " 號 " + R.seatInfo(st, st.works[0].seat).name);
+});
+
+test("投影放大：作品牆公布中才能放大；重交後放大的是新版；撤下、結束收件、換方式都會清掉", () => {
+  const { store, give } = setup();
+  const a = give(5), b = give(6);
+  assert.throws(() => store.zoom(a.id), /先公布全班作品牆/);
+  store.publish([a.id]);
+  assert.throws(() => store.zoom(a.id), /先公布全班作品牆/, "「挑幾張」沒有放大這件事");
+  store.unpublish(); store.publishWall();
+  assert.throws(() => store.zoom("s30v9"), /找不到/);
+  let n = 0; store.subscribe(() => n++);
+  store.zoom(a.id); store.zoom(a.id);
+  assert.equal(n, 1, "同一張再點一次不重複通知");
+  assert.equal(store.state().zoom, a.id);
+  assert.equal(R.screenZoom(store.state()).id, a.id);
+  const a2 = give(5, "重交");
+  assert.equal(store.state().zoom, a2.id, "放大中的人重交，投影換成新版");
+  assert.equal(R.screenZoom(store.state()).ver, 2);
+  store.zoom(b.id); assert.equal(store.state().zoom, b.id);
+  store.zoom(null); assert.equal(store.state().zoom, null); assert.equal(R.screenZoom(store.state()), null);
+  assert.equal(store.state().wall, true, "回到整面牆不是撤下");
+
+  store.zoom(b.id); store.setOpen(false);
+  assert.equal(store.state().zoom, null, "結束收件：回到整面牆"); assert.equal(store.state().wall, true);
+  store.setOpen(true); store.zoom(b.id); store.unpublish();
+  assert.equal(store.state().zoom, null); assert.equal(R.screenZoom(store.state()), null);
+  store.publishWall(); store.zoom(b.id); store.setMode("pick");
+  const st = store.state();
+  assert.deepEqual([st.mode, st.wall, st.zoom, R.screenWorks(st).length], ["pick", false, null, 0], "換方式時投影一律先撤下");
+  assert.equal(R.screenZoom({ wall: false, zoom: b.id, works: st.works }), null);
+});
+
+test("兩種投放方式互不干擾：「挑幾張」照舊固定那一版；換方式不會讓投影卡在中間", () => {
+  const { store, give } = setup();
+  const a = give(1), b = give(2);
+  store.publish([a.id]); give(1, "重交");
+  assert.deepEqual(R.screenWorks(store.state()).map(w => w.id), [a.id], "挑幾張：還是公布當下那一版");
+  store.setMode("pick");
+  assert.deepEqual(store.state().published, [a.id], "按同一個方式不會撤下");
+  store.setMode("wall");
+  assert.deepEqual([store.state().published.length, store.state().wall], [0, false]);
+  store.publishWall(); store.zoom(b.id);
+  store.publish([b.id]);
+  const st = store.state();
+  assert.deepEqual([st.mode, st.wall, st.zoom], ["pick", false, null], "改公布挑的那幾張，牆就收掉");
+  assert.deepEqual(R.screenWorks(st).map(w => w.id), [b.id]);
+  store.reset();
+  assert.deepEqual([store.state().mode, store.state().wall, store.state().zoom], ["pick", false, null]);
+  assert.equal(give(9).rank, 0, "清空後代號重新編");
+});
+
 test("訂閱：有變動才通知，取消後不再通知；state() 給的是副本", () => {
   const { store, give } = setup();
   let n = 0; const off = store.subscribe(() => n++);
@@ -188,4 +270,6 @@ test("樣式與畫面：不指定字體、class 用 skw- 開頭、只有縮圖�
   const js = fs.readFileSync(path.join(ROOT, "js/sketch-wall.js"), "utf8");
   assert.deepEqual(Array.from(js.matchAll(/w\.id \+ "\|(\w+)"/g)).map(m => m[1]), ["thumb"], "作品牆的格子只掛縮圖");
   assert.doesNotMatch(js, /<(div|span|li)[^>]*data-op=/, "能按的東西都要是 button");
+  assert.match(js, /img\.src = store\.url\(w\.id, "thumb"\)/, "投影的整面牆也只用縮圖");
+  assert.match(js, /store\.url\(z\.id, "full"\)/, "投影放大那一張才載清晰版");
 });
