@@ -98,7 +98,11 @@ Object.assign(LESSONS, {
           { key: "self", kind: "long", label: "對自己的期許", rows: 2, max: 200 },
           { key: "class", kind: "long", label: "對課程的期許或建議", rows: 2, max: 200, opt: true },
           { key: "topic", kind: "text", label: "現在最想研究的一件事（還沒想到可以寫「還沒想到」）", max: 80 }
-        ] }
+        ] },
+
+      /* 手寫畫板的示範頁（type: "sketch"，js/tools/sketch.js）：可以只寫字、只手寫、只交照片，或都交 */
+      { id: "r12-draw", type: "sketch", time: "有時間再做", title: "畫出你們飛得最遠的那一架", sub: "用畫的、拍照的都可以。",
+        prompt: "把飛得最遠的那一架紙飛機畫下來，或拍一張照片，在上面標出你覺得它飛得遠的原因。" }
     ]
   }
 });

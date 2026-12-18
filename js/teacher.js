@@ -33,7 +33,18 @@ if (T.mode === "screen") document.body.classList.add("screen");
 const STUDENT_URL = () => new URL("index.html", location.href).href.split("?")[0];
 const L = () => LESSONS[T.session.lesson];
 const st = () => T.session.state || {};
-const curP = () => pageById(T.session.lesson, st().page) || L().pages[0];
+/* 老師臨時開的畫板（state.sketch，見 js/sketch-wall.js 的 SKWALL.live）：開著的時候「現在這一頁」就是那張畫板，
+   原本那一頁（basePage）和它的狀態都留著不動，關掉就回去。 */
+const sketchOn = () => typeof SKWALL !== "undefined" && !!SKWALL.live && !!TOOLS.sketch;
+let adhocCache = null;
+function adhocP() {
+  const a = sketchOn() ? SKWALL.live.adhocPage(st()) : null;
+  if (!a) return null;
+  if (!adhocCache || adhocCache.id !== a.id || adhocCache.title !== a.title || adhocCache.prompt !== a.prompt) adhocCache = a;
+  return adhocCache;
+}
+const basePage = () => pageById(T.session.lesson, st().page) || L().pages[0];
+const curP = () => adhocP() || basePage();
 const PS = id => pstate(st(), id);
 const groupsMap = () => T.session.groups || {};
 const gids = () => groupIds(groupsMap());
@@ -253,12 +264,12 @@ function clearAnswer(x) { delete x.answer; delete x.answers; delete x.why; }
 const act = {
   // 從「上課前」頁按下一頁時，若還沒開始計時就自動開始
   // endId：先把那一頁收卷再換頁，同一次寫入，學生不會看到兩頁同時開放
-  go: (id, endId) => patchState(s => { if (endId) Object.assign(pg(s, endId), { open: false, ended: true }); const from = pageById(T.session.lesson, s.page); if (!s.classStart && from && from.type === "login" && id !== s.page) s.classStart = Clock.now(); s.page = id;
+  go: (id, endId) => patchState(s => { if (endId) Object.assign(pg(s, endId), { open: false, ended: true }); if (s.sketch && sketchOn()) SKWALL.live.adhocClose(s); /* 換頁就收掉臨時畫板 */ const from = pageById(T.session.lesson, s.page); if (!s.classStart && from && from.type === "login" && id !== s.page) s.classStart = Clock.now(); s.page = id;
     // 進到手套挑戰帶入頁（或直接跳到 2-2）就先指定第一輪操作者，學生平板馬上看得到
     if ((id === "2-2p" || id === "2-2") && pageById(T.session.lesson, "2-2")) { const x = pg(s, "2-2"); if (!x.round || x.round === 1) fillGloveOps(x, 1); } }),
   open: id => patchState(s => { const x = pg(s, id); x.open = true; x.ended = false; x.openedAt = x.openedAt || Clock.now(); }),
   end: id => patchState(s => { const x = pg(s, id); x.open = false; x.ended = true; }),
-  reopen: id => patchState(s => { const x = pg(s, id); x.open = true; x.ended = false; x.published = false; clearAnswer(x); x.openedAt = x.openedAt || Clock.now(); }),
+  reopen: id => patchState(s => { const x = pg(s, id), tool = toolOf(curP()); x.open = true; x.ended = false; if (!(tool && tool.reopenKeepsPublished)) { x.published = false; clearAnswer(x); } x.openedAt = x.openedAt || Clock.now(); }),
   publish: id => patchState(s => {
     const x = pg(s, id); if (id === "2-2" && !x.published && !gloveCanPublish(x)) return;
     if (!x.published && (x.open || !x.ended)) return; // 還在作答就不能公布：先按「結束作答」
@@ -306,7 +317,14 @@ const TAPI = {
 /* ---------- 畫面 ---------- */
 function isTyping() { const a = document.activeElement; return a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && /text|number|password/.test(a.type)) || a.tagName === "SELECT"); }
 let lastHTML = "";
-function render(force) {
+/* 工具自己管的畫面（例如畫板的作品牆，不能每秒整塊重畫）：每次重畫或輪詢之後叫工具的 live()，讓它把那一塊接回去、餵新資料 */
+function toolLive() {
+  if (!T.session || T.phase !== T.mode) return;
+  const tp = curP(), tool = toolOf(tp);
+  if (tool && tool.live) try { tool.live(tp, PS(tp.id), TAPI); } catch (err) { console.error(err); }
+}
+function render(force) { renderMain(force); toolLive(); }
+function renderMain(force) {
   if (CM.dragging && !force) { renderLive(); return; }
   if (T.mode === "screen" && T.phase === "screen") {
     const html = screenView();
@@ -339,6 +357,7 @@ function render(force) {
   app.innerHTML = html; lastHTML = html;
   if (opened) opened.forEach(i => { const d = document.getElementById(i); if (d) d.open = true; });
   else app.querySelectorAll("details[data-auto]").forEach(d => { d.open = true; });
+  toolLive(); // 先接回去再捲回原位，頁面高度才對
   const sheet = app.querySelector(".nb-sheet");
   if (sheet) openSheet(sheet, bodyY);
   window.scrollTo(0, y);
@@ -497,6 +516,7 @@ function nbNotes(p) {
 // 頁名下面的一句話：這一頁現在的狀態，以及接下來按哪一個
 function nextTip(p, x, { ans, publish, ready, label }) {
   if (p.type === "login") return "等大家登入後，按「下一頁」開始上課。";
+  if (p.adhoc) return x.open ? "全班正在畫。交的作品會出現在下面的作品牆；收齊了按「結束作答」。" : "已結束收件。要公布就用下面的作品牆或底部那一列；看完按「結束並回到原本那一頁」。";
   if (p.kinTask) return "先介紹背景與限制，讓學生討論，再揭曉結果。";
   const done = "這一頁做完了，可以按「下一頁」。";
   if (p.type === "glove") {
@@ -526,13 +546,14 @@ function classTab(p) {
   const pages = L().pages, i = pages.indexOf(p), x = PS(p.id);
   // 備用頁（optional）不排進下一頁，要用時從課程目錄點進去
   const main = pages.filter(q => !q.optional), spare = pages.filter(q => q.optional);
-  const prevP = pages.slice(0, i).reverse().find(q => !q.optional), nextP = pages.slice(i + 1).find(q => !q.optional);
-  const where = p.optional ? "備用頁" : `${main.indexOf(p) + 1} / ${main.length}`;
+  // 臨時畫板不在課程的頁面裡：沒有上一頁、下一頁，做完回原本那一頁
+  const prevP = p.adhoc ? null : pages.slice(0, i).reverse().find(q => !q.optional), nextP = p.adhoc ? null : pages.slice(i + 1).find(q => !q.optional);
+  const where = p.optional ? "備用頁" : `${main.indexOf(p) + 1} / ${main.length}`, back = p.adhoc ? basePage() : null;
   const stats = nbProgress(p, x), vote = p.type === "vote", race = p.type === "sort", ans = answerable(p);
   const publish = canPublish(p);
   const ready = publish && ans && x.ended && !x.open && !x.published && (p.type !== "glove" || gloveCanPublish(x));
   const key = privGet(T.priv, T.session.lesson, p.id);
-  let h = `<section class="nb-title"><div><span class="nb-page">${esc(p.id)}　${where}　<span>${esc(p.time || "")}</span></span><h1${p.title.length > 16 ? ' class="long"' : ""}>${esc(p.title)}</h1>
+  let h = `<section class="nb-title"><div><span class="nb-page">${p.adhoc ? `臨時畫板　<span>原本在 ${esc(back.id)}</span>` : `${esc(p.id)}　${where}　<span>${esc(p.time || "")}</span>`}</span><h1${p.title.length > 16 ? ' class="long"' : ""}>${esc(p.title)}</h1>
     ${p.mode ? `<span class="t-mode"><span class="mode m-${MODES[p.mode].key}">${esc(p.mode)}</span>${p.cycle && L().cycles ? `<span class="small">${esc(L().cycles[p.cycle - 1])}</span>` : ""}</span>` : ""}</div>
     ${p.img === "meme9" ? '<img class="nb-art" src="img/teacher-notebook/rice.webp" alt="">' : ""}</section>`;
   if (!classEnded() && st().classStart) h += `<div class="pace" data-pace></div>`;
@@ -554,7 +575,7 @@ function classTab(p) {
   if (st().classStart || !classEnded()) h += `<details class="nb-extra" id="d-clock"><summary>上課計時${st().classStart ? `（${fmtClock(st().classStart)} 開始）` : "（還沒開始）"}</summary><div class="stack">${st().classStart
     ? `<p class="small">按錯或要重來時可以重新計時。</p><div class="row"><button class="btn" data-act="classstart" data-v="1">從現在重新計時</button><button class="btn ghost" data-act="classstart" data-v="0">停止計時</button></div>`
     : `<button class="btn" data-act="classstart" data-v="1">開始上課計時</button><p class="small">從「上課前」按下一頁也會自動開始。</p>`}</div></details>`;
-  if (answerable(p)) h += `<details class="nb-extra" id="d-reset-${p.id}"><summary>重設這一頁</summary><div class="stack"><p class="small">清空這一頁所有作答${p.type === "sort" ? "和搶答次數" : ""}，頁面回到「還沒開始」。學生不用重新登入。</p><button class="btn stop" data-act="resetpage">重設 ${esc(p.id)}</button></div></details>`;
+  if (answerable(p) && !p.adhoc) h += `<details class="nb-extra" id="d-reset-${p.id}"><summary>重設這一頁</summary><div class="stack"><p class="small">清空這一頁所有作答${p.type === "sort" ? "和搶答次數" : ""}，頁面回到「還沒開始」。學生不用重新登入。</p><button class="btn stop" data-act="resetpage">重設 ${esc(p.id)}</button></div></details>`;
   if (window.DEMO_TOOLS) h += DEMO_TOOLS.panel(p);
   if (p.linger && x.open && nextP) h += `<button class="btn nb-linger" data-act="go" data-v="${nextP.id}">保留補交並前往下一頁</button>`;
 
@@ -563,6 +584,7 @@ function classTab(p) {
   let status = p.type === "login" ? "等待登入" : !ans ? "講解中" : x.open ? (vote ? "投票中" : race ? "搶答中" : "作答中") : x.published ? "已公布" : x.ended ? "已結束" : "尚未開始";
   let action = nextP ? ["go", "下一頁", "next", nextP.id] : ["tab", "看課後資料", "next", "data"];
   let hint = nextP ? nextP.id + "　" + nextP.title : "已到最後一頁";
+  if (p.adhoc) { action = ["skend", "結束並回到原本那一頁", "back"]; hint = "回到 " + back.id + "　" + back.title; }
   if (p.type === "glove" && !x.published && !ready && x.phase !== "r2") {
     status = x.phase === "reset" ? "道具復位" : x.phase === "r1" ? "第一輪" : status;
     action = !x.phase ? ["glove", "第一輪（45 秒）", "play", "r1"] : x.phase === "r1" ? ["glove", "道具復位（30 秒）", "next", "reset"] : ["glove", "第二輪（45 秒）", "play", "r2"];
@@ -572,19 +594,19 @@ function classTab(p) {
     hint = publish ? "結束後不會自動公布" : "結束後停止收件";
   } else if (ans && !x.ended && !x.published) {
     action = ["open", vote ? "開始投票" : race ? "開始搶答" : "開始作答", "play"];
-    hint = nextP ? "下一頁：" + nextP.id + "　" + nextP.title : "已到最後一頁";
+    hint = p.adhoc ? hint : nextP ? "下一頁：" + nextP.id + "　" + nextP.title : "已到最後一頁";
   } else if (ready) action = ["publish", p.type === "glove" ? "公布長條圖" : race ? "公布答案" : vote ? (key && key.answer ? "公布答案與票數" : "公布票數") : "公布結果", "eye"];
   else if (p.kinTask && (x.step || 0) < 4) { action = ["step", "下一步", "next", (x.step || 0) + 1]; hint = `Kin 案例　${(x.step || 0) + 1} / 5`; }
   else if (!ans && more) { action = ["step", sp.label, "next", sp.n + 1]; hint = sp.hint || (p.slides ? `第 ${sp.n + 1} / ${sp.total + 1} 張` : `已揭曉 ${sp.n} / ${sp.total}`); }
   const [actName, label, icon, value] = action;
   h = h.replace("<!--tip-->", () => `<p class="nb-tip" role="status">${esc(nextTip(p, x, { ans, publish, ready, label }))}</p>`);
   const closed = ans && !x.open && (x.ended || x.published) && action[0] !== "glove";
-  const sub = !closed ? `<span>${esc(hint)}</span>`
+  const sub = p.adhoc && x.open ? `<button data-act="skend">不等了，收件並回到原本那一頁</button>` : !closed ? `<span>${esc(hint)}</span>`
     : `<button data-act="reopen">重新開放</button>${ready ? (nextP ? `<button data-act="go" data-v="${nextP.id}">略過公布，下一頁</button>` : "") : (publish && x.published ? `<button data-act="publish">收起結果</button>` : "") + `<span>${esc(hint)}</span>`}`;
   h += `<footer class="nb-dock">${cueButton(p)}<div class="nb-status"><strong>${status}</strong>
-    <button class="nb-timer" data-act="sheet" data-v="timer">${nbIcon("timer")}倒數<span data-timer></span></button>${canPick(p) ? `<button class="nb-timer" data-act="sheet" data-v="pick">點將</button>` : ""}</div>
+    <button class="nb-timer" data-act="sheet" data-v="timer">${nbIcon("timer")}倒數<span data-timer></span></button>${canPick(p) ? `<button class="nb-timer" data-act="sheet" data-v="pick">點將</button>` : ""}${canSketch(p) ? `<button class="nb-timer" data-act="sheet" data-v="sketch">畫板</button>` : ""}</div>
     ${ans || p.type === "login" ? `<button class="nb-progress" data-act="sheet" data-v="progress"><div class="nb-count"><span>${stats.label}　${stats.count} / ${stats.total}</span><span>${stats.summary}${nbIcon("next")}</span></div><div class="nb-track"><i style="width:${stats.total ? stats.count * 100 / stats.total : 0}%"></i></div></button>` : ""}
-    ${dockRow(p, x)}<div class="nb-go"><button class="nb-side" data-act="go" data-v="${prevP ? prevP.id : ""}" ${dis(!!prevP)} aria-label="上一頁${prevP ? "：" + esc(prevP.title) : ""}">${nbIcon("back")}<small>上一頁</small></button><button class="btn nb-action" data-act="${actName}" data-v="${value === undefined ? "" : value}">${nbIcon(icon)}<span>${esc(label)}</span></button>${actName === "go" ? "" : `<button class="nb-side" data-act="go" data-v="${nextP ? nextP.id : ""}" ${dis(!!nextP)} aria-label="下一頁${nextP ? "：" + esc(nextP.title) : ""}">${nbIcon("next")}<small>下一頁</small></button>`}</div><div class="nb-hint">${sub}</div></footer>`;
+    ${dockRow(p, x)}<div class="nb-go">${p.adhoc ? "" : `<button class="nb-side" data-act="go" data-v="${prevP ? prevP.id : ""}" ${dis(!!prevP)} aria-label="上一頁${prevP ? "：" + esc(prevP.title) : ""}">${nbIcon("back")}<small>上一頁</small></button>`}<button class="btn nb-action" data-act="${actName}" data-v="${value === undefined ? "" : value}">${nbIcon(icon)}<span>${esc(label)}</span></button>${actName === "go" || p.adhoc ? "" : `<button class="nb-side" data-act="go" data-v="${nextP ? nextP.id : ""}" ${dis(!!nextP)} aria-label="下一頁${nextP ? "：" + esc(nextP.title) : ""}">${nbIcon("next")}<small>下一頁</small></button>`}</div><div class="nb-hint">${sub}</div></footer>`;
   return h + (T.sheet && !T.sheet.startsWith("seat:") ? sheetView(p, x, { main, spare, prevP, nextP, stats, vote, publish }) : "");
 }
 /* 從下方滑出的面板：目錄、倒數、進度、確認結束、換頁、提詞編輯 */
@@ -614,6 +636,7 @@ function sheetView(p, x, { main, spare, prevP, nextP, stats, vote, publish }) {
     }
   } else if (T.sheet === "pick") { title = "隨機點將"; body = pickBox(p, x); }
   else if (T.sheet === "notes") { title = "教師提詞・不投影"; body = notesBox(p); }
+  else if (T.sheet === "sketch") { title = "臨時開一張畫板"; body = sketchSheet(p); }
   else if (T.sheet === "jump") {
     title = vote ? "投票中" : "作答中";
     const dest = L().pages.find(q => q.id === T.jumpTo);
@@ -690,6 +713,17 @@ function qwallControls(p, x) {
   const items = qwallItems(T.responses, pageById(T.session.lesson, p.from)), done = x.done || [];
   if (!items.length) return `<div class="t-sec"><h3>Q 牆</h3><p class="small muted">${esc(p.from)} 還沒有人送出提問。</p></div>`;
   return `<div class="t-sec"><h3>Q 牆（${items.length} 題，問的人多的排前面）</h3><div class="t-list">${qByCount(items).map(q => { const id = q.id; return `<div class="it"><span class="small">${done.includes(id) ? "✓ " : ""}${q.n > 1 ? `<b>${q.n} 人問</b>　` : ""}${esc(q.text)}<br><span class="muted">${q.seats.slice().sort((a, b) => a - b).join("、")} 號</span></span><span class="row"><button class="btn sm ${x.focusQ === id ? "gold" : ""}" data-act="qfocus" data-v="${esc(id)}">${x.focusQ === id ? "收回" : "放大"}</button><button class="btn sm ghost" data-act="qdone" data-v="${esc(id)}">${done.includes(id) ? "取消打勾" : "回答過"}</button></span></div>`; }).join("")}</div></div>`;
+}
+/* 臨時畫板：任何一頁（教材、影片、作答頁）都能開一張空白畫板讓全班畫；結束後回到這一頁，這一頁的狀態不動。
+   每開一次是一個新的編號（sk-時間），之前開過的都留著，可以再拿出來看。 */
+function canSketch(p) { return sketchOn() && p.type !== "login" && !p.adhoc; }
+function sketchSheet(p) {
+  const f = T.skForm || {}, old = SKWALL.live.adhocList(st());
+  return `${SKWALL.drive.warn(TAPI)}<p>全班的平板會馬上換成一張空白畫板，可以手寫、加照片。<b>${esc(p.id)}　${esc(p.title)}</b> 的作答和進度都不會動，結束後回到這一頁。</p>
+    <label class="small" for="sk-title">標題（可以不填）</label><input type="text" id="sk-title" data-bind="skform" data-k="title" maxlength="40" value="${esc(f.title || "")}" placeholder="手寫畫板">
+    <label class="small" for="sk-prompt">要學生畫什麼（可以不填）</label><textarea id="sk-prompt" data-bind="skform" data-k="prompt" rows="2" maxlength="200" placeholder="例如：把剛剛看到的電路畫出來">${esc(f.prompt || "")}</textarea>
+    <button class="btn primary block" data-act="skopen">開空白畫板，全班開始畫</button>
+    ${old.length ? `<h3>這堂課開過的畫板</h3><div class="t-list">${old.map(o => `<div class="it"><span><b>${esc(o.title)}</b><br><span class="small muted">${fmtClock(o.at)} 開的・收到 ${personResponses(T.responses, o.id).filter(r => r.sent).length} 份</span></span><button class="btn sm" data-act="skshow" data-v="${esc(o.id)}">再拿出來看</button></div>`).join("")}</div><p class="small muted">再拿出來看不會重新收件；要讓學生再交，進去後按「重新開放」。</p>` : ""}`;
 }
 /* 隨機點將：從已登入的座號抽一位；投影顯示，被抽到的平板跳提示 */
 function canPick(p) { return p.type !== "login" && !!lessonV2(T.session.lesson); } // 隨機點將只有新版有
@@ -977,10 +1011,10 @@ function tokensBox() {
   return `<details class="box" id="d-devices"><summary>老師登入裝置${list ? `（${list.length}）` : ""}</summary><div class="stack" style="margin-top:8px"><p class="small">用老師 PIN 登入過、還沒失效的裝置。看到不認得的，按「登出這台」。</p>${body}</div></details>`;
 }
 function dataTab() {
-  const p = curP();
+  const p = basePage(); // 臨時畫板開著時，「這一頁」指的還是課程裡原本那一頁
   return `<div class="t-sec"><h3>下課後：學習紀錄（第 1、2 節合併）</h3>${recPanel()}</div>
     <div class="t-sec"><h3>下課後：離開紀錄</h3>${FocusTeacher.record()}</div>
-    <div class="t-sec"><h3>下課後：下載作答資料（CSV，可用 Excel 開）</h3><div class="row"><button class="btn" data-act="csv" data-v="${p.id}" ${dis(!REC.exporting)}>這一頁（${p.id}）</button><button class="btn" data-act="csv" data-v="" ${dis(!REC.exporting)}>這一節全部</button></div>${REC.exporting === "csv" ? `<p class="small" role="status">讀取最新作答中…</p>` : ""}${REC.csvError ? `<p class="small" role="alert">${esc(REC.csvError)}</p>` : ""}</div>`;
+    <div class="t-sec"><h3>下課後：下載作答資料（CSV，可用 Excel 開）</h3><div class="row"><button class="btn" data-act="csv" data-v="${p.id}" ${dis(!REC.exporting)}>這一頁（${p.id}）</button><button class="btn" data-act="csv" data-v="" ${dis(!REC.exporting)}>這一節全部</button></div>${REC.exporting === "csv" ? `<p class="small" role="status">讀取最新作答中…</p>` : ""}${REC.csvError ? `<p class="small" role="alert">${esc(REC.csvError)}</p>` : ""}</div>${sketchOn() ? SKWALL.drive.panel(TAPI) : ""}`;
 }
 
 /* ---------- CSV ---------- */
@@ -1030,7 +1064,7 @@ function screenView() {
   if (!T.session) return `<div class="sc"><p>${T.net ? "連線中…" : "網路中斷，重新連線中…"}</p></div>`;
   const p = curP(), x = PS(p.id);
   if (p.type === "login") return loginScreen(p);
-  let h = `<div class="sc"><div class="sc-top"><span class="sc-pid">${esc(p.id)}</span><h1>${esc(p.title)}</h1>`;
+  let h = `<div class="sc"><div class="sc-top"><span class="sc-pid">${p.adhoc ? "畫板" : esc(p.id)}</span><h1>${esc(p.title)}</h1>`;
   if (answerable(p)) h += `<span class="sc-state ${x.open ? "live" : ""}">${x.open ? "作答中" : x.published ? "已公布" : x.ended ? (p.type === "vote" ? "已收票" : "已結束") : "尚未開始"}</span>`;
   h += `<span class="sc-count" data-timer hidden></span><span class="sc-time">${esc(p.time)}</span></div>`;
   if (p.sub && p.type !== "wall") h += `<div class="sc-sub">${esc(p.sub)}</div>`;
@@ -1320,7 +1354,7 @@ function enterKey(el) {
 function screenSwap(html) {
   const growSel = ".sc-bar .fill, .sc-chart .b, .evidence-row i, .sc-evbars i";
   const grow = [...app.querySelectorAll(growSel)].map(e => e.style.width || e.style.height);
-  const page = T.session ? st().page : null, entering = page !== scPage; scPage = page;
+  const page = T.session ? curP().id : null, entering = page !== scPage; scPage = page;
   app.innerHTML = html;
   const sc = app.querySelector(".sc");
   if (sc && entering) { sc.classList.add("sc-enter"); PAGER.idx = {}; }
@@ -1433,7 +1467,8 @@ document.addEventListener("click", async e => {
     case "sheet": T.sheet = t.dataset.v; render(true); break;
     case "dismiss": dismissSheet(); break;
     case "go":
-      if (!t.dataset.v || t.dataset.v === p.id) dismissSheet();
+      if (p.adhoc && t.dataset.v === st().page) { T.sheet = null; await settle(patchState(s => { SKWALL.live.adhocClose(s); })); } // 從目錄點原本那一頁＝結束臨時畫板
+      else if (!t.dataset.v || t.dataset.v === p.id) dismissSheet();
       else if (answerable(p) && PS(p.id).open && !p.linger) { T.jumpTo = t.dataset.v; T.sheet = "jump"; render(true); }
       else await settle(act.go(t.dataset.v));
       break;
@@ -1466,6 +1501,15 @@ document.addEventListener("click", async e => {
     case "publish": await settle(act.publish(p.id)); break;
     case "step": act.step(p.id, +t.dataset.v); break;
     case "tool": { const tool = toolOf(p); if (tool && tool.teacherClick) await tool.teacherClick(p, t, TAPI); break; }
+    case "skopen": {
+      if (!canSketch(p)) break;
+      const f = T.skForm || {}, now = Clock.now();
+      if (await settle(patchState(s => { SKWALL.live.adhocOpen(s, { title: f.title, prompt: f.prompt, now }); }))) { T.skForm = null; toast("畫板開了，學生的平板會換成畫板"); }
+      break;
+    }
+    case "skshow": { const id = t.dataset.v; if (canSketch(p)) await settle(patchState(s => { SKWALL.live.adhocShow(s, id); })); break; }
+    case "skend": if (p.adhoc && await settle(patchState(s => { SKWALL.live.adhocClose(s); }))) window.scrollTo(0, 0); break;
+    case "skdrive": if (sketchOn()) await SKWALL.drive.click(t, TAPI); break;
     case "panel": patchState(s => { pg(s, p.id).panel = Number(t.dataset.v); }); break;
     case "reveal2": patchState(s => { pg(s, p.id).reveal2 = !pg(s, p.id).reveal2; }); break;
     case "timer": if (await act.timer(+t.dataset.v)) dismissSheet(); break;
@@ -1629,6 +1673,7 @@ document.addEventListener("input", e => {
   if (b === "form") { T.form[t.dataset.k] = t.value; if (t.tagName === "SELECT") render(true); else { const el = document.querySelector('[data-act="create"]'); const ok = !parseRoster(T.form.groupsText, +T.form.seats).error; if (el) el.disabled = !ok; } }
   if (b === "note" && T.noteEdit && T.noteEdit.lines[+t.dataset.i]) T.noteEdit.lines[+t.dataset.i].t = t.value;
   if (b === "memo" && T.memoEdit) T.memoEdit.t = t.value;
+  if (b === "skform") { T.skForm = T.skForm || {}; T.skForm[t.dataset.k] = t.value; }
   if (b === "bkprod") T.backupProduct[t.dataset.g] = t.value;
 });
 document.addEventListener("change", async e => {

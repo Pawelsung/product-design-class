@@ -13,7 +13,8 @@ self.addEventListener("activate", e => e.waitUntil((async () => {
 })()));
 
 const isPage = u => u.origin === location.origin && (u.pathname.endsWith(".html") || u.pathname.endsWith("/"));
-const isAsset = u => (u.origin === location.origin && !isPage(u) && !u.pathname.endsWith("/sw.js")) || u.hostname === FONT_CSS || u.hostname === FONT_FILES || u.hostname === PINNED;
+// 學生作品圖不走這裡：上傳和取圖都是 POST，畫面上用的 blob: 網址也不存進公用快取
+const isAsset = u => /^https?:$/.test(u.protocol) && ((u.origin === location.origin && !isPage(u) && !u.pathname.endsWith("/sw.js")) || u.hostname === FONT_CSS || u.hostname === FONT_FILES || u.hostname === PINNED);
 // 網址帶版本號（?v=）的檔案和字型檔內容不會變，快取到就不必再問
 const isFixed = u => u.hostname === FONT_FILES || u.hostname === PINNED || (u.origin === location.origin && u.searchParams.has("v"));
 const pageKey = u => u.origin + u.pathname;
