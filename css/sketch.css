@@ -1,0 +1,32 @@
+/* 共用畫板（js/sketch.js）。字體一律繼承全站設定，這裡不指定。顏色、圓角沿用 style.css 的變數。 */
+html.sk-lock, html.sk-lock body { overflow: hidden; }
+.sk-full { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); }
+.sk-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--white); border-bottom: 1px solid var(--line);
+  padding: max(8px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px)); }
+.sk-bar .btn { min-height: 44px; }
+.sk-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-stage { position: relative; flex: 1; min-height: 0; background: var(--card); overflow: hidden; }
+.sk-cv { display: block; touch-action: none; -webkit-user-select: none; user-select: none; cursor: crosshair; }
+.sk-cv[data-mode="move"] { cursor: move; }
+.sk-hint { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); margin: 0; text-align: center; color: var(--muted); pointer-events: none; padding: 0 16px; }
+.sk-status { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); max-width: 90%; background: var(--ink); color: var(--white); border-radius: 10px; padding: 7px 14px; font-size: .92rem; pointer-events: none; }
+.sk-status:empty { display: none; }
+.sk-sel { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: var(--blue-soft); border-top: 1px solid var(--line); padding: 6px max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px)); }
+.sk-sel[hidden] { display: none; }
+.sk-sel .btn { min-height: 44px; }
+.sk-tools { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; background: var(--white); border-top: 1px solid var(--line);
+  padding: 8px max(12px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); }
+.sk-grp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sk-grp.off { opacity: .35; }
+.sk-grp button { min-width: 44px; min-height: 44px; border: 1px solid var(--line); background: var(--white); border-radius: 12px; padding: 6px 12px; }
+.sk-grp button[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: var(--white); }
+.sk-grp button:disabled { opacity: .4; cursor: not-allowed; }
+.sk-grp button:active:not(:disabled) { filter: brightness(.88); }
+.sk-grp .sk-ink { width: 44px; padding: 0; border-radius: 50%; background: var(--sk-c); border: 2px solid var(--line); }
+.sk-grp .sk-ink[aria-pressed="true"] { background: var(--sk-c); border-color: var(--ink); box-shadow: 0 0 0 3px var(--white), 0 0 0 6px var(--green); }
+
+/* 作答區裡的手寫入口與預覽 */
+.sk-slot { display: flex; flex-direction: column; gap: 8px; }
+.sk-slot .sk-pre { display: block; width: 100%; max-width: 520px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--white); overflow: hidden; }
+.sk-slot .sk-pre img { display: block; width: 100%; height: auto; }
+.sk-slot .btn { min-height: 44px; }
