@@ -19,3 +19,18 @@
 - **不能少功能**：重新排版可以討論，但原有功能一個都不能不見。
 - 新的樣式檔不要另外寫死字體，會蓋掉全站設定（12/16 的控制台改版就是這樣把宙黑體蓋掉的）。`tests/design-rules.test.cjs` 會檢查。
 - 老師同意更動後，同一次修改要更新這張表。
+
+## 不能上傳的檔案（2026-12-18 老師規定）
+
+這個 repo 是**公開的**。下面這些檔案只放在老師電腦的專案資料夾，**不能 commit、不能 push、不能貼到 PR、issue 或任何公開的地方**：
+
+| 檔案 | 內容 |
+|---|---|
+| `db/schema.sql`、`db/functions.sql`、`db/grants.sql`、`db/restore.sql`、`db/README.md` | 整個課堂資料庫的結構與權限檢查 |
+| `db/sketch*.sql` | 手寫畫板的資料表與權限檢查 |
+| `backend/` | 後端小程式（把作品存進 Google Drive）與它的測試 |
+| `tests/lesson-*.sql` | 資料庫測試 |
+
+- 這些已經寫進 `.gitignore`。**不要用 `git add -A`、`git add .`、`git add -f`**，要加檔案就一個一個指名。
+- 密碼、金鑰、Google 憑證、Supabase 的 service_role 一律不進任何檔案，只放在 Supabase 後台。
+- 要改公開範圍（例如想把某個檔案放上 GitHub），先問老師。

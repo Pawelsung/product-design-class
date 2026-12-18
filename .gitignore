@@ -1,1 +1,11 @@
 js/demo-private.js
+
+# 只放在老師電腦、不公開的後端檔案（見 AGENTS.md「不能上傳的檔案」）。不要 git add -f。
+db/schema.sql
+db/functions.sql
+db/grants.sql
+db/restore.sql
+db/README.md
+db/sketch*.sql
+backend/
+tests/lesson-*.sql
