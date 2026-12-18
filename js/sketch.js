@@ -10,7 +10,8 @@
   const PAGE = { w: 1600, h: 1200 };
   const SIZES = { thumb: 320, mid: 800, full: 2048 };
   const MAX_IMGS = 6, IMG_MAX = 2048, MIN_GAP = 1.5;
-  const WIDTHS = { pen: [4, 8, 14], hl: [24, 40, 60], er: [24, 48, 90] };
+  /* 筆頭粗細（紙上的單位，紙寬 1600）：最小、最大、一開始、拉桿每格 */
+  const WIDTHS = { pen: { min: 2, max: 40, start: 8, step: 2 }, hl: { min: 10, max: 100, start: 40, step: 5 }, er: { min: 10, max: 200, start: 50, step: 10 } };
 
   /* ---------- 純邏輯（Node 也能測） ---------- */
   /* 長邊縮到 max 以內，維持比例；比 max 小的不放大 */
@@ -176,7 +177,7 @@
     const o = opts || {}, doc = o.doc ? cloneDoc(o.doc) : newDoc(), assets = new Map(o.assets || []), original = { doc: cloneDoc(doc), assets: new Map(assets) };
     const hist = new History(), bitmaps = new Map(), css = getComputedStyle(document.documentElement);
     const inks = INKS.map(([v, name]) => ({ c: (css.getPropertyValue(v) || "").trim() || "#1E2B25", name }));
-    const st = { mode: "pen", color: inks[0].c, size: 1, sel: null, view: { k: 1, cx: doc.w / 2, cy: doc.h / 2 }, stroke: null, drag: null, penSeen: false, changed: false };
+    const st = { mode: "pen", color: inks[0].c, custom: "", z: { pen: WIDTHS.pen.start, hl: WIDTHS.hl.start, er: WIDTHS.er.start }, sel: null, view: { k: 1, cx: doc.w / 2, cy: doc.h / 2 }, stroke: null, drag: null, penSeen: false, changed: false };
     const INK = Math.min(2, (root.devicePixelRatio || 1) > 1 ? 1.5 : 1);
     const inkBase = makeCanvas(doc.w * INK, doc.h * INK), inkLive = makeCanvas(doc.w * INK, doc.h * INK);
     const prevFocus = document.activeElement;
@@ -184,12 +185,12 @@
     const el = document.createElement("div");
     el.className = "sk-full"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", o.title || "手寫畫板");
     el.innerHTML = `<header class="sk-bar"><button class="btn ghost" data-sk="cancel">取消</button><b class="sk-title">${esc(o.title || "手寫畫板")}</b><button class="btn primary" data-sk="done">完成</button></header>
-      <div class="sk-stage"><canvas class="sk-cv" aria-label="畫板：用手指、觸控筆或滑鼠書寫"></canvas><p class="sk-hint">用手指、觸控筆或滑鼠在這裡寫</p><div class="sk-status" role="status" aria-live="polite"></div></div>
+      <div class="sk-stage"><canvas class="sk-cv" aria-label="畫板：用手指、觸控筆或滑鼠書寫"></canvas><p class="sk-hint">用手指、觸控筆或滑鼠在這裡寫</p><i class="sk-cur" hidden aria-hidden="true"></i><div class="sk-status" role="status" aria-live="polite"></div></div>
       <div class="sk-sel" hidden><span class="small muted">這張照片：</span><button class="btn sm" data-sk="img" data-v="smaller">縮小</button><button class="btn sm" data-sk="img" data-v="bigger">放大</button><button class="btn sm" data-sk="img" data-v="left">向左轉</button><button class="btn sm" data-sk="img" data-v="right">向右轉</button><button class="btn sm" data-sk="img" data-v="front">移到最上面</button><button class="btn sm stop" data-sk="img" data-v="del">拿掉照片</button></div>
       <footer class="sk-tools">
         <div class="sk-grp sk-modes" role="group" aria-label="工具">${MODES.map(([m, t]) => `<button data-sk="mode" data-v="${m}" aria-pressed="false">${t}</button>`).join("")}</div>
-        <div class="sk-grp sk-inks" role="group" aria-label="顏色">${inks.map((k, i) => `<button class="sk-ink" data-sk="color" data-v="${i}" aria-pressed="false" aria-label="${k.name}色" style="--sk-c:${esc(k.c)}"></button>`).join("")}</div>
-        <div class="sk-grp sk-sizes" role="group" aria-label="粗細">${["細", "中", "粗"].map((t, i) => `<button data-sk="size" data-v="${i}" aria-pressed="false">${t}</button>`).join("")}</div>
+        <div class="sk-grp sk-inks" role="group" aria-label="顏色">${inks.map((k, i) => `<button class="sk-ink" data-sk="color" data-v="${i}" aria-pressed="false" aria-label="${k.name}色" style="--sk-c:${esc(k.c)}"></button>`).join("")}<label class="sk-ink sk-pick" title="自己選顏色"><span>自選</span><input type="color" data-sk-color value="#7a3fc4" aria-label="自己選顏色"></label></div>
+        <div class="sk-grp sk-sizes"><label for="sk-z">粗細</label><input id="sk-z" class="sk-range" type="range" list="sk-z-ticks" data-sk-z><datalist id="sk-z-ticks"></datalist><output class="sk-zv mono" for="sk-z"></output><span class="sk-dotbox" aria-hidden="true"><i class="sk-dot"></i></span></div>
         <div class="sk-grp"><button data-sk="undo">復原</button><button data-sk="redo">重做</button></div>
         <div class="sk-grp"><button data-sk="file" data-v="camera">拍照</button><button data-sk="file" data-v="album">加照片</button></div>
         <div class="sk-grp" role="group" aria-label="畫面大小"><button data-sk="zoom" data-v="out">縮小畫面</button><button data-sk="zoom" data-v="in">放大畫面</button><button data-sk="zoom" data-v="fit">看整頁</button></div>
@@ -250,7 +251,16 @@
     function ui() {
       el.querySelectorAll('[data-sk="mode"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.v === st.mode));
       el.querySelectorAll('[data-sk="color"]').forEach(b => b.setAttribute("aria-pressed", inks[+b.dataset.v].c === st.color));
-      el.querySelectorAll('[data-sk="size"]').forEach(b => b.setAttribute("aria-pressed", +b.dataset.v === st.size));
+      const pick = $(".sk-pick"); pick.classList.toggle("on", !!st.custom && st.custom === st.color); pick.style.setProperty("--sk-c", st.custom || "transparent");
+      const W = WIDTHS[st.mode], rg = $("[data-sk-z]");
+      if (W) {
+        rg.min = W.min; rg.max = W.max; rg.step = W.step; rg.value = st.z[st.mode];
+        $("#sk-z-ticks").innerHTML = [0, .25, .5, .75, 1].map(f => `<option value="${Math.round((W.min + (W.max - W.min) * f) / W.step) * W.step}"></option>`).join("");
+        $(".sk-zv").textContent = st.z[st.mode];
+        const dot = $(".sk-dot"), d = Math.max(3, Math.min(40, st.z[st.mode] * scale()));
+        dot.style.width = dot.style.height = d + "px"; dot.style.background = st.mode === "er" ? "transparent" : st.color; dot.classList.toggle("er", st.mode === "er"); dot.style.opacity = st.mode === "hl" ? .45 : 1;
+      }
+      rg.disabled = !W; cursor();
       $('[data-sk="undo"]').disabled = !hist.past.length; $('[data-sk="redo"]').disabled = !hist.future.length;
       $('[data-sk="clear"]').disabled = isEmpty(doc);
       $(".sk-inks").classList.toggle("off", st.mode === "er" || st.mode === "move");
@@ -260,6 +270,16 @@
       $(".sk-hint").textContent = st.mode === "move" ? "還沒有照片。按下面的「拍照」或「加照片」" : "用手指、觸控筆或滑鼠在這裡寫";
       cv.dataset.mode = st.mode;
     }
+    /* 筆頭圓點：跟著游標或筆尖走，大小就是下筆的粗細（跟著畫面放大縮小） */
+    let curAt = null, curT = 0;
+    function cursor(at) {
+      const c = $(".sk-cur"); if (at !== undefined) curAt = at;
+      if (!curAt || !WIDTHS[st.mode]) { c.hidden = true; return; }
+      const d = Math.max(4, st.z[st.mode] * scale());
+      c.hidden = false; c.style.width = c.style.height = d + "px"; c.style.left = curAt.x + "px"; c.style.top = curAt.y + "px";
+      c.style.setProperty("--sk-c", st.mode === "er" ? "transparent" : st.color); c.dataset.mode = st.mode;
+    }
+    function cursorPeek() { cursor({ x: SW / 2, y: SH / 2 }); clearTimeout(curT); curT = setTimeout(() => cursor(null), 1200); } // 調粗細時在畫面中間亮一下
     let sayT = 0;
     function say(msg, keep) { const s = $(".sk-status"); s.textContent = msg || ""; clearTimeout(sayT); if (msg && !keep) sayT = setTimeout(() => { s.textContent = ""; }, 3200); }
     let saveT = 0;
@@ -319,10 +339,11 @@
       }
       /* 用過觸控筆之後，手指只用來移動畫面，手掌碰到才不會亂畫 */
       if (st.penSeen && e.pointerType === "touch") { st.drag = { kind: "pan", cx: st.view.cx, cy: st.view.cy, sx: p.sx, sy: p.sy }; return; }
-      st.stroke = { t: st.mode, c: st.color, z: WIDTHS[st.mode][st.size], p: [] };
+      st.stroke = { t: st.mode, c: st.color, z: st.z[st.mode], p: [] };
       addPoint(st.stroke.p, p.x, p.y); ui(); paint();
     }
     function move(e) {
+      if (pts.size < 2) { const r = cv.getBoundingClientRect(); clearTimeout(curT); cursor({ x: e.clientX - r.left, y: e.clientY - r.top }); }
       if (!pts.has(e.pointerId)) return;
       e.preventDefault();
       const list = e.getCoalescedEvents && st.stroke ? e.getCoalescedEvents() : null, p = toPage(e); pts.set(e.pointerId, p);
@@ -353,9 +374,14 @@
     }
     cv.addEventListener("pointerdown", down); cv.addEventListener("pointermove", move);
     cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+    cv.addEventListener("pointerleave", () => cursor(null));
+    cv.addEventListener("pointerup", e => { if (e.pointerType !== "mouse") cursor(null); });
+    $("[data-sk-z]").addEventListener("input", e => { if (WIDTHS[st.mode]) { st.z[st.mode] = +e.target.value; ui(); cursorPeek(); } });
+    $("[data-sk-color]").addEventListener("input", e => { st.custom = st.color = e.target.value; if (st.mode === "er" || st.mode === "move") st.mode = "pen"; ui(); paint(); });
+    $("[data-sk-color]").addEventListener("click", e => { if (st.custom && st.color !== st.custom) { st.color = st.custom; if (st.mode === "er" || st.mode === "move") st.mode = "pen"; ui(); } });
     cv.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
 
-    function zoom(f) { st.view.k = f === 0 ? 1 : st.view.k * f; if (f === 0) { st.view.cx = doc.w / 2; st.view.cy = doc.h / 2; } clampView(); paint(); }
+    function zoom(f) { st.view.k = f === 0 ? 1 : st.view.k * f; if (f === 0) { st.view.cx = doc.w / 2; st.view.cy = doc.h / 2; } clampView(); paint(); ui(); }
     async function addFiles(files) {
       let added = 0;
       for (const f of files) {
@@ -386,7 +412,6 @@
       const k = b.dataset.sk, v = b.dataset.v;
       if (k === "mode") { st.mode = v; if (v !== "move") st.sel = null; else if (!st.sel && doc.imgs.length) st.sel = doc.imgs[doc.imgs.length - 1].id; ui(); paint(); }
       else if (k === "color") { st.color = inks[+v].c; if (st.mode === "er" || st.mode === "move") st.mode = "pen"; ui(); paint(); }
-      else if (k === "size") { st.size = +v; ui(); }
       else if (k === "undo") undoRedo(false);
       else if (k === "redo") undoRedo(true);
       else if (k === "file") el.querySelector(`[data-sk-file="${v}"]`).click();

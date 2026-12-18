@@ -7,6 +7,10 @@ html.sk-lock, html.sk-lock body { overflow: hidden; }
 .sk-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sk-stage { position: relative; flex: 1; min-height: 0; background: var(--card); overflow: hidden; }
 .sk-cv { display: block; touch-action: none; -webkit-user-select: none; user-select: none; cursor: crosshair; }
+/* 筆頭圓點：大小＝下筆的粗細 */
+.sk-cur { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; background: var(--sk-c); opacity: .55; box-shadow: 0 0 0 1px var(--white), 0 0 0 2px var(--ink); }
+.sk-cur[hidden] { display: none; }
+.sk-cur[data-mode="er"] { opacity: 1; box-shadow: 0 0 0 1px var(--white), 0 0 0 2px var(--muted); }
 .sk-cv[data-mode="move"] { cursor: move; }
 .sk-hint { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); margin: 0; text-align: center; color: var(--muted); pointer-events: none; padding: 0 16px; }
 .sk-status { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); max-width: 90%; background: var(--ink); color: var(--white); border-radius: 10px; padding: 7px 14px; font-size: .92rem; pointer-events: none; }
@@ -24,6 +28,16 @@ html.sk-lock, html.sk-lock body { overflow: hidden; }
 .sk-grp button:active:not(:disabled) { filter: brightness(.88); }
 .sk-grp .sk-ink { width: 44px; padding: 0; border-radius: 50%; background: var(--sk-c); border: 2px solid var(--line); }
 .sk-grp .sk-ink[aria-pressed="true"] { background: var(--sk-c); border-color: var(--ink); box-shadow: 0 0 0 3px var(--white), 0 0 0 6px var(--green); }
+.sk-grp .sk-pick { position: relative; display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 2px dashed var(--muted); background: var(--white); cursor: pointer; box-shadow: inset 0 -8px 0 var(--sk-c, transparent); }
+.sk-grp .sk-pick.on { border-style: solid; border-color: var(--ink); box-shadow: inset 0 -8px 0 var(--sk-c), 0 0 0 3px var(--white), 0 0 0 6px var(--green); }
+.sk-grp .sk-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.sk-grp .sk-pick:focus-within { outline: 3px solid var(--gold); outline-offset: 2px; }
+.sk-sizes label { font-weight: 700; }
+.sk-range { width: clamp(140px, 28vw, 260px); min-height: 44px; accent-color: var(--green); }
+.sk-zv { min-width: 2.2em; text-align: right; }
+.sk-dotbox { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); }
+.sk-dot { display: block; border-radius: 50%; }
+.sk-dot.er { box-shadow: 0 0 0 2px var(--muted); }
 
 /* 作答區裡的手寫入口與預覽 */
 .sk-slot { display: flex; flex-direction: column; gap: 8px; }
