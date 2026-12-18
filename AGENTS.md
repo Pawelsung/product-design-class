@@ -14,6 +14,7 @@
 | 控制台風格 | 暖白紙張、深綠墨水的筆記本 | `css/teacher-notebook*.css` |
 | 控制台分頁 | 最上面固定四個：上課、分組、登入、資料；往下捲也一直看得到 | `js/teacher.js` 的 `tabs()`、`css/teacher-notebook*.css` 的 `.t-tabs` |
 | 上課按鈕 | 上課時一直按的都在底部固定列（最上面一條是老師提詞的「下一句」），不收進選單或頁面中間 | `js/teacher.js` 的 `cueButton()`、`dockRow()`、各工具的 `dock()` |
+| 畫板與作品牆 | 底部固定列的狀態那一行（倒數、點將旁邊）有一顆「畫板」，任何一頁都能臨時開；收件中「上課」分頁顯示作品牆，公布、撤下、匿名在底部固定列；結束後回到原本那一頁。「資料」分頁最下面是 Google 雲端硬碟連結區（2026-12-18 老師同意） | `js/teacher.js` 的 `adhocP()`、`js/sketch-wall.js`、`css/sketch-wall.css` |
 | 座號顏色 | 綠＝已登入、灰＝待登入、虛線透明＝缺席 | `css/teacher-notebook.css` 的 `.att` |
 
 - **不能少功能**：重新排版可以討論，但原有功能一個都不能不見。
