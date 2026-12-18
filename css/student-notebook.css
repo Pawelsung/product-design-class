@@ -1,0 +1,131 @@
+/* 學生頁（index.html）的風格：暖白紙張、深綠墨水，和投影、控制台同一套（2026-12-18 老師同意）。
+   規格：docs/classroom-style/CLAUDE-HANDOFF.md。全部限定在 html.st-paper 底下（只有 index.html 有這個 class），
+   不會影響老師控制台和投影。字體繼承全站設定，這裡不指定；改這個檔屬於基本設計，要先問老師（AGENTS.md）。 */
+html.st-paper {
+  --ink: #123d30;
+  --muted: #445d50;
+  --line: #c5cbb9;
+  --green: #204d3c;
+  --green-2: #28614d;
+  --chip: #e1e8d4;
+  --card: #eef0e2;
+  --bg: #fcf7ed;
+  --white: #fffef9;
+  --stp-mark: #f8cf62;
+  --stp-rust: #a8440c;
+  --stp-focus: #184db5;
+}
+html.st-paper body:not(.screen) { background: var(--bg) url("../img/teacher-notebook/paper.webp") center / 640px; color: var(--ink); font-variant-numeric: tabular-nums; }
+html.st-paper .st-main :focus-visible, html.st-paper .st-top :focus-visible { outline: 3px solid var(--stp-focus); outline-offset: 3px; }
+
+/* 頂列：座號、小組、倒數；一條深綠橫線，不用整條色塊 */
+html.st-paper .st-top { background: var(--bg); color: var(--ink); border-bottom: 2px solid var(--ink); box-shadow: none; padding-top: 12px; padding-bottom: 10px; font-size: 1.05rem; }
+html.st-paper .st-top .who b { background: var(--green); color: var(--white); }
+html.st-paper .st-top .tag { background: var(--chip); color: var(--ink); }
+html.st-paper .st-top .tag.me { background: var(--stp-mark); color: var(--ink); }
+html.st-paper .st-top .timer { background: transparent; color: var(--stp-rust); box-shadow: none; font-size: 1.2rem; padding: 0; }
+html.st-paper .st-top .timer.low { background: transparent; color: var(--stp-rust); box-shadow: none; text-decoration: underline; }
+
+/* 題名：大字，底下刷一筆黃色螢光筆（一頁只有這一處） */
+html.st-paper .st-main { gap: 16px; padding-top: 20px; }
+html.st-paper .st-head { gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+html.st-paper .st-head .pg { font-size: 1rem; color: var(--muted); }
+html.st-paper .st-head .pg b { background: transparent; color: var(--ink); border: 1.5px solid var(--ink); border-radius: 6px; }
+html.st-paper .st-main h1 { font-size: clamp(26px, 3.2vw, 32px); line-height: 1.4;
+  text-decoration: underline; text-decoration-color: var(--stp-mark); text-decoration-thickness: .24em; text-underline-offset: -.04em; text-decoration-skip-ink: none; }
+
+/* 圖：直接印在紙上，不加白底外框 */
+html.st-paper .st-img { background: transparent; border: 0; border-radius: 0; mix-blend-mode: multiply; }
+html.st-paper .st-split { gap: 16px; }
+
+/* 說明：次要文字，用細線分層，不用色塊 */
+html.st-paper div.soft { background: transparent; border-radius: 0; padding: 0 0 12px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 1.06rem; line-height: 1.6; box-shadow: none; }
+html.st-paper .st-side > h2 { font-size: clamp(21px, 2.3vw, 26px) !important; line-height: 1.45; margin: 0; }
+
+/* 選項：一樣的邊框，選到的換底色、加深綠內框、寫「已選」；不跳行 */
+html.st-paper .big-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; counter-reset: stp; }
+html.st-paper .big-choices button { counter-increment: stp; display: flex; align-items: center; gap: .7em; min-height: 56px; text-align: left; padding: 10px 14px;
+  background: var(--white); color: var(--ink); border: 1px solid #829586; border-radius: 12px; font-size: 1.15rem; font-weight: 700; transition: background-color .13s, border-color .13s; }
+html.st-paper .big-choices button::before { content: "0" counter(stp); flex: none; min-width: 2.4em; font-family: var(--mono); font-size: .88em; color: var(--muted); }
+html.st-paper .big-choices button[aria-pressed="true"] { background: var(--chip); color: var(--ink); border-color: var(--green); box-shadow: inset 0 0 0 2px var(--green); }
+html.st-paper .big-choices button[aria-pressed="true"]::before { content: "已選"; color: var(--ink); font-family: inherit; }
+html.st-paper .big-choices button:active:not(:disabled) { background: #fce8ae; }
+html.st-paper .st-main .big-choices button:disabled { opacity: 1; color: var(--muted); }
+html.st-paper .st-main .big-choices button:disabled[aria-pressed="true"] { color: var(--ink); }
+html.st-paper .big-choices button.right { border-color: var(--ok); box-shadow: inset 0 0 0 2px var(--ok); }
+html.st-paper .big-choices button.right[aria-pressed="true"] { background: var(--ok-soft); color: var(--ok-ink); border-color: var(--ok); }
+@media (max-width: 420px) { html.st-paper .big-choices { grid-template-columns: minmax(0, 1fr); } }
+
+/* 狀態：送出中、已送出、還沒送出，固定在選項下面同一個位置 */
+html.st-paper .status-line { background: var(--chip); color: var(--ink); border-radius: 9px; padding: 10px 14px; min-height: 48px; font-size: 1rem; font-weight: 700; }
+html.st-paper .status-line:empty { display: none; }
+html.st-paper .big-choices + .status-line:empty { display: flex; }
+html.st-paper .big-choices + .status-line:empty::before { content: "點一個答案就會送出，老師收票前可以改選。"; font-weight: 500; color: var(--muted); }
+html.st-paper .status-line .sent { color: var(--ink); }
+html.st-paper .status-line .dirty { color: var(--stp-rust); }
+html.st-paper .card { background: var(--white); border-color: var(--line); box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { html.st-paper .big-choices button { transition: none; } }
+
+/* ---------- 其他題型（12/18 逐題檢查後補上） ---------- */
+/* 按鈕：送出鍵用同一個深綠；還不能按的時候是淡底虛線，字仍然看得清楚 */
+html.st-paper .btn.go { background: var(--green); }
+html.st-paper .btn.gold { background: var(--stp-mark); color: var(--ink); }
+html.st-paper .st-main .btn:disabled, html.st-paper .login-box .btn:disabled { opacity: 1; background: var(--chip); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
+html.st-paper .btn.primary .bi .zh, html.st-paper .btn.go .bi .zh, html.st-paper .btn.stop .bi .zh { color: inherit; opacity: .88; }
+html.st-paper .btn.gold .bi .zh, html.st-paper .btn:disabled .bi .zh { color: inherit; }
+html.st-paper .btn.sm { min-height: 44px; }
+
+/* 選到的狀態：一律淡底、深色框、深色字，不用整塊深色 */
+html.st-paper button.opt { min-height: 44px; border-color: #829586; }
+html.st-paper button.opt[aria-pressed="true"], html.st-paper .pillset button[aria-pressed="true"] { background: var(--chip); color: var(--ink); border-color: var(--green); box-shadow: inset 0 0 0 2px var(--green); font-weight: 700; }
+html.st-paper .pillset button { min-height: 44px; border-color: #829586; }
+html.st-paper .seg3 button { min-height: 44px; border-color: #829586; }
+html.st-paper .seg3 button[aria-pressed="true"].v-ok { background: var(--ok-soft); color: var(--ok-ink); border-color: var(--ok); box-shadow: inset 0 0 0 2px var(--ok); }
+html.st-paper .seg3 button[aria-pressed="true"].v-bad { background: var(--red-soft); color: var(--red-ink); border-color: var(--red); box-shadow: inset 0 0 0 2px var(--red); }
+html.st-paper .seg3 button[aria-pressed="true"].v-vague { background: var(--blue-soft); color: var(--ink); border-color: var(--blue); box-shadow: inset 0 0 0 2px var(--blue); }
+html.st-paper .sort-slot .nm { min-height: 44px; background: var(--card); }
+html.st-paper .sort-slot .nm.filled { background: var(--chip); color: var(--ink); box-shadow: inset 0 0 0 2px var(--green); }
+html.st-paper .color3 button { min-height: 48px; }
+html.st-paper .color3 button.c-yellow[aria-pressed="true"] { color: var(--ink); }
+html.st-paper .color3 button.c-green[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); }
+html.st-paper .role-me { background: var(--card); color: var(--ink); border-left: 5px solid var(--green); border-radius: 10px; }
+html.st-paper .role-me h2 { color: var(--ink); }
+html.st-paper .stars button { color: #8a6410; min-width: 44px; min-height: 44px; }
+html.st-paper .wsq-tag.t-Q { background: #8a5f0b; }
+html.st-paper .jans.right { color: var(--ok-ink); }
+html.st-paper .jans.wrong { color: var(--red-ink); }
+
+/* 提示條：一般說明用淡綠，需要你注意的（被點到、由你送出）用淡黃 */
+html.st-paper .banner.wait, html.st-paper .banner.claim { background: var(--card); color: var(--ink); }
+html.st-paper .banner.rep, html.st-paper .banner.pick { background: #fdf0c4; color: var(--ink); border: 1px solid var(--stp-mark); }
+html.st-paper .banner.pick.me, html.st-paper .linger { background: var(--stp-mark); color: var(--ink); }
+html.st-paper .chip.claim { background: var(--green); color: var(--white); }
+html.st-paper .focus-note { background: transparent; color: var(--stp-rust); border-bottom: 1px solid var(--line); }
+html.st-paper .focus-note.free { background: transparent; color: var(--ok-ink); }
+
+/* 唯讀與不能改的欄位、座號格：暖色，不用冷灰 */
+html.st-paper .st-main input:disabled, html.st-paper .st-main textarea:disabled, html.st-paper .st-main select:disabled, html.st-paper .ro-field { background: var(--card); }
+html.st-paper .roster-grid button { background: var(--white); color: var(--ink); border-color: var(--line); }
+html.st-paper .roster-grid button[aria-pressed="true"] { background: var(--green); color: var(--white); border-color: var(--green); }
+html.st-paper .roster-grid button[aria-pressed="false"] { color: var(--ink); }
+html.st-paper .st-main details > summary { padding: 10px 0; min-height: 44px; cursor: pointer; }
+html.st-paper label.soft.row { min-height: 44px; }
+html.st-paper .meme-panel, html.st-paper .meme-crop { background: transparent; }
+html.st-paper .meme-crop img { mix-blend-mode: multiply; }
+
+/* 封面：和投影的封面同一套——紙色底、深綠標題線，圖留在深綠板子上 */
+html.st-paper .cover-card { background: transparent; background-image: none; color: var(--ink); border: 0; border-radius: 0; padding: 0 0 4px; box-shadow: none; }
+html.st-paper .cover-card .cv-row { border-bottom: 2px solid var(--ink); padding-bottom: 8px; }
+html.st-paper .cover-card .cv-chip { background: var(--stp-mark); color: var(--ink); }
+html.st-paper .cover-card .cv-date, html.st-paper .cover-card .cv-meta { color: var(--muted); }
+html.st-paper .cover-card .cv-title { color: var(--ink); text-shadow: none; text-decoration: none; font-size: clamp(1.6rem, 4.6vw, 2rem); }
+html.st-paper .cover-card .cv-art { background: var(--board); border-radius: 12px; padding: 10px; }
+html.st-paper .cover-card .cv-ok { background: var(--chip); color: var(--ink); }
+@media (max-width: 600px) { html.st-paper .st-seat .cover-card .cv-art { display: none; } }
+
+/* 幾個原本就偏淡的字，在紙色底上加深 */
+html.st-paper .ls-s-cover > b, html.st-paper .ls-flow .arr { color: #8a6410; }
+html.st-paper .stm-zh, html.st-paper .fd-sum .unset, html.st-paper .fd-sum .unset b, html.st-paper .stm-tog { color: var(--muted); }
+html.st-paper .stm-core { color: #6e5310; }
+html.st-paper .e4-tip-ic { color: var(--ink); }
+html.st-paper .hh-out { color: #7a5500; }
