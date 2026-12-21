@@ -1,0 +1,237 @@
+const $=s=>document.querySelector(s),el=id=>document.getElementById(id)
+const html=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const icons=()=>document.querySelectorAll('[data-i]').forEach(i=>i.style.setProperty('--icon','url(./lucide-static/icons/'+i.dataset.i+'.svg)'))
+icons()
+const cm=CodeMirror(el('editor'),{mode:'python',lineNumbers:true,indentUnit:4,extraKeys:{Tab:c=>c.execCommand('insertSoftTab'),'Ctrl-Enter':()=>el('run').click(),'Cmd-Enter':()=>el('run').click()}})
+let task=0,worlds=[],w,base,worker,ready=false,waiting=false,clock,timer,events=[],pos=0,done=null,highlight,playing=false
+// Static classroom build uses the host's seat and draft protocol, never the standalone API.
+const classroom=location.pathname.endsWith('/karel/index.html')
+const storage=classroom?{}:window.localStorage
+let receiving=false
+let room=storage.room||'SC001',nick=storage.nick||'',student=storage.student||crypto.randomUUID()
+storage.student=student
+const params=new URLSearchParams(location.hash.slice(1))
+if(!classroom&&params.has('teacher')){sessionStorage.token=params.get('teacher');history.replaceState(null,'',location.pathname)}
+let state={work:[],tasks:[],teacher:false}
+const key=()=>room+'_'+student+'_'+task
+const studio={title:'自由練習',file:'Playground',goal:'從右側選擇地圖，試著預測每個動作的結果。這裡不計分，切換地圖會保留目前的程式。',hint:'試試 DoubleBeepers，先走到有點的位置，再思考如何將數量加倍。',code:'def main():\n    while front_is_clear():\n        move()\n'}
+const label=()=>task===8?studio:lessons[task]
+const msg=(text,cls='')=>{el('message').textContent=text;el('message').className=cls}
+const button=(id,f)=>el(id).onclick=f
+function nav(){
+ el('profile').textContent=state.teacher?'師':nick.slice(0,1)||'學'
+ el('roomName').textContent=room
+ let count=0
+ $('nav').innerHTML=lessons.map((l,i)=>{
+ const ok=storage[room+'_'+student+'_'+i+'passed']
+ if(ok)count++
+ const assigned=state.tasks.some(a=>a.task===i)
+ return ({0:'<h4>01　基本指令</h4>',2:'<h4>02　條件與迴圈</h4>',4:'<h4>03　作業挑戰</h4>'}[i]||'')+'<button data-id="'+i+'" class="'+(task===i?'active':'')+'"><em>0'+(i+1)+'</em>'+l.title+'<div class="gap"></div>'+(assigned?'<i data-i="flag"></i>':'')+(ok?'<i class="ok" data-i="circle-check"></i>':'')+'</button>'
+ }).join('')
+ el('progress').innerHTML='已完成 '+count+' / 8 個任務<progress value="'+count+'" max="8"></progress>'
+ icons()
+}
+$('nav').onclick=e=>{let b=e.target.closest('button');if(b)choose(+b.dataset.id)}
+function choose(i){
+ task=i;document.body.classList.remove('open')
+ const l=label()
+ if(i===8)studio.maps=Object.keys(raw).sort()
+ el('studio').classList.toggle('active',i===8)
+ for(let id of ['submit','test'])el(id).style.display=i===8?'none':''
+ 
+ el('title').textContent=l.title
+ el('file').textContent=l.file+'.py'
+ el('goal').textContent=l.goal
+ el('chapter').textContent=['第 1 講','第 2 講','作業一'][i<2?0:i<4?1:2]+'　 /　任務 0'+(i+1)
+ if(i===8)el("chapter").textContent="地圖實驗室　 /　37 張地圖"
+ worlds=l.maps.map(n=>parse(raw[n],n))
+ el('map').innerHTML=worlds.map((m,j)=>'<option value="'+j+'">'+(i===8?m.name:'地圖 '+(j+1))+'　'+m.W+' × '+m.H+'</option>').join('')
+ base=worlds[0];cm.setValue(storage[key()]??l.code);cm.clearHistory()
+ reset();nav();cm.refresh()
+}
+let raw
+function draw(){
+ let {W,H,x,y,d,walls,points}=w
+ let svg='<svg role="img" aria-label="Karel 地圖" viewBox="-.55 -.13 '+(W+.75)+' '+(H+.75)+'"><rect width="'+W+'" height="'+H+'" rx=".06" fill="white" stroke="#8189a7" stroke-width=".045"/>'
+ for(let j=1;j<W;j++)svg+='<path d="M'+j+' 0v'+H+'" stroke="#dfe2ed" stroke-width=".022"/>'
+ for(let j=1;j<H;j++)svg+='<path d="M0 '+j+'h'+W+'" stroke="#dfe2ed" stroke-width=".022"/>'
+ for(let j=1;j<=Math.max(W,H);j++){
+ if(j<=W)svg+='<text x="'+(j-.5)+'" y="'+(H+.39)+'" font-size=".23" fill="#858da7" text-anchor="middle">'+j+'</text>'
+ if(j<=H)svg+='<text x="-.28" y="'+(H-j+.58)+'" font-size=".23" text-anchor="middle" fill="#858da7">'+j+'</text>'
+ }
+ for(let [a,b,k] of walls)svg+='<path d="M'+(a-k)+' '+(H-b)+(k?'h1':'v1')+'" stroke="#333851" stroke-linecap="round" stroke-width=".094"/>'
+ for(let coord in points){
+ const [a,b]=coord.split(',').map(Number)
+ svg+='<g transform="translate('+(a-.5)+' '+(H-b+.5)+') scale('+(x===a&&y===b?.6:1)+')"><path d="M0 -.26L.25 0 0 .26 -.25 0Z" fill="#ffc451" stroke="#df881b" stroke-width=".04"/><text y=".07" font-weight="bold" font-size=".2" text-anchor="middle" fill="#764500">'+points[coord]+'</text></g>'
+ }
+ svg+='<g transform="translate('+(x-.5)+' '+(H-y+.5)+') rotate('+(-90*d)+')"><rect x="-.46" y="-.46" width=".92" height=".92" rx=".16" fill="#7655ed" opacity=".09"/><path d="M0 -.22V-.36" stroke="#5035af" stroke-width=".045"/><circle cy="-.35" r=".058" fill="#8b64fb"/><rect x="-.34" y="-.22" width=".64" height=".51" rx=".15" fill="#7051e5" stroke="#4c37ac" stroke-width=".025"/><rect x="-.24" y="-.125" width=".45" height=".26" rx=".09" fill="#292352"/><g fill="#fff"><circle cx="-.10" r=".045"/><circle cx=".084" r=".045"/></g><path d="M.345 -.114L.48 0 .345 .114Z" fill="#4d33b3"/></g></svg>'
+ el('world').innerHTML=svg
+ el('coord').textContent='位置 ('+x+', '+y+')　·　朝'+['東','北','西','南'][d]
+ el('count').textContent=Object.values(points).reduce((a,b)=>a+b,0)+' 個'+(points[x+','+y]?'（腳下 '+points[x+','+y]+'）':'')
+}
+function mark(line){
+ if(highlight)cm.removeLineClass(highlight,'background','current')
+ if(line){highlight=cm.addLineClass(line-1,'background','current');cm.scrollIntoView({line:line-1,ch:0},35)}
+}
+function pause(){
+ playing=false;clearTimeout(timer)
+ el('run').innerHTML='<i data-i="play"></i>執行';icons()
+}
+function reset(){
+ pause();mark();events=[];pos=0;done=null
+ if(waiting){worker.terminate();clearTimeout(clock);waiting=false;boot()}
+ w=structuredClone(base);w.d=0;draw()
+ el('results').innerHTML=''
+ msg(ready?'準備就緒，按「執行」或「單步」開始。':'正在載入 Python…')
+}
+cm.on('change',()=>{
+ if(!base)return
+ storage[key()]=cm.getValue()
+ if(classroom){
+  if(!receiving){parent.postMessage({kind:'draft',code:cm.getValue()},location.origin);el('saved').textContent='編輯中'}
+ }else el('saved').textContent='本機已儲存'
+ reset()
+})
+el('map').onchange=()=>{base=worlds[+el('map').value];reset()}
+function boot(){
+ ready=false;worker=new Worker('./worker.js')
+ worker.onmessage=e=>{if(e.data.ready){ready=true;if(!waiting)msg('準備就緒，按「執行」或「單步」開始。')}}
+ worker.onerror=()=>{waiting=false;msg('Python 載入失敗，請重新整理。','bad')}
+}
+function advance(){
+ const count=playing&&+el('speed').value===0?events.length:1
+ for(let i=0;i<count&&pos<events.length;i++){
+ let [x,y,d,n,line,name]=events[pos++];Object.assign(w,{x,y,d})
+ if(n)w.points[x+','+y]=n;else delete w.points[x+','+y]
+ if(i===count-1||pos===events.length){mark(line);draw();msg('第 '+pos+' 步　'+name+'()')}
+ }
+ if(pos>=events.length){
+ pause();if(done.line)mark(done.line)
+ msg(done.message,done.ok?'good':'bad')
+ if(task!==8&&done.ok&&worlds.length===1){storage[key()+'passed']='yes';nav()}
+ done=null
+ }else if(playing)timer=setTimeout(advance,+el('speed').value)
+}
+function execute(mode){
+ if(!ready||waiting){msg(waiting?'程式執行中，可按重設停止。':'Python 準備中，請稍候。');return}
+ if(playing){pause();if(mode==='play')return}
+ if(done&&['step','play'].includes(mode)){play(mode);return}
+ reset();waiting=true;msg('正在執行 Python…')
+ const all=mode==='submit'||mode==='test'
+ const code=cm.getValue()
+ clock=setTimeout(()=>{reset();msg('執行逾時，已停止。請檢查迴圈的停止條件。','bad')},4000)
+ worker.onmessage=e=>{
+ if(e.data.ready)return
+ waiting=false;clearTimeout(clock)
+ if(e.data.error)return msg(e.data.error,'bad')
+ const runs=e.data.runs
+ if(all){
+ const passed=runs.filter(r=>r.ok).length
+ const result=passed+' / '+runs.length+' 通過'
+ const fail=runs.find(r=>!r.ok)
+ msg(result+(fail?'　'+fail.message:''),fail?'bad':'good')
+ if(!fail){storage[key()+'passed']='yes';nav()}
+ el('results').innerHTML=runs.map((r,i)=>'<button class="'+(r.ok?'good':'bad')+'" data-map="'+i+'">'+(r.ok?'✓':'×')+' 地圖 '+(i+1)+'</button>').join('')
+ if(mode==='submit'&&classroom){
+   if(code!==cm.getValue())return
+   parent.postMessage({kind:'send',code,result},location.origin)
+   msg('正在送交課堂…')
+ }else if(mode==='submit')api('submit',{code,result}).then(()=>msg('已繳交至 '+room+'　·　'+result+(fail?'　'+fail.message:''),fail?'bad':'good')).catch(report)
+ }else{done=runs[0];events=done.events;play(mode)}
+ }
+ worker.postMessage({task,code,worlds:all?worlds:[base]})
+}
+function play(mode){
+ playing=mode==='play'
+ if(playing){el('run').innerHTML='<i data-i="pause"></i>暫停';icons()}
+ advance()
+}
+el('results').onclick=e=>{if(e.target.dataset.map){el('map').value=e.target.dataset.map;el('map').onchange();execute('play')}}
+button('run',()=>execute('play'));button('step',()=>execute('step'));button('test',()=>execute('test'));button('reset',reset)
+button('restore',()=>{if(confirm('還原這一題的起始程式？可用復原鍵取消。'))cm.setValue(label().code)})
+button('menu',()=>document.body.classList.toggle('open'))
+button('present',()=>{document.body.classList.toggle('focus');cm.refresh()})
+function show(title,content){
+ el('heading').textContent=title;el('content').innerHTML=content;$('dialog').showModal()
+}
+const closeModal=()=>$('dialog').close()
+button('close',closeModal)
+button('hint',()=>show(label().title+' · 提示','<p>'+label().hint+'</p><p>先用「單步」觀察方向，找出第一個和預測不同的動作。</p>'))
+button('studio',()=>choose(8))
+button('guide',()=>show('Karel 指令手冊',[
+ ['move()','沿目前方向前進一格'],['turn_left()','逆時針轉 90 度'],['pick_beeper()','撿起一個點'],['put_beeper()','放下一個點，背包無限供應'],['on_beeper()','腳下有點嗎？'],['front_is_clear()','前面可以走嗎？'],['left_is_clear()','左邊可以走嗎？'],['right_is_clear()','右邊可以走嗎？'],['facing_east()','朝東嗎？可換 north、south、west']
+].map(([a,b])=>'<p><code>'+a+'</code>　'+b+'</p>').join('')+'<h3>定義新指令</h3><pre>def turn_right():\n    for i in range(3):\n        turn_left()</pre><h3>走到牆邊</h3><pre>def main():\n    while front_is_clear():\n        move()\n    if not on_beeper():\n        put_beeper()</pre>本課使用 Python 基礎語法。只需定義 main()，系統會自動呼叫。單步以機器人動作為單位。'))
+async function api(action='',extra={}){
+ const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token:sessionStorage.token,room,student,nick,task,...extra})})
+ if(!response.ok)throw Error('連線失敗或資料格式有誤，請重試。')
+ state=await response.json();nav()
+}
+const report=e=>msg(e.message,'bad')
+function profile(submit=false){
+ show(submit?'確認繳交 · '+label().title:'切換班級與身分','<form><label>班級代碼<input name="room" required maxlength="24" pattern="[a-zA-Z0-9一-龥_\\-]+" value="'+html(room)+'"></label><label>個人代號（請勿填真名）<input required maxlength="25" name="nick" value="'+html(nick)+'"></label><p>草稿與個人識別碼保存在此瀏覽器。共用電腦請使用獨立瀏覽器設定檔。'+(submit?'本次會送出目前的程式與測試結果。':'')+'</p><button class="primary">'+(submit?'測試並繳交':'進入班級')+'</button></form>')
+ $('form').onsubmit=async e=>{
+ e.preventDefault()
+ const values=new FormData(e.target),next=values.get('room'),name=values.get('nick').trim()
+ if(!name)return
+ const changed=room!==next
+ room=storage.room=next;nick=storage.nick=name
+ closeModal()
+ try{await api();if(submit){if(changed)storage[key()]=cm.getValue();execute('submit')}else{if(changed)choose(task);dashboard()}}catch(e){report(e)}
+ }
+}
+button('profile',()=>profile())
+button('submit',()=>profile(true))
+async function dashboard(){
+ await api()
+ let tasks=state.tasks.map(a=>'<p><button data-go="'+a.task+'">'+lessons[a.task].title+' →</button>　'+(a.due?html(a.due)+' 截止':'不限期')+(state.teacher?'<button data-remove="'+a.task+'">撤下</button>':'')+'</p>').join('')
+ let work=state.work.map(r=>'<details><summary>'+html(r.nick)+' · '+lessons[r.task].title+' · '+html(r.result)+'</summary><small>'+new Date(r.at).toLocaleString()+'</small><pre>'+html(r.code)+'</pre></details>').join('')
+ show(room+(state.teacher?' · 教師管理':' · 我的班級'),'<button id="switch">切換班級／個人代號</button>'+(state.teacher?'<h3>指派任務</h3><select id="pick">'+lessons.map((l,i)=>'<option value="'+i+'" '+(i===task?'selected':'')+'>'+l.title+'</option>').join('')+'</select><label>截止日期（選填）<input type="date" id="due"></label><button class="primary" id="assign">發佈到本班</button><p><button id="planning">開啟教師備課索引</button></p>':'')+'<h3>班級任務</h3>'+(tasks||'尚未指派，可自由練習。')+'<h3>'+(state.teacher?'全班':'我的')+'繳交紀錄</h3><small>成績來自學生端自測，期限僅供提醒。</small>'+(work||'<p>目前沒有繳交紀錄。</p>'))
+ button('switch',()=>profile())
+ if(state.teacher){
+ button('planning',async()=>{const r=await fetch('/planning',{headers:{Authorization:sessionStorage.token}});if(r.ok)location.href=URL.createObjectURL(await r.blob());else alert('教材索引無法開啟')})
+ button('assign',async()=>{await api('assign',{task:+el('pick').value,due:el('due').value});await dashboard()})
+ document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=async()=>{await api('remove',{task:+b.dataset.remove});await dashboard()})
+ }
+ document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{closeModal();choose(+b.dataset.go)})
+}
+for(let id of ['room','history'])button(id,()=>dashboard().catch(report))
+async function start(){
+ if(classroom){
+  raw=await (await fetch('./worlds.json')).json()
+  let initialized=false
+  window.addEventListener('message',e=>{
+   if(e.origin!==location.origin||e.source!==parent||!e.data)return
+   const data=e.data
+   if(data.kind==='init'&&!initialized&&lessons[data.task]){
+    initialized=true
+    receiving=true
+    if(typeof data.code==='string')storage[room+'_'+student+'_'+data.task]=data.code
+    choose(data.task)
+    receiving=false
+    el('saved').textContent=''
+    el('hint').before(el('guide'))
+    if(data.demo)el('submit').hidden=true
+    else button('submit',()=>execute('submit'))
+    boot()
+   }
+   if(data.kind==='busy'||(data.kind==='ack'&&data.sent)){
+    const busy=data.kind==='busy'
+    cm.setOption('readOnly',busy)
+    el('submit').disabled=busy
+    el('restore').disabled=busy
+   }
+   if(data.kind==='ack'){
+    el('saved').textContent=data.message
+    if(data.sent)msg(data.message,data.ok?'good':'bad')
+   }
+  })
+  parent.postMessage({kind:'ready'},location.origin)
+  return
+ }
+ raw=await (await fetch('/worlds')).json()
+ choose(0);boot();await api()
+ if(state.teacher){
+ el('history').lastChild.textContent='教師管理'
+ }
+}
+start().catch(report)

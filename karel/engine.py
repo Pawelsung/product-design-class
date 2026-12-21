@@ -1,0 +1,81 @@
+import ast, json, sys
+
+def run(data, w, trace):
+    t=data['task']
+    W,H=w['W'],w['H']
+    x,y,d=w['x'],w['y'],0
+    points=dict(w['points'])
+    history=[]
+    calls=0
+    def key(a,b): return f'{a},{b}'
+    def blocked(k):
+        a,b=[(1,0),(0,1),(-1,0),(0,-1)][k%4]
+        return not(1<=x+a<=W and 1<=y+b<=H) or [x+min(0,a),y+min(0,b),k%2] in w['walls']
+    def command(name):
+        def action():
+            nonlocal x,y,d,calls
+            calls+=1
+            if calls>80000: raise ValueError('指令超過 80,000 次，請檢查停止條件。')
+            k=key(x,y)
+            if name=='move':
+                if blocked(d): raise ValueError('前方有牆！請先檢查 front_is_clear()。')
+                a,b=[(1,0),(0,1),(-1,0),(0,-1)][d]
+                x+=a
+                y+=b
+            elif name=='turn_left': d=(d+1)%4
+            elif name=='pick_beeper':
+                if not points.get(k): raise ValueError('這一格沒有 Beeper 可以撿。')
+                points[k]-=1
+                if not points[k]: del points[k]
+            elif name=='put_beeper': points[k]=points.get(k,0)+1
+            elif name in ('on_beeper','beepers_present'): return k in points
+            elif name=='no_beepers_present': return k not in points
+            elif name.startswith('facing_'): return name=='facing_'+['east','north','west','south'][d]
+            else: return not blocked(d+{'front':0,'left':1,'right':-1}[name.split('_')[0]])
+            if trace: history.append([x,y,d,points.get(key(x,y),0),sys._getframe(1).f_lineno,name])
+        return action
+    env={'__builtins__':{},'range':range,'__name__':'__main__'}
+    for n in 'move turn_left put_beeper pick_beeper on_beeper beepers_present no_beepers_present facing_east facing_north facing_west facing_south front_is_clear left_is_clear right_is_clear'.split():
+        env[n]=command(n)
+    try:
+        tree=ast.parse(data['code'])
+        tree.body=[s for s in tree.body if not(isinstance(s,ast.ImportFrom) and s.module in ('karel.stanfordkarel','stanfordkarel'))]
+        allowed='Module FunctionDef arguments arg Expr Call Name Load Store If While For Break Continue Pass Return Constant UnaryOp Not BoolOp And Or Assign Compare Eq NotEq Lt Gt LtE GtE BinOp Add Sub USub'.split()
+        for node in ast.walk(tree):
+            if type(node).__name__ not in allowed: raise ValueError(f'第 {getattr(node,"lineno",1)} 行：本課尚未開放 {type(node).__name__}。')
+            if t==7 and isinstance(node,(ast.Assign,ast.For,ast.arg)): raise ValueError('中點挑戰請用環境標記代替變數與計數器。')
+        exec(compile(tree,'Karel.py','exec'),env)
+        if all(isinstance(s,(ast.FunctionDef,ast.Assign)) or (isinstance(s,ast.Expr) and isinstance(s.value,ast.Constant)) for s in tree.body):
+            if 'main' not in env: raise ValueError('請定義 main()。')
+            env['main']()
+    except Exception as e:
+        line=getattr(e,'lineno',None)
+        tb=e.__traceback__
+        while tb:
+            if tb.tb_frame.f_code.co_filename=='Karel.py': line=tb.tb_lineno
+            tb=tb.tb_next
+        return dict(events=history,ok=False,message=(f'第 {line} 行 · ' if line else '')+str(e)[:180],line=line)
+    if t==8: return dict(events=history,ok=True,message='執行完畢 · 自由練習不計分。')
+    end=None
+    target={}
+    if t==0: target={'4,2':1};end=(5,2,0)
+    if t==1: target={key(i,1):1 for i in (2,4,6)};end=(7,2,0)
+    if t==2: target={key(i,1):1 for i in range(1,W+1)}
+    if t==3: end=(W,1,0)
+    if t==4: target={'3,4':1};end=(3,4,0)
+    if t==5: target={key(i,j):1 for i in range(1,W+1,4) for j in range(1,6)};end=(W,1,0)
+    if t==6: target={key(i,j):1 for i in range(1,W+1) for j in range(1,H+1) if (i+j)%2==0}
+    if t==7:
+        if x not in ((W+1)//2,W//2+1) or y!=1: return dict(events=history,ok=False,message='請停在底列中央。')
+        target={key(x,y):1}
+    msg=''
+    for k in [*target,*points]:
+        if points.get(k,0)!=target.get(k,0):
+            msg=f'座標 ({k}) 應有 {target.get(k,0)} 個 Beeper，目前有 {points.get(k,0)} 個。'
+            break
+    if not msg and end and (x,y,d)!=end: msg=f'請停在 ({end[0]}, {end[1]}) 並面向東方。'
+    return dict(events=history,ok=not msg,message=msg or '通過！所有目標條件皆已達成。')
+
+def evaluate(request):
+    data=json.loads(request)
+    return json.dumps([run(data,w,i==0) for i,w in enumerate(data['worlds'])],ensure_ascii=False)

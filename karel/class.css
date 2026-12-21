@@ -1,0 +1,12 @@
+header,aside,#present,button[hidden]{display:none!important}
+body{background:#faf9f4;color:#163e33}
+.layout{display:block;min-height:0}
+main{padding:12px 20px}
+#guide{margin:0 6px 0 0}
+#world,#editor{height:clamp(265px,43vh,640px)}
+.primary,.dark{background:#195944}
+.label,.bar>i,.feedback strong i{color:#195944}
+#hint{background:#fff0b6;color:#544315}
+h1{font-size:24px}
+#goal{margin-bottom:12px}
+@media(max-width:760px){main{padding:8px}.label{font-size:11px}#guide,#hint{font-size:12px;padding:6px}}

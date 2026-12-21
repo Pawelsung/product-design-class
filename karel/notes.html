@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SC001 · Karel 互動講義</title>
+<link rel="stylesheet" href="../css/style.css?v=20261218-1">
+<link rel="stylesheet" href="notes.css">
+<script defer src="notes.js"></script></head>
+<body><main class="kn">
+<nav><b>SC001　/　Karel</b><select aria-label="選擇課次" id="unit"></select><button class="btn sm ghost" id="print">列印／存成 PDF</button></nav>
+<p id="source"></p><h1 id="topic"></h1>
+<section id="mine" hidden><h2>我的最後一次繳交</h2><p id="score"></p><pre id="program"></pre></section>
+<section><h2 id="concept"></h2><p id="explain"></p><pre id="example"></pre><p id="check"></p></section>
+<section id="try"><h2>動手試指令</h2><p>先預測下一步，再按指令驗證。座標從左下角 (1, 1) 開始，箭頭表示朝向。黃色數字是這格的 Beeper 數量。</p>
+<div class="practice"><div><div id="grid" aria-label="四欄三列練習地圖"></div><p id="state" role="status"></p></div>
+<div id="buttons"><button data-step="move">move()　前進一格</button><button data-step="turn_left">turn_left()　左轉 90°</button><button data-step="pick_beeper">pick_beeper()　撿一個</button><button data-step="put_beeper">put_beeper()　放一個</button><button data-step="repeat">執行 99 次放置</button><button data-step="reset">重設練習</button></div></div>
+<pre id="history"></pre></section>
+<section><h2>填空自測</h2><form id="quiz"><label for="answer" id="question"></label><div><input id="answer" required autocomplete="off" placeholder="填入空格中的內容"><button class="btn sm">核對</button></div></form><p id="feedback" role="status"></p></section>
+<section><h2>回顧與延伸</h2><p id="reflect"></p><label for="memo">我試過的方法、遇到的問題、下一次想怎麼改</label><textarea rows="4" id="memo"></textarea><p id="memoPrint"></p><small>筆記只保留在這次開啟的講義中，關閉前可列印或另存 PDF。</small></section>
+</main></body></html>

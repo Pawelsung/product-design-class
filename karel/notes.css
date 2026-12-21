@@ -1,0 +1,21 @@
+.kn{max-width:880px;margin:auto;padding:16px clamp(12px,3vw,34px) 48px;line-height:1.75}
+.kn nav,.kn form div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.kn nav b,#source{color:#28644f;font-size:.92rem}
+.kn nav select,.kn input{width:auto;max-width:100%;flex:1}
+.kn h1,.kn h2{color:#174936;margin:0 0 8px}
+.kn h2{font-size:1.22em}
+.kn section{background:white;border:1px solid #e3e1d8;border-radius:16px;padding:20px;margin:16px 0}
+.kn pre{background:#f2f6f3;border-radius:9px;color:#173c31;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:1em}
+.kn pre:empty,#memoPrint{display:none}
+#check,#feedback:not(:empty){background:#fff3bd;padding:10px 14px;border-radius:8px}
+.practice{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);border:2px solid #315447;border-radius:6px}
+#grid span{aspect-ratio:1;display:grid;place-items:center;border:1px solid #dee5e1;position:relative;font-size:1.7rem;color:#15533e}
+#grid b{position:absolute;top:3px;right:3px;font-size:13px;background:#ffd676;color:#664800;border-radius:10px;padding:0 6px}
+#buttons{display:grid;gap:6px}
+#buttons button{background:#f2f6f3;color:#154735;border:1px solid #d7e1da;border-radius:8px;padding:9px 14px;text-align:left;font:inherit;cursor:pointer}
+#buttons button:hover{background:#fff1b2}
+.kn label{display:block;margin-bottom:8px;white-space:pre-wrap}
+.kn textarea{width:100%}
+@media(max-width:570px){.practice{grid-template-columns:1fr}.kn section{padding:12px}#grid{max-width:245px}}
+@media print{.kn nav,#try,.kn form div,.kn textarea,.kn small{display:none}#memoPrint{display:block;white-space:pre-wrap}.kn section{break-inside:avoid;padding:8px;margin:8px 0}.kn{padding:0;font-size:11pt}.kn #mine{break-inside:auto}.kn pre{overflow:visible}}
