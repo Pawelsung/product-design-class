@@ -2,7 +2,7 @@
    - 每門課一筆；lessons 是 content.js（或之後各課程檔）裡 LESSONS 的編號。
    - 版本（publisher）目前都放翰林；雙語課加 bilingual: true。
    - 課程名稱可以在開課畫面改：改過的名稱存在資料庫（lesson_course_names），覆蓋這裡的 title；按「還原」回到這裡的名稱。
-   新增一門課：在 COURSES 加一筆，課程內容放 js/courses/ 下的檔案，並在 index.html、teacher.html 載入。 */
+   新增一門課：在 COURSES 加一筆，課程內容放 js/courses/ 下的檔案，在兩個入口載入課程目錄，教材與工具變更後執行 node tools/build-course-index.cjs。 */
 
 const SITE_NAME = "科技課互動教室";
 const SITE_NAME_EN = "Tech Class Live";

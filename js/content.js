@@ -445,9 +445,11 @@ const LESSONS = {
 
 /* 開課時列出的順序：舊版在前，新版在後 */
 const LESSON_LIST = [1, 2, 11, 12];
-function lessonCh(n) { const L = LESSONS[n]; return (L && L.ch) || n; }
-function lessonV2(n) { return !!(LESSONS[n] && LESSONS[n].v2); }
-function lessonName(n) { const L = LESSONS[n]; return `第 ${(L && L.period) || lessonCh(n)} 節${lessonV2(n) ? "（新版）" : ""}`; }
+// 選課、登入與分組可用摘要。上課頁與匯出仍只讀完整的 LESSONS。
+function lessonInfo(n) { return LESSONS[n] || (typeof COURSE_INFO !== "undefined" ? COURSE_INFO[n] : undefined); }
+function lessonCh(n) { const L = lessonInfo(n); return (L && L.ch) || n; }
+function lessonV2(n) { return !!lessonInfo(n)?.v2; }
+function lessonName(n) { const L = lessonInfo(n); return `第 ${(L && L.period) || lessonCh(n)} 節${lessonV2(n) ? "（新版）" : ""}`; }
 /* 老師限定資料（lesson_private）：新版有自己的一份（v2- 開頭）就用新版的，沒有就和舊版共用（例如 1-5 排序答案）。
    notes 和老師自己改的 my_notes 也分開：新版的頁面代號前面加 v2-。 */
 function privKey(n, id) { return lessonV2(n) ? "v2-" + id : id; }

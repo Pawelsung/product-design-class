@@ -16,11 +16,14 @@ const S = {
 const app = document.getElementById("app");
 
 /* 換人後即使又登入同一座號，也不能接受前一次登入尚未完成的回應。 */
-let generation = 0, pollSeq = 0, findSeq = 0;
+let generation = 0, pollFlight = null, findSeq = 0;
 let pollFailures = 0, findFailures = 0;
 let pollTimer = null, findTimer = null, lastFind = 0;
+const pageHints = CLASSROOM_SYNC.stream && !window.DEMO && typeof createPageHints === "function"
+  ? createPageHints(CLASSROOM_SYNC.stream, poll, () => S.session?.rev ?? -1, applyPageChange) : null;
 function clearStudent() {
-  generation++; pollSeq++; findSeq++;
+  pageHints?.stop();
+  generation++; pollFlight = null; findSeq++;
   clearTimeout(pollTimer);
   clearTimeout(findTimer);
   for (const job of pendingSaves.values()) cancelSave(job);
@@ -66,20 +69,46 @@ async function findClass() {
 }
 
 /* ---------- 輪詢 ---------- */
-async function poll() {
+// 同一登入只查一次。查詢途中送出或回到前景時，共用一次補查，
+// 讓 await poll() 的送出者等到送出後才開始的查詢完成。
+function poll() {
+  if (pollFlight) {
+    const current = pollFlight;
+    if (!current.next) current.next = current.done.then(() => {
+      if (current.login === generation) return poll();
+    });
+    return current.next;
+  }
+  const flight = { login: generation, saved: new Map() };
+  pollFlight = flight;
+  flight.done = readStudent(flight).finally(() => {
+    if (pollFlight === flight) pollFlight = null;
+  });
+  return flight.done;
+}
+
+async function readStudent(flight) {
   clearTimeout(pollTimer);
   if (!CODE) return;
-  const seq = ++pollSeq;
+  const login = generation;
   const r = await rpc("lesson_poll", { p_code: CODE, p_device: DEVICE });
-  if (seq !== pollSeq) return;
+  if (login !== generation) return;
   // 撤銷優先於網路恢復，回應即使缺少課堂資料也要立即清空前一人的畫面。
   if ((r?.status === "revoked" || r?.error === "NOT_ACTIVE") && !r.session) {
     switchClass(CODE);
     schedule(1500);
     return;
   }
+  const receivedAt = Date.now();
+  let loaded = true;
+  if (r?.status === "active" && r.ok !== false && r.session?.state && r.seat && r.group &&
+      typeof CourseLoader !== "undefined" && !CourseLoader.ready(r.session.lesson)) {
+    loaded = await CourseLoader.ensure(r.session.lesson);
+    if (login !== generation) return;
+    if (!loaded && !pollFailures) toast("教材載入失敗，正在重試，若持續失敗請重新整理。");
+  }
   // 暫時性的空白回應或非 JSON 回應不能清掉目前的登入與草稿。
-  if (!r || r.ok === false || !r.session ||
+  if (!loaded || !r || r.ok === false || !r.session ||
       (r.status === "active" && (!LESSONS[r.session.lesson] || !r.session.state || !r.seat || !r.group))) {
     if (r && r.error === "NO_SESSION") {
       switchClass("", KEY ? "" : "找不到課堂代碼 " + CODE + "，請確認投影上的代碼。");
@@ -90,7 +119,17 @@ async function poll() {
   }
   S.net = true;
   pollFailures = 0;
-  Clock.sync(r.now);
+  // 四碼會重用。只比較同一堂課的版本，等版仍須讀取作答與權限。
+  const id = sessionId(r.session);
+  if (S.phase === "active" && r.status === "active" && S.seat === r.seat &&
+      id && id === sessionId(S.session) && Number.isSafeInteger(r.session.rev) &&
+      Number.isSafeInteger(S.session.rev) && r.session.rev < S.session.rev) {
+    renderLive();
+    schedule(document.hidden ? 5000 : 1500);
+    if (KEY && Date.now() - lastFind > 20000) findClass();
+    return;
+  }
+  Clock.sync(r.now, receivedAt);
   const prevPhase = S.phase;
   const nextPhase = r.status === "active" || r.status === "pending" ? r.status : "seat";
   const changed = prevPhase !== nextPhase || sessionKey(S.session) !== sessionKey(r.session)
@@ -105,6 +144,16 @@ async function poll() {
   if (nextPhase === "active") {
     S.group = r.group;
     S.mine = r.mine || []; S.grp = r.grp || []; S.voices = r.voices || [];
+    // 讀取出發後才確認的答案可能不在這次快照。只保留同一身分、同一重設版本
+    // 的那一列，換頁與其他資料仍照常更新。下一次補查以伺服器為準。
+    if (!changed && flight) {
+      for (const [key, { p, part, row }] of flight.saved) {
+        if (key !== dkey(p, part)) continue;
+        const list = p.scope === "g" ? S.grp : S.mine;
+        const i = list.findIndex(item => item.page === p.id);
+        if (i < 0) list.push(row); else list[i] = row;
+      }
+    }
   } else if (r.status === "revoked" && (prevPhase === "active" || prevPhase === "pending")) {
     S.msg = "這台裝置已經被登出，請重新輸入座號。";
   }
@@ -122,16 +171,51 @@ async function poll() {
   S.lastPage = pg;
   if (force) lastHTML = "";
   render(force);
+  // 先顯示座號，再利用選座位的時間下載這堂課。取得授權時會重用同一份請求。
+  if (changed && nextPhase === "seat" && typeof CourseLoader !== "undefined" && !CourseLoader.ready(r.session.lesson)) {
+    void CourseLoader.ensure(r.session.lesson);
+  }
   FocusStudent.sync();
+  if (S.phase === "active" && !document.hidden) pageHints?.open(CODE, DEVICE, pageBinding());
   schedule(document.hidden ? 5000 : 1500);
   if (KEY && Date.now() - lastFind > 20000) findClass();
 }
+function pageBinding() {
+  const draftId = S.session?.state?.draftId;
+  if (!CLASSROOM_SYNC.direct || typeof draftId !== "string" || !draftId) return;
+  return { draftId, seat: S.seat, group: S.group, lesson: S.session.lesson };
+}
+
+// 只變更顯示頁和版號，保留正常輪詢的時程與所有作答。漏版或複合操作改抓完整快照。
+function applyPageChange({ rev, from, page }, binding) {
+  const active = pageBinding();
+  if (!active || !binding || S.phase !== "active" || !S.net || document.hidden ||
+      active.draftId !== binding.draftId || active.seat !== binding.seat ||
+      active.group !== binding.group || active.lesson !== binding.lesson) return false;
+  const { state } = S.session;
+  if (!Number.isSafeInteger(S.session.rev) || rev !== S.session.rev + 1 ||
+      typeof page !== "string" || page === from || state.page !== from ||
+      S.lastPage !== from || S.linger || state.hold?.[S.group] ||
+      pendingSaves.size || S.sortRequest?.busy || composing || isTyping()) return false;
+  // 首批限一般講解與關閉中的便利貼牆。外掛、分組、已公布的結果另行驗證。
+  const target = pageById(active.lesson, page);
+  const dest = pstate(state, page);
+  if (!target || !["info", "reveal", "wall"].includes(target.type) ||
+      target.scope === "g" || dest.open || dest.published) return false;
+  S.session.rev = rev;
+  state.page = S.lastPage = page;
+  lastHTML = "";
+  render(true);
+  FocusStudent.sync();
+  return true;
+}
+
 function schedule(ms) { clearTimeout(pollTimer); pollTimer = setTimeout(poll, ms); }
 function reconnect() {
   if (CODE) poll();
   else if (KEY) findClass();
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) reconnect(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) reconnect(); else pageHints?.stop(); });
 // 網路一恢復就馬上重抓，不必等退避時間
 window.addEventListener("online", () => { pollFailures = findFailures = 0; reconnect(); });
 
@@ -305,6 +389,7 @@ async function save(p, part, send) {
     if (!row) { row = { page: p.id, data: {} }; list.push(row); }
     row.data = part ? Object.assign({}, row.data, { [part]: value }) : value;
     if (send) { row.sent = JSON.parse(JSON.stringify(row.data)); row.sent_ms = r.sent_ms || Clock.now(); }
+    if (pollFlight) pollFlight.saved.set(key, { p, part, row });
   } else {
     S.status[key] = "error:" + (r && r.error || "NETWORK");
   }
@@ -1056,7 +1141,11 @@ document.addEventListener("click", async e => {
     t.disabled = true;
     const r = await rpc("lesson_join", { p_code: CODE, p_seat: +S.seatInput, p_device: DEVICE });
     if (login !== generation) return;
-    if (r && r.ok) { S.msg = ""; poll(); }
+    if (r && r.ok) {
+      // 登入成功後，登入前查到的座號狀態已不適用。
+      generation++; pollFlight = null;
+      S.msg = ""; poll();
+    }
     else { lastHTML = ""; S.msg = r && r.error === "BAD_SEAT" ? "這個座號不在今天的出席名單，請確認或請老師協助。" : "登入失敗，請再試一次。"; render(true); }
     return;
   }

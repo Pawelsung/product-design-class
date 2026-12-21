@@ -2,6 +2,9 @@
 const SB_URL = "https://zpvaccvsrjzoxaiehxiw.supabase.co";
 const SB_KEY = "sb_publishable_SZQdb13HRuZPYzBvQTN1ow_YWJtfgUN";
 
+// 部署時才填入受信任的 HTTPS 換頁端點。不可從網址參數讀入裝置憑證的目的地。
+const CLASSROOM_SYNC = { stream: "", direct: false, compact: false };
+
 async function rpc(fn, args) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 12000);
@@ -49,7 +52,7 @@ function roleCard(id) {
 function titleBreak(t) { return esc(t).replace(/，/g, "，<br>"); }
 /* 每一節的首頁插圖卡（學生平板用） */
 function coverCard(lesson, label, extra) {
-  const L = LESSONS[lesson];
+  const L = lessonInfo(lesson);
   const first = L ? L.pages[0] : null;
   return `<section class="cover-card">
     <div class="cv-row"><span class="cv-chip">${esc(L ? L.chip : "產品設計的流程")}</span><span class="cv-date">${todayZh()}</span></div>
@@ -70,7 +73,7 @@ const same = (a, b) => canon(a) === canon(b);
 /* 伺服器時間：用輪詢回來的 now 校正 */
 const Clock = {
   offset: 0,
-  sync(serverNow) { if (serverNow) this.offset = serverNow - Date.now(); },
+  sync(serverNow, receivedAt = Date.now()) { if (serverNow) this.offset = serverNow - receivedAt; },
   now() { return Date.now() + this.offset; }
 };
 
@@ -127,7 +130,7 @@ function groupRoles(seats, lesson) {
   const S = (seats || []).slice().sort((a, b) => a - b), n = S.length, out = {};
   if (!n) return out;
   const k = (Math.max(1, lessonCh(lesson) || 1) - 1) % n, R = S.slice(k).concat(S.slice(0, k));
-  const usesAI = !!(LESSONS[lesson] && LESSONS[lesson].usesAI);
+  const usesAI = !!lessonInfo(lesson)?.usesAI;
   const plan = usesAI ? (n === 1 ? [["rep", "ai"]] : [["rep"], ["ai"]]) : [["rep"]];
   R.forEach((s, i) => { out[s] = plan[i] ? plan[i].slice() : ["help"]; });
   return out;
@@ -135,7 +138,7 @@ function groupRoles(seats, lesson) {
 /* 實際上課用的角色：送出代表、AI 操作員以這堂課存的 reps／ai_ops 為準（老師可能手動換過人），
    其餘角色照輪替表。slot 是目前這一頁的送出欄位，沒有就用這節第一個。 */
 function sessionGroupRoles(session, g, slot) {
-  const lesson = session.lesson, S = groupSeats(session.groups || {})[g] || [], m = groupRoles(S, lesson), L = LESSONS[lesson] || {};
+  const lesson = session.lesson, S = groupSeats(session.groups || {})[g] || [], m = groupRoles(S, lesson), L = lessonInfo(lesson) || {};
   const move = (key, seat) => {
     if (!seat || !S.includes(seat)) return;
     Object.keys(m).forEach(s => { m[s] = m[s].filter(k => k !== key); });
@@ -154,7 +157,7 @@ function roleNames(keys, lesson) { return (keys || []).map(k => roleInfo(k, less
 /* 新版：送出代表就是本節的「送出代表」角色；AI 操作員就是「AI 操作員」角色。
    舊版照原本的排法：AI 操作員一節一人；送出代表依活動順序輪流，跳過本節 AI 操作員。 */
 function buildRoles(groupsMap, lesson) {
-  const L = LESSONS[lesson], G = groupSeats(groupsMap), reps = {}, ai = {};
+  const L = lessonInfo(lesson), G = groupSeats(groupsMap), reps = {}, ai = {};
   if (!L.v2) {
     Object.entries(G).forEach(([g, S]) => {
       const n = S.length; let aiSeat = null, ptr = 0;

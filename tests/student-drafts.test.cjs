@@ -119,7 +119,9 @@ test("較早的輪詢及已撤銷登入的送出回應都不能改動重新登�
   t.type("sample A");
   t.replies.push(save.promise);
   const sending = t.run("save(curPage(), null, true)");
-  const polling = t.poll(stale.promise);
+  // 在排程器外注入舊請求，獨立驗證身分失效，即使傳輸層有遲到回應。
+  t.replies.push(stale.promise);
+  const polling = t.run("readStudent()");
   await t.poll({ ...active(), status: "revoked" });
   await t.poll(active());
   t.type("sample B");
@@ -397,4 +399,202 @@ test("資料庫回傳的欄位順序不同，仍視為同一份內容", () => {
   assert.equal(t.run('same({ why: "理由", c: "g", src: { b: 1, a: [2, 1] } }, { c: "g", src: { a: [2, 1], b: 1 }, why: "理由" })'), true);
   assert.equal(t.run("same({ a: [1, 2] }, { a: [2, 1] })"), false);
   assert.equal(t.run("same(undefined, null)"), true);
+});
+
+function snapshot(rev, page = "1-2", draftId = "lesson-a") {
+  const r = active({ id: null, draftId });
+  r.session.rev = rev;
+  r.session.state.page = page;
+  return r;
+}
+
+test("前景重連合併補查，後續斷網不吞掉在途的換頁，等待者等補查完成", async () => {
+  const t = tablet(), first = deferred(), next = deferred();
+  await t.poll(snapshot(1));
+  const a = t.poll(first.promise);
+  const b = t.poll(next.promise);
+  let done = false;
+  b.then(() => { done = true; });
+  assert.equal(t.calls.length, 2);
+  t.run("reconnect(); reconnect()");
+  first.resolve(snapshot(2, "1-3"));
+  await a;
+  await flush();
+  assert.equal(done, false);
+  assert.equal(t.calls.length, 3);
+  next.resolve({ ok: false, error: "NETWORK" });
+  await b;
+  assert.equal(t.run("S.lastPage"), "1-3");
+  assert.equal(t.run("S.net"), false);
+});
+
+test("在途撤銷優先清除前一人，取消同一登入排隊中的補查", async () => {
+  for (const revoked of [{status:"revoked"}, { ...active(), status:"revoked" }]) {
+    const t = tablet(), first = deferred();
+    await t.poll(snapshot(1));
+    t.type("不該留下");
+    const a = t.poll(first.promise);
+    const b = t.poll({ok:false, error:"NETWORK"});
+    first.resolve(revoked);
+    await Promise.all([a,b]);
+    assert.notEqual(t.run("S.phase"), "active");
+    assert.equal(t.run("S.seat"), null);
+    assert.equal(t.calls.length, 2);
+    assert.ok(t.hasTimer(1500));
+    assert.ok(!t.hasTimer(900));
+  }
+});
+
+test("同堂低版本不能倒退，等版本可以更新作答，四碼重用可接受新堂低版本", async () => {
+  const t = tablet();
+  await t.poll(snapshot(3,"1-3"));
+  await t.poll(snapshot(2));
+  assert.equal(t.run("S.lastPage"), "1-3");
+  assert.ok(t.hasTimer(1500));
+  await t.poll({ ...snapshot(3,"1-3"), mine:[{page:"1-2",data:{text:"更新"}}] });
+  assert.equal(t.run("S.mine[0].data.text"), "更新");
+  await t.poll(snapshot(1,"1-2","lesson-b"));
+  assert.equal(t.run("S.lastPage"), "1-2");
+  assert.equal(t.run("S.session.rev"), 1);
+});
+
+test("切班後舊請求結束不會清掉新班的補查", async () => {
+  const t = tablet(), old = deferred(), fresh = deferred();
+  await t.poll(snapshot(1));
+  const a = t.poll(old.promise);
+  t.run('switchClass("5678")');
+  await t.poll(snapshot(1,"1-2","B"));
+  const b = t.poll(fresh.promise);
+  old.resolve({status:"revoked"});
+  await a;
+  const c = t.poll(snapshot(2,"1-3","B"));
+  assert.equal(t.calls.length, 4);
+  fresh.resolve(snapshot(1,"1-2","B"));
+  await Promise.all([b,c]);
+  assert.equal(t.run("S.lastPage"),"1-3");
+  assert.equal(t.run("CODE"),"5678");
+});
+
+test("較早的讀取不能蓋掉剛確認的答案，補查斷網仍保留送出結果", async () => {
+  const t = tablet(), old = deferred();
+  await t.poll(snapshot(1));
+  const reading = t.poll(old.promise);
+  t.type("正式作答");
+  t.replies.push({ok:true, sent_ms:12345}, {ok:false, error:"NETWORK"});
+  await t.run("save(curPage(), null, true)");
+  old.resolve({ ...snapshot(1), mine:[{page:"1-2",data:{text:"舊稿"}}] });
+  await reading;
+  await flush();
+  assert.equal(t.run("S.net"), false);
+  assert.equal(t.run("S.mine[0]?.sent?.text"), "正式作答");
+  assert.equal(t.run("S.mine[0]?.sent_ms"), 12345);
+  assert.equal(t.run("S.status[dkey(curPage())]"), "sent");
+});
+
+test("剛送出後若老師已重設該頁，不能保留重設前的作答", async () => {
+  const t = tablet(), old = deferred();
+  await t.poll(snapshot(1));
+  const reading = t.poll(old.promise);
+  t.type("舊答案");
+  t.replies.push({ok:true}, {ok:false, error:"NETWORK"});
+  await t.run("save(curPage(), null, true)");
+  const reset = snapshot(2);
+  reset.session.state.pages["1-2"].resetAt = 987;
+  old.resolve(reset);
+  await reading;
+  await flush();
+  assert.equal(t.run("S.mine.length"), 0);
+  assert.equal(t.run("S.session.rev"), 2);
+});
+
+test("登入完成後舊輪詢的撤銷不能清除新座號", async () => {
+  const t = tablet(), old = deferred();
+  await t.poll({ ...active(), status:"seat" });
+  const reading = t.poll(old.promise);
+  t.replies.push({ok:true},active({seat:2}));
+  await t.click("join");
+  await flush();
+  old.resolve({status:"revoked"});
+  await reading;
+  assert.equal(t.run("S.seat"),2);
+  assert.ok(t.hasTimer(1500));
+});
+
+test("舊堂已關閉時，固定網址重新查班，不能把舊補查帶進新堂", async () => {
+  const t = tablet(), old = deferred();
+  await t.poll(snapshot(5));
+  t.run('KEY = "fixed"; lastFind = Date.now()');
+  const reading = t.poll(old.promise);
+  const queued = t.run("poll()");
+  t.replies.push({ok:true, code:"5678"}, snapshot(1,"1-2","B"));
+  old.resolve({ok:false,error:"NO_SESSION"});
+  await Promise.all([reading,queued]);
+  await flush();
+  assert.equal(t.run("CODE"), "5678");
+  assert.equal(t.run("S.session.state.draftId"), "B");
+  assert.deepEqual(t.calls.slice(2).map(c=>c.fn), ["lesson_find","lesson_poll"]);
+  assert.ok(t.hasTimer(1500));
+});
+
+test("單純換頁連續直送，不補查也不延後輪詢，較慢的舊回應不能閃回", async () => {
+  const t = tablet(), old = deferred();
+  await t.poll(snapshot(1));
+  t.run("CLASSROOM_SYNC.direct=true; const binding = pageBinding()");
+  const reading = t.poll(old.promise);
+  assert.equal(t.run('applyPageChange({rev:2,from:"1-2",page:"1-3"},binding)'), true);
+  assert.match(t.app.innerHTML,/做一款遊戲/);
+  old.resolve(snapshot(1));
+  await reading;
+  assert.equal(t.run("S.lastPage"),"1-3");
+  assert.ok(t.hasTimer(1500));
+  assert.equal(t.run('applyPageChange({rev:3,from:"1-3",page:"1-4"},binding)'),true);
+  assert.equal(t.run("S.session.rev"),3);
+  assert.ok(t.hasTimer(1500));
+  assert.equal(t.calls.length,2);
+});
+
+test("直送拒絕錯身分、跳版、指定頁、未送草稿與可能揭露結果的情況", async () => {
+  for (const guard of [
+    'binding.draftId="other"', 'binding.seat=9', 'binding.group=2', 'binding.lesson=2',
+    'frame.rev=1','frame.rev=3','frame.from="1-4"', 'frame.page="unknown"', 'frame.page="1-6"',
+    'S.session.state.hold={1:"1-2"}','S.linger="1-2"', 'document.hidden=true','S.net=false',
+    'S.session.state.pages["1-3"]={open:true}', 'S.session.state.pages["1-3"]={published:true}',
+    'composing=true','CLASSROOM_SYNC.direct=false','S.phase="seat"', 'S.sortRequest={busy:true}'
+  ]) {
+    const t = tablet();
+    await t.poll(snapshot(1));
+    t.run('CLASSROOM_SYNC.direct=true; const binding=pageBinding(), frame={rev:2,from:"1-2",page:"1-3"};'+guard);
+    assert.equal(t.run("applyPageChange(frame,binding)"),false,guard);
+    assert.equal(t.run("S.session.rev"),1);
+  }
+  const t = tablet();
+  await t.poll(snapshot(1));
+  t.type("尚未送出");
+  assert.equal(t.run('CLASSROOM_SYNC.direct=true; applyPageChange({rev:2,from:"1-2",page:"1-3"},pageBinding())'),false);
+  assert.ok(t.hasTimer(900));
+});
+
+test("教材下載中學生換班，舊課不能恢復登入", async () => {
+  const t = tablet();
+  t.run("let finish; const CourseLoader = { ready: () => false, ensure: () => new Promise(r => finish = r) }");
+  const pending = t.poll(active());
+  await flush();
+  t.run('switchClass(""); finish(true)');
+  await pending;
+  assert.equal(t.run("S.session"), null);
+  assert.equal(t.run("S.seat"), null);
+});
+
+test("選座號時先顯示封面，教材背景下載完成才進入作答", async () => {
+  const t = tablet();
+  t.run("let finish, requested; const download = new Promise(r => finish = r); const CourseLoader = { ready: () => false, ensure: n => { requested = n; return download; } }");
+  await t.poll({ status: "seat", session: active().session });
+  assert.equal(t.run("S.phase"), "seat");
+  assert.equal(t.run("requested"), 1);
+  const pending = t.poll(active());
+  await flush();
+  assert.equal(t.run("S.phase"), "seat");
+  t.run("finish(true)");
+  await pending;
+  assert.equal(t.run("S.phase"), "active");
 });

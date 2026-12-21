@@ -177,3 +177,73 @@ test("另一台控制台已收票時，舊按鈕的動作不會套到新階段",
   assert.equal(t.calls.filter(c => c.fn === "lesson_teacher_update").length, 1);
   assert.equal(t.state.busy, false);
 });
+
+test("控制台與投影只沿用同堂作答，裝置與私人教材仍更新，重設空陣列清掉舊答案", async () => {
+  for (const mode of ["screen","console"]) {
+    const t = teacher(lesson(1),mode);
+    await flush();
+    t.run("CLASSROOM_SYNC.compact = true");
+    const etag = "a".repeat(64);
+    await t.fire({...lesson(2), compact:true, etag});
+    assert.equal(t.calls.at(-1).fn,"lesson_teacher_poll_v2");
+    assert.equal(t.calls.at(-1).args.p_etag,null);
+    const {responses,...meta} = lesson(3);
+    await t.fire({...meta, devices:[], compact:true, unchanged:true, etag});
+    assert.equal(t.calls.at(-1).args.p_etag,etag);
+    assert.equal(t.state.responses[0].rev,2);
+    assert.equal(t.state.session.rev,3);
+    assert.equal(t.state.priv.rev,3);
+    assert.equal(t.state.devices.length,0);
+    await t.fire({...lesson(4),compact:true,etag:"b".repeat(64),responses:[]});
+    assert.equal(t.state.responses.length,0);
+    t.run("responseCache.at -= 60001");
+    await t.fire({...lesson(5),compact:true,etag});
+    assert.equal(t.calls.at(-1).args.p_etag,null);
+  }
+});
+
+test("不匹配的作答指紋或服務不可用時當次回退，失效權限直接登出", async () => {
+  for (const reply of [fail("NETWORK"), { ...lesson(2), compact:true, etag:"a".repeat(64), unchanged:true, responses:undefined }]) {
+    const t = teacher(lesson(1));
+    await flush();
+    t.run("CLASSROOM_SYNC.compact = true");
+    await t.fire(reply,lesson(3));
+    assert.equal(t.calls.at(-1).fn,"lesson_teacher_poll");
+    assert.equal(t.state.responses[0].rev,3);
+    await t.fire(lesson(4));
+    assert.equal(t.calls.at(-1).fn,"lesson_teacher_poll");
+    t.run("compactRetryAt = 0");
+    await t.fire(fail("TEACHER_AUTH"));
+    assert.equal(t.state.phase,"login");
+    assert.equal(t.state.responses.length,0);
+    assert.equal(t.timers.size,0);
+  }
+});
+
+test("連續整批更新時暫停計算指紋，恢復後先取完整作答", async () => {
+  const t = teacher(lesson(1));
+  await flush();
+  t.run("CLASSROOM_SYNC.compact = true");
+  for (const rev of [2,3,4]) {
+    await t.fire({...lesson(rev),compact:true,etag:String(rev).repeat(64)});
+    assert.equal(t.calls.at(-1).fn,"lesson_teacher_poll_v2");
+  }
+  await t.fire(lesson(5));
+  assert.equal(t.calls.at(-1).fn,"lesson_teacher_poll");
+  assert.equal(t.state.responses[0].rev,5);
+  t.run("compactRetryAt = 0");
+  await t.fire({...lesson(6),compact:true,etag:"6".repeat(64)});
+  assert.equal(t.calls.at(-1).args.p_etag,null);
+  assert.equal(t.state.responses[0].rev,6);
+});
+
+test("教材下載中老師登出，舊課不能恢復控制台", async () => {
+  const t = teacher(lesson(1));
+  t.run("let finish; const CourseLoader = { ready: () => false, ensure: () => new Promise(r => finish = r) }");
+  await flush();
+  t.run("logout(); finish(true)");
+  await flush();
+  assert.equal(t.state.session, null);
+  assert.equal(t.state.phase, "login");
+  assert.equal(t.timers.size, 0);
+});

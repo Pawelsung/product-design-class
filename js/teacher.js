@@ -78,6 +78,7 @@ function loadCourseNames() {
 }
 /* 離開一堂課（登出、課堂不存在）：停掉輪詢，並清掉畫面上的學生資料和老師筆記 */
 function leaveSession() {
+  responseCache = null; compactRetryAt = 0;
   clearTimeout(pollT); pollT = null; pollSeq++; pollN = 0; pollFails = 0;
   Object.assign(T, { session: null, devices: [], responses: [], priv: null, net: true, away: [], live: null,
     memoRev: undefined, noteEdit: null, memoEdit: null, backupProduct: {}, tab: "class" });
@@ -122,6 +123,28 @@ async function loadTokens(force) {
 }
 
 let pollT = null, pollN = 0, pollSeq = 0, pollFails = 0;
+let responseCache = null, compactRetryAt = 0;
+async function teacherSnapshot(args, seq) {
+  const full = () => rpc("lesson_teacher_poll", args);
+  if (!CLASSROOM_SYNC.compact || window.DEMO || Date.now() < compactRetryAt) return full();
+  const cache = responseCache;
+  const reuse = cache && cache.sid === args.p_id && cache.token === args.p_token &&
+    T.net && cache.rows === T.responses && Date.now() - cache.at < 60000;
+  const r = await rpc("lesson_teacher_poll_v2", { ...args, p_etag: reuse ? cache.tag : null });
+  if (seq !== pollSeq || !canPoll(args.p_token, args.p_id)) return null;
+  if (r?.error === "TEACHER_AUTH" || r?.error === "NO_SESSION") return r;
+  const valid = r?.ok && r.session?.id === args.p_id;
+  if (valid && r.compact === false && Array.isArray(r.responses)) return r;
+  if (valid && r.compact === true && /^[a-f0-9]{64}$/.test(r.etag)) {
+    if (r.unchanged === true && reuse && responseCache === cache && r.etag === cache.tag &&
+        r.responses === undefined) return { ...r, responses: cache.rows };
+    if (!r.unchanged && Array.isArray(r.responses)) return r;
+  }
+  // 舊伺服器或異常回覆立即退回原介面，避免每秒重試新版。
+  compactRetryAt = Date.now() + 60000;
+  responseCache = null;
+  return full();
+}
 async function refresh(withPrivate) {
   const { token, sid } = T;
   if (!canPoll(token, sid)) return;
@@ -131,18 +154,34 @@ async function refresh(withPrivate) {
   // 離開提醒（js/focus.js）另外抓，不等它：它慢或失敗都不影響換頁和作答進度
   rpc("lesson_teacher_focus", { p_token: token, p_id: sid }).then(f => { if (!canPoll(token, sid) || !T.session) return; FocusTeacher.apply(f); render(); });
   // 老師限定的內容每 15 次輪詢重抓一次：在手機改完筆記，教室電腦也會跟上
-  const r = await rpc("lesson_teacher_poll", { p_token: token, p_id: sid, p_with_private: !!withPrivate || !T.priv || ++pollN % 15 === 0 });
+  const r = await teacherSnapshot({ p_token: token, p_id: sid, p_with_private: !!withPrivate || !T.priv || ++pollN % 15 === 0 }, seq);
   if (seq !== pollSeq || !canPoll(token, sid)) return;
   if (r && r.error === "TEACHER_AUTH") { logout(); return; }
   if (r && r.error === "NO_SESSION") { leaveSession(); T.sid = null; render(true); await loadSessions(); return; }
-  const ok = !!(r && r.ok !== false && r.session && LESSONS[r.session.lesson]);
+  const receivedAt = Date.now();
+  let loaded = true;
+  if (r?.session && r.ok !== false && typeof CourseLoader !== "undefined" && !CourseLoader.ready(r.session.lesson)) {
+    loaded = await CourseLoader.ensure(r.session.lesson);
+    if (seq !== pollSeq || !canPoll(token, sid)) return;
+    if (!loaded && !pollFails) toast("教材載入失敗，正在重試，若持續失敗請重新整理。");
+  }
+  const ok = !!(loaded && r && r.ok !== false && r.session && LESSONS[r.session.lesson]);
   pollFails = ok ? 0 : pollFails + 1;
   pollT = setTimeout(() => refresh(), ok ? (document.hidden ? 4000 : 1000) : retryDelay(pollFails));
   if (!ok) { T.net = false; if (T.session) renderLive(); else render(true); return; }
   T.net = true;
-  Clock.sync(r.now);
+  Clock.sync(r.now, receivedAt);
   if (T.session && r.session.rev < T.session.rev) { renderLive(); return; } // 比畫面上還舊的資料不要蓋回去
   T.session = r.session; T.devices = r.devices || []; T.responses = r.responses || [];
+  if (r.unchanged) {
+    responseCache.changed = false;
+  } else if (r.compact === true) {
+    // 連續兩次都得傳完整作答，短暫跳過指紋計算，避免交卷尖峰多做工。
+    const changed = !!responseCache && responseCache.sid === sid && responseCache.token === token &&
+      responseCache.tag !== r.etag;
+    if (changed && responseCache.changed) compactRetryAt = Date.now() + 10000;
+    responseCache = { token, sid, rows:T.responses, tag:r.etag, at:Date.now(), changed };
+  } else responseCache = null;
   if (r.private) T.priv = r.private;
   // 投影便條的文字放在老師限定資料裡：有人存過（memoRev 變了）就馬上重抓，投影不用等
   const mr = st().memoRev || 0, seen = T.memoRev;
@@ -1712,8 +1751,8 @@ document.addEventListener("keydown", e => {
   const n = Math.max(0, Math.min(sp.total, sp.n + (fwd ? 1 : -1)));
   if (n !== sp.n) act.step(p.id, n);
 });
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
-window.addEventListener("online", () => { pollFails = 0; return refresh(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { responseCache = null; refresh(); } });
+window.addEventListener("online", () => { responseCache = null; pollFails = 0; return refresh(); });
 // 從控制台按瀏覽器「上一頁」回到快取的開課畫面時，解除「準備開課」
 window.addEventListener("pageshow", e => { if (e.persisted && CM.launching) { CM.launching = false; render(true); } });
 boot();

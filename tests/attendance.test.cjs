@@ -1,10 +1,7 @@
 /* 上課中改出缺席：晚到能回原組、缺席只換受影響那組的代表、作答與其他組不動。 */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const vm = require("node:vm");
-const ROOT = path.join(__dirname, "..");
 const plain = x => JSON.parse(JSON.stringify(x));
 
 function setup(lesson = 2) {
@@ -15,8 +12,8 @@ function setup(lesson = 2) {
     location: { search: "", hostname: "example.invalid", pathname: "/teacher.html", href: "https://example.invalid/teacher.html" },
     setInterval() {}, setTimeout() {}, clearTimeout() {}, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} })
   });
-  const run = s => vm.runInContext(s, ctx), html = fs.readFileSync(path.join(ROOT, "teacher.html"), "utf8");
-  for (const [, f] of html.matchAll(/^<script src="(js\/[^"?]+)/gm)) if (!/vendor|sw-register|qr-desk/.test(f)) run(fs.readFileSync(path.join(ROOT, f), "utf8"));
+  const run = s => vm.runInContext(s, ctx);
+  require("./course-fixture.cjs").allCourses(run);
   const T = run("T"), groups = { 1: 1, 2: 1, 3: 1, 4: 2, 5: 2 };
   const roles = plain(run("buildRoles")(groups, lesson)), page = run(`LESSONS[${lesson}].pages[0].id`);
   Object.assign(T, { token: "t", sid: "s", phase: "console", priv: { notes: {} }, devices: [], responses: [],

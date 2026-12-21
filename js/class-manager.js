@@ -48,13 +48,13 @@ const CM = {
   sameClass(s,f) { return !!((f.id && s.profileId===f.id) || (f.classKey && s.classKey===f.classKey)); },
   // 第 2 節預設帶入的第 1 節：同一班最近的一堂，優先選同版本（舊版配舊版、新版配新版）
   defaultFrom(f) {
-    const imp=LESSONS[f.lesson]?.importFrom;
+    const imp=lessonInfo(f.lesson)?.importFrom;
     if(imp) return (CM.importable(f)[0]||{}).id||'';
     const mine=T.sessions.filter(s=>lessonCh(s.lesson)===1 && CM.sameClass(s,f));
     return (mine.find(s=>lessonV2(s.lesson)===lessonV2(f.lesson)) || mine[0])?.id || '';
   },
   /* 課程設定了 importFrom（例如第 6 節帶入第 5 節的扇葉設計）：同一班上過的那一節 */
-  importable(f) { const imp=LESSONS[f.lesson]?.importFrom; return imp?T.sessions.filter(s=>s.lesson===imp.lesson && CM.sameClass(s,f)):[]; },
+  importable(f) { const imp=lessonInfo(f.lesson)?.importFrom; return imp?T.sessions.filter(s=>s.lesson===imp.lesson && CM.sameClass(s,f)):[]; },
   open(id) {
     const c=CM.classes.find(c=>c.id===id); T.form=CM.form(c);
     if(c) T.form.from=CM.defaultFrom(T.form);
@@ -93,7 +93,7 @@ const CM = {
       const on=cur&&cur.id===c.id, editing=CM.renaming===c.id;
       return `<article class="course-card${on?' on':''}"><button class="course-pick" data-cm="course" data-id="${c.id}" aria-pressed="${on}"><b>${esc(courseTitle(c))}</b><span class="small">${esc(c.publisher)}・${esc(GRADE_ZH[c.grade]||'')}${c.unit?'・'+esc(c.unit):''}・${c.lessons.length} 節</span>${c.bilingual?'<span class="tag bi">雙語</span>':''}${COURSE_NAMES[c.id]?`<span class="small muted">原名：${esc(c.title)}</span>`:''}</button>${editing?`<div class="row course-rename"><input maxlength="40" data-cm-bind="renameText" data-ctx="rename" value="${esc(CM.renameText||'')}" aria-label="新的課程名稱"><button class="btn sm primary" data-cm="renamesave" data-id="${c.id}" ${dis(!CM.renamingBusy)}>儲存名稱</button>${COURSE_NAMES[c.id]?`<button class="btn sm" data-cm="renamereset" data-id="${c.id}" ${dis(!CM.renamingBusy)}>還原原名</button>`:''}<button class="btn sm ghost" data-cm="renamecancel">取消</button></div>`:`<button class="btn sm ghost" data-cm="rename" data-id="${c.id}">改名稱</button>`}</article>`;}).join('')}</div>`
       :`<p class="muted small">${f.cgrade?(f.cbi?'這個年級還沒有雙語課。':'這個年級還沒有課程。')+'按「全部年級」可以看所有課程。':'還沒有雙語課。'}</p>`;
-    if(cur && list.some(c=>c.id===cur.id)) h+=`<p class="small muted" style="margin:10px 0 4px">選節次</p><div class="pillset">${cur.lessons.map(n=>`<button data-act="flesson" data-v="${n}" aria-pressed="${f.lesson===n}">${esc(LESSONS[n].title)}</button>`).join('')}</div>`;
+    if(cur && list.some(c=>c.id===cur.id)) h+=`<p class="small muted" style="margin:10px 0 4px">選節次</p><div class="pillset">${cur.lessons.map(n=>`<button data-act="flesson" data-v="${n}" aria-pressed="${f.lesson===n}">${esc(lessonInfo(n).title)}</button>`).join('')}</div>`;
     return h;
   },
   async rename(id,name) {
@@ -110,7 +110,7 @@ const CM = {
     return `<h2>${f.id?'班級設定與開課':'建立班級'}</h2><section class="t-sec"><h3>1. 選班級</h3><div class="row"><label>年級<select data-cm-bind="grade">${[7,8,9].map(n=>`<option value="${n}" ${+f.grade===n?'selected':''}>${names[n-7]}年級</option>`).join('')}</select></label><label>班級<select data-cm-bind="classNo">${Array.from({length:40},(_,i)=>i+1).map(n=>`<option value="${n}" ${+f.classNo===n?'selected':''}>${n} 班</option>`).join('')}</select></label></div><label class="lab" for="cm-label">顯示名稱（可自訂）</label><input id="cm-label" maxlength="80" data-cm-bind="label" value="${esc(f.label)}"><p class="small muted">班級 QR Code 自動建立，不需要輸入網址或代號。</p></section>
     <section class="t-sec"><h3>2. 實際座號名單｜${f.roster.length} 人</h3><div class="row"><label>最大座號 <input type="number" min="1" max="120" data-cm-bind="maxSeat" value="${f.maxSeat}" style="width:85px"></label><button class="btn" data-cm="range">調整座號範圍</button><button class="btn ghost" data-cm="allseats">全選 1～${f.maxSeat}</button></div><p class="small muted">點掉沒有人的座號，例如 4、6 號。灰色表示班上沒有這個座號。今天誰缺席，開課後在「登入」頁點座號就能改。</p><div class="roster-grid">${Array.from({length:Math.min(120,Math.max(...f.roster,Number(f.maxSeat)||1))},(_,i)=>i+1).map(n=>`<button data-cm="roster" data-seat="${n}" aria-pressed="${f.roster.includes(n)}">${n}</button>`).join('')}</div><details class="box"><summary>從 Excel 貼上座號欄</summary><textarea data-cm-bind="importText" placeholder="只貼座號，例如：1、2、3、5、7……">${esc(f.importText)}</textarea><button class="btn" data-cm="import">套用這份名單</button></details></section>
     <section class="t-sec"><h3>3. 分組與微調</h3>${f.id?`<button class="btn ghost" data-cm="reuse">沿用已儲存分組</button>`:''}${CM.grouping(f)}</section>
-    <section class="t-sec"><h3>4. 選課程與節次，儲存或直接開課</h3>${CM.courseStep(f)}${LESSONS[f.lesson]?.importFrom?`<label class="lab">${esc(LESSONS[f.lesson].importFrom.label)}<select data-cm-bind="from"><option value="">不帶入</option>${CM.importable(f).map(s=>`<option value="${s.id}" ${f.from===s.id?'selected':''}>${esc(s.label)} · ${new Date(s.created_at).toLocaleDateString('zh-TW')}</option>`).join('')}</select></label>`:''}${lessonCh(f.lesson)===2?`<label class="lab">帶入第 1 節的產品<select data-cm-bind="from"><option value="">不帶入</option>${T.sessions.filter(s=>lessonCh(s.lesson)===1 && CM.sameClass(s,f)).map(s=>`<option value="${s.id}" ${f.from===s.id?'selected':''}>${esc(s.label)}${lessonV2(s.lesson)?'（新版）':''} · ${new Date(s.created_at).toLocaleDateString('zh-TW')}</option>`).join('')}</select></label><p class="small muted">只帶入組員相同、已送出的產品；組號不同會自動對應，有人請假也算同一組。</p>`:''}${f.error?`<div class="banner bad">${esc(f.error)}</div>`:''}<p class="small muted">儲存會保留完整班級名單與分組。PDF 一張 A4 六張，附裁切線，可重複使用。</p><div class="row"><button class="btn" data-cm="save" ${dis(!CM.saving && !CM.launching)}>儲存班級名單與分組</button><button class="btn" data-cm="saveqr" ${dis(!CM.saving && !CM.launching)}>儲存並產生 QR 桌卡 PDF</button><button class="btn primary" data-cm="create" ${dis(!CM.saving && !CM.launching)}>儲存並開始上課</button><button class="btn ghost" data-act="cancelform">取消</button></div></section>`;
+    <section class="t-sec"><h3>4. 選課程與節次，儲存或直接開課</h3>${CM.courseStep(f)}${lessonInfo(f.lesson)?.importFrom?`<label class="lab">${esc(lessonInfo(f.lesson).importFrom.label)}<select data-cm-bind="from"><option value="">不帶入</option>${CM.importable(f).map(s=>`<option value="${s.id}" ${f.from===s.id?'selected':''}>${esc(s.label)} · ${new Date(s.created_at).toLocaleDateString('zh-TW')}</option>`).join('')}</select></label>`:''}${lessonCh(f.lesson)===2?`<label class="lab">帶入第 1 節的產品<select data-cm-bind="from"><option value="">不帶入</option>${T.sessions.filter(s=>lessonCh(s.lesson)===1 && CM.sameClass(s,f)).map(s=>`<option value="${s.id}" ${f.from===s.id?'selected':''}>${esc(s.label)}${lessonV2(s.lesson)?'（新版）':''} · ${new Date(s.created_at).toLocaleDateString('zh-TW')}</option>`).join('')}</select></label><p class="small muted">只帶入組員相同、已送出的產品；組號不同會自動對應，有人請假也算同一組。</p>`:''}${f.error?`<div class="banner bad">${esc(f.error)}</div>`:''}<p class="small muted">儲存會保留完整班級名單與分組。PDF 一張 A4 六張，附裁切線，可重複使用。</p><div class="row"><button class="btn" data-cm="save" ${dis(!CM.saving && !CM.launching)}>儲存班級名單與分組</button><button class="btn" data-cm="saveqr" ${dis(!CM.saving && !CM.launching)}>儲存並產生 QR 桌卡 PDF</button><button class="btn primary" data-cm="create" ${dis(!CM.saving && !CM.launching)}>儲存並開始上課</button><button class="btn ghost" data-act="cancelform">取消</button></div></section>`;
   },
   async create(form) {
     if (CM.launching || CM.saving) return;
@@ -120,7 +120,7 @@ const CM = {
     try {
       const c=await CM.save(f); if(!c) return;
       // draftId：這堂課的唯一代號，學生平板的草稿靠它分辨是不是同一堂（四碼代碼會重複使用）
-      const map=CM.activeMap(f), roles=buildRoles(map,f.lesson), state={draftId:uid(),page:LESSONS[f.lesson].pages[0].id,pages:{},classKey:c.class_key,profileId:c.id,roster:[...f.roster],absent:[...f.absent],baseGroups:{...f.map}};
+      const map=CM.activeMap(f), roles=buildRoles(map,f.lesson), state={draftId:uid(),page:lessonInfo(f.lesson).pages[0].id,pages:{},classKey:c.class_key,profileId:c.id,roster:[...f.roster],absent:[...f.absent],baseGroups:{...f.map}};
       if(lessonCh(f.lesson)===2 && f.from) {
         const r=await rpc('lesson_teacher_poll',{p_token:T.token,p_id:f.from,p_with_private:false});
         if(!r?.ok){f.error='無法讀取第 1 節產品，請稍後再試或改選「不帶入」。';return;}
@@ -140,7 +140,7 @@ const CM = {
         });
         if(skipped.length && !confirm('第 '+skipped.join('、')+' 組的組員有變動或沒有已送出的產品。這些組別將不帶入產品，仍要開課嗎？')) return;
       }
-      const imp=LESSONS[f.lesson]?.importFrom;
+      const imp=lessonInfo(f.lesson)?.importFrom;
       if(imp && f.from) { const r=await rpc('lesson_teacher_poll',{p_token:T.token,p_id:f.from,p_with_private:false});if(!r?.ok){f.error='無法讀取上一節的資料，請稍後再試或改選「不帶入」。';return;}
         /* imp.all（獨立研究）：把上一堂帶著的舊資料和上一堂每一頁的小組作答都帶過來，存成 state[key][組別][頁面代號] */
         if(imp.all){ const old=r.session?.state?.[imp.key]; state[imp.key]=old&&typeof old==='object'?JSON.parse(JSON.stringify(old)):{};

@@ -2,10 +2,7 @@
    用 teacher.html 實際載入的程式順序，跑過所有課程的每一頁。 */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const vm = require("node:vm");
-const ROOT = path.join(__dirname, "..");
 
 function classroom(page = "1-6", x = { open: true }, lesson = +page[0]) {
   const clicks = [], writes = [], empty = { querySelector: () => null, querySelectorAll: () => [], addEventListener() {} };
@@ -21,8 +18,7 @@ function classroom(page = "1-6", x = { open: true }, lesson = +page[0]) {
     setInterval() {}, setTimeout() {}, clearTimeout() {}, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} })
   });
   const run = src => vm.runInContext(src, context);
-  const html = fs.readFileSync(path.join(ROOT, "teacher.html"), "utf8");
-  for (const [, file] of html.matchAll(/^<script src="(js\/[^"?]+)/gm)) if (!/vendor|sw-register|qr-desk/.test(file)) run(fs.readFileSync(path.join(ROOT, file), "utf8"));
+  require("./course-fixture.cjs").allCourses(run);
   context.rpc = (fn, args) => { assert.equal(fn, "lesson_teacher_update"); writes.push(args.p_state); return { ok: true, rev: args.p_rev + 1 }; };
   const T = run("T");
   Object.assign(T, {
