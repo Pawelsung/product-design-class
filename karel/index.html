@@ -1,0 +1,15 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="./lucide-static/icons/bot.svg"><title>Karel Lab · 程式實驗室</title>
+<link rel="stylesheet" href="./codemirror/lib/codemirror.css"><link rel="stylesheet" href="./style.css">
+<script defer src="./codemirror/lib/codemirror.js"></script><script defer src="./codemirror/mode/python/python.js"></script><script defer src="./course.js"></script><script defer src="./app.js"></script><link rel="stylesheet" href="./class.css"></head>
+<body><header><button id="menu" aria-label="課程目錄"><i data-i="menu"></i></button><b class="brand"><span><i data-i="bot"></i></span>Karel Lab</b><div class="gap"></div><button id="history"><i data-i="history"></i>學習紀錄</button><button id="room"><i data-i="users"></i><span id="roomName"></span></button><button id="profile"></button></header>
+<div class="layout"><aside><div class="label">SC001　/　PYTHON</div><h2>程式設計基礎</h2><div id="progress"></div><nav></nav><button id="studio"><i data-i="blocks"></i>自由練習</button><button id="guide"><i data-i="book-open"></i>Karel 指令手冊</button></aside>
+<main><div class="row"><div id="chapter" class="label"></div><div class="gap"></div><button id="hint"><i data-i="lightbulb"></i>解題提示</button><button id="present" title="投影模式" aria-label="投影模式"><i data-i="maximize"></i></button></div>
+<h1 id="title"></h1><p id="goal"></p>
+<section class="desk">
+<article><div class="bar"><i data-i="code-xml"></i><strong id="file"></strong><div class="gap"></div><small id="saved"></small><button id="restore" title="還原起始程式" aria-label="還原起始程式"><i data-i="file-clock"></i></button></div>
+<div id="editor"></div><div class="bar bottom"><button id="run" class="primary"><i data-i="play"></i>執行</button><button id="step"><i data-i="step-forward"></i>單步</button><button id="reset"><i data-i="rotate-ccw"></i>重設</button><div class="gap"></div><select id="speed" aria-label="速度"><option value="800">0.5×</option><option value="400" selected>1×</option><option value="160">2.5×</option><option value="35">10×</option><option value="0">瞬間</option></select></div></article>
+<article><div class="bar"><i data-i="map"></i><strong>模擬世界</strong><div class="gap"></div><select id="map" aria-label="切換地圖"></select></div>
+<div id="world"></div><div class="bar bottom info"><span id="coord"></span><div class="gap"></div><span class="diamond"></span>Beeper <b id="count"></b></div></article>
+</section>
+<div class="feedback"><div class="row"><strong><i data-i="terminal"></i>執行結果</strong><div class="gap"></div><button id="test"><i data-i="list-checks"></i>全部測試</button><button id="submit" class="dark"><i data-i="send"></i>繳交作業</button></div><div role="status" id="message">準備 Python 環境中…</div><div id="results"></div></div>
+</main></div><dialog><div class="row"><h2 id="heading"></h2><div class="gap"></div><button id="close" aria-label="關閉"><i data-i="x"></i></button></div><div id="content"></div></dialog></body></html>

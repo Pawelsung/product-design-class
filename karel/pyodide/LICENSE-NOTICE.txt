@@ -1,0 +1,4 @@
+Pyodide 0.27.7
+授權：Mozilla Public License 2.0（https://www.mozilla.org/MPL/2.0/）
+原始碼：https://github.com/pyodide/pyodide
+這個資料夾的檔案取自 npm 套件 pyodide，未修改。
