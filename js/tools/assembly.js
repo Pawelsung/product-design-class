@@ -113,11 +113,14 @@
 /* 投影 */
 .as-sc { display: grid; gap: calc(.7 * var(--u)); align-content: start; flex: 1; min-height: 0; }
 .as-warn { color: #8A6410; }
-.as-row { display: grid; grid-template-columns: calc(7 * var(--u)) 1.2fr 1fr; gap: calc(1.2 * var(--u)); align-items: center; background: var(--white); border: 2px solid var(--line); border-radius: calc(.8 * var(--u)); padding: calc(.7 * var(--u)) calc(1 * var(--u)); font-size: calc(1.6 * var(--u)); }
+.as-row { display: grid; grid-template-columns: max(calc(7 * var(--u)), 3.8em) minmax(0, 1.2fr) minmax(0, 1fr); gap: calc(1.2 * var(--u)); align-items: center; background: var(--white); border: 2px solid var(--line); border-radius: calc(.8 * var(--u)); padding: calc(.7 * var(--u)) calc(1 * var(--u)); font-size: max(calc(1.6 * var(--u)), var(--f18, 0px)); }
+@media (max-aspect-ratio: 3/2) {
+  body.screen .sc .as-sc .as-row { grid-template-columns: max(calc(7 * var(--u)), 3.8em) minmax(0, 1fr) minmax(0, 1.4fr); padding-block: .06em; line-height: 1.25; }
+}
 .as-row.stuck { background: var(--gold-soft); border-color: var(--gold); }
 .as-row.fin { border-color: var(--ok); }
 .as-row.first { background: var(--gold-soft); border-color: var(--gold); }
-.as-g { font-size: calc(1.7 * var(--u)); }
+.as-g { font-size: max(calc(1.7 * var(--u)), var(--f18, 0px)); white-space: nowrap; }
 .as-track { display: flex; gap: calc(.3 * var(--u)); }
 .as-track i, .as-legend i { flex: 1; height: calc(2 * var(--u)); border-radius: calc(.3 * var(--u)); background: var(--card); }
 .as-track i.on, .as-legend i.on { background: var(--green-2); }
@@ -125,7 +128,7 @@
 .as-track i.now { background: var(--gold); }
 .as-now { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .as-now em { font-style: normal; background: var(--gold); color: #3B2600; border-radius: 999px; padding: 0 calc(.6 * var(--u)); margin-right: calc(.6 * var(--u)); font-weight: 700; }
-.as-legend { display: flex; gap: calc(2 * var(--u)); font-size: calc(1.2 * var(--u)); color: var(--muted); }
+.as-legend { display: flex; gap: calc(2 * var(--u)); font-size: max(calc(1.2 * var(--u)), var(--f18, 0px)); color: var(--muted); }
 .as-legend span { display: flex; align-items: center; gap: calc(.5 * var(--u)); }
 .as-legend i { display: inline-block; width: calc(2 * var(--u)); flex: none; }
 .as-prog { display: flex; flex-wrap: wrap; gap: 6px; }

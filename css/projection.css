@@ -138,3 +138,4 @@ body.screen .sc .tt-rank-row { gap: .35em; line-height: 1.12; }
 body.screen .sc .gl-sc-ratio b { line-height: 1; }
 body.screen .sc .stm-sc-intro { gap: .3em; line-height: 1.2; }
 body.screen .sc .rs-bar { grid-template-columns: 53% 1fr; line-height: 1.12; }
+body.screen .sc .tt-rank-row { grid-template-columns: max(calc(2.4 * var(--u)), 1.2em) max(calc(7 * var(--u)), 3.6em) 1fr auto auto; }

@@ -252,8 +252,12 @@ if (typeof document !== "undefined" && document.head && document.createElement) 
 .e2-app { display: flex; align-items: center; gap: .6em; background: var(--white); border: 1px solid var(--line); border-radius: .8em; padding: .5em .8em; font: inherit; color: var(--ink); text-align: left; cursor: pointer; position: relative; }
 .e2-app:hover { border-color: var(--green-2); }
 .e2-app .e2-ic { font-size: 2.6em; }
-.e2-app .spk { position: absolute; right: .5em; top: .35em; font-size: .7em; opacity: .55; }
-.ls-html .e2-appgrid { font-size: calc(2.3 * var(--u)); }
+.e2-app .spk { position: absolute; right: .5em; bottom: .35em; font-size: max(.7em, 13px, var(--f18, 0px)); opacity: .55; }
+.ls-html .e2-appgrid { font-size: max(calc(2.3 * var(--u)), var(--f18, 0px)); }
+@media (max-aspect-ratio: 3/2) {
+  .ls-html .e2-appgrid .e2-app { flex-direction: column; justify-content: center; gap: .2em; padding: .5em .3em 1.2em; text-align: center; }
+  .ls-html .e2-appgrid .e2-app .bi { align-items: center; }
+}
 /* 電器標籤 */
 .e2-lblwrap { display: grid; gap: .8em; width: 100%; }
 .e2-labels { display: grid; grid-template-columns: repeat(auto-fit, minmax(16em, 1fr)); gap: 1.4em; align-items: start; }
@@ -272,20 +276,25 @@ if (typeof document !== "undefined" && document.head && document.createElement) 
 .e2-tag.w b { background: var(--red); }
 .e2-tag small { font-weight: 500; color: var(--muted); }
 .e2-tag .ls-spk { margin-left: .2em; }
-.ls-html .e2-lblwrap { font-size: calc(2 * var(--u)); }
+.ls-html .e2-lblwrap { font-size: max(calc(2 * var(--u)), var(--f18, 0px)); }
+@media (max-aspect-ratio: 3/2) {
+  .ls-html .e2-labels { grid-template-columns: auto auto; justify-content: center; gap: .6em; }
+  .ls-html .e2-lbl .plate { padding: .5em .4em; }
+  .ls-html .e2-lbl th, .ls-html .e2-lbl td { padding: .1em .25em; }
+}
 /* 台灣只用 110V 嗎 */
-.e2-only { display: grid; gap: .55em; justify-items: center; width: 100%; }
+.e2-only { display: grid; gap: .4em; justify-items: center; width: 100%; }
 .e2-apps { display: flex; gap: .45em; justify-content: center; flex-wrap: wrap; font-size: 2.4em; }
 .e2-ans { font-size: 1.4em; font-weight: 700; color: var(--green); text-align: center; }
 .e2-ans b { color: var(--red); }
-.e2-ans small { display: block; font-size: .62em; color: var(--muted); font-weight: 500; }
+.e2-ans small { display: block; font-size: max(.62em, var(--f18, 0px)); color: var(--muted); font-weight: 500; }
 .e2-outlets { display: flex; gap: 2em; justify-content: center; }
 .e2-outlets figure { margin: 0; text-align: center; }
 .e2-outlets svg { width: 4.6em; height: 4.6em; display: block; margin: 0 auto .15em; }
-.e2-outlets figcaption { font-family: var(--mono); font-weight: 700; font-size: 1.1em; }
+.e2-outlets figcaption { font-family: var(--mono); font-weight: 700; font-size: max(1.1em, var(--f18, 0px)); }
 .e2-cap { margin: 0; background: var(--gold-soft); border-radius: .6em; padding: .35em 1em; text-align: center; }
 .e2-cap .bi { align-items: center; }
-.ls-html .e2-only { font-size: calc(2 * var(--u)); }
+.ls-html .e2-only { font-size: max(calc(2 * var(--u)), var(--f18, 0px)); }
 /* 國外電器：水壺標籤、電源供應器 */
 .e2-two { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 1.6em; align-items: center; width: 100%; }
 .e2-plate { background: #fff; border: .14em solid #4BA3C3; border-radius: .4em; padding: .8em 1em; display: grid; grid-template-columns: auto 1fr auto; gap: 1em; align-items: center; color: #111; box-shadow: 0 .15em .6em rgba(0,0,0,.1); }
@@ -293,7 +302,7 @@ if (typeof document !== "undefined" && document.head && document.createElement) 
 .e2-plate .ic { font-size: 3em; display: flex; }
 .e2-plate .tx { display: grid; gap: .15em; font-family: Arial, Helvetica, sans-serif; font-weight: 700; white-space: nowrap; }
 .e2-plate .nm { font-size: 1.2em; font-weight: 800; letter-spacing: .02em; }
-.e2-plate small { font-weight: 500; color: #444; }
+.e2-plate small { font-weight: 500; color: #444; font-size: max(.85em, var(--f18, 0px)); }
 .e2-plate .ce { font-family: Georgia, serif; font-size: 2em; letter-spacing: -.05em; }
 .e2-check { text-align: center; color: var(--muted); font-size: 1.2em; }
 .e2-check p { margin: 0; }
@@ -303,20 +312,20 @@ if (typeof document !== "undefined" && document.head && document.createElement) 
 .e2-mostly { width: 100%; display: grid; gap: .6em; }
 .e2-not { text-align: center; }
 .e2-not p { margin: 0; }
-.e2-not .big { font-size: 2.4em; font-weight: 800; color: var(--ink); line-height: 1.2; }
+.e2-not .big { font-size: 2.4em; font-weight: 800; color: var(--ink); line-height: 1.45; }
 .e2-not .big b { color: var(--red); }
 .e2-not .zh { color: var(--muted); }
 .e2-but { font-size: 2em; font-weight: 800; color: var(--green); margin-top: .4em !important; }
-.e2-but small { font-size: .45em; color: var(--muted); font-weight: 500; margin-left: .5em; }
+.e2-but small { font-size: max(.45em, var(--f18, 0px)); color: var(--muted); font-weight: 500; margin-left: .5em; }
 .e2-adp { background: linear-gradient(160deg, #FAFAFA, #E3E6E8); border-radius: .6em; padding: .7em 1em; box-shadow: inset 0 0 0 .1em #BCC3C7; color: #111; }
 .e2-adp h5 { margin: 0 0 .3em; font-size: 1.15em; display: flex; align-items: center; gap: .4em; }
 .e2-adp h5 .e2-ic { font-size: 1.8em; }
-.e2-adp h5 small { color: var(--muted); font-weight: 500; }
+.e2-adp h5 small { color: var(--muted); font-weight: 500; font-size: max(.85em, var(--f18, 0px)); }
 .e2-adp p { margin: .2em 0; white-space: nowrap; }
 .e2-okrow { display: flex; flex-wrap: wrap; gap: .5em; justify-content: center; align-items: center; }
 .e2-okrow > span { background: var(--ok-soft); color: var(--ok); border-radius: 999px; padding: .15em .8em; font-family: var(--mono); font-weight: 700; }
 .e2-okrow em { font-style: normal; margin-left: .4em; }
-.ls-html .e2-mostly { font-size: calc(2.3 * var(--u)); }
+.ls-html .e2-mostly { font-size: max(calc(2.3 * var(--u)), var(--f18, 0px)); }
 .ls-html .e2-mostly .e2-two { font-size: 1em; }
 /* 各國電壓 */
 .e2-world { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .8em; width: 100%; }
@@ -328,58 +337,58 @@ if (typeof document !== "undefined" && document.head && document.createElement) 
 .e2-volt { font-family: var(--mono); font-weight: 800; font-size: 1.8em; color: var(--green); line-height: 1.1; }
 .e2-out svg { width: 3.6em; height: 3.6em; display: block; }
 .e2-cty > .bi { font-size: 1.15em; }
-.ls-html .e2-world { font-size: calc(1.9 * var(--u)); }
+.ls-html .e2-world { font-size: max(calc(1.9 * var(--u)), var(--f18, 0px)); }
 /* 電從哪裡來 */
 .e2-travel { display: grid; gap: 1.6em; justify-items: center; width: 100%; }
 .e2-travel .ls-flow > div { display: flex; align-items: center; gap: calc(1.2 * var(--u)); }
 .e2-sent { margin: 0; text-align: center; font-size: 1.25em; font-weight: 700; color: var(--green); background: var(--gold-soft); border-radius: .6em; padding: .4em 1em; }
 .e2-sent b { color: var(--red); }
-.e2-sent small { display: block; font-size: .7em; color: var(--muted); font-weight: 500; }
-.ls-html .e2-travel { font-size: calc(2.4 * var(--u)); }
+.e2-sent small { display: block; font-size: max(.7em, var(--f18, 0px)); color: var(--muted); font-weight: 500; }
+.ls-html .e2-travel { font-size: max(calc(2.4 * var(--u)), var(--f18, 0px)); }
 .ls-s .e2-travel .ls-flow { font-size: .9rem; }
 .ls-s .e2-travel .ls-flow .node { font-size: .9rem; min-width: 0; padding: 6px 10px; }
 .ls-s .e2-travel .ls-flow .node .ic { font-size: 1.6rem; }
 .ls-s .e2-travel .ls-flow .arr { font-size: 1.4rem; }
 /* 電價表 */
-.e2-rate { width: 100%; display: grid; gap: .45em; }
+.e2-rate { width: 100%; display: grid; gap: .25em; }
 .e2-rate-sub { margin: 0; text-align: center; }
 .e2-rate-sub b { color: var(--red); margin-right: .4em; }
 .e2-rate .ls-table { font-size: 1em; }
-.e2-rate .ls-table th, .e2-rate .ls-table td { padding: .28em .7em; }
-.e2-rate th small { display: block; font-weight: 500; opacity: .85; font-size: .75em; }
+.e2-rate .ls-table th, .e2-rate .ls-table td { padding: .18em .7em; line-height: 1.3; }
+.e2-rate th small { display: block; font-weight: 500; opacity: .85; font-size: max(.75em, 13px, var(--f18, 0px)); }
 .e2-rate td { font-family: var(--mono); }
 .e2-rate td:first-child { font-family: inherit; }
 .e2-rate td.s { color: var(--red); font-weight: 700; }
 .e2-rate td.n { color: var(--blue); font-weight: 700; }
-.e2-rate-note { margin: 0; color: var(--muted); font-size: .72em; text-align: right; }
-.ls-html .e2-rate { font-size: calc(1.75 * var(--u)); }
+.e2-rate-note { margin: 0; color: var(--muted); font-size: max(.72em, 13px, var(--f18, 0px)); text-align: right; }
+.ls-html .e2-rate { font-size: max(calc(1.75 * var(--u)), var(--f18, 0px)); }
 /* 四種能量配對 */
-.e2-forms { width: 100%; display: grid; gap: .7em; }
+.e2-forms { width: 100%; display: grid; gap: .4em; }
 .e2-bank { display: flex; gap: .6em; justify-content: center; flex-wrap: wrap; }
-.e2-bank button { font: inherit; font-size: .9em; border: .12em dashed var(--green-2); border-radius: 999px; padding: .15em .8em; font-weight: 700; color: var(--green); background: var(--white); cursor: pointer; white-space: nowrap; }
-.e2-bank button i { font-style: normal; font-size: .75em; margin-left: .4em; opacity: .7; }
-.e2-bank small { font-weight: 500; color: var(--muted); margin-left: .35em; }
+.e2-bank button { font: inherit; font-size: max(.9em, var(--f18, 0px)); border: .12em dashed var(--green-2); border-radius: 999px; padding: .15em .8em; font-weight: 700; color: var(--green); background: var(--white); cursor: pointer; white-space: nowrap; }
+.e2-bank button i { font-style: normal; font-size: max(.75em, 13px, var(--f18, 0px)); margin-left: .4em; opacity: .7; }
+.e2-bank small { font-weight: 500; color: var(--muted); margin-left: .35em; font-size: max(.85em, 13px, var(--f18, 0px)); }
 .e2-pics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .9em; }
 .e2-pic { margin: 0; display: grid; gap: .35em; text-align: center; justify-items: center; }
 .e2-pic img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: .6em; display: block; }
-.e2-pic .what { font-size: .85em; line-height: 1.2; }
+.e2-pic .what { font-size: max(.85em, var(--f18, 0px)); line-height: 1.2; }
 .e2-pic .what .bi { align-items: center; }
-.e2-pic .slot { position: relative; width: 100%; min-height: 2.8em; border: .12em dashed var(--line); border-radius: .6em; display: grid; place-items: center; color: var(--muted); font-weight: 800; }
+.e2-pic .slot { position: relative; width: 100%; min-height: 2.8em; border: .12em dashed var(--line); border-radius: .6em; display: grid; place-items: center; color: var(--muted); font-weight: 800; font-size: max(1em, var(--f18, 0px)); }
 .e2-pic .slot > .ls-r { position: absolute; inset: -.12em; }
 .e2-chip { height: 100%; border-radius: .6em; display: grid; place-items: center; color: #fff; line-height: 1.15; }
 .e2-chip .bi .zh { color: rgba(255,255,255,.88); }
 .e2-chip.c0 { background: #7A5634; } .e2-chip.c1 { background: var(--ok); } .e2-chip.c2 { background: var(--red); } .e2-chip.c3 { background: #B98309; }
-.ls-html .e2-forms { font-size: calc(1.7 * var(--u)); }
-.ls-html .e2-pic img { width: auto; height: calc(17.5 * var(--u)); max-width: 100%; }
+.ls-html .e2-forms { font-size: max(calc(1.7 * var(--u)), var(--f18, 0px)); }
+.ls-html .e2-pic img { width: auto; height: calc(16 * var(--u)); max-width: 100%; }
 /* 家電能量挑戰的活動說明 */
 .e2-rules h4 { margin: 0 0 .5em; color: var(--green); font-size: 1.25em; }
-.e2-rules h4 small { color: var(--muted); font-weight: 500; font-size: .7em; margin-left: .5em; }
+.e2-rules h4 small { color: var(--muted); font-weight: 500; font-size: max(.7em, var(--f18, 0px)); margin-left: .5em; }
 .e2-rules ol { margin: 0; padding-left: 1.4em; display: grid; gap: .6em; }
 .e2-rules li::marker { color: var(--red); font-weight: 800; }
 .e2-rules li b { display: block; }
-.e2-rules li span { color: var(--muted); font-size: .9em; }
+.e2-rules li span { color: var(--muted); font-size: max(.9em, var(--f18, 0px)); }
 .e2-pattern { margin: .8em 0 0; background: var(--card); border-radius: .6em; padding: .5em .8em; font-weight: 700; }
-.e2-pattern small { display: block; font-weight: 500; color: var(--muted); font-size: .8em; }
+.e2-pattern small { display: block; font-weight: 500; color: var(--muted); font-size: max(.8em, 13px, var(--f18, 0px)); }
 /* 學生平板 */
 .ls-s .e2-appgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ls-s .e2-world { grid-template-columns: repeat(3, minmax(0, 1fr)); }

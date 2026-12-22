@@ -237,7 +237,7 @@
 .gl-ct { fill: #F1CF7A; stroke: #A87C14; stroke-width: 1; }
 .gl-ct.back { opacity: .45; }
 .gl-step { display: grid; grid-template-columns: 5.2em auto 1fr auto 2.2em; gap: 8px; align-items: center; margin-top: 8px; }
-.gl-step input[type=range] { width: 100%; accent-color: var(--green); }
+.gl-step input[type=range] { width: 100%; height: 28px; accent-color: var(--green); }
 .gl-name.drv { color: var(--green); } .gl-name.dvn { color: #8A6410; }
 .gl-n { font-family: var(--mono); font-size: 1.2rem; text-align: right; }
 .gl-ratio { display: flex; align-items: center; gap: 12px; margin: 12px 0 6px; }
@@ -271,7 +271,7 @@
 .gl-sc-meter b { font-family: var(--mono); text-align: right; }
 .gl-sc-sent { background: var(--gold-soft); border-radius: calc(.6 * var(--u)); padding: calc(.6 * var(--u)) calc(1 * var(--u)); }
 .gl-sc-m { display: flex; justify-content: space-between; align-items: center; background: var(--card); border-radius: calc(.6 * var(--u)); padding: calc(.5 * var(--u)) calc(1 * var(--u)); }
-.gl-sc-m b { font-family: var(--mono); font-size: calc(2.4 * var(--u)); }
+.gl-sc-m b { font-family: var(--mono); font-size: max(calc(2.4 * var(--u)), var(--f18, 0px)); }
 .gl-sc-m.all { background: var(--ok-soft); }
 `
   });

@@ -81,12 +81,51 @@
       : xs.map((x, i) => `<rect x="${x - bw * 0.3}" y="${y(ms[i])}" width="${bw * 0.6}" height="${T + ph - y(ms[i])}" fill="#1F6F54" rx="3"/>`).join("");
     const labs = xs.map((x, i) => `<text x="${x}" y="${y(ms[i]) - 7}" text-anchor="middle" font-size="12" font-weight="700" fill="#222">${r0(snap.means[i])}</text><text x="${x}" y="${H - B + 18}" text-anchor="middle" font-size="12" fill="#222">${esc(cut(snap.conds[i], 8))}</text>`).join("");
     const ns = [...new Set(snap.ns)].join("、");
-    return `<svg class="rs-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(v.title || "圖表")}"><rect width="${W}" height="${H}" fill="#fff"/>
+    return `<svg class="rs-chart" data-c="${esc(JSON.stringify({ s: snap, v: { type: v.type, title: v.title, x: v.x, y: v.y } }))}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(v.title || "圖表")}"><rect width="${W}" height="${H}" fill="#fff"/>
       <text x="${W / 2}" y="24" text-anchor="middle" font-size="16" font-weight="700" fill="${has(v.title) ? "#111" : "#B33"}">${esc(has(v.title) ? cut(v.title, 30) : "（還沒有標題）")}</text>${g}
       <line x1="${L}" x2="${L}" y1="${T}" y2="${T + ph}" stroke="#333"/><line x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}" stroke="#333"/>${marks}${labs}
       <text x="${L + pw / 2}" y="${H - 24}" text-anchor="middle" font-size="13" fill="${has(v.x) ? "#111" : "#B33"}">${esc(has(v.x) ? cut(v.x, 20) : "（橫軸名稱）")}</text>
       <text transform="translate(16 ${T + ph / 2}) rotate(-90)" text-anchor="middle" font-size="13" fill="${has(v.y) ? "#111" : "#B33"}">${esc(has(v.y) ? cut(v.y, 20) : "（縱軸名稱和單位）")}</text>
       <text x="${W - R}" y="${H - 6}" text-anchor="end" font-size="11" fill="#555">每個條件 ${ns} 次的平均</text></svg>`;
+  }
+  /* 投影用的大字版：照放圖的實際像素大小畫，字就是 fs（18pt 以上）；長的標題、條件名稱換行，不截字 */
+  const chW = c => c.charCodeAt(0) > 0x2E7F ? 1 : 0.6;
+  function wrap(s, max) { // max：一行幾個全形字；優先在空格、左括號前換行，行首不放標點
+    const out = []; let line = [...String(s ?? "")];
+    const fit = a => { let w = 0, i = 0; while (i < a.length && w + chW(a[i]) <= max) w += chW(a[i++]); return Math.max(1, i); };
+    while (fit(line) < line.length) {
+      let n = fit(line);
+      const at = Math.max(line.lastIndexOf(" ", n), line.lastIndexOf("（", n));
+      if (at > n * 0.3) n = at; else while (n > 1 && "，。、：；？！）」%".includes(line[n])) n--;
+      out.push(line.slice(0, n).join("").trim()); line = line.slice(n);
+      while (line[0] === " ") line.shift();
+    }
+    out.push(line.join(""));
+    return out;
+  }
+  function bigChart(snap, v, W, H, fs) {
+    const lh = fs * 1.2, ms = snap.means.map(m => m || 0), n = ms.length;
+    const title = wrap(has(v.title) ? v.title : "（還沒有標題）", W / fs - 0.5);
+    const yName = wrap(has(v.y) ? v.y : "（縱軸名稱和單位）", Math.max(6, (H - lh * title.length) / fs - 1));
+    const top0 = Math.max(1, ...ms), mag = Math.pow(10, Math.floor(Math.log10(top0)));
+    const L = lh * yName.length + fs * 0.62 * String(Math.round(top0)).length + fs * 1.4, R = fs * 0.5, bw = (W - L - R) / n;
+    const cats = snap.conds.map(c => wrap(c, Math.max(2, bw / fs - 0.2))), cl = Math.max(1, ...cats.map(c => c.length));
+    const T = lh * title.length + lh * 1.2, B = lh * (cl + 2) + fs * 0.4, ph = Math.max(fs * 4, H - T - B); H = T + B + ph;
+    const step = [1, 2, 2.5, 5, 10].map(k => k * mag / 2).find(s => top0 / s <= Math.max(2, Math.min(6, Math.floor(ph / lh)))) || mag * 5, top = Math.ceil(top0 / step) * step;
+    const y = m => T + ph - (m / top) * ph, xs = ms.map((m, i) => L + bw * i + bw / 2);
+    const text = (x, yy, s, more) => `<text x="${x}" y="${yy}" font-size="${fs}" ${more || 'text-anchor="middle" fill="#222"'}>${esc(s)}</text>`;
+    let g = "";
+    for (let t = 0; t <= top + 1e-9; t += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="#D9D4C7" stroke-width="1"/>` + text(L - fs * 0.3, y(t) + fs * 0.35, Math.round(t * 10) / 10, 'text-anchor="end" fill="#555"');
+    g += v.type === "line"
+      ? `<polyline fill="none" stroke="#1F6F54" stroke-width="${fs * 0.2}" points="${xs.map((x, i) => `${x},${y(ms[i])}`).join(" ")}"/>${xs.map((x, i) => `<circle cx="${x}" cy="${y(ms[i])}" r="${fs * 0.3}" fill="#1F6F54"/>`).join("")}`
+      : xs.map((x, i) => `<rect x="${x - bw * 0.3}" y="${y(ms[i])}" width="${bw * 0.6}" height="${T + ph - y(ms[i])}" fill="#1F6F54" rx="4"/>`).join("");
+    g += xs.map((x, i) => text(x, y(ms[i]) - fs * 0.45, r0(snap.means[i]), 'text-anchor="middle" font-weight="700" fill="#222"') + cats[i].map((c, k) => text(x, T + ph + lh * (k + 1), c)).join("")).join("");
+    const red = ok => `text-anchor="middle" fill="${ok ? "#111" : "#B33"}"`;
+    g += title.map((t, k) => text(W / 2, lh * (k + 1), t, `font-weight="700" ${red(has(v.title))}`)).join("");
+    g += wrap(has(v.x) ? v.x : "（橫軸名稱）", W / fs - 0.5).slice(0, 1).map(t => text(L + (W - L - R) / 2, T + ph + lh * (cl + 1) + fs * 0.1, t, red(has(v.x)))).join("");
+    g += yName.map((t, k) => `<text transform="translate(${lh * (k + 0.85)} ${(lh * title.length + H - lh) / 2}) rotate(-90)" font-size="${fs}" ${red(has(v.y))}>${esc(t)}</text>`).join("");
+    g += text(W - R, H - fs * 0.3, `每個條件 ${[...new Set(snap.ns)].join("、")} 次的平均`, 'text-anchor="end" fill="#555"');
+    return `<svg class="rs-chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(v.title || "圖表")}"><rect width="${W}" height="${H}" fill="#fff"/><line x1="${L}" x2="${L}" y1="${T}" y2="${T + ph}" stroke="#333"/><line x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}" stroke="#333"/>${g}</svg>`;
   }
   const CHECKS = ["標題說出「什麼」對「什麼」的影響", "橫軸和縱軸都有名稱", "有寫單位", "縱軸從 0 開始", "圖下說明每個條件做幾次、畫的是平均"];
 
@@ -156,6 +195,60 @@
     return false;
   }
 
+  /* ---------- 投影版面：字最小 18pt，放不下的卡片加寬、再拆成幾張，交給 data-pager 輪播 ---------- */
+  const ORIG = new WeakMap();
+  function fitScreen() {
+    const box = document.querySelector(".rs-sc [data-pager]"); if (!box) return;
+    if (ORIG.has(box)) box.innerHTML = ORIG.get(box);
+    box.classList.remove("two");
+    // 先把分頁器藏起來的項目全部放回來，才量得到高度
+    box.querySelectorAll(":scope > .pg-dots").forEach(d => d.remove());
+    [...box.children].forEach(c => { c.hidden = false; c.removeAttribute("data-pager-hidden"); c.classList.remove("pg-in"); });
+    if (!ORIG.has(box)) ORIG.set(box, box.innerHTML);
+    box.style.alignItems = "start"; // 量每張卡自己的高度
+    const fs = parseFloat(getComputedStyle(box).fontSize), room = box.clientHeight - fs * 1.7;
+    const cards = [...box.querySelectorAll(":scope > .rs-card")];
+    // 圖表照實際大小重畫
+    cards.forEach(card => card.querySelectorAll("svg.rs-chart[data-c]").forEach(svg => {
+      const d = JSON.parse(svg.dataset.c), head = card.querySelector("h4"), W = Math.floor(svg.getBoundingClientRect().width) - 2;
+      const H = Math.floor(Math.min(room - (head ? head.offsetHeight : 0) - fs * 1.2, W * 0.75));
+      if (W > 0 && H > 0) svg.outerHTML = bigChart(d.s, d.v, W, H, fs);
+    }));
+    cards.forEach(card => {
+      if (card.offsetHeight <= room) return;
+      card.classList.add("wide");
+      if (card.offsetHeight <= room) return;
+      const head = card.querySelector(":scope > h4"), blocks = [...card.children].filter(c => c !== head), parts = [card];
+      blocks.forEach(b => b.remove());
+      blocks.forEach(b => {
+        let cur = parts[parts.length - 1];
+        cur.appendChild(b);
+        if (cur.offsetHeight > room && cur.children.length > (head ? 2 : 1)) {
+          const next = cur.cloneNode(false); if (head) next.appendChild(head.cloneNode(true));
+          cur.after(next); next.appendChild(b); parts.push(next);
+        }
+      });
+      if (head && parts.length > 1) parts.forEach((c, i) => c.querySelector("h4").append(`（${i + 1}／${parts.length}）`));
+    });
+    // 自學頁／投票頁：一頁放不下、又沒有程式時，看看「兩欄並列」會不會比較短
+    if (box.matches(".rs-bars") && !box.querySelector(".rsl-code") && box.scrollHeight > box.clientHeight + 1) {
+      const h = box.scrollHeight; box.classList.add("two");
+      if (box.scrollHeight >= h) box.classList.remove("two");
+    }
+    // 一題就比框高時，題目和選項改成上下排
+    box.querySelectorAll(":scope > .rs-bar").forEach(bar => {
+      if (bar.offsetHeight <= room) return;
+      const h = bar.offsetHeight; bar.classList.add("wide");
+      if (bar.offsetHeight >= h) bar.classList.remove("wide");
+    });
+    box.style.alignItems = "";
+    if (typeof runPagers === "function") runPagers();
+  }
+  if (typeof addEventListener === "function") { // 測試環境沒有瀏覽器，載入時不能直接呼叫
+    addEventListener("resize", () => fitScreen());
+    if (typeof document !== "undefined" && document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", () => fitScreen());
+  }
+
   /* ================= rslides 講解頁 ================= */
   const revs = c => c.reveal && c.lines ? c.lines.length : 0;
   const FL = new WeakMap();
@@ -214,24 +307,38 @@
 .rs-q .pillset button.wrong { border-color: var(--red); background: var(--red-soft); color: var(--red-ink); }
 .rs-read { background: var(--card); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; line-height: 1.75; } .rs-read p { margin: 0 0 8px; } .rs-read p:last-child { margin: 0; }
 .rs-trials { display: flex; flex-wrap: wrap; gap: 6px; } .rs-trials span { background: var(--card); border-radius: 8px; padding: 2px 8px; }
-/* 投影 */
-.rs-sc { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: calc(.8 * var(--u)); font-size: calc(1.5 * var(--u)); }
-.rs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(26 * var(--u)), 1fr)); gap: calc(.8 * var(--u)); align-content: start; overflow: hidden; }
-.rs-grid.fill { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
-.rs-chips { display: flex; flex-wrap: wrap; gap: calc(.5 * var(--u)); align-content: flex-start; overflow: hidden; } .rs-chips span { background: var(--white); border: 2px solid var(--line); border-radius: calc(.6 * var(--u)); padding: calc(.2 * var(--u)) calc(.8 * var(--u)); font-size: calc(1.6 * var(--u)); }
-.rs-card { background: var(--white); border: 2px solid var(--line); border-radius: calc(.8 * var(--u)); padding: calc(.6 * var(--u)) calc(.9 * var(--u)); overflow: hidden; } .rs-card.sent { border-color: var(--ok); }
-.rs-card > h4 { margin: 0 0 calc(.3 * var(--u)); font-size: calc(1.5 * var(--u)); color: var(--green); }
-.rs-card .rs-tb { font-size: calc(1.2 * var(--u)); } .rs-card .rs-tb th, .rs-card .rs-tb td { padding: calc(.2 * var(--u)) calc(.5 * var(--u)); }
-.rs-bars { display: grid; gap: .55em; } .rs-bar { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 1em; align-items: start; border-top: 1px solid var(--line); padding-top: .5em; } .rs-bar:first-child { border-top: 0; padding-top: 0; }
-.rs-bar .q > span { display: block; font-weight: 700; line-height: 1.4; } .rs-bar .q .rsl-code { font-size: .8em; line-height: 1.4; padding: .4em .8em; margin: .35em 0 0; min-width: 0; }
-.rs-bar .tr { display: flex; flex-wrap: wrap; gap: .35em; } .rs-bar .tr i { display: inline-flex; align-items: baseline; gap: .5em; color: #fff; font-style: normal; font-size: .9em; line-height: 1.35; background: #7A8C99; border-radius: .4em; padding: .2em .7em; } .rs-bar .tr i b { font-weight: 800; white-space: nowrap; border-left: 1px solid currentColor; padding-left: .5em; } .rs-bar .tr i.zero { background: var(--card); color: var(--muted); } .rs-bar .tr i.ok { background: var(--ok); color: #fff; }
-.rs-bar .why { margin: .35em 0 0; font-size: .85em; line-height: 1.4; color: var(--muted); }
-.rs-quiz { font-size: calc(2 * var(--u)); } .rs-quiz .sc-hint { font-size: calc(1.5 * var(--u)); }
+/* 投影：內容一律 18pt 以上（var(--f18)） */
+.rs-sc { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: calc(.8 * var(--u)); font-size: var(--f18); line-height: 1.35; }
+.rs-sc > * { flex: none; }
+.rs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(.8 * var(--u)); align-content: start; overflow: hidden; }
+.rs-chips { display: flex; flex-wrap: wrap; gap: calc(.5 * var(--u)); align-content: flex-start; overflow: hidden; } .rs-chips > span { background: var(--white); border: 2px solid var(--line); border-radius: calc(.6 * var(--u)); padding: calc(.2 * var(--u)) calc(.8 * var(--u)); max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
+.rs-card { background: var(--white); border: 2px solid var(--line); border-radius: calc(.8 * var(--u)); padding: .25em .5em; min-width: 0; overflow-wrap: anywhere; } .rs-card.sent { border-color: var(--ok); }
+.rs-card.wide { grid-column: 1 / -1; columns: 2; column-gap: 1.2em; }
+.rs-card > h4 { column-span: all; margin: 0 0 .1em; font-size: 1em; color: var(--green); }
+.rs-card p { margin: .1em 0; }
+.rs-sc .small { font-size: 1em; }
+.rs-sc .rs-sum { margin: .1em 0; } .rs-sc .rs-sum > b { display: inline; margin-right: .5em; font-size: 1em; } .rs-sc .rs-sum > div { display: inline; } .rs-sc .rs-sum > div:has(> ol, > table) { display: block; }
+.rs-card .rs-tb, .rs-card li { break-inside: avoid; } .rs-card .rs-sum > b:has(+ div > :is(ol, table)) { display: block; break-after: avoid; } .rs-card .rs-tb th { font-size: 1em; } .rs-card .rs-tb th, .rs-card .rs-tb td { padding: 0 .3em; }
+.rs-sc .rs-chart { max-width: none; margin: 0 auto; }
+.rs-bars { display: grid; gap: .5em; } .rs-bar { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 1em; align-items: start; border-top: 1px solid var(--line); padding-top: .4em; } .rs-bar:first-child { border-top: 0; padding-top: 0; }
+body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em; }
+.rs-bars.two { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.2em; } body.screen .sc .rs-bars.two .rs-bar { grid-template-columns: minmax(0, 1fr); gap: .25em; align-content: start; } .rs-bars.two .rs-bar:nth-child(2) { border-top: 0; padding-top: 0; }
+.rs-bar .q > span { display: block; font-weight: 700; line-height: 1.35; } .rs-bar .q .rsl-code { font-size: 1em; line-height: 1.3; padding: .2em .6em; margin: .25em 0 0; min-width: 0; }
+.rs-bar .tr { display: flex; flex-wrap: wrap; gap: .25em; } .rs-bar .tr i { display: inline-flex; align-items: baseline; gap: .4em; color: #fff; font-style: normal; line-height: 1.35; background: #7A8C99; border-radius: .4em; padding: .1em .55em; } .rs-bar .tr i b { font-weight: 800; white-space: nowrap; border-left: 1px solid currentColor; padding-left: .4em; } .rs-bar .tr i.zero { background: var(--card); color: var(--muted); } .rs-bar .tr i.ok { background: var(--ok); color: #fff; }
+.rs-bar .why { margin: .25em 0 0; line-height: 1.35; color: var(--muted); }
+.rs-quiz .sc-hint, .rs-sc .sc-hint { font-size: 1em; }
 .rs-key { border-top: 1px solid var(--line); padding: 10px 0; } .rs-key > p { margin: 0 0 6px; } .rs-key ul { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; } .rs-key li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 8px; border-radius: 8px; } .rs-key li.key { background: var(--ok-soft); color: var(--ok-ink); font-weight: 700; } .rs-key .who { flex: none; max-width: 60%; text-align: right; font-weight: 400; font-size: .9em; }
 .rs-ans { display: grid; grid-template-columns: 3.2em minmax(0, 1fr); gap: 8px; border-top: 1px solid var(--line); padding: 8px 0; } .rs-ans .rs-sum { margin: 0 0 4px; }
-.rs-nums { display: flex; flex-wrap: wrap; gap: calc(.6 * var(--u)); } .rs-nums span { background: var(--white); border: 2px solid var(--line); border-radius: calc(.6 * var(--u)); padding: calc(.3 * var(--u)) calc(1 * var(--u)); font-size: calc(2.2 * var(--u)); font-weight: 700; }
-.rs-lights { display: flex; flex-wrap: wrap; gap: calc(1 * var(--u)); } .rs-lights span { border-radius: calc(.8 * var(--u)); padding: calc(.8 * var(--u)) calc(1.6 * var(--u)); font-size: calc(2 * var(--u)); font-weight: 700; background: var(--card); } .rs-lights span.ok { background: var(--ok-soft); color: var(--ok-ink); } .rs-lights span.no { background: var(--gold-soft); }
-.rs-now { font-size: calc(3 * var(--u)); font-weight: 800; color: var(--green); }
+.rs-nums { display: flex; flex-wrap: wrap; gap: calc(.6 * var(--u)); } .rs-nums span { background: var(--white); border: 2px solid var(--line); border-radius: calc(.6 * var(--u)); padding: calc(.3 * var(--u)) calc(1 * var(--u)); font-size: max(calc(2.2 * var(--u)), var(--f18)); font-weight: 700; }
+.rs-lights { display: flex; flex-wrap: wrap; gap: calc(1 * var(--u)); } .rs-lights span { border-radius: calc(.8 * var(--u)); padding: calc(.8 * var(--u)) calc(1.6 * var(--u)); font-size: max(calc(2 * var(--u)), var(--f18)); font-weight: 700; background: var(--card); } .rs-lights span.ok { background: var(--ok-soft); color: var(--ok-ink); } .rs-lights span.no { background: var(--gold-soft); }
+.rs-now { font-size: max(calc(3 * var(--u)), var(--f24)); font-weight: 800; color: var(--green); margin: 0; }
+.rs-now span { font-size: var(--f18); color: var(--muted); }
+/* 講解頁在 4:3 投影也不低於 18pt */
+.rsl-sc .rsl-sub { font-size: max(calc(2.4 * var(--u)), var(--f18)); }
+.rsl-sc .rsl-ul { font-size: max(calc(2.6 * var(--u)), var(--f18)); }
+.rsl-sc .rsl-tb { font-size: var(--f18); } .rsl-sc .rsl-tb th { font-size: 1em; }
+.rsl-sc .rsl-code { font-size: max(calc(2.4 * var(--u)), var(--f18)); }
+.rsl-sc .rsl-code.long { font-size: var(--f18); line-height: 1.3; padding-block: calc(.5 * var(--u)); }
 `
   });
 
@@ -258,20 +365,15 @@
     },
     screen(p, x, api) {
       const rows = api.people(p.id).filter(r => r.sent && !r.hidden), N = rows.length;
-      // 題目、程式和選項都完整顯示（不截字）；放不下時 screenMount 會把字縮小到剛好放得下
+      // 題目、程式和選項都完整顯示（不截字）；一頁放不下時自動分頁輪播，字不縮到 18pt 以下
       const bars = p.items.map((it, i) => {
         const cnt = it.options.map((o, k) => rows.filter(r => ((r.sent || {}).a || {})[i] === k).length);
         const key = x.published && it.ans != null;
         return `<div class="rs-bar"><div class="q"><span>${p.items.length > 1 ? i + 1 + ". " : ""}${esc(it.q)}</span>${it.code ? `<pre class="rsl-code">${esc(it.code)}</pre>` : ""}</div><div class="a"><div class="tr">${it.options.map((o, k) => `<i class="${key && it.ans === k ? "ok" : cnt[k] ? "" : "zero"}">${key && it.ans === k ? "✓ " : ""}${esc(o)}<b>${cnt[k]} 人</b></i>`).join("")}</div>${key && it.why ? `<p class="why">${esc(it.why)}</p>` : ""}</div></div>`;
       }).join("");
-      return `<div class="rs-sc rs-quiz"><div class="sc-hint">${p.instant ? "自學頁：各自讀、各自答，不用等別人。" : "每個人自己選。"}已送出 ${N} 人${x.published ? "・綠色是答案" : ""}</div><div class="rs-bars">${bars}</div></div>`;
+      return `<div class="rs-sc rs-quiz"><div class="sc-hint">${p.instant ? "自學頁：各自讀、各自答，不用等別人。" : "每個人自己選。"}已送出 ${N} 人${x.published ? "・綠色是答案" : ""}</div><div class="rs-bars" data-pager>${bars}</div></div>`;
     },
-    screenMount() {
-      const box = document.querySelector(".rs-quiz"); if (!box) return;
-      box.style.fontSize = "";
-      const base = parseFloat(getComputedStyle(box).fontSize);
-      for (let k = 1; k > 0.45 && box.scrollHeight > box.clientHeight + 1; k -= 0.04) box.style.fontSize = base * k + "px";
-    },
+    screenMount: fitScreen,
     progress(p, api) {
       const rows = api.people(p.id).filter(r => r.sent), N = rows.length;
       if (!N) return `<p class="small muted">還沒有人送出。</p>`;
@@ -369,7 +471,7 @@
       }
       if (p.scope === "g") {
         const pd = p.peer ? null : p;
-        return `<div class="rs-sc"><div class="sc-hint">${p.peer ? (x.share ? "各組看到別組的作答了，寫完送出。" : "等老師按「發下各組作答」。") : "各組送出後會出現在這裡。"}</div><div class="rs-grid fill">${api.gids().map(g => { const r = api.group(p.id, g) || {}, d = r.sent || r.data; return `<div class="rs-card ${r.sent ? "sent" : ""}"><h4>第 ${g} 組${r.sent ? "" : "（填寫中）"}</h4>${r.hidden ? "" : sumHTML(p, d)}</div>`; }).join("")}</div></div>`;
+        return `<div class="rs-sc"><div class="sc-hint">${p.peer ? (x.share ? "各組看到別組的作答了，寫完送出。" : "等老師按「發下各組作答」。") : "各組送出後會出現在這裡。"}</div><div class="rs-grid" data-pager>${api.gids().map(g => { const r = api.group(p.id, g) || {}, d = r.sent || r.data; return `<div class="rs-card ${r.sent ? "sent" : ""}"><h4>第 ${g} 組${r.sent ? "" : "（填寫中）"}</h4>${r.hidden ? "" : sumHTML(p, d)}</div>`; }).join("")}</div></div>`;
       }
       const rows = api.people(p.id).filter(r => r.sent && !r.hidden);
       if (p.screen === "numbers") {
@@ -377,9 +479,10 @@
         return `<div class="rs-sc"><div class="sc-hint">同一個東西，全班量到的數字（由小到大）。已送出 ${vs.length} 人${vs.length ? `・最小 ${vs[0]}・最大 ${vs[vs.length - 1]}・相差 ${r1(vs[vs.length - 1] - vs[0])}` : ""}</div><div class="rs-nums">${vs.map(v => `<span>${v}</span>`).join("")}</div></div>`;
       }
       const f0 = p.peer ? null : p.fields[0];
-      if (f0 && f0.kind === "list") { const all = rows.flatMap(r => (r.sent[f0.key] || []).filter(has)); return `<div class="rs-sc"><div class="sc-hint">不顯示座號。已送出 ${rows.length} 人，共 ${all.length} 條</div><div class="rs-chips">${all.slice(0, 60).map(t => `<span>${esc(cut(t, 30))}</span>`).join("")}</div></div>`; }
-      return `<div class="rs-sc"><div class="sc-hint">不顯示座號。已送出 ${rows.length} 人</div><div class="rs-grid">${rows.slice(0, 18).map(r => `<div class="rs-card sent">${f0 ? fieldSum(f0, r.sent[f0.key]) : sumHTML(p, r.sent)}</div>`).join("")}</div></div>`;
+      if (f0 && f0.kind === "list") { const all = rows.flatMap(r => (r.sent[f0.key] || []).filter(has)); return `<div class="rs-sc"><div class="sc-hint">不顯示座號。已送出 ${rows.length} 人，共 ${all.length} 條</div><div class="rs-chips" data-pager>${all.map(t => `<span>${esc(t)}</span>`).join("")}</div></div>`; }
+      return `<div class="rs-sc"><div class="sc-hint">不顯示座號。已送出 ${rows.length} 人</div><div class="rs-grid" data-pager>${rows.map(r => `<div class="rs-card sent">${f0 ? fieldSum(f0, r.sent[f0.key]) : sumHTML(p, r.sent)}</div>`).join("")}</div></div>`;
     },
+    screenMount: fitScreen,
     dock(p, x) { return p.peer ? `<button class="${x.share ? "" : "main"}" data-act="tool" data-op="share">${x.share ? "重新發下各組作答" : "發下各組作答"}</button>` : ""; },
     controls(p, x, api) {
       let h = "";
@@ -474,8 +577,9 @@
       const per = p.per || 5;
       const cards = api.gids().map(g => { const d = grpData(api, p.id, g) || {}, st = statsOf(d, (d.trials || []).some(t => t.x)); const tot = (d.trials || []).length;
         return `<div class="rs-card ${st.length && st.every(s => s.all >= per) ? "sent" : ""}"><h4>第 ${g} 組　共 ${tot} 筆</h4>${st.length ? `<table class="rs-tb"><tbody>${st.map(s => `<tr><td>${esc(s.name || "（還沒填）")}</td><td>${"●".repeat(Math.min(s.all, 12))}${"○".repeat(Math.max(0, per - s.all))}</td>${p.stats ? `<td>平均 <b>${r0(s.mean)}</b></td>` : ""}</tr>`).join("")}</tbody></table>` : `<span class="small muted">還沒開始</span>`}</div>`; }).join("");
-      return `<div class="rs-sc"><div class="sc-hint">${p.readonly ? "各組整理中。" : `每個條件 ${per} 次。先寫再丟下一次；數字記下去就不能刪。`}</div><div class="rs-grid">${cards}</div></div>`;
+      return `<div class="rs-sc"><div class="sc-hint">${p.readonly ? "各組整理中。" : `每個條件 ${per} 次。先寫再丟下一次；數字記下去就不能刪。`}</div><div class="rs-grid" data-pager>${cards}</div></div>`;
     },
+    screenMount: fitScreen,
     progress(p, api) { const per = p.per || 5; return `<div class="t-list">${api.gids().map(g => { const d = grpData(api, p.id, g) || {}, st = statsOf(d); return `<div class="small">第 ${g} 組　${st.map(s => `${esc(cut(s.name, 6))} ${s.all}/${per}`).join("・") || "還沒開始"}${(d.trials || []).some(t => t.n) ? "　📝 有備註" : ""}</div>`; }).join("")}</div>`; },
     controls(p) { return pdfCtl(p); },
     teacherClick(p, el, api) { commonTeacherClick(p, el, api); },
@@ -519,8 +623,9 @@
       api.setVal(p, null, d); api.queueDraft(p, null); api.render(true);
     },
     screen(p, x, api) {
-      return `<div class="rs-sc"><div class="sc-hint">各組的圖。縱軸都從 0 開始，才能互相比。</div><div class="rs-grid">${api.gids().map(g => { const r = api.group(p.id, g) || {}, d = r.sent || r.data || {}; return `<div class="rs-card ${r.sent ? "sent" : ""}"><h4>第 ${g} 組${r.sent ? "" : "（製作中）"}</h4>${d.type && d.snap ? chartSVG(d.snap, d) : ""}</div>`; }).join("")}</div></div>`;
+      return `<div class="rs-sc"><div class="sc-hint">各組的圖。縱軸都從 0 開始，才能互相比。</div><div class="rs-grid" data-pager>${api.gids().map(g => { const r = api.group(p.id, g) || {}, d = r.sent || r.data || {}; return `<div class="rs-card ${r.sent ? "sent" : ""}"><h4>第 ${g} 組${r.sent ? "" : "（製作中）"}</h4>${d.type && d.snap ? chartSVG(d.snap, d) : ""}</div>`; }).join("")}</div></div>`;
     },
+    screenMount: fitScreen,
     controls(p) { return pdfCtl(p); },
     teacherClick(p, el, api) { commonTeacherClick(p, el, api); },
     summary(p, d) { return d && d.type ? `${d.type === "line" ? "折線圖" : "長條圖"}｜${d.title || ""}｜橫軸 ${d.x || ""}｜縱軸 ${d.y || ""}｜檢查 ${(d.checks || []).filter(Boolean).length}/5｜理由：${d.why || ""}` : ""; },
@@ -564,10 +669,11 @@
       const now = x.now;
       if (!now) return `<div class="rs-sc"><p class="rs-now">等一下每組上台${esc(p.limit ? "，" + p.limit : "")}。</p><div class="sc-hint">台下的人每一組都要給一個優點、一個問題。</div></div>`;
       const fb = (x.fbs || {})[now];
-      if (x.showFb && fb) return `<div class="rs-sc"><p class="rs-now">給第 ${esc(now)} 組的回饋</p><div class="rs-grid">${fb.slice(0, 16).map(o => `<div class="rs-card sent">👍 ${esc(o.good || "")}<br>❓ ${esc(o.ask || "")}</div>`).join("")}</div></div>`;
+      if (x.showFb && fb) return `<div class="rs-sc"><p class="rs-now">給第 ${esc(now)} 組的回饋</p><div class="rs-grid" data-pager>${fb.map(o => `<div class="rs-card sent">👍 ${esc(o.good || "")}<br>❓ ${esc(o.ask || "")}</div>`).join("")}</div></div>`;
       const cur = x.cur || {};
-      return `<div class="rs-sc"><p class="rs-now">第 ${esc(now)} 組報告${p.limit ? `　<span style="font-size:.6em;color:var(--muted)">${esc(p.limit)}</span>` : ""}</p><div class="rs-grid fill">${(p.from || []).map(id => { const pd = pageDef(id), s = sumHTML(pd, cur[id]); return s ? `<div class="rs-card"${(p.from || []).length === 1 ? ` style="columns:2"` : ""}><h4>${esc(pd.title)}</h4>${s}</div>` : ""; }).join("")}</div></div>`;
+      return `<div class="rs-sc"><p class="rs-now">第 ${esc(now)} 組報告${p.limit ? `　<span>${esc(p.limit)}</span>` : ""}</p><div class="rs-grid" data-pager>${(p.from || []).map(id => { const pd = pageDef(id), s = sumHTML(pd, cur[id]); return s ? `<div class="rs-card${(p.from || []).length === 1 ? " wide" : ""}"><h4>${esc(pd.title)}</h4>${s}</div>` : ""; }).join("")}</div></div>`;
     },
+    screenMount: fitScreen,
     // 每輪到一組，台下的人都要給一次回饋；正在報告的那一組不用
     tally(p, api) {
       const now = api.PS(p.id).now; if (!now) return { all: [], done: [], empty: "還沒有組上台" };

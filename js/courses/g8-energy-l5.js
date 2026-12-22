@@ -183,10 +183,10 @@ Object.assign(LESSONS, {
 if (typeof document !== "undefined" && document.head && document.createElement) {
   const st = document.createElement("style");
   st.textContent = `
-.e5-cmp { width: 100%; display: flex; flex-direction: column; gap: calc(1.4 * var(--u)); }
-.e5-q { margin: 0; font-size: calc(2.4 * var(--u)); display: flex; align-items: center; gap: calc(1 * var(--u)); flex-wrap: wrap; }
+.e5-cmp { width: 100%; display: flex; flex-direction: column; gap: calc(.8 * var(--u)); }
+.e5-q { margin: 0; font-size: max(calc(2.4 * var(--u)), var(--f18, 0px)); display: flex; align-items: center; gap: calc(1 * var(--u)); flex-wrap: wrap; }
 .e5-q .bi { flex-direction: row; align-items: baseline; gap: calc(1 * var(--u)); }
-.e5-leg { margin-left: auto; color: var(--red); font-size: .75em; font-weight: 700; }
+.e5-leg { margin-left: auto; color: var(--red); font-size: max(.75em, 13px, var(--f18, 0px)); font-weight: 700; }
 .e5-cols { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: calc(1.6 * var(--u)); align-items: stretch; }
 .e5-side { border-radius: calc(1.6 * var(--u)); padding: calc(1.4 * var(--u)) calc(2 * var(--u)); display: flex; flex-direction: column; gap: calc(.8 * var(--u)); }
 .e5-side.a { background: var(--ok-soft); } .e5-side.b { background: var(--gold-soft); }
@@ -197,12 +197,12 @@ if (typeof document !== "undefined" && document.head && document.createElement) 
 .e5-row > svg { flex: none; width: calc(16 * var(--u)); height: calc(16 * var(--u)); }
 .e5-row > svg.e5-pitch { width: calc(19 * var(--u)); height: calc(18 * var(--u)); }
 .e5-side h3 { display: flex; align-items: baseline; gap: calc(1 * var(--u)); }
-.e5-sub { margin-left: auto; color: var(--muted); font-size: calc(1.6 * var(--u)); font-weight: 500; }
-.e5-eff { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(.8 * var(--u)); font-size: calc(2.3 * var(--u)); }
+.e5-sub { margin-left: auto; color: var(--muted); font-size: max(calc(1.6 * var(--u)), var(--f18, 0px)); font-weight: 500; }
+.e5-eff { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(.8 * var(--u)); font-size: max(calc(2.3 * var(--u)), var(--f18, 0px)); }
 .e5-eff li { display: flex; align-items: center; gap: calc(.8 * var(--u)); }
 .e5-eff .ar { color: var(--red); width: 1.1em; text-align: center; }
 .e5-vs { align-self: center; font-weight: 800; font-size: calc(2.8 * var(--u)); color: var(--red); }
-.e5-foot { display: flex; align-items: center; justify-content: center; gap: calc(1.6 * var(--u)); background: var(--white); border: calc(.25 * var(--u)) solid var(--green-2); border-radius: calc(1.2 * var(--u)); padding: calc(.8 * var(--u)) calc(2 * var(--u)); font-size: calc(2.3 * var(--u)); }
+.e5-foot { display: flex; align-items: center; justify-content: center; gap: calc(1.6 * var(--u)); background: var(--white); border: calc(.25 * var(--u)) solid var(--green-2); border-radius: calc(1.2 * var(--u)); padding: calc(.8 * var(--u)) calc(2 * var(--u)); font-size: max(calc(2.3 * var(--u)), var(--f18, 0px)); }
 .e5-foot p { margin: 0; display: flex; align-items: center; }
 .e5-rotor .bg { fill: rgba(255,255,255,.75); }
 .e5-rotor path { fill: #fff; stroke: var(--green); stroke-width: 3; }
@@ -218,7 +218,7 @@ if (typeof document !== "undefined" && document.head && document.createElement) 
 /* 葉片製作 */
 .e5-make { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: calc(2.4 * var(--u)); align-items: center; }
 .e5-make-pic svg { width: 100%; height: auto; max-height: calc(40 * var(--u)); display: block; }
-.e5-steps { margin: 0; padding-left: calc(3.2 * var(--u)); display: grid; gap: calc(.7 * var(--u)); font-size: calc(2.1 * var(--u)); }
+.e5-steps { margin: 0; padding-left: calc(3.2 * var(--u)); display: grid; gap: calc(.7 * var(--u)); font-size: max(calc(2.1 * var(--u)), var(--f18, 0px)); }
 .e5-steps li::marker { color: var(--red); font-weight: 800; }
 .e5-steps li .bi { vertical-align: middle; }
 .e5-sheet .mat { fill: #fff; stroke: #2C4A8C; stroke-width: 3; }
@@ -240,9 +240,9 @@ if (typeof document !== "undefined" && document.head && document.createElement) 
 .e5-kg { display: grid; grid-template-columns: 1fr 1fr; gap: calc(2 * var(--u)); }
 .e5-kf { margin: 0; display: flex; flex-direction: column; gap: calc(.8 * var(--u)); background: var(--white); border: calc(.3 * var(--u)) solid var(--red); border-radius: calc(1.2 * var(--u)); padding: calc(1 * var(--u)); }
 .e5-kf img { width: 100%; max-height: calc(25 * var(--u)); object-fit: contain; }
-.e5-kf figcaption { font-size: calc(2 * var(--u)); display: flex; align-items: center; justify-content: space-between; gap: calc(.8 * var(--u)); }
+.e5-kf figcaption { font-size: max(calc(2 * var(--u)), var(--f18, 0px)); display: flex; align-items: center; justify-content: space-between; gap: calc(.8 * var(--u)); }
 /* 照片卡：版型預設的照片高度（60u）在 16:9 投影會超出畫面，第 5 節的直式照片限制在 33u */
-.ls-photo img[src*="energy/l5/"] { max-height: calc(33 * var(--u)); }
+.ls-photo img[src*="energy/l5/"] { max-height: calc(31.8 * var(--u)); }
 /* 組裝第 2 步：「不要黏到中心孔」用紅字 */
 .ls-photo:has(img[src*="fan-step2-hub"]) .ls-steps li:last-child { color: var(--red); background: var(--red-soft, #FDECEA); border-radius: calc(.8 * var(--u)); padding: calc(.4 * var(--u)) calc(.8 * var(--u)); }
 .ls-photo:has(img[src*="fan-step2-hub"]) .ls-steps li:last-child .zh { color: var(--red); }
@@ -254,7 +254,7 @@ if (typeof document !== "undefined" && document.head && document.createElement) 
 .ls-s .e5-side { padding: 10px; border-radius: 12px; }
 .ls-s .e5-side h3 { font-size: 1.05rem; }
 .ls-s .e5-row > svg { width: 100%; height: auto; max-width: 140px; margin: 0 auto; }
-.ls-s .e5-sub { font-size: .8rem; }
+.ls-s .e5-sub { font-size: .82rem; }
 .ls-s .e5-vs { font-size: 1rem; }
 .ls-s .e5-look { margin: 0; color: var(--muted); font-size: .9rem; }
 .ls-s .e5-make { grid-template-columns: 1fr; gap: 10px; }

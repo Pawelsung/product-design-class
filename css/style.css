@@ -637,6 +637,7 @@ body.screen { --f18: max(calc(2 * var(--u)), 3.36vh); --f24: max(calc(2.65 * var
 .sc-imgwrap .side .sc-big:first-child, .sc-pair b, .sc-quote, .screen .kin-case h2 { font-size: var(--f24); }
 .sc-focus-head b { font-size: var(--f32); }
 .sc-count { font-size: var(--f24); }
+.screen .sc-memo { font-size: max(calc(2.3 * var(--u)), var(--f18)); }   /* 4:3 投影時 2.3u 會不到 18pt */
 .sc-pid, .sc-state, .sc-time { padding: calc(.1 * var(--u)) calc(1 * var(--u)); }
 .sc-hint { padding: calc(.7 * var(--u)) calc(1.2 * var(--u)); }
 .sc-g { padding: calc(.8 * var(--u)) calc(1.1 * var(--u)); gap: calc(.3 * var(--u)); min-height: 0; }
@@ -949,3 +950,66 @@ body.screen .demo-badge { top: auto; bottom: 6px; }
   .t-console .plist button { align-items: center; }
   .t-console .note-colors, .t-console .t-list .it { flex-wrap: wrap; }
 }
+
+/* 2-4：手套挑戰統計圖、三種方法和投票要同時放得下。
+   先收緊行距與留白；16:9 投影把三項改成橫排（名稱／兩輪橫條／卡住原因）；還是放不下就輪播（data-pager），不縮字。 */
+.sc .sc-evpage { display: flow-root; flex: 0 1 auto; }
+.sc .sc-evpage:not([data-pages="1"]) { flex: 1 1 0; }
+.screen .sc-evpage .evidence-chart { padding: .3em .5em; line-height: 1.25; }
+.screen .sc-evpage .evidence-chart h3 { display: inline; margin-right: 1em; }
+.screen .sc-evpage .evidence-chart h3 + p { display: inline; }
+.screen .sc-evpage .evidence-chart p { margin-block: .15em; }
+.screen .sc-evpage .evidence-bar { margin-block: 0; }
+.sc .sc-evpage .sc-defs { margin-top: calc(.6 * var(--u)); gap: calc(.8 * var(--u)); }
+.sc .sc-evpage .sc-def { padding: calc(.3 * var(--u)) calc(1 * var(--u)); gap: 0; }
+.sc .sc-evpage .sc-def span { line-height: 1.25; }
+.sc .sc-evpage ~ .sc-hint { padding-block: calc(.35 * var(--u)); }
+.sc-pubrow { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: calc(1.4 * var(--u)); align-items: center; }
+.sc-pubrow .sc-bars { gap: calc(.2 * var(--u)); }
+.sc-pubrow .sc-answer { padding-block: calc(.3 * var(--u)); line-height: 1.3; }
+@media (min-aspect-ratio: 3/2) {
+  .screen .sc-evpage .evidence-row { display: grid; width: auto; grid-template-columns: 11.5em 11em minmax(0, 1fr); column-gap: 1em; align-content: center; padding: .15em .2em; border-top: 1px solid #c9d3cc; }
+  .screen .sc-evpage .evidence-row > b { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
+  .screen .sc-evpage .evidence-row > .evidence-bar { grid-column: 2; }
+  .screen .sc-evpage .evidence-row > p { grid-column: 3; grid-row: 1 / span 2; align-self: center; margin: 0; }
+}
+@media (max-aspect-ratio: 3/2) {
+  /* 4:3 寬度不夠橫排，維持三欄；標題、圖例、附註各占整列 */
+  .screen .sc-evpage .evidence-chart { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: .5em; }
+  .screen .sc-evpage .evidence-chart > :is(h3, p) { grid-column: 1 / -1; }
+  .screen .sc-evpage .evidence-row { width: auto; padding: 0; }
+  .screen .sc-evpage .evidence-chart { padding-block: .15em; line-height: 1.2; }
+  .screen .sc-evpage .evidence-chart :is(h3, p) { margin-block: 0; }
+  .screen .sc-evpage .sc-defs { margin-top: calc(.3 * var(--u)); }
+  .screen .sc-evpage .sc-def { padding-block: calc(.1 * var(--u)); }
+  .screen .sc-evpage .sc-def span { line-height: 1.2; }
+}
+
+/* 投影補漏：問題牆的「幾人問」、投票人數大數字 */
+.screen .sc-note .q-n { font-size: var(--f18); }
+.screen .sc-vcount b { display: inline-block; line-height: 1.15; }   /* 數字框收在行內，不超出外框 */
+/* 手套挑戰長條圖：組數固定貼在長條上緣，頂端留位置，滿格時不會撞到上面的圖例 */
+.screen .sc-chart .bars2 { padding-top: calc(var(--f18) * 1.45); }
+.screen .sc-chart .b span { top: auto; bottom: 100%; }
+/* 三色牌理由欄很窄，輪播只留「第幾則／共幾則」，一排圓點會換行蓋到字 */
+.screen .sc-reasons .pg-dots { white-space: nowrap; }
+.screen .sc-reasons .pg-dots i { display: none; }
+/* 4:3 投影的心聲牆：牆加寬、卡片收緊，一組的卡在 18pt 下放得進一頁，不用縮字 */
+@media (max-aspect-ratio: 3/2) {
+  .screen .vg-layout { grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: var(--u); }
+  .screen .vg-wall .sc-hint { padding-block: calc(.2 * var(--u)); line-height: 1.25; }
+  .screen .vg-gsec { padding: calc(.3 * var(--u)) calc(.5 * var(--u)); gap: calc(.25 * var(--u)); }
+  .screen .vg-gcards { gap: calc(.25 * var(--u)); }
+  .screen .vg-gcards .sc-note.v { padding: 0 calc(.5 * var(--u)); line-height: 1.2; }
+}
+/* 心聲牆開投影便條時再收緊留白，字才不用縮到 18pt 以下 */
+.screen .sc:has(.sc-memo):has(.vg-layout) { gap: calc(.4 * var(--u)); }
+.screen .sc:has(.sc-memo):has(.vg-layout) :is(.sc-memo, .vg-wall .sc-hint) { padding-block: calc(.15 * var(--u)); line-height: 1.2; }
+.screen .sc:has(.sc-memo) .vg-col { padding-block: calc(.3 * var(--u)); }
+.screen .sc:has(.sc-memo) .vg-col p { margin-block: 0; line-height: 1.2; }
+.screen .sc:has(.sc-memo) .vg-col ol { gap: calc(.2 * var(--u)); }
+.screen .sc:has(.sc-memo) .vg-col li { line-height: 1.2; }
+.screen .sc:has(.sc-memo) .vg-wall { gap: calc(.3 * var(--u)); }
+.screen .sc:has(.sc-memo) .vg-gsec { padding-block: calc(.1 * var(--u)); gap: calc(.12 * var(--u)); }
+.screen .sc:has(.sc-memo) .vg-gcards { gap: calc(.12 * var(--u)); }
+.screen .sc:has(.sc-memo) .vg-gcards .sc-note.v { padding-block: 0; line-height: 1.15; }

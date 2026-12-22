@@ -368,7 +368,8 @@ if (typeof document !== "undefined" && document.head && document.createElement) 
 .e3-key h3 { font-size: calc(3.3 * var(--u)); color: var(--green); margin: 0; line-height: 1.2; }
 .e3-key h3 small, .e3-key p small { display: block; font-size: .6em; color: var(--muted); font-weight: 500; }
 .e3-key p { margin: 0; font-size: calc(2.6 * var(--u)); font-weight: 700; line-height: 1.3; }
-.e3-key p small { font-size: .8em; }
+.e3-key p small { font-size: max(.8em, var(--f18, 0px)); }
+.e3-key h3 small { font-size: max(.6em, var(--f18, 0px)); }
 /* 投影：圖在左、說明在右 */
 .e3-split { width: 100%; height: 100%; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: calc(3 * var(--u)); align-items: center; }
 .e3-fig { min-height: 0; height: 100%; display: flex; align-items: center; justify-content: center; }
@@ -376,14 +377,14 @@ if (typeof document !== "undefined" && document.head && document.createElement) 
 .e3-name { display: flex; align-items: center; gap: calc(1.4 * var(--u)); font-size: calc(3 * var(--u)); }
 .e3-name img { width: calc(8.5 * var(--u)); height: calc(8.5 * var(--u)); border-radius: 50%; object-fit: cover; flex: none; box-shadow: 0 calc(.2 * var(--u)) calc(.8 * var(--u)) rgba(0,0,0,.2); }
 .e3-name .en { color: var(--green); }
-.e3-li { display: flex; gap: calc(1.2 * var(--u)); align-items: center; margin: 0; background: var(--white); border: 1px solid var(--line); border-radius: calc(1.2 * var(--u)); padding: calc(1 * var(--u)) calc(1.4 * var(--u)); font-size: calc(2.1 * var(--u)); line-height: 1.3; }
+.e3-li { display: flex; gap: calc(1.2 * var(--u)); align-items: center; margin: 0; background: var(--white); border: 1px solid var(--line); border-radius: calc(1.2 * var(--u)); padding: calc(1 * var(--u)) calc(1.4 * var(--u)); font-size: max(calc(2.1 * var(--u)), var(--f18, 0px)); line-height: 1.3; }
 .e3-li .ic { font-size: 1.4em; flex: none; }
 /* 投影：小帶大 vs. 大帶小 */
 .e3-sb { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: calc(2 * var(--u)); align-items: stretch; }
 .e3-sbc { border-radius: calc(1.6 * var(--u)); padding: calc(1.2 * var(--u)) calc(2 * var(--u)); display: grid; gap: calc(.8 * var(--u)); justify-items: center; align-content: start; text-align: center; }
 .e3-sbc.a { background: var(--ok-soft); } .e3-sbc.b { background: var(--gold-soft); }
 .e3-sbc h3 { margin: 0; font-size: calc(2.8 * var(--u)); color: var(--green); line-height: 1.2; }
-.e3-sbc h3 small { display: block; font-size: .65em; color: var(--muted); font-weight: 500; }
+.e3-sbc h3 small { display: block; font-size: max(.65em, var(--f18, 0px)); color: var(--muted); font-weight: 500; }
 .e3-sbc .ls-r { display: grid; gap: calc(.8 * var(--u)); width: 100%; }
 .e3-sbc .e3-li { justify-content: center; }
 .e3-mini { height: calc(9.5 * var(--u)); width: auto; }
@@ -399,6 +400,7 @@ if (typeof document !== "undefined" && document.head && document.createElement) 
 .e3-s-li { margin: 0; background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
 .e3-s-name { display: flex; gap: 10px; align-items: center; margin: 0; font-size: 1.15rem; }
 .e3-s-name img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
+.ls-s .e3-key h3 small, .ls-s .e3-key p small, .ls-s .e3-sbc h3 small { font-size: max(.8em, 13px); }
 .ls-s .e3-keys { --u: 6px; }
 .ls-s .e3-key { padding: 10px; }
 .ls-s .e3-sb, .ls-s .e3-use { --u: 6px; }`;
