@@ -30,6 +30,7 @@
 |---|---|
 | `db/schema.sql`、`db/functions.sql`、`db/grants.sql`、`db/restore.sql`、`db/README.md` | 整個課堂資料庫的結構與權限檢查 |
 | `db/sketch*.sql` | 手寫畫板的資料表與權限檢查 |
+| `db/homework.sql` | 課後任務（回家繳交）的資料表與權限檢查 |
 | `backend/` | 後端小程式（把作品存進 Google Drive）與它的測試 |
 | `tests/lesson-*.sql` | 資料庫測試 |
 

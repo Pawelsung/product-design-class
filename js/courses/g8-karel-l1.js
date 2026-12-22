@@ -94,7 +94,11 @@ Object.assign(LESSONS, {
         fields: [
           { key: "a", kind: "long", label: "今天哪一行程式或哪一個觀念最卡？", rows: 2, max: 200 },
           { key: "b", kind: "long", label: "用自己的話說：縮排在 Python 裡是做什麼的？", rows: 2, max: 200 }
-        ] }
+        ] },
+
+      // 課後任務：老師翻到這一頁，每台平板顯示自己的回家連結（QR code）和任務碼；題目在 karel/course.js 的 homework
+      { id: "kl1-hw", type: "karel", homework: true, time: "下課後", title: "課後任務：搭一座拱門", sub: "回家寫、回家交，截止前都可以再改再交。",
+        question: "沿著 3 × 3 地圖的左邊、上面、右邊一路放 Beeper，排成拱門，最後停在 (3, 1) 朝南。", task: 0 }
     ]
   }
 });

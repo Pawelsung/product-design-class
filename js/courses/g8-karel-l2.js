@@ -66,7 +66,11 @@ Object.assign(LESSONS, {
         fields: [
           { key: "a", kind: "long", label: "寫出你其中一個函式的名字，還有它的開始狀態和結束狀態。", rows: 3, max: 300 },
           { key: "b", kind: "long", label: "今天哪裡最卡？", rows: 2, max: 200 }
-        ] }
+        ] },
+
+      // 課後任務：老師翻到這一頁，每台平板顯示自己的回家連結（QR code）和任務碼；題目在 karel/course.js 的 homework
+      { id: "kl2-hw", type: "karel", homework: true, time: "下課後", title: "課後任務：坑不一樣遠", sub: "回家寫、回家交，截止前都可以再改再交。",
+        question: "兩個坑在第 2 格和第 5 格，各補一個 Beeper，最後停在 (6, 2) 朝東。", task: 1 }
     ]
   }
 });

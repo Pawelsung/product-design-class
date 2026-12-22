@@ -110,7 +110,11 @@ Object.assign(LESSONS, {
         fields: [
           { key: "a", kind: "long", label: "你用哪一個問句知道 Karel 已經爬到牆頂？為什麼是它？", rows: 3, max: 300 },
           { key: "b", kind: "long", label: "今天哪裡最卡？", rows: 2, max: 200 }
-        ] }
+        ] },
+
+      // 課後任務：老師翻到這一頁，每台平板顯示自己的回家連結（QR code）和任務碼；題目在 karel/course.js 的 homework
+      { id: "kl4-hw", type: "karel", homework: true, time: "下課後", title: "課後任務：跨過去再跨回來", sub: "回家寫、回家交，截止前都可以再改再交。",
+        question: "跨到 (12, 1) 放一個 Beeper，再一道一道跨回起點 (1, 1) 朝東。", task: 3 }
     ]
   }
 });

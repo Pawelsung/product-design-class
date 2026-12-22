@@ -10,6 +10,8 @@ const storage=classroom?{}:window.localStorage
 let receiving=false
 // 題目分頁（基本題／挑戰題）：課堂平台開啟、而且這一節有挑戰題時才有。part 是目前這一題的代號，基本題是空字串。
 let part='',items=null,freeAll=false,busy=false,pending=null,canCheck=0
+// 課後任務模式（從課後任務頁或 hw.html 打開）：題目是 lessons[task].homework，分頁是課後任務和加分題 b1～b4
+let hw=false
 let room=storage.room||'SC001',nick=storage.nick||'',student=storage.student||crypto.randomUUID()
 storage.student=student
 const params=new URLSearchParams(location.hash.slice(1))
@@ -17,8 +19,8 @@ if(!classroom&&params.has('teacher')){sessionStorage.token=params.get('teacher')
 let state={work:[],tasks:[],teacher:false}
 const key=()=>room+'_'+student+'_'+task+(part?'_'+part:'')
 const studio={title:'自由練習',file:'Playground',goal:'從右側選擇地圖，試著預測每個動作的結果。這裡不計分，切換地圖會保留目前的程式。',hint:'試試 DoubleBeepers，先走到有點的位置，再思考如何將數量加倍。',code:'def main():\n    while front_is_clear():\n        move()\n'}
-const label=()=>task===8?studio:part?lessons[task].extra.find(c=>c.id===part):lessons[task]
-const needs=c=>!c?0:[].concat(c).some(k=>k.maxLines)?2:1
+const label=()=>task===8?studio:hw?(part?{...lessons[task].homework,title:lessons[task].homework.title+'・'+names[part]}:lessons[task].homework):part?lessons[task].extra.find(c=>c.id===part):lessons[task]
+const needs=c=>!c?0:[].concat(c).some(k=>k.noVars)?3:[].concat(c).some(k=>k.maxLines)?2:1
 const msg=(text,cls='')=>{el('message').textContent=text;el('message').className=cls}
 const button=(id,f)=>el(id).onclick=f
 function nav(){
@@ -45,7 +47,7 @@ function choose(i){
  el('title').textContent=l.title
  el('file').textContent=l.file+'.py'
  el('goal').textContent=l.goal
- el('chapter').textContent=['第 1 講','第 2 講','作業一'][i<2?0:i<4?1:2]+'　 /　任務 0'+(i+1)
+ el('chapter').textContent=(hw?'課後任務':['第 1 講','第 2 講','作業一'][i<2?0:i<4?1:2])+'　 /　任務 0'+(i+1)
  if(i===8)el("chapter").textContent="地圖實驗室　 /　37 張地圖"
  if(part)el('chapter').textContent+='　 /　'+names[part]
  // 過關條件跟著地圖走：整題一份就每張都帶同一份，寫成陣列就是一張地圖一份（同一份程式每張各自判定）
@@ -222,7 +224,7 @@ async function dashboard(){
 }
 for(let id of ['room','history'])button(id,()=>dashboard().catch(report))
 // 上鎖只看平台存的已繳交結果（items[id].sent），不看這台裝置自己的紀錄；老師示範時全部不鎖。
-const names={base:'基本題',c1:'挑戰一 ★',c2:'挑戰二 ★★'}
+const names={base:'基本題',c1:'挑戰一 ★',c2:'挑戰二 ★★',b1:'加分一',b2:'加分二',b3:'加分三',b4:'加分四'}
 const allPass=r=>{const m=/^(\d+) \/ (\d+) 通過/.exec(String(r||''));return !!m&&m[1]===m[2]&&+m[2]>0}
 const order=()=>Object.keys(items)
 const before=id=>order()[order().indexOf(id)-1]
@@ -262,10 +264,13 @@ async function start(){
     initialized=true
     receiving=true
     task=data.task
-    const extra=(data.work&&lessons[task].extra||[]).filter(c=>data.work[c.id])
+    hw=!!data.homework&&!!lessons[task].homework
+    if(hw)names.base='課後任務'
+    // 這一頁有哪些分頁：課後任務模式是加分題 b1～b4，平常是挑戰題 c1、c2（平台送來 work 的才算）
+    const extra=data.work?(hw?['b1','b2','b3','b4']:(lessons[task].extra||[]).map(c=>c.id)).filter(id=>data.work[id]):[]
     if(extra.length){
      items={base:{sent:data.work.base&&data.work.base.sent||null}}
-     for(const c of extra)items[c.id]={sent:data.work[c.id].sent||null}
+     for(const id of extra)items[id]={sent:data.work[id].sent||null}
      freeAll=!!data.demo
      for(const id of order()){part=id==='base'?'':id;if(typeof data.work[id]?.code==='string')storage[key()]=data.work[id].code}
      // 回到上次做到的地方：第一個已經打開、但還沒通過的題目

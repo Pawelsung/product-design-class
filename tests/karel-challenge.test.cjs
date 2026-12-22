@@ -225,8 +225,12 @@ const worlds = JSON.parse(read("karel/worlds.json"));
 
 // 每一題每張地圖各自的過關條件（和 karel/app.js 送給判定程式的一樣：整題一份就每張都用同一份，陣列就是一張一份）
 const checksOf = c => c.maps.map((m, j) => Array.isArray(c.check) ? c.check[j] : c.check);
-const pages = Object.values(LESSONS).flatMap(l => l.pages).filter(p => p.type === "karel");
+// 課後任務頁（homework）另外檢查：它的分頁是課後任務和加分題，不是挑戰題
+const pages = Object.values(LESSONS).flatMap(l => l.pages).filter(p => p.type === "karel" && !p.homework);
+const hwPages = Object.values(LESSONS).flatMap(l => l.pages).filter(p => p.type === "karel" && p.homework);
 const challenges = course.lessons.flatMap((l, task) => (l.extra || []).map(c => ({ ...c, task, lesson: l.title })));
+// 課後任務（代號 hw）和挑戰題用同一套資料格式，下面「題目資料」「起始程式不能過」的檢查一起做
+const problems = [...challenges, ...course.lessons.flatMap((l, task) => l.homework ? [{ ...l.homework, task, lesson: l.title }] : [])];
 
 test("題目資料：每個實作頁的 challenges 和 Lab 那一節的挑戰題數目一致（掃全部課程，不寫死哪幾節）", () => {
   assert.deepEqual([...new Set(pages.map(p => p.task))].sort(), [0, 1, 2, 3, 4, 5, 6, 7], "八節都有實作頁");
@@ -247,9 +251,28 @@ test("題目資料：每個實作頁的 challenges 和 Lab 那一節的挑戰題
   assert.ok(challenges.length >= 8, "第 1–4 節各兩題");
 });
 
-test("題目資料：每個挑戰題都有題名、題意、提示、過關條件；用到的地圖都在，條件寫的格子都在地圖裡", () => {
+test("課後任務頁：分頁是課後任務加上 bonus 個加分題（b1～b4），名稱對得上；草稿和繳交照同一套打包", () => {
+  assert.equal(hwPages.length, 8, "八節各一頁");
+  for (const p of hwPages) {
+    const want = course.lessons[p.task].homework;
+    assert.deepEqual(K.ids(p), ["base", "b1", "b2", "b3", "b4"].slice(0, 1 + (want.bonus || 0)), p.id);
+  }
+  const p8 = hwPages.find(p => p.task === 7);
+  assert.equal(K.summary(p8, { code: "x", result: "4 / 4 通過", extra: { b1: { code: "y", result: "4 / 4 通過", at: 2 } } }),
+    "課後任務 4 / 4 通過｜加分一 4 / 4 通過｜加分二 未繳交｜加分三 未繳交｜加分四 未繳交");
+  // 加分一要先交過而且通過課後任務才能交
+  assert.equal(K.receive(p8, null, null, { kind: "send", id: "b1", code: "z", result: "4 / 4 通過" }, 5).error, "要先繳交並通過前一題，這一題還不能繳交");
+  const got = K.receive(p8, { sent: { code: "x", result: "4 / 4 通過", at: 1 } }, null, { kind: "send", id: "b1", code: "z", result: "4 / 4 通過" }, 5);
+  assert.deepEqual(copy(got.value), { code: "x", result: "4 / 4 通過", at: 1, extra: { b1: { code: "z", result: "4 / 4 通過", at: 5 } } });
+  assert.equal(K.receive(p8, null, null, { kind: "draft", id: "c1", code: "z" }, 5), null, "課後任務頁沒有挑戰題");
+});
+
+test("題目資料：每個挑戰題和課後任務都有題名、題意、提示、過關條件；用到的地圖都在，條件寫的格子都在地圖裡", () => {
   for (const l of course.lessons) (l.extra || []).forEach((c, i) => assert.equal(c.id, "c" + (i + 1), l.title));
-  for (const c of challenges) {
+  for (const l of course.lessons) assert.equal(l.homework && l.homework.id, "hw", "八節各有一題課後任務：" + l.title);
+  // 加分題（bonus）：做完課後任務以後最多再交幾種不同的方法，同一套條件
+  for (const l of course.lessons) if (l.homework.bonus != null) assert.ok(Number.isInteger(l.homework.bonus) && l.homework.bonus >= 1 && l.homework.bonus <= 4, l.title + " 的加分題數");
+  for (const c of problems) {
     const name = "第 " + (c.task + 1) + " 節 " + c.id + "「" + c.title + "」";
     for (const k of ["title", "file", "goal", "hint", "code"]) assert.ok(c[k], name + " 要有 " + k);
     assert.ok(!/[<>&]/.test(c.title + c.goal + c.hint), name + "：題意和提示會直接放進畫面，不能有 HTML 符號");
@@ -269,11 +292,15 @@ test("題目資料：每個挑戰題都有題名、題意、提示、過關條�
       }
       if (k.end) assert.ok([2, 3].includes(k.end.length) && inside(k.end[0], k.end[1]) && (k.end.length < 3 || [0, 1, 2, 3].includes(k.end[2])), name + " 的終點");
       if (k.maxLines != null) assert.ok(Number.isInteger(k.maxLines) && k.maxLines > 0, name + " 的行數上限");
-      assert.deepEqual(Object.keys(k).filter(key => !["beepers", "end", "maxLines"].includes(key)), [], name + "：判定程式只認得 beepers、end、maxLines");
+      if (k.noVars != null) assert.equal(k.noVars, true, name + " 的 noVars 只能寫 true");
+      assert.deepEqual(Object.keys(k).filter(key => !["beepers", "end", "maxLines", "noVars"].includes(key)), [], name + "：判定程式只認得 beepers、end、maxLines、noVars");
     });
     // 行數上限要寫在題意裡，學生才知道
     const max = checksOf(c).map(k => k.maxLines).filter(Boolean);
     if (max.length) assert.ok(max.every(n => n === max[0]) && max.length === c.maps.length && c.goal.includes(max[0] + " 行"), name + " 的題意要寫出行數上限");
+    // 不能用變數也要寫在題意裡，而且每張地圖都要一樣
+    const noVars = checksOf(c).map(k => !!k.noVars);
+    if (noVars.some(Boolean)) assert.ok(noVars.every(Boolean) && c.goal.includes("不能用變數"), name + " 的題意要寫出不能用變數");
   }
   const size = n => { const { W, H } = course.parse(worlds[n], n); return W + " × " + H; };
   assert.equal(size("3x3"), "3 × 3", "3x3 要畫成 3 × 3");
@@ -286,7 +313,7 @@ test("題目資料：每個挑戰題都有題名、題意、提示、過關條�
 
 test("起始程式只有 def main()：題目資料裡不放任何一題的解法", () => {
   const starter = "def main():\n    # 在這裡寫下你的指令\n    pass\n";
-  for (const l of course.lessons) for (const item of [l, ...(l.extra || [])]) assert.equal(item.code, starter, item.title);
+  for (const l of course.lessons) for (const item of [l, ...(l.extra || []), ...(l.homework ? [l.homework] : [])]) assert.equal(item.code, starter, item.title);
   assert.ok(!/(move|turn_left|pick_beeper|put_beeper)\(\)\\n/.test(read("karel/course.js")), "course.js 不能有成段的指令");
 });
 
@@ -339,7 +366,7 @@ test("判定：行數上限不算註解、空行和三引號說明；一行擠�
   assert.ok(run(loop.replace("for i in range(4): turn_left()", "for i in range(4):\n        turn_left()"), { ...check, maxLines: 7 }).ok);
   // 在指令前面塞一個空字串，那一行還是要算
   assert.match(run('def main():\n    "";move()\n    "";pick_beeper()\n    "";move()\n    "";put_beeper()\n    "";turn_left()\n', check).message, /程式有 6 行/);
-  assert.match(read("karel/engine.py"), /^CHECK=2/m, "worker.js 靠這個數字知道判定程式是哪一版");
+  assert.match(read("karel/engine.py"), /^CHECK=3/m, "worker.js 靠這個數字知道判定程式是哪一版");
   assert.match(read("karel/app.js"), /needs\(label\(\)\.check\)>canCheck/, "有行數上限的題目，平板還留著舊的判定程式時先不判");
 });
 
@@ -364,8 +391,8 @@ test("判定：好幾張地圖時每張各自判定，同一份程式要每張�
   assert.deepEqual(stale.map(r => [r.ok, r.message]), [[false, "Karel Lab 剛更新，請按「返回課堂」，再開一次 Karel Lab。"], [false, "Karel Lab 剛更新，請按「返回課堂」，再開一次 Karel Lab。"]]);
 });
 
-test("每個挑戰題：什麼都沒寫的起始程式，每一張地圖都不能過", { skip: !python && "這台電腦沒有 python3" }, () => {
-  for (const c of challenges) {
+test("每個挑戰題和課後任務：什麼都沒寫的起始程式，每一張地圖都不能過", { skip: !python && "這台電腦沒有 python3" }, () => {
+  for (const c of problems) {
     const maps = c.maps.map((n, j) => ({ ...course.parse(worlds[n], n), check: checksOf(c)[j] }));
     const runs = judge({ task: c.task, code: c.code, worlds: maps });
     assert.deepEqual(runs.map(r => r.ok), maps.map(() => false), "第 " + (c.task + 1) + " 節 " + c.id + "「" + c.title + "」");
@@ -382,4 +409,14 @@ test("判定：沒帶 check 的照原本八題的條件，一點都沒變", { sk
   assert.equal(old(8, walk).message, "執行完畢 · 自由練習不計分。");
   assert.equal(old(7, "def main():\n    for i in range(2):\n        move()\n").message, "中點挑戰請用環境標記代替變數與計數器。");
   assert.ok(judge({ task: 7, code: "def main():\n    for i in range(2):\n        move()\n", worlds: [{ ...hall, points: {} }], check: { beepers: {}, end: [3, 1, 0] } })[0].ok, "帶 check 的題目不套用第 8 題的限制");
+});
+
+test("判定：條件寫了 noVars，不管哪一題都不能用變數、for、函式參數；沒寫的照舊可以用", { skip: !python && "這台電腦沒有 python3" }, () => {
+  const empty = { ...hall, points: {} }, check = { beepers: {}, end: [3, 1, 0], noVars: true };
+  const judged = code => judge({ task: 2, code, worlds: [{ ...empty, check }] })[0];
+  assert.ok(judged("def main():\n    while front_is_clear():\n        move()\n").ok, "只用 while 和環境判斷可以過");
+  for (const code of ["def main():\n    for i in range(2):\n        move()\n", "def main():\n    n = 2\n    while front_is_clear():\n        move()\n",
+    "def main():\n    go(2)\ndef go(n):\n    while front_is_clear():\n        move()\n"]) assert.equal(judged(code).message, "中點挑戰請用環境標記代替變數與計數器。", code);
+  assert.ok(judge({ task: 2, code: "def main():\n    for i in range(2):\n        move()\n", worlds: [{ ...empty, check: { beepers: {}, end: [3, 1, 0] } }] })[0].ok, "沒寫 noVars 的照舊可以用 for");
+  assert.match(read("karel/app.js"), /some\(k=>k\.noVars\)\?3/, "有 noVars 的題目，平板還留著舊的判定程式時先不判");
 });

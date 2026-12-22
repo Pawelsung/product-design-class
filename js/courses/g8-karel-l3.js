@@ -107,7 +107,11 @@ Object.assign(LESSONS, {
         fields: [
           { key: "a", kind: "long", label: "走到最後一格時，為什麼那一格容易漏掉？你怎麼補？", rows: 3, max: 300 },
           { key: "b", kind: "long", label: "今天哪裡最卡？", rows: 2, max: 200 }
-        ] }
+        ] },
+
+      // 課後任務：老師翻到這一頁，每台平板顯示自己的回家連結（QR code）和任務碼；題目在 karel/course.js 的 homework
+      { id: "kl3-hw", type: "karel", homework: true, time: "下課後", title: "課後任務：每格兩個", sub: "回家寫、回家交，截止前都可以再改再交。",
+        question: "同樣三張路況圖，讓每一格最後都剛好有兩個 Beeper。", task: 2 }
     ]
   }
 });

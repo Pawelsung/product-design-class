@@ -20,14 +20,14 @@ test("第 1–4 節進課堂才下載，而且帶得到講解和 Karel 兩個工
     assert.equal(COURSE_INFO[n].pages[0].id, LESSONS[n].pages[0].id);
     assert.equal(LESSON_BUNDLE[n], "courses/g8-karel-l" + (n - 8100) + ".js");
   }
-  for (let n = 8105; n <= 8108; n++) assert.equal(LESSONS[n].pages.length, 2, n + " 還沒補課，維持兩頁");
+  for (let n = 8105; n <= 8108; n++) assert.deepEqual(LESSONS[n].pages.map(p => p.type), ["login", "karel", "karel"], n + " 還沒補課：登入、實作、課後任務");
 });
 
 test("實作頁的代號不變，已經繳交的程式才對得上", () => {
   for (const [n, id, task] of [[8101, "kl1-1", 0], [8102, "kl2-1", 1], [8103, "kl3-1", 2], [8104, "kl4-1", 3]]) {
-    const pages = LESSONS[n].pages, p = pages.find(x => x.type === "karel");
+    const pages = LESSONS[n].pages, p = pages.find(x => x.type === "karel" && !x.homework);
     assert.equal(p.id, id); assert.equal(p.task, task);
-    assert.equal(pages.filter(x => x.type === "karel").length, 1, n + " 只有一頁實作");
+    assert.equal(pages.filter(x => x.type === "karel" && !x.homework).length, 1, n + " 只有一頁實作");
     assert.equal(pages[0].type, "login"); assert.equal(pages[0].id, "kl" + (n - 8100) + "-0");
     assert.equal(new Set(pages.map(x => x.id)).size, pages.length, "頁面代號不能重複");
   }
@@ -35,7 +35,8 @@ test("實作頁的代號不變，已經繳交的程式才對得上", () => {
 
 test("每節照「先預測、講解、實作、出場券」排，講解頁在實作前後都有", () => {
   for (const n of DONE) {
-    const types = LESSONS[n].pages.map(p => p.type), k = types.indexOf("karel");
+    // 課後任務頁排在最後，下課後才用，不算在上課的順序裡
+    const types = LESSONS[n].pages.filter(p => !p.homework).map(p => p.type), k = types.indexOf("karel");
     assert.ok(types.slice(0, k).includes("rquiz"), "實作前先預測");
     assert.ok(types.slice(0, k).includes("rslides") && types.slice(k).includes("rslides"));
     assert.equal(types[types.length - 1], "rform");
@@ -73,13 +74,13 @@ test("第 3、4 節沿用原本的標題、節次和實作題目；頁面順序�
     assert.equal(k.sub, sub); assert.equal(k.question, question);
   }
   const ids = n => LESSONS[n].pages.map(p => p.id + ":" + p.type).join(" ");
-  assert.equal(ids(8103), "kl3-0:login kl3-loop:rslides kl3-guess:rquiz kl3-bugs:rslides kl3-if:rslides kl3-check:rquiz kl3-1:karel kl3-wrap:rslides kl3-exit:rform");
-  assert.equal(ids(8104), "kl4-0:login kl4-map:rslides kl4-guess:rquiz kl4-sense:rslides kl4-split:rslides kl4-check:rquiz kl4-1:karel kl4-wrap:rslides kl4-exit:rform");
+  assert.equal(ids(8103), "kl3-0:login kl3-loop:rslides kl3-guess:rquiz kl3-bugs:rslides kl3-if:rslides kl3-check:rquiz kl3-1:karel kl3-wrap:rslides kl3-exit:rform kl3-hw:karel");
+  assert.equal(ids(8104), "kl4-0:login kl4-map:rslides kl4-guess:rquiz kl4-sense:rslides kl4-split:rslides kl4-check:rquiz kl4-1:karel kl4-wrap:rslides kl4-exit:rform kl4-hw:karel");
 });
 
 test("第 3、4 節：先預測（老師公布）、學完小測（送出就知道）、實作至少 15 分鐘、封面插圖在第一張講解卡", () => {
   for (const n of [8103, 8104]) {
-    const pages = LESSONS[n].pages, k = pages.findIndex(p => p.type === "karel");
+    const pages = LESSONS[n].pages.filter(p => !p.homework), k = pages.findIndex(p => p.type === "karel");
     const quiz = pages.slice(0, k).filter(p => p.type === "rquiz");
     assert.equal(quiz.length, 2, "實作前有預測和小測");
     assert.ok(!quiz[0].instant, "預測題等老師公布"); assert.equal(quiz[1].instant, true, "小測送出就知道對錯");
@@ -126,4 +127,17 @@ test("第 3、4 節的頁面不放實作題和挑戰題的解法", () => {
   }
   const src4 = read("courses/g8-karel-l4.js");
   for (const name of ["climb_up", "cross_over", "climb_down"]) assert.ok(!new RegExp("def " + name).test(src4), name + "() 的內容留給學生寫");
+});
+
+test("八節最後一頁都是課後任務：代號 kl?-hw、題目對得上 karel/course.js 的 homework、加分題數一樣", () => {
+  const course = vm.createContext({});
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../karel/course.js"), "utf8") + "\nthis.lessons = lessons;", course);
+  for (let n = 8101; n <= 8108; n++) {
+    const pages = LESSONS[n].pages, hw = pages[pages.length - 1], task = n - 8101, want = course.lessons[task].homework;
+    assert.equal(hw.id, "kl" + (n - 8100) + "-hw"); assert.equal(hw.type, "karel"); assert.equal(hw.homework, true);
+    assert.equal(hw.task, task); assert.equal(hw.title, "課後任務：" + want.title, n + " 的題名要和 Lab 一樣");
+    assert.equal(hw.bonus || 0, want.bonus || 0, n + " 的加分題數要和 Lab 一樣");
+    assert.ok(hw.question && !/[<>&]/.test(hw.question), n + " 的說明");
+    assert.equal(pages.filter(p => p.homework).length, 1, n + " 只有一頁課後任務");
+  }
 });

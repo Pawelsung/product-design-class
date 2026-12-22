@@ -228,8 +228,85 @@
         d.cards = d.cards.map(x => x === a.p_swap ? pick : x); d.swap = { from: a.p_swap, to: pick, reason: a.p_reason || "" };
       }
       r.data = d; r.updated_ms = now(); r.updated_by = c.seat; return { ok: true, cards: d.cards };
+    },
+    /* 課後任務（回家繳交）：示範版。每個座號每一頁一把鑰匙（連結）和一組 8 碼任務碼，截止時間放在課堂狀態的 pages[頁].hwUntil */
+    lesson_hw_issue: (db, a) => {
+      const c = ctx(db, a.p_code, a.p_device); if (c.err) return { ok: false, error: c.err };
+      const until = hwUntilOf(c.s, a.p_page); if (until == null) return { ok: false, error: "NOT_OPEN" };
+      const k = hwKeys(db, c.s.id, c.seat, a.p_page); return { ok: true, key: k.key, code: k.code, until, now: now() };
+    },
+    lesson_hw_open: (db, a) => {
+      const h = (db.homework || []).find(x => a.p_key ? x.key === a.p_key : a.p_code && x.code === String(a.p_code).replace(/\s/g, "").toUpperCase());
+      const s = h && db.sessions.find(x => x.id === h.session_id);
+      if (!h || !s || s.archived) return { ok: false, error: "NOT_FOUND" };
+      const r = row(db, s.id, h.page, "p" + h.seat, false);
+      return { ok: true, key: a.p_key ? null : h.key, lesson: s.lesson, label: s.class_label, seat: h.seat, page: h.page, until: hwUntilOf(s, h.page), now: now(), data: r ? r.data : null, sent: r ? r.sent : null, sent_ms: r ? r.sent_ms : null };
+    },
+    lesson_hw_save: (db, a) => {
+      const h = (db.homework || []).find(x => x.key === a.p_key), s = h && db.sessions.find(x => x.id === h.session_id);
+      if (!a.p_value || typeof a.p_value !== "object" || Array.isArray(a.p_value)) return { ok: false, error: "TOO_LARGE" };
+      if (!h || !s || s.archived) return { ok: false, error: "NOT_FOUND" };
+      const until = hwUntilOf(s, h.page); if (until == null || now() >= until) return { ok: false, error: "CLOSED", until };
+      const r = row(db, s.id, h.page, "p" + h.seat, true);
+      if (a.p_req && r.last_req === a.p_req) return { ok: true, dup: true, sent_ms: r.sent_ms };
+      r.data = a.p_value || {}; if (a.p_send) { r.sent = clone(r.data); r.sent_ms = now(); }
+      r.updated_ms = now(); r.updated_by = h.seat; r.last_req = a.p_req;
+      return { ok: true, until, sent_ms: r.sent_ms };
+    },
+    lesson_hw_pending: (db, a) => {
+      const c = ctx(db, a.p_code, a.p_device); if (c.err) return { ok: false, error: c.err };
+      const key = c.s.state.classKey, list = [];
+      if (key) db.sessions.filter(o => o.state.classKey === key && o.id !== c.s.id && o.created_at < c.s.created_at && !o.archived && Object.prototype.hasOwnProperty.call(o.groups || {}, String(c.seat)))
+        .sort((x, y) => x.created_at.localeCompare(y.created_at)).forEach(o => Object.keys(o.state.pages || {}).sort().forEach(page => {
+          const until = hwUntilOf(o, page); if (until == null || until <= now()) return;
+          const r = row(db, o.id, page, "p" + c.seat, false), st = hwState(r && r.sent);
+          if (st !== "pass") { const k = hwKeys(db, o.id, c.seat, page); list.push({ lesson: o.lesson, page, until, state: st, key: k.key, code: k.code }); }
+        }));
+      return { ok: true, list, now: now() };
+    },
+    lesson_teacher_hw_until: (db, a) => {
+      const s = db.sessions.find(x => x.id === a.p_id); if (!s) return { ok: false, error: "NO_SESSION" };
+      if (s.archived) return { ok: false, error: "ARCHIVED" };
+      const okMs = v => v >= 36e5 && v <= 30 * DAY;
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(a.p_page || "") || !["open", "extend", "close"].includes(a.p_mode) || (a.p_mode === "open" && a.p_ms != null && !okMs(a.p_ms)) || (a.p_mode === "extend" && !okMs(a.p_ms))) return { ok: false, error: "BAD_INPUT" };
+      const t = now(), old = hwUntilOf(s, a.p_page), ms = a.p_ms;
+      let until = a.p_mode === "open" ? (old != null ? old : t + (ms || 7 * DAY)) : a.p_mode === "extend" ? Math.max(old == null ? t : old, t) + ms : t;
+      until = Math.min(until, t + 60 * DAY);
+      if (until !== old) { s.state.pages = s.state.pages || {}; s.state.pages[a.p_page] = Object.assign({}, s.state.pages[a.p_page], { hwUntil: until }); s.rev++; }
+      return { ok: true, until, now: t, rev: s.rev };
+    },
+    lesson_teacher_hw_status: (db, a) => {
+      const list = [];
+      db.sessions.filter(o => a.p_id ? o.id === a.p_id : o.state.classKey === a.p_class_key).sort((x, y) => y.created_at.localeCompare(x.created_at)).slice(0, 20)
+        .filter(o => !o.archived).forEach(o => Object.keys(o.state.pages || {}).sort().forEach(page => {
+          const until = hwUntilOf(o, page); if (until == null) return;
+          const seats = [...new Set(db.responses.filter(r => r.session_id === o.id && r.page === page && /^p\d+$/.test(r.owner)).map(r => +r.owner.slice(1))
+            .concat((db.homework || []).filter(h => h.session_id === o.id && h.page === page).map(h => h.seat)))].sort((x, y) => x - y).map(seat => {
+            const r = row(db, o.id, page, "p" + seat, false), sent = r && r.sent, extra = sent && sent.extra && typeof sent.extra === "object" ? sent.extra : {};
+            return { seat, state: hwState(sent), sent_ms: r ? r.sent_ms : null, edited: !!(r && r.data && JSON.stringify(r.data) !== JSON.stringify(r.sent)),
+              bonus: Object.fromEntries(Object.entries(extra).filter(([, v]) => v && typeof v.code === "string").map(([k, v]) => [k, v.result])),
+              issued: (db.homework || []).some(h => h.session_id === o.id && h.page === page && h.seat === seat) };
+          });
+          list.push({ session: o.id, lesson: o.lesson, label: o.class_label, active: o.active, created_ms: ms(o.created_at), page, until,
+            roster: Object.keys(o.groups || {}).filter(k => /^\d+$/.test(k)).map(Number).sort((x, y) => x - y), seats });
+        }));
+      return { ok: true, now: now(), list };
     }
   };
+  const DAY = 864e5;
+  const hwUntilOf = (s, page) => { const v = s.state && s.state.pages && s.state.pages[page] && s.state.pages[page].hwUntil; return v == null ? null : +v; };
+  // 和 db/homework.sql 的 lesson__hw_state 同一套：沒交 none、全部通過 pass、其他 fail
+  const hwState = sent => { if (!sent || typeof sent.code !== "string") return "none"; const m = /^(\d+) \/ (\d+) 通過/.exec(sent.result || ""); return m && m[1] === m[2] && +m[2] > 0 ? "pass" : "fail"; };
+  function hwKeys(db, sid, seat, page) {
+    db.homework = db.homework || [];
+    let h = db.homework.find(x => x.session_id === sid && x.seat === seat && x.page === page);
+    if (!h) {
+      const A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let c;
+      do c = Array.from({ length: 8 }, () => A[Math.floor(Math.random() * A.length)]).join(""); while (db.homework.some(x => x.code === c));
+      h = { key: uid().replace(/-/g, "").slice(0, 24), code: c, session_id: sid, seat, page }; db.homework.push(h);
+    }
+    return h;
+  }
 
   rpc = async function (fn, args) {
     await new Promise(r => setTimeout(r, 60));

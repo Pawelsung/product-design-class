@@ -1,6 +1,6 @@
 import ast, json, sys
 
-CHECK=2  # 判定程式的版本，worker.js 會回報給畫面：1 看得懂題目自帶的過關條件；2 行數上限不算三引號說明、一行擠好幾個指令照指令數算
+CHECK=3  # 判定程式的版本，worker.js 會回報給畫面：1 看得懂題目自帶的過關條件；2 行數上限不算三引號說明、一行擠好幾個指令照指令數算；3 看得懂 noVars（不能用變數）
 
 def count_lines(code):
     # 行數上限怎麼算：空行、# 註解、三引號寫的說明都不算。
@@ -21,7 +21,7 @@ class Crash(ValueError):
 
 def run(data, w, trace):
     t=data['task']
-    # 題目自帶的判定條件（挑戰題用）：{'beepers': {'x,y': n}, 'end': [x, y, d], 'maxLines': n}，end 和 maxLines 可省略。
+    # 題目自帶的判定條件（挑戰題用）：{'beepers': {'x,y': n}, 'end': [x, y, d], 'maxLines': n, 'noVars': True}，end、maxLines、noVars 可省略。
     # 沒有 check 的就是原本八題，照下面寫好的目標判定。
     check=w.get('check') or data.get('check')
     # 舊版的畫面不會把條件分給每張地圖，整包（陣列）送過來：不能判，請學生重開拿新版的畫面
@@ -67,7 +67,8 @@ def run(data, w, trace):
         allowed='Module FunctionDef arguments arg Expr Call Name Load Store If While For Break Continue Pass Return Constant UnaryOp Not BoolOp And Or Assign Compare Eq NotEq Lt Gt LtE GtE BinOp Add Sub USub'.split()
         for node in ast.walk(tree):
             if type(node).__name__ not in allowed: raise ValueError(f'第 {getattr(node,"lineno",1)} 行：本課尚未開放 {type(node).__name__}。')
-            if t==7 and not check and isinstance(node,(ast.Assign,ast.For,ast.arg)): raise ValueError('中點挑戰請用環境標記代替變數與計數器。')
+            # 不能用變數：原本的中點題（第 8 題），或題目條件寫了 noVars
+            if (check.get('noVars') if check else t==7) and isinstance(node,(ast.Assign,ast.For,ast.arg)): raise ValueError('中點挑戰請用環境標記代替變數與計數器。')
         exec(compile(tree,'Karel.py','exec'),env)
         if all(isinstance(s,(ast.FunctionDef,ast.Assign)) or (isinstance(s,ast.Expr) and isinstance(s.value,ast.Constant)) for s in tree.body):
             if 'main' not in env: raise ValueError('請定義 main()。')

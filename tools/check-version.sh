@@ -5,12 +5,12 @@
 #   bash tools/check-version.sh origin/main 檢查目前分支相對 origin/main 的所有變更（PR 檢查用）
 set -euo pipefail
 cd "$(dirname "$0")/.."
-pages=(index.html teacher.html)
+pages=(index.html teacher.html hw.html)
 
 # 1. 兩個網頁裡的版本號要一致
 vers=$(grep -oh 'v=[0-9]\{8\}-[0-9]\{1,\}' "${pages[@]}" | sort -u)
 if [ "$(printf '%s\n' "$vers" | grep -c .)" != "1" ]; then
-  echo "✗ index.html、teacher.html 的版本號不一致：" >&2; printf '%s\n' "$vers" >&2
+  echo "✗ index.html、teacher.html、hw.html 的版本號不一致：" >&2; printf '%s\n' "$vers" >&2
   echo "  請執行：bash tools/bump-version.sh" >&2; exit 1
 fi
 
