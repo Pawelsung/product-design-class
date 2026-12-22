@@ -22,7 +22,7 @@ function platform() {
     document: { getElementById: () => ({}), querySelector: () => ({}), addEventListener: () => {}, createElement: () => box, body: { classList: { add: () => {} }, appendChild: () => {} } },
     window: { addEventListener: (type, f) => { if (type === "message") listeners.push(f); } }
   });
-  for (const f of ["content", "catalog", "courses/g8-karel", "courses/g8-karel-l1", "courses/g8-karel-l2", "common", "tools", "class-manager", "qr-desk", "teacher"]) vm.runInContext(read("js/" + f + ".js").replace(/\nboot\(\);/, ""), ctx);
+  for (const f of ["content", "catalog", "courses/g8-karel", "courses/g8-karel-l1", "courses/g8-karel-l2", "courses/g8-karel-l3", "courses/g8-karel-l4", "common", "tools", "class-manager", "qr-desk", "teacher"]) vm.runInContext(read("js/" + f + ".js").replace(/\nboot\(\);/, ""), ctx);
   vm.runInContext(read("js/tools/karel.js"), ctx);
   const { LESSONS, TOOLS } = vm.runInContext("({ LESSONS, TOOLS })", ctx);
   return { LESSONS, K: TOOLS.karel, posted, status, send: data => listeners[0]({ origin: "https://example.test", source: frame.contentWindow, data }) };

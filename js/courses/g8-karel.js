@@ -1,5 +1,6 @@
 /* 每一節一個可獨立派送的任務。task 對應 Karel Lab 原有的題序。
-   第 1、2 節另有講解、預測和出場券，寫在 g8-karel-l1.js、g8-karel-l2.js（進課堂才下載），這裡不重複定義。 */
+   第 1–4 節另有講解、預測、小測和出場券，寫在 g8-karel-l1.js 到 g8-karel-l4.js（進課堂才下載），這裡不重複定義。
+   第 5–8 節還沒補課，維持登入加實作兩頁。 */
 (() => {
   const lessons = [
     ["登上階梯", "基本指令", "撿起 Beeper，送到階梯上的 (4, 2)，停在 (5, 2) 朝東。", "Karel 只能左轉，你能讓它朝右嗎？"],
@@ -15,7 +16,7 @@
   lessons.forEach(([title, chip, sub, question], task) => {
     const n = 8101 + task, period = task + 1, id = "kl" + period;
     course.lessons.push(n);
-    if (task < 2) return;
+    if (task < 4) return;
     LESSONS[n] = {period, title:"第 "+period+" 節｜"+title, chip:"Karel · "+chip, book:course.unit,
       usesAI:false, slots:[], agenda:["讀圖預測",title,"測試與討論"],
       pages:[
