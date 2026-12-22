@@ -115,7 +115,7 @@
       if (s && a.p_active && db.sessions.some(o => o.code === s.code && o.active && o.id !== s.id)) return { ok: false, error: "CODE_IN_USE" };
       if (s) s.active = !!a.p_active; return { ok: true };
     },
-    lesson_teacher_archive: (db, a) => { const s = db.sessions.find(x => x.id === a.p_id); if (s) { s.archived = true; s.active = false; } return { ok: true }; },
+    lesson_teacher_archive: (db, a) => { const s = db.sessions.find(x => x.id === a.p_id); if (s) { s.archived = true; s.active = false; s.state = Object.assign({}, s.state, { archived: true }); s.rev++; } return { ok: true }; }, // 和正式資料庫一樣，狀態裡也記 archived
     lesson_teacher_device: (db, a) => {
       const d = db.devices.find(x => x.session_id === a.p_id && x.device === a.p_device); if (!d) return { ok: false };
       if (a.p_action === "allow") { db.devices.forEach(o => { if (o.session_id === a.p_id && o.seat === d.seat && o.status === "active") o.status = "revoked"; }); d.status = "active"; }
