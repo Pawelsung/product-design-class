@@ -578,7 +578,8 @@ function nextTip(p, x, { ans, publish, ready, label }) {
 // 進到這一頁就先展開「活動操作」：操作本身就是這一頁的主要工作（計分、選組、互動示範…）
 function extraOpen(p) {
   const tool = toolOf(p);
-  if (tool) return !!tool.controls && !["rquiz", "elecbill"].includes(p.type) && !(p.type === "rform" && !p.peer);
+  // 小測和個人表單的「活動操作」放的是答案和每個人的作答，老師進到這頁就要看得到
+  if (tool) return !!tool.controls && p.type !== "elecbill" && !(p.type === "rform" && !p.peer && (p.scope === "g" || p.verdict));
   return ["aicompare", "qwall"].includes(p.type);
 }
 function classTab(p) {
