@@ -20,6 +20,12 @@ function setCourseNames(map) {
 function courseById(id) { return COURSES.find(c => c.id === id) || null; }
 function courseOfLesson(n) { return COURSES.find(c => c.lessons.includes(+n)) || null; }
 function courseTitle(c) { return c ? (COURSE_NAMES[c.id] || c.title) : ""; }
+/* 同一門課、同一個版本的下一節（舊版接舊版、新版接新版）；沒有就回 null */
+function nextLessonOf(n) {
+  const c = courseOfLesson(n); if (!c) return null;
+  const next = c.lessons.slice(c.lessons.indexOf(+n) + 1).find(m => lessonV2(m) === lessonV2(n));
+  return next === undefined ? null : next;
+}
 /* 課堂清單、控制台標頭用：課程名稱＋第幾節 */
 function lessonFull(n) { const c = courseOfLesson(n); return (c ? courseTitle(c) + "｜" : "") + lessonName(n); }
 /* 篩選：grade 空字串＝全部年級；bilingual 為 true 時只列雙語課 */

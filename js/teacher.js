@@ -78,7 +78,7 @@ function loadCourseNames() {
 }
 /* 離開一堂課（登出、課堂不存在）：停掉輪詢，並清掉畫面上的學生資料和老師筆記 */
 function leaveSession() {
-  responseCache = null; compactRetryAt = 0;
+  responseCache = null; compactRetryAt = 0; nextWatch = null;
   clearTimeout(pollT); pollT = null; pollSeq++; pollN = 0; pollFails = 0;
   Object.assign(T, { session: null, devices: [], responses: [], priv: null, net: true, away: [], live: null,
     memoRev: undefined, noteEdit: null, memoEdit: null, backupProduct: {}, tab: "class" });
@@ -173,6 +173,7 @@ async function refresh(withPrivate) {
   Clock.sync(r.now, receivedAt);
   if (T.session && r.session.rev < T.session.rev) { renderLive(); return; } // 比畫面上還舊的資料不要蓋回去
   T.session = r.session; T.devices = r.devices || []; T.responses = r.responses || [];
+  if (followNext()) return;
   if (r.unchanged) {
     responseCache.changed = false;
   } else if (r.compact === true) {
@@ -190,6 +191,30 @@ async function refresh(withPrivate) {
   render();
   fillMissingReps();
   liveWatch();
+}
+/* 這堂課已經接著上下一節（state.nextSession，由 CM.nextPeriod 寫入）：投影和老師其他裝置自己換過去。
+   nextWatch：這個分頁看過、當時還沒有記號的那一堂。打開時就有記號＝老師回來看舊課，不跳。
+   自己按「開始第 N 節」的那一台由 startNextPeriod 換頁：太早離開，上一節會來不及結束。 */
+let nextWatch = null;
+function followNext() {
+  const next = st().nextSession?.id;
+  if (!next) { nextWatch = T.sid; return false; }
+  if (nextWatch !== T.sid || CM.launching) return false;
+  if (T.noteEdit || T.memoEdit || (T.mode !== "screen" && isTyping())) return false; // 提詞、便條或別的欄位打到一半：打完後，下一次輪詢再換
+  clearTimeout(pollT); pollT = null;
+  // 用 replace：按瀏覽器「上一頁」不會回到舊的那一節又被帶走
+  location.replace("?s=" + encodeURIComponent(next) + (T.mode === "screen" ? "&mode=screen" : ""));
+  return true;
+}
+/* 開好下一節就換過去（控制台的確認畫面、課堂清單共用）。按下後鎖到換頁為止，失敗才解開 */
+async function startNextPeriod(id, plain) {
+  const job = CM.nextPeriod(id, { plain: !!plain }); // 呼叫當下就鎖住（CM.launching），接著重畫，按鈕變成「準備中…」
+  T.nextFrom = id; render(true);
+  const r = await job.catch(() => null);
+  if (r && r.busy) return;
+  if (r && r.id) { if (r.warn) alert(r.warn); location.href = "?s=" + encodeURIComponent(r.id); return; }
+  T.nextPlain = !!(r && r.canPlain) && id; // 上一節的內容帶不過來：確認畫面多一顆「不帶入，直接開」
+  toast(r && r.error || "沒有成功，請再按一次"); render(true);
 }
 
 /* ---------- 班級固定網址接到哪一堂（資料庫規則見 db/class_live.sql） ----------
@@ -415,7 +440,7 @@ function openSheet(sheet, bodyY) {
   });
   sheet.showModal(); sheet.querySelector(".nb-body").scrollTop = bodyY;
 }
-function dismissSheet() { T.sheet = null; T.jumpTo = null; T.noteEdit = null; render(true); }
+function dismissSheet() { if (T.sheet === "nextperiod" && CM.launching) return; /* 下一節正在開，關掉面板也停不下來 */ T.sheet = null; T.jumpTo = null; T.noteEdit = null; render(true); }
 function renderLive() {
   const t = T.session && st().timer;
   document.querySelectorAll("[data-timer]").forEach(el => {
@@ -467,8 +492,14 @@ function sessionsView() {
   if (T.form) return h + CM.view(T.form) + `</div>`;
   if (T.weakPin) h += `<div class="banner wait" style="margin-bottom:12px">目前的 PIN 不到 8 碼，比較好猜。請進任一堂課的「登入」分頁，在「更改老師 PIN」改成 8 碼以上。</div>`;
   h += CM.tiles();
-  h += `<section class="t-sec"><h3>最近的課堂</h3><div class="t-list">${T.sessions.length ? T.sessions.map(s => `<div class="it"><span><b class="mono">${s.code}</b>　${esc(lessonFull(s.lesson))}　${esc(s.label)}<br><span class="small muted">${new Date(s.created_at).toLocaleString("zh-TW")}${s.active ? "" : "・已結束"}</span></span><span class="row"><a class="btn sm" href="?s=${s.id}">控制台</a><a class="btn sm ghost" href="?s=${s.id}&mode=screen" target="_blank" rel="opener">投影</a><button class="btn sm ghost" data-act="archive" data-id="${s.id}">移除</button></span></div>`).join("") : `<p class="muted small">還沒有課堂。</p>`}</div></section>`;
+  h += `<section class="t-sec"><h3>最近的課堂</h3><div class="t-list">${T.sessions.length ? T.sessions.map(s => `<div class="it"><span><b class="mono">${s.code}</b>　${esc(lessonFull(s.lesson))}　${esc(s.label)}<br><span class="small muted">${new Date(s.created_at).toLocaleString("zh-TW")}${s.active ? "" : "・已結束"}</span></span><span class="row">${nextFromList(s)}<a class="btn sm" href="?s=${s.id}">控制台</a><a class="btn sm ghost" href="?s=${s.id}&mode=screen" target="_blank" rel="opener">投影</a><button class="btn sm ghost" data-act="archive" data-id="${s.id}">移除</button></span></div>`).join("") : `<p class="muted small">還沒有課堂。</p>`}</div></section>`;
   return h + `</div>`;
+}
+/* 最近的課堂：隔週接著上從這裡按。沒有班級代號的舊課、最後一節、同一班已經有更新的下一節，都不出現 */
+function nextFromList(s) {
+  const n = nextLessonOf(s.lesson), label = nextPeriodLabel(s.lesson);
+  if (!s.classKey || !label || T.sessions.some(o => o.lesson === n && CM.sameClass(o, { id: s.profileId, classKey: s.classKey }) && new Date(o.created_at) > new Date(s.created_at))) return "";
+  return `<button class="btn sm" data-act="nextfrom" data-id="${s.id}" ${dis(!CM.launching)}>${CM.launching && T.nextFrom === s.id ? "準備中…" : `接著上${esc(label)}`}</button>`;
 }
 function parseRoster(text, seats) {
   const allowed = Array.isArray(seats) ? seats : Array.from({length: seats}, (_,i)=>i+1);
@@ -646,8 +677,32 @@ function classTab(p) {
   h += `<footer class="nb-dock">${cueButton(p)}<div class="nb-status"><strong>${status}</strong>
     <button class="nb-timer" data-act="sheet" data-v="timer">${nbIcon("timer")}倒數<span data-timer></span></button>${canPick(p) ? `<button class="nb-timer" data-act="sheet" data-v="pick">點將</button>` : ""}${canSketch(p) ? `<button class="nb-timer" data-act="sheet" data-v="sketch">畫板</button>` : ""}</div>
     ${ans || p.type === "login" ? `<button class="nb-progress" data-act="sheet" data-v="progress"><div class="nb-count"><span>${stats.label}　${stats.count} / ${stats.total}</span><span>${stats.summary}${nbIcon("next")}</span></div><div class="nb-track"><i style="width:${stats.total ? stats.count * 100 / stats.total : 0}%"></i></div></button>` : ""}
-    ${dockRow(p, x)}<div class="nb-go">${p.adhoc ? "" : `<button class="nb-side" data-act="go" data-v="${prevP ? prevP.id : ""}" ${dis(!!prevP)} aria-label="上一頁${prevP ? "：" + esc(prevP.title) : ""}">${nbIcon("back")}<small>上一頁</small></button>`}<button class="btn nb-action" data-act="${actName}" data-v="${value === undefined ? "" : value}">${nbIcon(icon)}<span>${esc(label)}</span></button>${actName === "go" || p.adhoc ? "" : `<button class="nb-side" data-act="go" data-v="${nextP ? nextP.id : ""}" ${dis(!!nextP)} aria-label="下一頁${nextP ? "：" + esc(nextP.title) : ""}">${nbIcon("next")}<small>下一頁</small></button>`}</div><div class="nb-hint">${sub}</div></footer>`;
+    ${dockRow(p, x)}${nextPeriodRow(p, actName)}<div class="nb-go">${p.adhoc ? "" : `<button class="nb-side" data-act="go" data-v="${prevP ? prevP.id : ""}" ${dis(!!prevP)} aria-label="上一頁${prevP ? "：" + esc(prevP.title) : ""}">${nbIcon("back")}<small>上一頁</small></button>`}<button class="btn nb-action" data-act="${actName}" data-v="${value === undefined ? "" : value}">${nbIcon(icon)}<span>${esc(label)}</span></button>${actName === "go" || p.adhoc ? "" : `<button class="nb-side" data-act="go" data-v="${nextP ? nextP.id : ""}" ${dis(!!nextP)} aria-label="下一頁${nextP ? "：" + esc(nextP.title) : ""}">${nbIcon("next")}<small>下一頁</small></button>`}</div><div class="nb-hint">${sub}</div></footer>`;
   return h + (T.sheet && !T.sheet.startsWith("seat:") ? sheetView(p, x, { main, spare, prevP, nextP, stats, vote, publish }) : "");
+}
+/* 接著上下一節：只有走到這一節最後一頁、底部主按鈕已經是「看課後資料」時才出現（規劃見 docs/next-period-plan.md） */
+function nextPeriodLabel(lesson = T.session.lesson) { const n = nextLessonOf(lesson), t = n === null ? "" : (lessonInfo(n) || {}).title || ""; return t ? t.split("｜")[0] : ""; }
+function nextPeriodRow(p, actName) {
+  if (p.adhoc || actName !== "tab" || classEnded() || !st().classKey || st().nextSession?.id || !nextPeriodLabel()) return "";
+  return `<div class="nb-acts"><button class="main" data-act="sheet" data-v="nextperiod">接著上${esc(nextPeriodLabel())}</button></div>`;
+}
+/* 第 2 節要帶第 1 節的產品：哪幾組帶不到，先用和開課同一套算法（CM.carry、CM.nextPeriod 的完整分組）算給老師看 */
+function nextPeriodSkipped(n) {
+  if (lessonCh(n) !== 2) return [];
+  const full = Object.assign({}, st().baseGroups || {}, T.session.groups);
+  return CM.carry(n, T.session, T.responses, T.session.groups, full, { profileId: st().profileId, classKey: st().classKey }).skipped || [];
+}
+function nextPeriodSheet() {
+  const n = nextLessonOf(T.session.lesson), skipped = nextPeriodSkipped(n), absent = (st().absent || []).slice().sort((a, b) => a - b), open = L().pages.filter(q => PS(q.id).open);
+  return `<p><b>${esc(T.session.class_label)}</b>　接著上　<b>${esc(lessonFull(n))}</b></p>
+    <ul class="small"><li>分組照現在這一節的分組（${gids().length} 組）。</li>
+    <li>${!CM.sameDay(T.session) ? "這一節不是今天上的，新的一節先當作全員出席。" : absent.length ? "今天缺席：" + absent.join("、") + " 號，照樣沿用。" : "今天沒有人缺席。"}開始後可以在「登入」分頁改。</li>
+    ${skipped.length ? `<li>第 ${skipped.join("、")} 組還沒送出產品，這幾組不帶入。</li>` : ""}
+    <li>這一節會自動結束：學生不能再回來改，作答都留著，之後可以恢復。</li>
+    <li>學生要重新點一次座號；投影會自己跳到新的一節。</li></ul>
+    ${open.length ? `<p role="alert">${open.map(q => esc(q.id)).join("、")} 還在開放作答，接著上會一起收掉。</p>` : ""}
+    <div class="row"><button class="btn" data-act="dismiss" ${dis(!CM.launching)}>先不要</button><button class="btn primary" data-act="nextperiod" ${dis(!CM.launching)}>${CM.launching ? "準備中…" : `開始${esc(nextPeriodLabel())}`}</button></div>
+    ${T.nextPlain === T.sid && !CM.launching ? `<p class="small">上一節的內容帶不過來。可以再按一次，或是不帶入、直接開。</p><button class="btn" data-act="nextperiod" data-v="plain">不帶入，直接開</button>` : ""}`;
 }
 /* 從下方滑出的面板：目錄、倒數、進度、確認結束、換頁、提詞編輯 */
 function sheetView(p, x, { main, spare, prevP, nextP, stats, vote, publish }) {
@@ -677,6 +732,7 @@ function sheetView(p, x, { main, spare, prevP, nextP, stats, vote, publish }) {
   } else if (T.sheet === "pick") { title = "隨機點將"; body = pickBox(p, x); }
   else if (T.sheet === "notes") { title = "教師提詞・不投影"; body = notesBox(p); }
   else if (T.sheet === "sketch") { title = "臨時開一張畫板"; body = sketchSheet(p); }
+  else if (T.sheet === "nextperiod") { title = "接著上" + nextPeriodLabel() + "？"; body = nextPeriodSheet(); }
   else if (T.sheet === "jump") {
     title = vote ? "投票中" : "作答中";
     const dest = L().pages.find(q => q.id === T.jumpTo);
@@ -1506,6 +1562,10 @@ document.addEventListener("click", async e => {
     case "cue": T.cue = +t.dataset.v; render(true); break;
     case "sheet": T.sheet = t.dataset.v; render(true); break;
     case "dismiss": dismissSheet(); break;
+    case "nextperiod": await startNextPeriod(T.sid, t.dataset.v === "plain"); break;
+    case "nextfrom":
+      if (t.dataset.confirm !== "1") { const old = t.textContent; t.dataset.confirm = "1"; t.textContent = "再按一次確定"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = old; }, 4000); break; }
+      await startNextPeriod(t.dataset.id); break;
     case "go":
       if (p.adhoc && t.dataset.v === st().page) { T.sheet = null; await settle(patchState(s => { SKWALL.live.adhocClose(s); })); } // 從目錄點原本那一頁＝結束臨時畫板
       else if (!t.dataset.v || t.dataset.v === p.id) dismissSheet();
@@ -1522,7 +1582,11 @@ document.addEventListener("click", async e => {
     case "reopenclass": {
       t.disabled = true;
       const r = await rpc("lesson_teacher_close", { p_token: T.token, p_id: T.sid, p_active: true });
-      if (r && r.ok) { toast("這堂課已恢復"); await refresh(); liveSync("force"); }
+      if (r && r.ok) {
+        toast("這堂課已恢復"); await refresh(); liveSync("force");
+        // 按錯重來：接著上的那一堂已經從清單移除，上一節留的記號就拿掉，「接著上」才會再出現
+        if (st().nextSession && await CM.nextAlive(st()) === null) await patchState(s => { delete s.nextSession; });
+      }
       else { t.disabled = false; toast(r && r.error === "CODE_IN_USE" ? "這個課堂代碼已經被另一堂課使用，請開新的一堂" : "沒有成功，請再按一次"); }
       break;
     }
@@ -1754,8 +1818,12 @@ document.addEventListener("keydown", e => {
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { responseCache = null; refresh(); } });
 window.addEventListener("online", () => { responseCache = null; pollFails = 0; return refresh(); });
-// 從控制台按瀏覽器「上一頁」回到快取的開課畫面時，解除「準備開課」
-window.addEventListener("pageshow", e => { if (e.persisted && CM.launching) { CM.launching = false; render(true); } });
+// 從控制台按瀏覽器「上一頁」回到快取的開課畫面時，解除「準備開課」；回到剛接過的那一節是要看資料，不再自動跳走
+window.addEventListener("pageshow", e => {
+  if (!e.persisted) return;
+  nextWatch = null;
+  if (CM.launching) { CM.launching = false; if (T.sheet === "nextperiod") T.sheet = null; render(true); }
+});
 boot();
 
 /* 心聲牆：每組一區（組別、產品、張數＋該組的卡），放不下時一次顯示一兩組、自動輪播 */
