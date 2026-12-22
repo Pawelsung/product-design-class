@@ -9,7 +9,7 @@ main{padding:12px 20px}
 #hint{background:#fff0b6;color:#544315}
 h1{font-size:24px}
 #goal{margin-bottom:12px}
-@media(max-width:760px){main{padding:8px}.label{font-size:11px}#guide,#hint{font-size:12px;padding:6px}}
+@media(max-width:760px){main{padding:8px}.label{font-size:11px}#guide,#hint{font-size:12px;padding:6px;white-space:nowrap}main>.row{flex-wrap:wrap;row-gap:6px}#chapter{flex-basis:100%}}
 .tabs{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin:0 0 10px}
 #tabs{display:flex;gap:6px;flex-wrap:wrap}
 #tabs button{background:#fff;border:1px solid #d8dccf;padding:6px 14px}

@@ -439,7 +439,7 @@
 
   /* 老師限定資料（答案、追問提示）放在本機的 js/demo-private.js（不進 git、不上線）。
      沒有那個檔案時，示範一樣能跑，只是沒有答案和提示；排序賽的對錯用公開的階段順序判斷。 */
-  const DEMO_PRIVATE = window.DEMO_PRIVATE || { "1-5": { key: { order: STAGES.slice(), desc: DESC_ORDER.slice() } }, notes: {} };
+  const DEMO_PRIVATE = window.DEMO_PRIVATE || { "1-5": { key: { order: typeof STAGES !== "undefined" ? STAGES.slice() : [], desc: typeof DESC_ORDER !== "undefined" ? DESC_ORDER.slice() : [] } }, notes: {} };   /* hw.html 沒有載入 content.js */
   /* 正式資料庫裡新版有自己的一份（v2- 開頭）；示範時新舊版共用同一份內容 */
   ["1-6", "1-7", "2-8", "notes"].forEach(k => { if (DEMO_PRIVATE[k] !== undefined && DEMO_PRIVATE["v2-" + k] === undefined) DEMO_PRIVATE["v2-" + k] = DEMO_PRIVATE[k]; });
 

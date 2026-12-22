@@ -1115,7 +1115,7 @@ function hwReminder() {
   return (S.hwPending || []).map(x => {
     const url = new URL("hw.html", location.href).href.split(/[?#]/)[0] + "#k=" + encodeURIComponent(x.key);
     const until = new Date(x.until).toLocaleString("zh-TW", { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
-    return `<div class="banner wait"><b>${esc(lessonName(x.lesson))}的課後任務${x.state === "fail" ? "還沒全部通過" : "還沒交"}</b>　截止前還能補交（${esc(until)}）。任務碼 ${esc(String(x.code || "").replace(/^(.{4})/, "$1 "))}　<a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">打開課後任務</a></div>`;
+    return `<div class="banner wait"><b>${esc(lessonName(x.lesson))}的課後任務${x.state === "fail" ? "還沒全部通過" : "還沒交"}</b>　截止前還能補交（${esc(until)}）。任務碼 <b class="mono" style="white-space:nowrap">${esc(String(x.code || "").replace(/^(.{4})/, "$1 "))}</b>　<a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;white-space:nowrap;text-decoration:none">打開課後任務</a></div>`;
   }).join("");
 }
 function seatView() {

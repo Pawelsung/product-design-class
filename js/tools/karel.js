@@ -163,7 +163,7 @@
     return '<div class="card kl-hw-card">'+(qr?'<div class="kl-hw-qr">'+qr+'</div>':"")+
       '<div><h2>回家用手機掃這個 QR code</h2><p>這是你自己的連結，不要給別人。</p><p>用電腦的話，打開 '+esc(new URL("hw.html",location.href).host)+'/hw.html，輸入任務碼：</p>'+
       '<p class="kl-hw-code">'+esc(code)+'</p><p>截止：'+esc(when(h.until))+(h.until<=h.now?"（已截止）":"")+'</p>'+
-      '<p>'+act("copy","複製連結")+' <button class="btn sm go" data-act="tool" data-op="try">現在先試寫</button></p></div></div>';
+      '<p>'+act("copy","複製連結")+'　<button class="btn sm go" data-act="tool" data-op="try">現在先試寫</button></p></div></div>';
   }
   function hwStudent(p,api){
     const sent=api.server(p)?.sent, list=ids(p), done=list.filter(id=>sentOf(sent,id));
@@ -287,6 +287,6 @@
       return d;
     },
     ids, sentOf, draftOf, unlocked, pack, receive,
-    css:'.kl-hw-card{display:flex;gap:20px;align-items:center;flex-wrap:wrap}.kl-hw-card>div:last-child{flex:1;min-width:240px}.kl-hw-card h2{margin:0 0 6px}.kl-hw-qr{width:180px;height:180px;padding:8px;background:var(--white);border-radius:10px;flex:none}.kl-hw-qr svg{width:100%;height:100%;display:block}.kl-hw-code{font-family:var(--mono);font-size:1.6rem;font-weight:700;letter-spacing:.12em;margin:4px 0}.kl-sum{line-height:2}.kl-part{margin:12px 0 4px}.kl-page pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:45vh;overflow:auto;text-align:left}.kl-dialog{width:98vw;max-width:98vw;height:96vh;max-height:96vh;border:0;padding:0;border-radius:14px;background:#faf9f4;color:inherit}.kl-dialog::backdrop{background:#10251daa}.kl-dialog>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 12px;height:52px}.kl-dialog iframe{display:block;border:0;width:100%;height:calc(100% - 52px)}.kl-dialog span{font-size:.85rem}'
+    css:'.kl-hw-card{display:flex;gap:20px;align-items:center;flex-wrap:wrap}.kl-hw-card>div:last-child{flex:1;min-width:240px}.kl-hw-card h2{margin:0 0 6px}@media(max-width:520px){.kl-hw-qr{margin:0 auto}}.kl-hw-qr{width:180px;height:180px;padding:8px;background:var(--white);border-radius:10px;flex:none}.kl-hw-qr svg{width:100%;height:100%;display:block}.kl-hw-code{font-family:var(--mono);font-size:1.6rem;font-weight:700;letter-spacing:.12em;margin:4px 0}.kl-sum{line-height:2}.kl-part{margin:12px 0 4px}.kl-page pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:45vh;overflow:auto;text-align:left}.kl-dialog{width:98vw;max-width:98vw;height:96vh;max-height:96vh;border:0;padding:0;border-radius:14px;background:#faf9f4;color:inherit}.kl-dialog::backdrop{background:#10251daa}.kl-dialog>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 12px;height:52px}.kl-dialog iframe{display:block;border:0;width:100%;height:calc(100% - 52px)}.kl-dialog span{font-size:.85rem}'
   });
 })();

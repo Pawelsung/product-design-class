@@ -27,13 +27,14 @@
       <input type="text" id="hw-code" class="hw-code" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(H.input)}">
       ${H.msg ? `<div class="banner bad" role="alert">${esc(H.msg)}</div>` : ""}
       <button class="btn primary block" id="hw-go">打開</button>
-      <p class="muted small">用手機的話，直接掃平板上的 QR code 就好，不用輸入。</p></div></div>`;
+      <p class="muted small">用手機的話，掃平板上的 QR code 就好。</p></div></div>`;
     const input = document.getElementById("hw-code"), go = document.getElementById("hw-go");
     const ready = () => { go.disabled = input.value.replace(/\s/g, "").length !== 8; };
     input.oninput = () => { H.input = input.value; ready(); };
     input.onkeydown = e => { if (e.key === "Enter" && !go.disabled) go.click(); };
     go.onclick = () => open(null, input.value.replace(/\s/g, ""));
     ready();
+    if (H.msg) input.focus();   // 輸錯了直接改
   }
 
   async function open(key, code) {
