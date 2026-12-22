@@ -10,3 +10,11 @@ main{padding:12px 20px}
 h1{font-size:24px}
 #goal{margin-bottom:12px}
 @media(max-width:760px){main{padding:8px}.label{font-size:11px}#guide,#hint{font-size:12px;padding:6px}}
+.tabs{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin:0 0 10px}
+#tabs{display:flex;gap:6px;flex-wrap:wrap}
+#tabs button{background:#fff;border:1px solid #d8dccf;padding:6px 14px}
+#tabs button:not(:disabled):hover{background:#eef5ef;color:#195944}
+#tabs button.active{background:#e2f0e6;border-color:#195944;color:#163e33}
+#tabs button:disabled{cursor:not-allowed;background:#f1f0ea}
+#tabs .ok{color:#158269}
+#lockNote{color:#5f6b5f}

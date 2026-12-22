@@ -1,6 +1,58 @@
-/* iframe 只負責編輯、執行與自測。登入、作答權限和儲存全部由課堂處理。 */
+/* iframe 只負責編輯、執行與自測。登入、作答權限和儲存全部由課堂處理。
+   一頁的作答是一包資料：{code, result, at, draft, extra: {c1: {code, result, at, draft}, c2: {…}}}
+   最外層是基本題（舊資料 {code, result} 就是它），extra 是挑戰題；那一頁寫了 challenges: 2 才有。每一題：
+     code、result、at ＝已繳交的程式、自測結果、繳交時間（at 是毫秒）
+     draft            ＝繳交之後又改、還沒再交的程式；和已繳交的一樣就不存
+     還沒交過的題目只有 {code: 草稿, result: ""}，沒有 at
+   存草稿和繳交都是整包送出、整包覆蓋，所以每次都拿「平台上已繳交的那一包」重新組，只換掉這次動到的那一題（pack）。
+   誰交了、過了沒、能不能開下一題，一律只看已繳交的那一包（sentOf）。 */
 (() => {
   let active;
+  const NAME={base:"基本題",c1:"挑戰一",c2:"挑戰二"};
+  const ids=p=>["base","c1","c2"].slice(0,1+Math.max(0,Math.min(2,Math.floor(+p.challenges||0))));
+  const slot=(v,id)=>(id==="base"?v:v?.extra?.[id])||null;
+  // 已繳交的版本（傳進來的要是已繳交的那一包）。舊資料只有基本題，沒有 at。
+  const sentOf=(v,id)=>{const s=slot(v,id);return s&&typeof s.code==="string"&&(id==="base"||s.at!=null)?s:null};
+  // 編輯中的程式（傳進來的是草稿那一包）
+  const draftOf=(v,id)=>{const s=slot(v,id);return typeof s?.draft==="string"?s.draft:typeof s?.code==="string"?s.code:undefined};
+  // 結果是「通過數 / 地圖數 通過」；兩個數字一樣才算全部通過
+  const passed=result=>{const m=/^(\d+) \/ (\d+) 通過/.exec(String(result||""));return !!m&&m[1]===m[2]&&+m[2]>0};
+  // 前一題已繳交而且全部通過，這一題才開
+  const unlocked=(p,sent,id)=>{const list=ids(p),i=list.indexOf(id);return i===0||(i>0&&passed(sentOf(sent,list[i-1])?.result))};
+  // 重新組一包：row 是平台上的那一列（已繳交的看 row.sent），cur 是目前的草稿，change 是這次動到的那一題。
+  function pack(p,row,cur,change){
+    const out={};
+    for(const id of ids(p)){
+      const old=sentOf(row?.sent,id);
+      let part=old?{code:old.code,result:String(old.result||"")}:null, draft=draftOf(cur,id);
+      // 舊資料沒有 at：要繳交別題時補上原本的繳交時間，匿名投影認的版本才不會變
+      const at=old?old.at??(change.send?row.sent_ms:null):null;
+      if(at!=null)part.at=at;
+      if(id===change.id){
+        draft=change.code;
+        if(change.send)part={code:change.code,result:change.result,at:change.at};
+      }
+      if(part&&typeof draft==="string"&&draft!==part.code)part.draft=draft;
+      if(!part&&typeof draft==="string")part={code:draft,result:""};
+      if(!part)continue;
+      if(id==="base")Object.assign(out,part);else (out.extra||(out.extra={}))[id]=part;
+    }
+    return out;
+  }
+  // Lab 傳來草稿或繳交：回傳 {error} 或 {id, value, result}。資料庫一次最多收 65,536 位元組，留一點空間。
+  function receive(p,row,cur,msg,now){
+    const id=msg.id==null?"base":msg.id, send=msg.kind==="send";
+    if(!ids(p).includes(id)||typeof msg.code!=="string")return null;
+    if(msg.code.length>30000)return {id,error:"程式超過 30,000 字，尚未儲存"};
+    if(send&&!unlocked(p,row?.sent,id))return {id,error:"要先繳交並通過前一題，這一題還不能繳交"};
+    const result=send?String(msg.result||"").slice(0,60):"";
+    const value=pack(p,row,cur,{id,code:msg.code,send,result,at:now});
+    if(new TextEncoder().encode(JSON.stringify(value)).length>60000)return {id,error:(ids(p).length>1?"幾題的程式加起來太長":"程式太長")+"，尚未儲存"};
+    return {id,value,result};
+  }
+  // 平板會先用存在本機的舊版 Lab，背景才換新；進到有 Karel 的課堂就先問一次，學生按「開啟」時多半已經是新版。
+  if(typeof fetch==="function"&&typeof location!=="undefined"&&/^https?:$/.test(location.protocol||""))
+    for(const f of ["index.html","app.js","course.js","worker.js","engine.py","class.css"])fetch("karel/"+f).catch(()=>{});
   function closeLab() {
     if (!active) return;
     active.observer.disconnect();
@@ -32,7 +84,7 @@
   window.addEventListener("message",async e=>{
     const a=active;
     if(!a || e.origin!==location.origin || e.source!==a.frame.contentWindow || !a.valid())return;
-    const {p,api,demo}=a, {kind,code,result}=e.data||{};
+    const {p,api,demo}=a, {kind}=e.data||{};
     if(a.notes){
       if(kind==="notesReady"&&!demo){
         const sent=api.server(p)?.sent;
@@ -42,19 +94,24 @@
     }
     if(kind==="ready"){
       a.frame.contentDocument.body.style.fontFamily=getComputedStyle(document.body).fontFamily;
-      e.source.postMessage({kind:"init",demo,task:p.task,code:demo?undefined:api.val(p)?.code},location.origin);
+      const list=ids(p), cur=demo?null:api.val(p), row=demo?null:api.server(p);
+      const init={kind:"init",demo,task:p.task,code:draftOf(cur,"base")};
+      // 有挑戰題的頁面才給 work：每一題的草稿和已繳交的結果，Lab 靠它決定哪幾題打開
+      if(list.length>1)init.work=Object.fromEntries(list.map(id=>{const s=sentOf(row?.sent,id);return [id,{code:draftOf(cur,id),sent:s?{code:s.code,result:String(s.result||"")}:null}]}));
+      e.source.postMessage(init,location.origin);
       return;
     }
     if(a.sending)return;
-    if(demo||!["draft","send"].includes(kind)||typeof code!=="string")return;
-    const sent=kind==="send";
+    if(demo||!["draft","send"].includes(kind))return;
+    const sent=kind==="send", got=receive(p,api.server(p),api.val(p),e.data,Date.now());
+    if(!got)return;
+    const {id,value}=got;
     const ack=(ok,message)=>{
       if(active!==a)return;
       a.status.textContent=message;
-      a.frame.contentWindow.postMessage({kind:"ack",message,ok,sent},location.origin);
+      a.frame.contentWindow.postMessage({kind:"ack",id,message,ok,sent},location.origin);
     };
-    if(code.length>30000)return ack(false,"程式超過 30,000 字，尚未儲存");
-    const value={code,result:sent?String(result||"").slice(0,60):""};
+    if(got.error)return ack(false,got.error);
     api.setVal(p,null,value);
     if(!sent){api.queueDraft(p,null);a.status.textContent="草稿編輯中";return}
     a.sending=true;
@@ -62,45 +119,60 @@
     a.status.textContent="正在送出…";
     try {
       await api.save(p,null,true);
-      const row=api.server(p)?.sent;
-      const ok=row?.code===code&&row?.result===value.result;
-      ack(ok,ok?"已繳交 · "+value.result:"未確認送達，請回課堂檢查");
+      const now=sentOf(api.server(p)?.sent,id);
+      const ok=now?.code===e.data.code&&now?.result===got.result;
+      ack(ok,ok?"已繳交 · "+(ids(p).length>1?NAME[id]+" ":"")+got.result:"未確認送達，請回課堂檢查");
     } catch {ack(false,"未送達，請再試一次")}
     finally {a.sending=false}
   });
   async function fingerprint(r) {
-    const data=new TextEncoder().encode(JSON.stringify([r.owner,r.sent_ms,r.sent.code]));
+    // 之後再交挑戰題，基本題的 at 不會變，投影中的匿名作品才不會被當成「已更新」
+    const data=new TextEncoder().encode(JSON.stringify([r.owner,r.sent.at??r.sent_ms,r.sent.code]));
     const hash=await crypto.subtle.digest("SHA-256",data);
     return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
   }
   const submitted=(p,api)=>api.people(p.id).filter(r=>!r.hidden&&typeof r.sent?.code==="string");
-  // 結果是「通過數 / 地圖數 通過」；兩個數字一樣才算全部通過
-  const passed=result=>{const m=/^(\d+) \/ (\d+) 通過/.exec(String(result||""));return !!m&&m[1]===m[2]&&+m[2]>0};
+  const seat=r=>+r.owner.slice(1);
+  // 某一個挑戰題全部通過的座號
+  const cleared=(rows,id)=>rows.filter(r=>passed(sentOf(r.sent,id)?.result)).map(seat).sort((m,n)=>m-n);
   const act=(op,title,extra="")=>'<button class="btn sm" data-act="tool" data-op="'+op+'" '+extra+'>'+title+'</button>';
   registerTool("karel",{
     answerable:true,
     student(p,api){
-      const sent=api.server(p)?.sent;
+      const sent=api.server(p)?.sent, list=ids(p);
+      let state=sent?'<p>已繳交 · '+esc(sent.result||"")+'</p>':"";
+      if(list.length>1){
+        // 每一題各自的結果；基本題過了，就提醒還有下一題可以做
+        const done=list.filter(id=>sentOf(sent,id)), next=list.find(id=>!passed(sentOf(sent,id)?.result));
+        state=(done.length?'<p>已繳交 · '+esc(done.map(id=>NAME[id]+" "+(sentOf(sent,id).result||"")).join("・"))+'</p>':"")+
+          (!next?'<p>'+list.length+' 題都通過了！</p>':next!=="base"&&api.isOpen(p)?'<p>下一題是「'+NAME[next]+'」，進 Karel Lab 繼續挑戰。</p>':"");
+      }
       return '<section class="kl-page" data-kl-page="'+p.id+'"><p>'+esc(p.question)+'</p>'+
         act("notes",sent?"講義與我的程式":"先讀互動講義")+"　"+
         (api.isOpen(p)?act("start","開啟 Karel Lab"):'<p>目前未開放作答</p>')+
-        (sent?'<p>已繳交 · '+esc(sent.result||"")+'</p>':"")+api.statusBox(p)+'</section>';
+        state+api.statusBox(p)+'</section>';
     },
     studentClick(p,el,api){if(el.dataset.op==="notes")return launch(p,api,false,true);if(el.dataset.op==="start"&&api.isOpen(p))launch(p,api,false)},
     dock(p,x){
       return act("notes","互動講義")+act("demo","示範程式")+(x.klHash?act("hide","收回投影"):"");
     },
     controls(p,x,api){
-      const rows=submitted(p,api);
+      const rows=submitted(p,api), extra=ids(p).slice(1);
       // 一眼看到誰全部通過、誰還沒過、誰還沒交；細節再點開看程式
-      const seat=r=>+r.owner.slice(1), list=a=>a.length?a.sort((m,n)=>m-n).join("、")+" 號":"";
+      const list=a=>a.length?a.sort((m,n)=>m-n).join("、")+" 號":"";
+      // 點開一個座號：基本題在最上面（匿名投影的是它），下面是他交過的挑戰題
+      const more=r=>extra.map(id=>[id,sentOf(r.sent,id)]).filter(([,s])=>s);
       const pass=rows.filter(r=>passed(r.sent.result)).map(seat), fail=rows.filter(r=>!passed(r.sent.result)).map(seat);
       const done=new Set(rows.map(seat)), none=api.seats().map(Number).filter(n=>!done.has(n));
       return '<div class="t-sec kl-page" data-kl-page="'+p.id+'"><strong>程式檢閱 · '+rows.length+' 份</strong>'+
-        '<p class="kl-sum"><span class="chip ok">全部通過 '+pass.length+' 人</span> '+esc(list(pass))+'<br><span class="chip warn">還沒通過 '+fail.length+' 人</span> '+esc(list(fail))+'<br><span class="chip">還沒交 '+none.length+' 人</span> '+esc(list(none))+'</p>'+
+        '<p class="kl-sum"><span class="chip ok">全部通過 '+pass.length+' 人</span> '+esc(list(pass))+'<br><span class="chip warn">還沒通過 '+fail.length+' 人</span> '+esc(list(fail))+'<br><span class="chip">還沒交 '+none.length+' 人</span> '+esc(list(none))+
+        extra.map(id=>{const a=cleared(rows,id);return '<br><span class="chip ok">'+NAME[id]+'通過 '+a.length+' 人</span> '+esc(list(a))}).join("")+'</p>'+
         '<p>投影前請確認程式與註解沒有個人資訊。成績來自學生自測。</p>'+
-        rows.map((r,i)=>'<details><summary>'+(passed(r.sent.result)?"✓ ":"")+esc(r.owner.slice(1))+' 號 · '+esc(r.sent.result||"")+'</summary><pre>'+esc(r.sent.code)+'</pre>'+
-          act("share","匿名投影此版本",'data-index="'+i+'"')+'</details>').join("")+'</div>';
+        rows.map((r,i)=>'<details><summary>'+(passed(r.sent.result)?"✓ ":"")+esc(r.owner.slice(1))+' 號 · '+esc(r.sent.result||"")+
+          more(r).map(([id,s])=>' · '+NAME[id]+(passed(s.result)?" ✓":" 未過")).join("")+'</summary>'+
+          (extra.length?'<p class="kl-part"><strong>基本題</strong> · '+esc(r.sent.result||"")+'</p>':"")+'<pre>'+esc(r.sent.code)+'</pre>'+
+          act("share","匿名投影此版本",'data-index="'+i+'"')+
+          more(r).map(([id,s])=>'<p class="kl-part"><strong>'+NAME[id]+'</strong> · '+esc(s.result||"")+'</p><pre>'+esc(s.code)+'</pre>').join("")+'</details>').join("")+'</div>';
     },
     async teacherClick(p,el,api){
       const op=el.dataset.op;
@@ -123,7 +195,7 @@
       const versions=rows.map(r=>Number(r.sent_ms)).join("-");
       return '<section class="kl-page" data-kl-page="'+p.id+'">'+
         (x.klHash?'<div id="kl-preview" data-hash="'+esc(x.klHash)+'" data-versions="'+versions+'">核對作品版本中…</div>':'<p>'+esc(p.question)+'</p>')+
-        '<p>已繳交 '+rows.length+' / '+api.seats().length+'　'+act("notes","互動講義")+act("demo","開啟示範")+'</p></section>';
+        '<p>已繳交 '+rows.length+' / '+api.seats().length+ids(p).slice(1).map(id=>'　'+NAME[id]+'通過 '+cleared(rows,id).length+' 人').join("")+'　'+act("notes","互動講義")+act("demo","開啟示範")+'</p></section>';
     },
     async screenMount(p,x,api){
       const panel=document.getElementById("kl-preview");
@@ -139,8 +211,19 @@
         panel.appendChild(pre);
       }
     },
-    summary(p,data){return String(data?.result||"未測試")},
-    demo(){return {code:"def main():\n    move()",result:"示範作答"}},
-    css:'.kl-sum{line-height:2}.kl-page pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:45vh;overflow:auto;text-align:left}.kl-dialog{width:98vw;max-width:98vw;height:96vh;max-height:96vh;border:0;padding:0;border-radius:14px;background:#faf9f4;color:inherit}.kl-dialog::backdrop{background:#10251daa}.kl-dialog>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 12px;height:52px}.kl-dialog iframe{display:block;border:0;width:100%;height:calc(100% - 52px)}.kl-dialog span{font-size:.85rem}'
+    summary(p,data){
+      const base=String(data?.result||"未測試"), list=ids(p);
+      return list.length<2?base:list.map(id=>NAME[id]+" "+(id==="base"?base:sentOf(data,id)?.result||"未繳交")).join("｜");
+    },
+    // 模擬全班作答。有挑戰題的頁面讓每個座號做到不同的地方，控制台的通過名單才看得出樣子。
+    demo(p,o){
+      const code="def main():\n    move()", n=ids(p).length-1, seat=+o?.seat||0;
+      if(!n||!seat)return {code,result:"示範作答"};
+      const at=1, step=seat%(n+2), d={code,result:step?"1 / 1 通過":"0 / 1 通過",at};
+      for(let i=1;i<step&&i<=n;i++)(d.extra||(d.extra={}))["c"+i]={code,result:"1 / 1 通過",at};
+      return d;
+    },
+    ids, sentOf, draftOf, unlocked, pack, receive,
+    css:'.kl-sum{line-height:2}.kl-part{margin:12px 0 4px}.kl-page pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:45vh;overflow:auto;text-align:left}.kl-dialog{width:98vw;max-width:98vw;height:96vh;max-height:96vh;border:0;padding:0;border-radius:14px;background:#faf9f4;color:inherit}.kl-dialog::backdrop{background:#10251daa}.kl-dialog>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 12px;height:52px}.kl-dialog iframe{display:block;border:0;width:100%;height:calc(100% - 52px)}.kl-dialog span{font-size:.85rem}'
   });
 })();
