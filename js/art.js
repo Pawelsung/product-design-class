@@ -78,7 +78,7 @@ const ART = {
   <rect x="338" y="120" width="122" height="26" rx="6" fill="#375746" stroke="#B9CDBF" stroke-width="1"/><text x="348" y="138" font-size="14" fill="#F5F2E8">pick_beeper()</text><text x="468" y="138" font-size="13" fill="#B9CDBF">撿起</text>
   <rect x="338" y="154" width="122" height="26" rx="6" fill="#375746" stroke="#B9CDBF" stroke-width="1"/><text x="348" y="172" font-size="14" fill="#F5F2E8">put_beeper()</text><text x="468" y="172" font-size="13" fill="#B9CDBF">放下</text>
   <g stroke="#B9CDBF" stroke-width="1" fill="none" opacity=".7"><path d="M20 206h520"/><path d="M20 201v10M540 201v10"/></g>
-  <text x="280" y="224" text-anchor="middle" font-size="12" fill="#B9CDBF">SC001 講義 p.4–6　StepUp　四個基本指令</text>
+  <text x="280" y="224" text-anchor="middle" font-size="12" fill="#B9CDBF">SC001　StepUp　四個基本指令</text>
 </svg>`,
   8102: `<svg viewBox="0 0 560 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="路面上有三個坑，Karel 用同一個函式補三次">
   <defs><filter id="k2c" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="5"/><feDisplacementMap in="SourceGraphic" scale="1.4"/></filter><marker id="k2a" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="#F3D57E"/></marker><marker id="k2b" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="#B9CDBF"/></marker></defs>
@@ -99,7 +99,7 @@ const ART = {
   <rect x="370" y="130" width="118" height="26" rx="6" fill="#375746" stroke="#B9CDBF" stroke-width="1"/><text x="380" y="148" font-size="14" fill="#F5F2E8">放一個點</text>
   <rect x="370" y="158" width="118" height="26" rx="6" fill="#375746" stroke="#B9CDBF" stroke-width="1"/><text x="380" y="176" font-size="14" fill="#F5F2E8">回到路面</text>
   <g stroke="#B9CDBF" stroke-width="1" fill="none" opacity=".7"><path d="M20 206h520"/><path d="M20 201v10M540 201v10"/></g>
-  <text x="280" y="224" text-anchor="middle" font-size="12" fill="#B9CDBF">SC001 講義 p.6–7　PotholeFilling　把大問題拆成小函式</text>
+  <text x="280" y="224" text-anchor="middle" font-size="12" fill="#B9CDBF">SC001　PotholeFilling　把大問題拆成小函式</text>
 </svg>`,
   8103: `<svg viewBox="0 0 560 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="一排八格，有的格子已經有點；結束時每格剛好一個點">
   <defs><filter id="k3c" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="5"/><feDisplacementMap in="SourceGraphic" scale="1.4"/></filter><marker id="k3a" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="#F3D57E"/></marker><marker id="k3b" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="#B9CDBF"/></marker></defs>
@@ -121,7 +121,7 @@ const ART = {
   <rect x="338" y="122" width="196" height="26" rx="6" fill="#375746" stroke="#B9CDBF" stroke-width="1"/><text x="348" y="140" font-size="14" fill="#F5F2E8">if not on_beeper():</text>
   <text x="346" y="166" font-size="13" fill="#B9CDBF">腳下沒有點，才放</text>
   <g stroke="#B9CDBF" stroke-width="1" fill="none" opacity=".7"><path d="M20 206h520"/><path d="M20 201v10M540 201v10"/></g>
-  <text x="280" y="224" text-anchor="middle" font-size="12" fill="#B9CDBF">SC001 講義 p.8–10　BeeperRowAdv　while 與 if</text>
+  <text x="280" y="224" text-anchor="middle" font-size="12" fill="#B9CDBF">SC001　BeeperRowAdv　while 與 if</text>
 </svg>`,
   8104: `<svg viewBox="0 0 560 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="一排高低不同的牆，Karel 一道一道跨過去，走到最右邊">
   <defs><filter id="k4c" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="5"/><feDisplacementMap in="SourceGraphic" scale="1.4"/></filter><marker id="k4a" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="#F3D57E"/></marker><marker id="k4b" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="#B9CDBF"/></marker></defs>
@@ -137,7 +137,7 @@ const ART = {
   <rect x="370" y="106" width="76" height="26" rx="6" fill="#375746" stroke="#B9CDBF" stroke-width="1"/><text x="380" y="124" font-size="14" fill="#F5F2E8">跨過去</text>
   <rect x="370" y="140" width="76" height="26" rx="6" fill="#375746" stroke="#B9CDBF" stroke-width="1"/><text x="380" y="158" font-size="14" fill="#F5F2E8">走下來</text><text x="454" y="158" font-size="13" fill="#B9CDBF">碰到地面就停</text>
   <g stroke="#B9CDBF" stroke-width="1" fill="none" opacity=".7"><path d="M20 206h520"/><path d="M20 201v10M540 201v10"/></g>
-  <text x="280" y="224" text-anchor="middle" font-size="12" fill="#B9CDBF">SC001 講義 p.10–12　Steeplechase　感測與迴圈</text>
+  <text x="280" y="224" text-anchor="middle" font-size="12" fill="#B9CDBF">SC001　Steeplechase　感測與迴圈</text>
 </svg>`,
   8105: `<svg viewBox="0 0 560 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Karel 從家裡走到門外拿報紙，再帶回原位放下">
   <defs><filter id="k5c" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="5"/><feDisplacementMap in="SourceGraphic" scale="1.4"/></filter><marker id="k5a" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="#F3D57E"/></marker><marker id="k5b" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="#B9CDBF"/></marker></defs>
@@ -216,3 +216,145 @@ const ART = {
   <text x="280" y="224" text-anchor="middle" font-size="12" fill="#B9CDBF">SC001 作業一 第 4 題　MidpointKarel</text>
 </svg>`
 };
+
+/* Karel 講解卡的示意圖（第 1–4 節）。和上面的地圖同一套畫法：粉筆白線是牆、黃色菱形是 Beeper、
+   虛線的 Karel 是開始（或前一個樣子），實心的是結束。講解卡用 art: "kw-…" 取用。 */
+(() => {
+  const W = "#F5F2E8", Y = "#F3D57E", M = "#B9CDBF", D = "#375746", K = "#41634F", INK = "#2E4A3D";
+  const ROT = { E: 0, N: -90, W: 180, S: 90 };
+  const svg = (id, h, label, body) => `<svg viewBox="0 0 560 ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${label}">
+  <defs><filter id="${id}c" filterUnits="userSpaceOnUse" x="0" y="0" width="560" height="${h}"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="5"/><feDisplacementMap in="SourceGraphic" scale="1.4"/></filter><marker id="${id}y" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="${Y}"/></marker><marker id="${id}m" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="${M}"/></marker><marker id="${id}w" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="${W}"/></marker></defs>
+${body}</svg>`;
+  const karel = (x, y, d, s = 12, ghost = false) => ghost
+    ? `<g transform="translate(${x} ${y}) rotate(${ROT[d]})" opacity=".75"><rect x="${-s}" y="${-s}" width="${2 * s}" height="${2 * s}" rx="${s * .3}" fill="none" stroke="${M}" stroke-width="2" stroke-dasharray="4 3"/><path d="M${s} ${-s * .45}L${s * 1.55} 0L${s} ${s * .45}z" fill="${M}"/></g>`
+    : `<g transform="translate(${x} ${y}) rotate(${ROT[d]})"><rect x="${-s}" y="${-s}" width="${2 * s}" height="${2 * s}" rx="${s * .3}" fill="${K}" stroke="${W}" stroke-width="2"/><circle cx="${s * .25}" cy="${-s * .42}" r="${s * .34}" fill="${W}"/><circle cx="${s * .25}" cy="${s * .42}" r="${s * .34}" fill="${W}"/><path d="M${s} ${-s * .45}L${s * 1.55} 0L${s} ${s * .45}z" fill="${Y}"/></g>`;
+  const bp = (x, y, r = 11, dash = false) => `<path d="M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}z" ${dash ? `fill="none" stroke="${Y}" stroke-width="1.5" stroke-dasharray="3 3"` : `fill="${Y}" stroke="${INK}" stroke-width="1"`}/>`;
+  const dots = pts => `<g fill="${M}" opacity=".55">${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.4"/>`).join("")}</g>`;
+  const grid = (xs, ys) => dots(xs.flatMap(x => ys.map(y => [x, y])));
+  const wall = (id, d, w = 2.6) => `<path d="${d}" fill="none" stroke="${W}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" filter="url(#${id}c)"/>`;
+  const path = (id, d, c = "y") => `<path d="${d}" fill="none" stroke="${{ y: Y, m: M, w: W }[c]}" stroke-width="2" stroke-dasharray="6 5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#${id}${c})"/>`;
+  const t = (x, y, s, size = 13, fill = W, anchor = "start", extra = "") => `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" text-anchor="${anchor}"${extra}>${s}</text>`;
+  const badge = (x, y, n) => `<circle cx="${x}" cy="${y}" r="9" fill="${Y}"/>${t(x, y + 4.5, n, 12, INK, "middle", ' font-weight="700"')}`;
+  // 右邊的步驟清單：編號、中文、函式名稱
+  const steps = (x, y0, gap, rows) => rows.map(([name, fn], i) => { const y = y0 + i * gap; return `<rect x="${x}" y="${y}" width="${548 - x}" height="38" rx="6" fill="${D}" stroke="${M}" stroke-width="1"/>${badge(x + 20, y + 19, i + 1)}${t(x + 38, y + 25, name, 15)}${t(538, y + 25, fn, 14, Y, "end")}`; }).join("");
+
+  // 第 1 節：格子世界。5 欄 × 3 列，每格 34；第 4 欄和第 2 列塗色，交會的地方就是 (4, 2)
+  {
+    const id = "kw1", cx = c => 60 + (c - .5) * 34, cy = r => 186 - (r - .5) * 34;
+    ART["kw-world"] = svg(id, 190, "5 欄 3 列的格子世界：直的一排是欄、橫的一排是列；Karel 在左下角 (1, 1)，Beeper 在 (4, 2)，粗線是牆", [`<g transform="translate(0 -44)">`,
+      `<rect x="162" y="84" width="34" height="102" fill="${Y}" opacity=".16"/><rect x="60" y="118" width="170" height="34" fill="${M}" opacity=".22"/>`,
+      grid([1, 2, 3, 4, 5].map(cx), [1, 2, 3].map(cy)),
+      wall(id, "M60 84V186H230V84Z"), wall(id, "M128 186V152", 5),
+      bp(179, 135, 10), karel(77, 169, "E", 10),
+      `<path d="M197 112 186 125" stroke="${Y}" stroke-width="1.2"/>`, t(213, 106, "(4, 2)", 12, Y, "middle"),
+      t(179, 74, "第 4 欄：直的一排", 13, Y, "middle"), t(238, 140, "← 第 2 列：橫的一排", 13, M),
+      [1, 2, 3, 4, 5].map(c => t(cx(c), 203, c, 12, M, "middle")).join(""), [1, 2, 3].map(r => t(48, cy(r) + 4, r, 12, M, "middle")).join(""),
+      `<path d="M60 216H222" stroke="${M}" stroke-width="1.2" marker-end="url(#${id}m)"/>`, t(232, 220, "先往右數", 12, M),
+      `<path d="M28 186V96" stroke="${M}" stroke-width="1.2" marker-end="url(#${id}m)"/>`, t(28, 82, "再往上數", 12, M, "middle"),
+      t(382, 60, "位置寫成 (欄, 列)", 15, Y, "start", ' font-weight="700"'), t(382, 80, "先往右數，再往上數", 12, M),
+      karel(394, 112, "E", 9), t(414, 117, "Karel：左下角 (1, 1)", 13),
+      wall(id, "M394 136V162", 5), t(414, 154, "粗線是牆，穿不過去", 13),
+      bp(394, 186, 9), t(414, 191, "Beeper：撿起、放下", 13), `</g>`
+    ].join("\n"));
+  }
+
+  // 第 1 節：四個指令。上面一排是做之前，下面一排是做之後
+  {
+    const id = "kw2", top = 44, bot = 112, cell = (x, y) => `<rect x="${x - 20}" y="${y - 20}" width="40" height="40" fill="none" stroke="${M}" stroke-width="1" opacity=".45"/>`;
+    const panel = (cx, fn, before, after, cells) => [cells.map(dx => cell(cx + dx, top) + cell(cx + dx, bot)).join(""), before, after,
+      `<path d="M${cx} ${top + 24}V${bot - 26}" stroke="${M}" stroke-width="1.4" marker-end="url(#${id}m)"/>`, t(cx, 162, fn, 15, W, "middle")].join("");
+    ART["kw-moves"] = svg(id, 172, "四個指令做之前和做之後：move() 往前一格；turn_left() 原地從面向東轉成面向北；pick_beeper() 撿走腳下的 Beeper；put_beeper() 在腳下放一個 Beeper", [
+      t(14, top + 5, "前", 13, M), t(14, bot + 5, "後", 13, M),
+      panel(105, "move()", karel(85, top, "E"), karel(125, bot, "E"), [-20, 20]),
+      panel(235, "turn_left()", karel(235, top, "E"), karel(235, bot, "N") + `<path d="M${235 + 34} ${bot + 12}A12 12 0 0 0 ${235 + 34} ${bot - 12}" fill="none" stroke="${Y}" stroke-width="1.8" marker-end="url(#${id}y)"/>`, [0]),
+      panel(365, "pick_beeper()", bp(365, top, 18) + karel(365, top, "E", 9), bp(365, bot, 18, true) + karel(365, bot, "E", 9), [0]),
+      panel(495, "put_beeper()", karel(495, top, "E", 9), bp(495, bot, 18) + karel(495, bot, "E", 9), [0])
+    ].join("\n"));
+  }
+
+  // 第 1 節：左轉三次就是右轉一次
+  {
+    const id = "kw3", xs = [60, 200, 340, 480], ds = ["E", "N", "W", "S"], names = ["面向東", "面向北", "面向西", "面向南"];
+    ART["kw-right"] = svg(id, 150, "Karel 從面向東開始，左轉三次，依序面向北、西、南；面向南就和右轉一次一樣", [
+      xs.map((x, i) => karel(x, 64, ds[i], 16, i === 0) + t(x, 112, names[i], 13, i === 3 ? Y : M, "middle")).join(""),
+      xs.slice(0, 3).map(x => path(id, `M${x + 34} 64H${x + 104}`) + t(x + 70, 46, "turn_left()", 12, Y, "middle")).join(""),
+      t(280, 142, "左轉三次，從面向東變成面向南，就等於右轉一次", 14, W, "middle")
+    ].join("\n"));
+  }
+
+  // 第 2 節：補一個坑的三段。坑在中間那一格的下面
+  {
+    const id = "kw4";
+    ART["kw-pothole"] = svg(id, 200, "補一個坑分三段：1 從坑的左上方走進坑裡，面向南；2 在坑裡放一個 Beeper；3 從坑裡回到坑的右上方，面向東", [
+      dots([[50, 90], [110, 90], [170, 90], [110, 150]]),
+      wall(id, "M20 120H80V180H140V120H200"),
+      karel(50, 90, "E", 15, true), t(50, 58, "開始", 13, M, "middle"),
+      path(id, "M70 78H98V128"), badge(84, 62, 1),
+      bp(110, 150, 22), karel(110, 150, "S", 10), badge(164, 152, 2),
+      path(id, "M122 130V104H146", "m"), karel(170, 90, "E", 15), t(170, 58, "結束", 13, Y, "middle"), badge(136, 84, 3),
+      steps(232, 30, 52, [["下坑", "go_in()"], ["放一個 Beeper", "put_beeper()"], ["回到路面", "go_out()"]]),
+      t(390, 190, "上一段停下來的樣子，就是下一段開始的樣子", 12, M, "middle")
+    ].join("\n"));
+  }
+
+  // 第 3 節：6 格的路只走 5 步，第 6 格迴圈沒有照顧到
+  {
+    const id = "kw5", cx = i => 40 + (i - .5) * 60;
+    ART["kw-fence"] = svg(id, 160, "6 格的路，從第 1 格走到第 6 格只走 5 步；迴圈停在第 6 格，這一格還沒處理", [
+      `<rect x="340" y="56" width="60" height="50" fill="${Y}" opacity=".14"/><rect x="342" y="58" width="56" height="46" fill="none" stroke="${Y}" stroke-width="1.5" stroke-dasharray="4 3"/>`,
+      dots([2, 3, 4, 5].map(i => [cx(i), 81])), wall(id, "M40 56H400V106H40Z"),
+      karel(cx(1), 81, "E", 14), karel(cx(6), 81, "E", 14, true),
+      [1, 2, 3, 4, 5].map(i => path(id, `M${cx(i) + 6} 44Q${cx(i) + 30} 26 ${cx(i + 1) - 6} 44`) + t(cx(i) + 30, 24, "第 " + i + " 步", 11, Y, "middle")).join(""),
+      [1, 2, 3, 4, 5, 6].map(i => t(cx(i), 124, "第 " + i + " 格", 12, M, "middle")).join(""),
+      t(416, 72, "迴圈停在這裡", 13, Y), t(416, 92, "這一格還沒處理", 13, Y),
+      t(220, 152, "格子有 6 格，步數只有 5 步", 14, W, "middle")
+    ].join("\n"));
+  }
+
+  // 第 3 節：實作的三張地圖（BeeperRowAdv、BeeperRowAdv2、MoveToTheEnd）
+  {
+    const id = "kw6", cx = i => 110 + (i - .5) * 40, maps = [[2, 4, 7], [2, 4, 7, 8], []], notes = ["中間幾格已經有", "最後一格也有", "整條路都是空的"];
+    ART["kw-3maps"] = svg(id, 200, "實作的三張地圖都是 8 格的路，Karel 從第 1 格出發：地圖 1 第 2、4、7 格有 Beeper；地圖 2 第 2、4、7、8 格有；地圖 3 都沒有", maps.map((bs, m) => {
+      const y = 45 + m * 60;
+      return [t(24, y + 5, "地圖 " + (m + 1), 14), dots([2, 3, 4, 5, 6, 7, 8].filter(i => !bs.includes(i)).map(i => [cx(i), y])),
+        m === 1 ? `<rect x="392" y="${y - 18}" width="36" height="36" fill="none" stroke="${Y}" stroke-width="1.5" stroke-dasharray="4 3"/>` : "",
+        wall(id, `M110 ${y - 20}H430V${y + 20}H110Z`), bs.map(i => bp(cx(i), y, 11)).join(""), karel(cx(1), y, "E", 11), t(444, y + 5, notes[m], 12, m === 1 ? Y : M)].join("");
+    }).join("\n"));
+  }
+
+  // 第 4 節：左右是跟著 Karel 轉的
+  {
+    const id = "kw7";
+    const compass = cx => t(cx, 24, "北", 13, M, "middle") + t(cx, 192, "南", 13, M, "middle") + t(cx + 120, 105, "東", 13, M, "middle") + t(cx - 120, 105, "西", 13, M, "middle");
+    const arrow = (d, c) => `<path d="${d}" stroke="${{ y: Y, m: M, w: W }[c]}" stroke-width="2.2" marker-end="url(#${id}${c})"/>`;
+    ART["kw-leftright"] = svg(id, 224, "Karel 面向東時，左手邊是北、右手邊是南；Karel 面向北時，左手邊是西、右手邊是東", [
+      `<path d="M280 20V200" stroke="${M}" stroke-width="1" stroke-dasharray="4 5" opacity=".6"/>`,
+      compass(140), karel(140, 100, "E", 20),
+      arrow("M174 100H214", "w"), t(194, 90, "前面", 13, W, "middle"),
+      arrow("M140 72V42", "y"), t(150, 54, "左手邊", 13, Y),
+      arrow("M140 128V158", "m"), t(150, 152, "右手邊", 13, M),
+      t(140, 216, "面向東", 14, Y, "middle", ' font-weight="700"'),
+      compass(420), karel(420, 100, "N", 20),
+      arrow("M420 66V36", "w"), t(430, 50, "前面", 13, W),
+      arrow("M392 100H352", "y"), t(372, 90, "左手邊", 13, Y, "middle"),
+      arrow("M448 100H488", "m"), t(468, 90, "右手邊", 13, M, "middle"),
+      t(420, 216, "面向北", 14, Y, "middle", ' font-weight="700"')
+    ].join("\n"));
+  }
+
+  // 第 4 節：跨一道兩格高的牆，拆成三段
+  {
+    const id = "kw8", cx = c => 24 + (c - .5) * 46, cy = r => 196 - (r - .5) * 46;
+    ART["kw-hurdle"] = svg(id, 224, "跨一道兩格高的牆分三段：1 貼著牆往北爬到比牆高；2 跨到牆的另一邊，面向南；3 往南走回地面，轉回面向東", [
+      grid([1, 2, 3, 4].map(cx), [1, 2, 3, 4].map(cy)),
+      wall(id, "M24 12V196H208"), wall(id, "M116 196V104", 4.5),
+      karel(cx(2), cy(1), "E", 13, true), t(cx(2), 216, "開始", 12, M, "middle"),
+      path(id, "M84 168V96"), badge(54, 130, 1),
+      path(id, "M90 80H136V96", "m"), badge(116, 60, 2),
+      path(id, "M148 100V152"), badge(174, 128, 3),
+      karel(cx(3), cy(1), "E", 13), t(cx(3), 216, "結束", 12, Y, "middle"),
+      steps(232, 40, 52, [["往上爬", "climb_up()"], ["跨過去", "cross_over()"], ["走下來", "climb_down()"]]),
+      t(390, 210, "上一段停下來的樣子，就是下一段開始的樣子", 12, M, "middle")
+    ].join("\n"));
+  }
+})();

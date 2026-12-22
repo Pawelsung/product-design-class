@@ -19,7 +19,12 @@ function classroom(page = "1-6", x = { open: true }, lesson = +page[0]) {
   });
   const run = src => vm.runInContext(src, context);
   require("./course-fixture.cjs").allCourses(run);
-  context.rpc = (fn, args) => { assert.equal(fn, "lesson_teacher_update"); writes.push(args.p_state); return { ok: true, rev: args.p_rev + 1 }; };
+  const hw = [];   // 課後任務的截止時間是另外一支資料庫函式寫的（換到課後任務頁會自動開放）
+  context.rpc = (fn, args) => {
+    if (fn === "lesson_teacher_hw_until") { hw.push(args); return { ok: true, until: 1e13, now: 1, rev: T.session.rev + 1 }; }
+    if (fn === "lesson_teacher_reset") { writes.push(args.p_state); return { ok: true }; }
+    assert.equal(fn, "lesson_teacher_update"); writes.push(args.p_state); return { ok: true, rev: args.p_rev + 1 };
+  };
   const T = run("T");
   Object.assign(T, {
     token: "token", sid: "test", phase: "console",
@@ -28,12 +33,12 @@ function classroom(page = "1-6", x = { open: true }, lesson = +page[0]) {
   });
   run("render(true)");
   document.press = async el => { for (const fn of clicks) await fn({ preventDefault() {}, target: { closest: q => q === "[data-act]" ? el : null } }); };
-  const click = async (act, v, { dock = false, keepGuard = false } = {}) => {
+  const click = async (act, v, { dock = false, keepGuard = false, data = {} } = {}) => {
     if (!keepGuard) T.actionAfter = 0;
-    const el = { dataset: { act, v } };
+    const el = { dataset: { act, v, ...data } };
     for (const fn of clicks) await fn({ preventDefault() {}, target: { closest: q => q === "[data-act]" ? el : q === ".nb-dock" && dock ? {} : null } });
   };
-  return { app, click, run, T, window, writes };
+  return { app, click, run, T, window, writes, hw };
 }
 const main = html => /<button class="btn nb-action"[^>]*data-act="(\w+)" data-v="([^"]*)"/.exec(html).slice(1);
 
@@ -384,4 +389,37 @@ test("其他裝置正在輸入框打字：先不跳到新的一節，打完才�
   c.run("T.mode = 'console'; document.activeElement = null; gone.length = 0");
   assert.equal(c.run("followNext()"), true);
   assert.deepEqual([...c.run("gone")], ["?s=B2"]);
+});
+
+test("課後任務頁：換過去自動開放一次；控制台看得到截止時間、延長和提早截止；重來這一頁不會清掉截止時間", async () => {
+  const { app, click, run, T, writes, hw } = classroom("kl1-exit", {}, 8101);
+  const page = run(`LESSONS[8101].pages.find(p => p.homework).id`);
+  await click("go", page);
+  assert.equal(T.session.state.page, page);
+  assert.deepEqual(hw.map(a => [a.p_page, a.p_mode, a.p_ms]), [[page, "open", null]]);
+  assert.equal(T.session.state.pages[page].hwUntil, 1e13);
+  // 已經開放過：回來這一頁不會再開一次
+  await click("go", "kl1-exit"); await click("go", page);
+  assert.equal(hw.length, 1);
+  run("render(true)");
+  assert.match(app.innerHTML, /課後任務截止時間[\s\S]*開放到[\s\S]*data-op="hw-extend"[\s\S]*data-op="hw-close"/);
+  // 上方提示說截止時間，不叫老師按「開始作答」才開放
+  assert.match(app.innerHTML, /回家用自己平板上的 QR code/);
+  assert.doesNotMatch(app.innerHTML, /學生還不能寫/);
+  // 現在截止：要再按一次才算
+  await click("tool", "", { data: { op: "hw-close" } });
+  assert.equal(hw.length, 1);
+  await click("tool", "", { data: { op: "hw-close", confirm: "1" } });
+  assert.deepEqual(hw.map(a => a.p_mode), ["open", "close"]);
+  // 已截止：只剩重新開放一天
+  T.session.state.pages[page].hwUntil = 1; run("render(true)");
+  assert.match(app.innerHTML, /已截止[\s\S]*重新開放一天/);
+  assert.doesNotMatch(app.innerHTML, /data-op="hw-close"/);
+  // 重來這一頁：作答狀態清掉，截止時間留著
+  T.session.state.pages[page] = { hwUntil: 1e13, open: true };
+  let reset = null;
+  run("f => rpc = f")((fn, args) => { if (fn === "lesson_teacher_reset") { reset = args.p_state; return { ok: true }; } return Promise.resolve(null); });
+  await click("resetpage", "", { data: { confirm: "1" } });
+  assert.equal(reset.pages[page].hwUntil, 1e13);
+  assert.equal(reset.pages[page].open, undefined);
 });

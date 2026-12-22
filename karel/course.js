@@ -54,6 +54,47 @@ extra(3,[
   hint:'Karel 面向東走在路面上，坑會在它的右手邊。哪一個判斷指令可以問「右邊有沒有路」？下到坑裡之後，放之前再問一句。別忘了第一格和最後一格。',
   check:[{beepers:{'1,1':1,'3,1':1,'6,1':1,'7,1':1,'8,1':1}},{beepers:{'2,1':1,'3,1':1,'6,1':1,'7,1':1}}]}
 ])
+// 課後任務：每節一題，下課後回家寫、回家交（從自己的課後任務連結打開才會出現）。格式和挑戰題一樣，代號固定是 hw。
+// 用的都是現成的地圖；參考解答不放在這裡。check 多一個 noVars：和上課的中點題一樣不能用變數、for 和函式參數。
+const homework=(i,c)=>lessons[i].homework={id:'hw',code:lessons[i].code,...c}
+homework(0,{title:'搭一座拱門',file:'Arch',maps:['3x3'],
+ goal:'一張 3 × 3 的空地圖。沿著左邊往上、橫過最上面、再沿著右邊往下，一路放 Beeper，排成一座拱門：(1, 1)、(1, 2)、(1, 3)、(2, 3)、(3, 3)、(3, 2)、(3, 1) 各一個。最後停在 (3, 1)，面向南方。',
+ hint:'往上走到頂之後要右轉，走到右上角又要右轉，先定義自己的 turn_right()。每一邊都是「放一個、走一步」；放完最後一個之後，還需要再走嗎？',
+ check:{beepers:{'1,1':1,'1,2':1,'1,3':1,'2,3':1,'3,3':1,'3,2':1,'3,1':1},end:[3,1,3]}})
+homework(1,{title:'坑不一樣遠',file:'UnevenPotholes',maps:['TwoPotholes'],
+ goal:'路上有兩個坑，在第 2 格和第 5 格，兩個坑離得不一樣遠。每個坑各放一個 Beeper，最後停在 (6, 2)，面向東方。',
+ hint:'「補一個坑」的函式可以照課堂上的寫法，開始和結束的樣子要寫清楚。兩個坑之間要多走幾步？這一次不能用同一個 for 重複，主程式要自己把中間的路走完。',
+ check:{beepers:{'2,1':1,'5,1':1},end:[6,2,0]}})
+homework(2,{title:'每格兩個',file:'TwoEach',maps:['BeeperRowAdv','BeeperRowAdv2','MoveToTheEnd'],
+ goal:'和上課同樣的三張路況圖。這一次每一格最後都要剛好有兩個 Beeper：原本有一個的再放一個，原本沒有的放兩個。最後停在哪裡都可以。同一份程式要通過三張地圖。',
+ hint:'每一格先問「腳下有 Beeper 嗎？」，答案是「是」和「不是」要做的事不一樣。走到最後一格時迴圈停下來了，那一格處理了嗎？',
+ check:{beepers:{'1,1':2,'2,1':2,'3,1':2,'4,1':2,'5,1':2,'6,1':2,'7,1':2,'8,1':2}}})
+homework(3,{title:'跨過去再跨回來',file:'SteeplechaseBack',maps:['Steeplechase'],
+ goal:'和上課同一張跨欄地圖。先一道一道跨到最右邊的 (12, 1)，在那裡放一個 Beeper，證明你到過；再轉身一道一道跨回來，最後停在起點 (1, 1)，面向東方。地圖上只能有 (12, 1) 這一個 Beeper。',
+ hint:'回程往北爬的時候，牆在 Karel 的左手邊還是右手邊？和去程一樣嗎？想想回程有哪幾個問句要換。',
+ check:{beepers:{'12,1':1},end:[1,1,0]}})
+// 第 5–8 節：上課的四題就是 SC001 作業一，課後任務改出變形題（2026-12-22 老師選的做法）
+homework(4,{title:'繞到屋後',file:'NewspaperBackyard',maps:['CollectNewspaperKarel'],
+ goal:'和上課同一張圖。出門拿到 (6, 3) 的報紙以後，不要從門口回家，改沿著房子外面繞到屋子西邊，把報紙放在 (2, 3)，最後面向東方，隔著牆對著家。一樣要分成幾個函式來寫，每個函式都寫註解。',
+ hint:'先在紙上畫出路線：從報紙往北、往西、再往南。每一段寫成一個函式，開始和結束時 Karel 面向哪裡要寫清楚。繞過屋角時，牆在 Karel 的哪一邊？',
+ check:{beepers:{'2,3':1},end:[2,3,0]}})
+homework(5,{title:'拆除石柱',file:'StoneMasonClear',maps:['StoneMasonKarel','StoneMasonKarelTest'],
+ goal:'和上課同樣的兩張石柱圖，這一次是拆除：把每一根柱子上的 Beeper 全部撿光，地圖上一個都不留。柱子上哪幾格有 Beeper 是隨機的，沒有 Beeper 的格子不能撿。最後停在底列最右邊，面向東方。同一份程式要通過兩張地圖。',
+ hint:'一根柱子要從底爬到頂，每一格先問腳下有沒有 Beeper。爬到頂再回到底列，往東走 4 格就是下一根；最後一根的右邊是牆，Karel 怎麼知道拆完了？',
+ check:[{beepers:{},end:[13,1,0]},{beepers:{},end:[17,1,0]}]})
+// 反過來的棋盤：(1, 1) 空著，欄＋列是奇數的格子各一個
+const flipped=(W,H)=>({beepers:Object.fromEntries(Array.from({length:W*H},(_,n)=>[n%W+1,(n/W|0)+1]).filter(([i,j])=>(i+j)%2).map(([i,j])=>[i+','+j,1]))})
+homework(6,{title:'反過來的棋盤',file:'CheckerboardFlip',maps:['CheckerboardKarel','Checkerboard3x5','Checkerboard7x7','Checkerboard1x8','Checkerboard8x1'],
+ goal:'和上課的棋盤相反：(1, 1) 要空著，從它旁邊那一格開始交錯放 Beeper，相鄰兩格還是只有一格有點。上課時有點的格子這次都要空著，空著的格子這次都要有一個。終點和方向不限。同一份程式要通過五張地圖。',
+ hint:'先試只有一排的兩張圖（8 × 1 和 1 × 8）。換到下一列時，第一格要不要放，要看哪一格？',
+ check:[flipped(8,8),flipped(5,3),flipped(7,7),flipped(8,1),flipped(1,8)]})
+// 換一種方法找中點：偶數寬只算靠西的那一格（上課是兩格都可以），所以每張地圖的答案只有一個。
+// bonus：做完以後最多再交幾種不同的方法，同一套條件判定，方法是不是真的不同由老師看程式（SC001 作業一的 extension）
+const midpoint=W=>({beepers:{[((W+1)>>1)+',1']:1},end:[(W+1)>>1,1],noVars:true})
+homework(7,{title:'換一種方法找中點',file:'MidpointAgain',maps:['MidpointKarel','Midpoint1','Midpoint2','Midpoint8'],bonus:4,
+ goal:'和上課同一題：底列中點只留一個 Beeper，Karel 停在那一格，面向哪邊都可以，一樣不能用變數。不同的是：這一次要用和上課不一樣的方法；寬度是偶數時，一定要停在靠西邊的那一格。同一份程式要通過四張地圖。做完還想挑戰，可以再交最多四種不同的方法當加分。',
+ hint:'幾個方向：兩端各放一個記號，一輪一輪往內收；先把整列鋪滿，再從兩頭輪流撿；地圖一定是正方形，走「往右一格、往上兩格」的階梯到頂，停的那一欄和寬度有什麼關係？偶數寬時你的方法停在哪一格，要怎麼調？',
+ check:[midpoint(5),midpoint(1),midpoint(2),midpoint(8)]})
 function parse(raw,name){
  let [start,size,...lines]=raw.trim().split(/\r?\n/).filter(s=>s.trim())
  let [y,x]=start.split('-').map(Number), W=+size.split(' ')[1],H=W
@@ -70,8 +111,8 @@ function parse(raw,name){
  if(name.startsWith('StoneMason'))H=8
  if(name==='StepUp')H=4
  if(name==='PotholeFilling')H=4
- if(['RegularPotholes','AllPotholes1','AllPotholes2'].includes(name)){
- // 這三張的外牆畫在地圖檔裡：寬度看最右邊那道直的牆；高度和基本題的坑洞圖一樣只留 4 列，上面用不到的空地和牆不畫
+ if(['RegularPotholes','AllPotholes1','AllPotholes2','TwoPotholes'].includes(name)){
+ // 這幾張的外牆畫在地圖檔裡：寬度看最右邊那道直的牆；高度和基本題的坑洞圖一樣只留 4 列，上面用不到的空地和牆不畫
  W=Math.max(...walls.filter(v=>!v[2]).map(v=>v[0]));H=4
  walls=walls.filter(([a,b])=>a<=W&&b<=H)
  }

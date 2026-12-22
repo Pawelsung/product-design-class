@@ -10,6 +10,8 @@ const storage=classroom?{}:window.localStorage
 let receiving=false
 // 題目分頁（基本題／挑戰題）：課堂平台開啟、而且這一節有挑戰題時才有。part 是目前這一題的代號，基本題是空字串。
 let part='',items=null,freeAll=false,busy=false,pending=null,canCheck=0
+// 課後任務模式（從課後任務頁或 hw.html 打開）：題目是 lessons[task].homework，分頁是課後任務和加分題 b1～b4
+let hw=false
 let room=storage.room||'SC001',nick=storage.nick||'',student=storage.student||crypto.randomUUID()
 storage.student=student
 const params=new URLSearchParams(location.hash.slice(1))
@@ -17,8 +19,8 @@ if(!classroom&&params.has('teacher')){sessionStorage.token=params.get('teacher')
 let state={work:[],tasks:[],teacher:false}
 const key=()=>room+'_'+student+'_'+task+(part?'_'+part:'')
 const studio={title:'自由練習',file:'Playground',goal:'從右側選擇地圖，試著預測每個動作的結果。這裡不計分，切換地圖會保留目前的程式。',hint:'試試 DoubleBeepers，先走到有點的位置，再思考如何將數量加倍。',code:'def main():\n    while front_is_clear():\n        move()\n'}
-const label=()=>task===8?studio:part?lessons[task].extra.find(c=>c.id===part):lessons[task]
-const needs=c=>!c?0:[].concat(c).some(k=>k.maxLines)?2:1
+const label=()=>task===8?studio:hw?(part?{...lessons[task].homework,title:lessons[task].homework.title+'・'+names[part]}:lessons[task].homework):part?lessons[task].extra.find(c=>c.id===part):lessons[task]
+const needs=c=>!c?0:[].concat(c).some(k=>k.noVars)?3:[].concat(c).some(k=>k.maxLines)?2:1
 const msg=(text,cls='')=>{el('message').textContent=text;el('message').className=cls}
 const button=(id,f)=>el(id).onclick=f
 function nav(){
@@ -45,7 +47,7 @@ function choose(i){
  el('title').textContent=l.title
  el('file').textContent=l.file+'.py'
  el('goal').textContent=l.goal
- el('chapter').textContent=['第 1 講','第 2 講','作業一'][i<2?0:i<4?1:2]+'　 /　任務 0'+(i+1)
+ el('chapter').textContent=(hw?'課後任務':['第 1 講','第 2 講','作業一'][i<2?0:i<4?1:2])+'　 /　任務 0'+(i+1)
  if(i===8)el("chapter").textContent="地圖實驗室　 /　37 張地圖"
  if(part)el('chapter').textContent+='　 /　'+names[part]
  // 過關條件跟著地圖走：整題一份就每張都帶同一份，寫成陣列就是一張地圖一份（同一份程式每張各自判定）
@@ -56,7 +58,7 @@ function choose(i){
 }
 let raw
 function draw(){
- let {W,H,x,y,d,walls,points}=w
+ let {W,H,x,y,d,walls,points,dead,bump,hit}=w
  let svg='<svg role="img" aria-label="Karel 地圖" viewBox="-.55 -.13 '+(W+.75)+' '+(H+.75)+'"><rect width="'+W+'" height="'+H+'" rx=".06" fill="white" stroke="#8189a7" stroke-width=".045"/>'
  for(let j=1;j<W;j++)svg+='<path d="M'+j+' 0v'+H+'" stroke="#dfe2ed" stroke-width=".022"/>'
  for(let j=1;j<H;j++)svg+='<path d="M0 '+j+'h'+W+'" stroke="#dfe2ed" stroke-width=".022"/>'
@@ -69,14 +71,28 @@ function draw(){
  const [a,b]=coord.split(',').map(Number)
  svg+='<g transform="translate('+(a-.5)+' '+(H-b+.5)+') scale('+(x===a&&y===b?.6:1)+')"><path d="M0 -.26L.25 0 0 .26 -.25 0Z" fill="#ffc451" stroke="#df881b" stroke-width=".04"/><text y=".07" font-weight="bold" font-size=".2" text-anchor="middle" fill="#764500">'+points[coord]+'</text></g>'
  }
- svg+='<g transform="translate('+(x-.5)+' '+(H-y+.5)+') rotate('+(-90*d)+')"><rect x="-.46" y="-.46" width=".92" height=".92" rx=".16" fill="#7655ed" opacity=".09"/><path d="M0 -.22V-.36" stroke="#5035af" stroke-width=".045"/><circle cy="-.35" r=".058" fill="#8b64fb"/><rect x="-.34" y="-.22" width=".64" height=".51" rx=".15" fill="#7051e5" stroke="#4c37ac" stroke-width=".025"/><rect x="-.24" y="-.125" width=".45" height=".26" rx=".09" fill="#292352"/><g fill="#fff"><circle cx="-.10" r=".045"/><circle cx=".084" r=".045"/></g><path d="M.345 -.114L.48 0 .345 .114Z" fill="#4d33b3"/></g></svg>'
+ // 撞到的那道牆畫成紅色
+ if(hit)svg+='<path d="'+hit+'" stroke="#e5484d" stroke-linecap="round" stroke-width=".13"/>'
+ // bump：撞上去那一下往前衝的距離；dead：撞壞了，身體反白、眼睛變成 ×
+ const [dx,dy]=[[1,0],[0,1],[-1,0],[0,-1]][d],o=bump||0
+ svg+='<g transform="translate('+(x-.5+dx*o)+' '+(H-y+.5-dy*o)+') rotate('+(-90*d)+')">'+(dead
+  ?'<rect x="-.46" y="-.46" width=".92" height=".92" rx=".16" fill="#e5484d" opacity=".16"/><path d="M0 -.22V-.36" stroke="#333851" stroke-width=".045"/><circle cy="-.35" r=".058" fill="#fff" stroke="#333851" stroke-width=".025"/><rect x="-.34" y="-.22" width=".64" height=".51" rx=".15" fill="#fff" stroke="#333851" stroke-width=".035"/><rect x="-.24" y="-.125" width=".45" height=".26" rx=".09" fill="#fff" stroke="#333851" stroke-width=".025"/><path d="M-.145 -.045l.09 .09M-.055 -.045l-.09 .09M.039 -.045l.09 .09M.129 -.045l-.09 .09" stroke="#e5484d" stroke-width=".035" stroke-linecap="round"/><path d="M.345 -.114L.48 0 .345 .114Z" fill="#fff" stroke="#333851" stroke-width=".025"/>'
+  :'<rect x="-.46" y="-.46" width=".92" height=".92" rx=".16" fill="#7655ed" opacity=".09"/><path d="M0 -.22V-.36" stroke="#5035af" stroke-width=".045"/><circle cy="-.35" r=".058" fill="#8b64fb"/><rect x="-.34" y="-.22" width=".64" height=".51" rx=".15" fill="#7051e5" stroke="#4c37ac" stroke-width=".025"/><rect x="-.24" y="-.125" width=".45" height=".26" rx=".09" fill="#292352"/><g fill="#fff"><circle cx="-.10" r=".045"/><circle cx=".084" r=".045"/></g><path d="M.345 -.114L.48 0 .345 .114Z" fill="#4d33b3"/>')+'</g></svg>'
  el('world').innerHTML=svg
- el('coord').textContent='位置 ('+x+', '+y+')　·　朝'+['東','北','西','南'][d]
+ el('coord').textContent='位置 ('+x+', '+y+')　·　朝'+['東','北','西','南'][d]+(dead?'　·　撞壞了':'')
  el('count').textContent=Object.values(points).reduce((a,b)=>a+b,0)+' 個'+(points[x+','+y]?'（腳下 '+points[x+','+y]+'）':'')
 }
 function mark(line){
  if(highlight)cm.removeLineClass(highlight,'background','current')
  if(line){highlight=cm.addLineClass(line-1,'background','current');cm.scrollIntoView({line:line-1,ch:0},35)}
+}
+// 程式執行中出錯：Karel 撞壞。撞牆的先往牆衝一下、牆變紅，再反白、眼睛變成 ×
+function crash(kind){
+ const {x,y,d,H}=w
+ if(kind!=='wall'){w.dead=true;draw();return}
+ w.hit=['M'+x+' '+(H-y)+'v1','M'+(x-1)+' '+(H-y)+'h1','M'+(x-1)+' '+(H-y)+'v1','M'+(x-1)+' '+(H-y+1)+'h1'][d]
+ const now=w;w.bump=.32;draw()
+ setTimeout(()=>{if(w!==now)return;w.bump=0;w.dead=true;draw()},170)
 }
 function pause(){
  playing=false;clearTimeout(timer)
@@ -113,6 +129,8 @@ function advance(){
  if(pos>=events.length){
  pause();if(done.line)mark(done.line)
  msg(done.message,done.ok?'good':'bad')
+ // 舊版判定程式沒有 crash，看有沒有 line 這一欄（只有執行中出錯才會有）
+ if(!done.ok&&(done.crash||'line' in done))crash(done.crash||(/牆/.test(done.message)?'wall':'error'))
  if(task!==8&&done.ok&&worlds.length===1){storage[key()+'passed']='yes';nav()}
  done=null
  }else if(playing)timer=setTimeout(advance,+el('speed').value)
@@ -126,11 +144,11 @@ function execute(mode){
  reset();waiting=true;msg('正在執行 Python…')
  const all=mode==='submit'||mode==='test'
  const code=cm.getValue()
- clock=setTimeout(()=>{reset();msg('執行逾時，已停止。請檢查迴圈的停止條件。','bad')},4000)
+ clock=setTimeout(()=>{reset();crash('error');msg('Karel 撞壞了！執行太久，已停止。請檢查迴圈的停止條件。','bad')},4000)
  worker.onmessage=e=>{
  if(e.data.ready)return
  waiting=false;clearTimeout(clock)
- if(e.data.error)return msg(e.data.error,'bad')
+ if(e.data.error){if(!all)crash('error');return msg(e.data.error,'bad')}
  const runs=e.data.runs
  if(all){
  const passed=runs.filter(r=>r.ok).length
@@ -206,7 +224,7 @@ async function dashboard(){
 }
 for(let id of ['room','history'])button(id,()=>dashboard().catch(report))
 // 上鎖只看平台存的已繳交結果（items[id].sent），不看這台裝置自己的紀錄；老師示範時全部不鎖。
-const names={base:'基本題',c1:'挑戰一 ★',c2:'挑戰二 ★★'}
+const names={base:'基本題',c1:'挑戰一 ★',c2:'挑戰二 ★★',b1:'加分一',b2:'加分二',b3:'加分三',b4:'加分四'}
 const allPass=r=>{const m=/^(\d+) \/ (\d+) 通過/.exec(String(r||''));return !!m&&m[1]===m[2]&&+m[2]>0}
 const order=()=>Object.keys(items)
 const before=id=>order()[order().indexOf(id)-1]
@@ -246,10 +264,13 @@ async function start(){
     initialized=true
     receiving=true
     task=data.task
-    const extra=(data.work&&lessons[task].extra||[]).filter(c=>data.work[c.id])
+    hw=!!data.homework&&!!lessons[task].homework
+    if(hw)names.base='課後任務'
+    // 這一頁有哪些分頁：課後任務模式是加分題 b1～b4，平常是挑戰題 c1、c2（平台送來 work 的才算）
+    const extra=data.work?(hw?['b1','b2','b3','b4']:(lessons[task].extra||[]).map(c=>c.id)).filter(id=>data.work[id]):[]
     if(extra.length){
      items={base:{sent:data.work.base&&data.work.base.sent||null}}
-     for(const c of extra)items[c.id]={sent:data.work[c.id].sent||null}
+     for(const id of extra)items[id]={sent:data.work[id].sent||null}
      freeAll=!!data.demo
      for(const id of order()){part=id==='base'?'':id;if(typeof data.work[id]?.code==='string')storage[key()]=data.work[id].code}
      // 回到上次做到的地方：第一個已經打開、但還沒通過的題目

@@ -31,7 +31,7 @@ function clearStudent() {
   clearToolLocal(); // 工具頁只存在這台的進度、錄音
   Object.assign(S, {
     seat: null, seatInput: "", group: null, session: null, mine: [], grp: [], voices: [],
-    local: {}, status: {}, linger: null, flip: {}, lastPage: null, lastRenderedPage: null, sortRequest: null, msg: ""
+    local: {}, status: {}, linger: null, flip: {}, lastPage: null, lastRenderedPage: null, sortRequest: null, msg: "", hwPending: undefined
   });
   composing = pendingRender = false;
   lastHTML = ""; // 即使新舊畫面 HTML 相同，也要替換仍帶有輸入值的欄位。
@@ -513,6 +513,7 @@ function view() {
   h += FocusStudent.note();
   h += `<div class="st-main">`;
   h += lingerBanner(p);
+  if (p.type === "login") h += hwReminder();
   h += pickBanner(p);
   if (p.type !== "login") h += `<div class="st-head"><span class="pg"><b>${esc(p.adhoc ? "畫板" : p.id)}</b>${esc(p.time)}</span><h1>${esc(p.title)}</h1>${p.sub ? `<span class="muted">${esc(p.sub)}</span>` : ""}</div>`;
   h += gate(p);
@@ -547,7 +548,7 @@ function claimNote(total, unit, extra, labels) {
   return `<div class="banner claim"><b>你認領：${mine.length ? mine.map(name).join("、") : "（這次沒有分到，幫忙查證）"}</b>　${esc(extra)}<div class="claim-tbl">${tbl}</div></div>`;
 }
 function gate(p) {
-  if (!answerable(p)) return "";
+  if (!answerable(p) || p.homework) return "";   // 課後任務看截止時間，不看老師有沒有按開始
   const s = ps(p);
   if (s.open) return "";
   if (s.ended || s.published) return `<div class="banner info">老師已結束作答，內容不能再修改。</div>`;
@@ -1098,6 +1099,24 @@ function codeView() {
     <input type="text" inputmode="numeric" id="code-in" data-bind="code" maxlength="4" value="${esc(S.codeInput)}" autocomplete="off">
     ${S.msg ? `<div class="banner bad" role="alert">${esc(S.msg)}</div>` : ""}
     <button class="btn primary block" data-act="code" ${dis(S.codeInput.length === 4)}>下一步</button></div></div>`;
+}
+/* 上一節的課後任務還沒交、或還沒全部通過：登入頁上方提醒，附上自己的連結和任務碼（只在登入頁，上課時不干擾）。
+   這堂課第一次畫到登入頁時問一次；換人登入就重問。 */
+function hwReminder() {
+  if (S.hwPending === undefined) {
+    S.hwPending = null;
+    const gen = generation;
+    rpc("lesson_hw_pending", { p_code: CODE, p_device: DEVICE }).then(r => {
+      if (gen !== generation) return;
+      S.hwPending = r && r.ok && Array.isArray(r.list) ? r.list : [];
+      if (S.hwPending.length) render();
+    });
+  }
+  return (S.hwPending || []).map(x => {
+    const url = new URL("hw.html", location.href).href.split(/[?#]/)[0] + "#k=" + encodeURIComponent(x.key);
+    const until = new Date(x.until).toLocaleString("zh-TW", { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+    return `<div class="banner wait"><b>${esc(lessonName(x.lesson))}的課後任務${x.state === "fail" ? "還沒全部通過" : "還沒交"}</b>　截止前還能補交（${esc(until)}）。任務碼 <b class="mono" style="white-space:nowrap">${esc(String(x.code || "").replace(/^(.{4})/, "$1 "))}</b>　<a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;white-space:nowrap;text-decoration:none">打開課後任務</a></div>`;
+  }).join("");
 }
 function seatView() {
   const allowed = sessionSeatNumbers(S.session);

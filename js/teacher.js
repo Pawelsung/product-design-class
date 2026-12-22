@@ -371,9 +371,66 @@ async function teacherWrite(page, owner, part, value, extra) {
   await refresh(); return ok;
 }
 
+/* ---------- 課後任務（Karel） ---------- */
+// 截止時間存在 state.pages[頁].hwUntil，只由資料庫的 lesson_teacher_hw_until 寫（用資料庫的時鐘）。重來這一頁或整堂時要留著。
+function hwKeep(x) { return x && x.hwUntil != null ? { hwUntil: x.hwUntil } : {}; }
+// 改截止時間：成功後把新的截止時間放進手上的狀態；版本號剛好接得上才跟著改，不然等輪詢
+async function hwUntil(pageId, mode, ms) {
+  const { token, sid } = T;
+  const r = await rpc("lesson_teacher_hw_until", { p_token: token, p_id: sid, p_page: pageId, p_mode: mode, p_ms: ms == null ? null : ms });
+  if (!T.session || T.sid !== sid) return false;
+  if (!r || !r.ok) { toast("課後任務的截止時間沒有改成功（" + (r && r.error || "網路") + "）"); return false; }
+  const st0 = T.session.state || (T.session.state = {}), pages = st0.pages || (st0.pages = {});
+  (pages[pageId] || (pages[pageId] = {})).hwUntil = r.until;
+  if (r.rev === T.session.rev + 1) T.session.rev = r.rev; else refresh();
+  HWS.at = 0; render(true);
+  return true;
+}
+function hwAutoOpen(id) {
+  const p = pageById(T.session.lesson, id);
+  if (p && p.homework && PS(id).hwUntil == null) hwUntil(id, "open", null);
+}
+// 換到課後任務頁就自動開放（預設 7 天）；已經開放過的不動
+{ const goState = act.go; act.go = async (id, endId) => { const ok = await goState(id, endId); if (ok) hwAutoOpen(id); return ok; }; }
+// 這個班的課後任務繳交狀況：資料分頁全部列出，登入頁只列還沒截止、還有人沒交或沒過的（下一節上課時提醒）
+const HWS = { key: null, at: 0, list: null, loading: false };
+function hwLoad() {
+  const key = T.session && T.session.state && T.session.state.classKey;
+  if (!key || HWS.loading || (HWS.key === key && Date.now() - HWS.at < 60000)) return;
+  HWS.loading = true;
+  const token = T.token;
+  rpc("lesson_teacher_hw_status", { p_token: token, p_class_key: key, p_id: null }).then(r => {
+    HWS.loading = false;
+    if (token !== T.token) return;
+    HWS.key = key; HWS.at = Date.now(); HWS.list = r && r.ok ? r.list : null;
+    render(true);
+  });
+}
+function hwPanel(pendingOnly) {
+  // 只有有課後任務的課程（Karel）才顯示；別的課程不讀、不佔位置
+  if (!L().pages.some(q => q.homework)) return "";
+  const key = T.session && T.session.state && T.session.state.classKey;
+  if (!key) return pendingOnly ? "" : `<div class="t-sec"><h3>下課後：課後任務繳交狀況</h3><p class="muted">這堂課沒有綁定班級，看不到其他節的課後任務。</p></div>`;
+  hwLoad();
+  const list = HWS.key === key ? HWS.list : null;
+  if (!list) return pendingOnly ? "" : `<div class="t-sec"><h3>下課後：課後任務繳交狀況</h3><p class="muted">${HWS.loading || HWS.key !== key ? "讀取中…" : "讀不到，請重新整理"}</p></div>`;
+  const now = Clock.now(), mine = T.session.created_at ? Date.parse(T.session.created_at) : 0;
+  const rows = list.map(x => {
+    const by = Object.fromEntries((x.seats || []).map(v => [v.seat, v])), roster = x.roster && x.roster.length ? x.roster : Object.keys(by).map(Number);
+    const pass = roster.filter(n => by[n] && by[n].state === "pass"), fail = roster.filter(n => by[n] && by[n].state === "fail"), none = roster.filter(n => !by[n] || by[n].state === "none");
+    const bonus = {}; (x.seats || []).forEach(v => Object.entries(v.bonus || {}).forEach(([id, res]) => { if (/^(\d+) \/ \1 通過/.test(String(res)) && !/^0 /.test(String(res))) (bonus[id] = bonus[id] || []).push(v.seat); }));
+    return { x, pass, fail, none, bonus, open: x.until > now, here: x.session === T.sid, before: !mine || x.created_ms < mine };
+  }).filter(r => !pendingOnly || (r.open && !r.here && r.before && (r.fail.length || r.none.length)));
+  if (!rows.length) return pendingOnly ? "" : `<div class="t-sec"><h3>下課後：課後任務繳交狀況</h3><p class="muted">這個班還沒有課後任務。</p></div>`;
+  const when = ms => new Date(ms).toLocaleString("zh-TW", { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+  const seats = a => a.length ? a.join("、") + " 號" : "沒有";
+  const names = { b1: "加分一", b2: "加分二", b3: "加分三", b4: "加分四" };
+  return `<div class="t-sec"><h3>${pendingOnly ? "上一節的課後任務還有人沒完成" : "下課後：課後任務繳交狀況（這個班）"}</h3>${rows.map(r => `<p class="kl-sum"><b>${esc(lessonName(r.x.lesson))}</b>　${r.open ? "截止 " + esc(when(r.x.until)) : "已截止"}${r.here ? "（這一堂）" : ""}<br>
+    <span class="chip ok">全部通過 ${r.pass.length} 人</span> ${esc(seats(r.pass))}<br><span class="chip warn">還沒通過 ${r.fail.length} 人</span> ${esc(seats(r.fail))}<br><span class="chip">還沒交 ${r.none.length} 人</span> ${esc(seats(r.none))}${Object.keys(names).filter(id => r.bonus[id]).map(id => `<br><span class="chip ok">${names[id]}通過 ${r.bonus[id].length} 人</span> ${esc(seats(r.bonus[id].sort((m, n) => m - n)))}`).join("")}</p>`).join("")}${pendingOnly ? `<p class="muted">學生登入後，平板上方也會提醒，附上自己的連結。</p>` : ""}</div>`;
+}
 /* 工具外掛（js/tools.js）用的介面 */
 const TAPI = {
-  get T() { return T; }, PS, st, patchState, pg, act, gids, groupsMap, toast, render, teacherWrite,
+  get T() { return T; }, PS, st, patchState, pg, act, gids, groupsMap, toast, render, teacherWrite, hwUntil,
   people: id => personResponses(T.responses, id), group: (id, g) => groupResponse(T.responses, id, g),
   seats: () => sessionSeatNumbers(T.session), seatGroup: seat => groupsMap()[seat],
   get isScreen() { return T.mode === "screen"; }
@@ -597,6 +654,7 @@ function nextTip(p, x, { ans, publish, ready, label }) {
     if (x.open) return "第二輪進行中。學生填完後按「結束作答」。";
     return "已結束作答。按「公布長條圖」，投影才會顯示統計。";
   }
+  if (p.homework && !x.open) return x.hwUntil == null ? "課後任務還沒開放，請看下方「課後任務截止時間」。" : x.hwUntil <= Clock.now() ? "課後任務已截止。要再收，按下方「重新開放一天」。" : "學生回家用自己平板上的 QR code 或任務碼寫、交，截止時間在下方。";
   if (ans) {
     if (x.open) return `學生正在${p.type === "vote" ? "投票" : "作答"}。大家完成後，按「${label}」。`;
     if (!x.ended && !x.published) return `學生還不能${p.type === "vote" ? "投票" : "寫"}。按「${label}」開放。`;
@@ -634,7 +692,7 @@ function classTab(p) {
       ${p.options.map((name, j) => `<div><span>${esc(name)}</span><progress aria-label="${esc(name)}" max="${votes.n || 1}" value="${votes.counts[j]}"></progress><b>${votes.counts[j]} 票</b></div>`).join("")}
       ${x.answer ? `<p>答案：${esc(x.answer)}</p>` : ""}</section>`;
   }
-  h += "<!--tip-->" + (p.type === "login" ? attendanceBox() : "") + nbNotes(p);
+  h += "<!--tip-->" + (p.type === "login" ? attendanceBox() + hwPanel(true) : "") + nbNotes(p);
   const extra = controls(p, x);
   if (extra) h += `<details class="nb-extra" id="extra-${p.id}"${extraOpen(p) ? " data-auto" : ""}><summary>活動操作</summary>${extra}</details>`;
   const hasReps = p.scope === "g" || p.type === "voice", refs = p.id === "1-7" || p.sample ? notesFor(p) : "";
@@ -646,7 +704,7 @@ function classTab(p) {
   if (st().classStart || !classEnded()) h += `<details class="nb-extra" id="d-clock"><summary>上課計時${st().classStart ? `（${fmtClock(st().classStart)} 開始）` : "（還沒開始）"}</summary><div class="stack">${st().classStart
     ? `<p class="small">按錯或要重來時可以重新計時。</p><div class="row"><button class="btn" data-act="classstart" data-v="1">從現在重新計時</button><button class="btn ghost" data-act="classstart" data-v="0">停止計時</button></div>`
     : `<button class="btn" data-act="classstart" data-v="1">開始上課計時</button><p class="small">從「上課前」按下一頁也會自動開始。</p>`}</div></details>`;
-  if (answerable(p) && !p.adhoc) h += `<details class="nb-extra" id="d-reset-${p.id}"><summary>重設這一頁</summary><div class="stack"><p class="small">清空這一頁所有作答${p.type === "sort" ? "和搶答次數" : ""}，頁面回到「還沒開始」。學生不用重新登入。</p><button class="btn stop" data-act="resetpage">重設 ${esc(p.id)}</button></div></details>`;
+  if (answerable(p) && !p.adhoc) h += `<details class="nb-extra" id="d-reset-${p.id}"><summary>重設這一頁</summary><div class="stack"><p class="small">清空這一頁所有作答${p.type === "sort" ? "和搶答次數" : ""}，頁面回到「還沒開始」。學生不用重新登入。${p.homework ? "課後任務頁：學生在家交的作業也會一起清掉，連結和截止時間不變。" : ""}</p><button class="btn stop" data-act="resetpage">重設 ${esc(p.id)}</button></div></details>`;
   if (window.DEMO_TOOLS) h += DEMO_TOOLS.panel(p);
   if (p.linger && x.open && nextP) h += `<button class="btn nb-linger" data-act="go" data-v="${nextP.id}">保留補交並前往下一頁</button>`;
 
@@ -1108,7 +1166,7 @@ function tokensBox() {
 }
 function dataTab() {
   const p = basePage(); // 臨時畫板開著時，「這一頁」指的還是課程裡原本那一頁
-  return `<div class="t-sec"><h3>下課後：學習紀錄（第 1、2 節合併）</h3>${recPanel()}</div>
+  return `${hwPanel(false)}<div class="t-sec"><h3>下課後：學習紀錄（第 1、2 節合併）</h3>${recPanel()}</div>
     <div class="t-sec"><h3>下課後：離開紀錄</h3>${FocusTeacher.record()}</div>
     <div class="t-sec"><h3>下課後：下載作答資料（CSV，可用 Excel 開）</h3><div class="row"><button class="btn" data-act="csv" data-v="${p.id}" ${dis(!REC.exporting)}>這一頁（${p.id}）</button><button class="btn" data-act="csv" data-v="" ${dis(!REC.exporting)}>這一節全部</button></div>${REC.exporting === "csv" ? `<p class="small" role="status">讀取最新作答中…</p>` : ""}${REC.csvError ? `<p class="small" role="alert">${esc(REC.csvError)}</p>` : ""}</div>${sketchOn() ? SKWALL.drive.panel(TAPI) : ""}`;
 }
@@ -1688,8 +1746,8 @@ document.addEventListener("click", async e => {
       let r;
       if (a === "archive") { r = await rpc("lesson_teacher_archive", { p_token: T.token, p_id: t.dataset.id }); toast(r && r.ok ? "已從清單移除" : "沒有成功"); await loadSessions(); break; }
       const s2 = JSON.parse(JSON.stringify(T.session.state || {})); s2.pages = s2.pages || {};
-      if (a === "resetpage") { s2.pages[p.id] = { resetAt: Clock.now() }; if (p.id === "2-2" || p.type === "glove") s2.timer = null; }
-      else { const keep = { products: s2.products, classKey: s2.classKey, geminiUrl: s2.geminiUrl, draftId: s2.draftId };   /* Gemini 連結是一學期設定一次的，重來也保留 */ Object.keys(s2).forEach(k => delete s2[k]); Object.assign(s2, keep, { page: L().pages[0].id, pages: {}, resetAt: Clock.now() }); }
+      if (a === "resetpage") { s2.pages[p.id] = Object.assign({ resetAt: Clock.now() }, hwKeep(s2.pages[p.id])); /* 課後任務的截止時間不跟著重來 */ if (p.id === "2-2" || p.type === "glove") s2.timer = null; }
+      else { const keep = { products: s2.products, classKey: s2.classKey, geminiUrl: s2.geminiUrl, draftId: s2.draftId };   /* Gemini 連結是一學期設定一次的，重來也保留 */ const hwPages = Object.fromEntries(Object.entries(s2.pages || {}).filter(([, v]) => v && v.hwUntil != null).map(([k, v]) => [k, hwKeep(v)])); /* 課後任務的截止時間也保留 */ Object.keys(s2).forEach(k => delete s2[k]); Object.assign(s2, keep, { page: L().pages[0].id, pages: hwPages, resetAt: Clock.now() }); }
       r = await rpc("lesson_teacher_reset", { p_token: T.token, p_id: T.sid, p_page: a === "resetpage" ? p.id : null, p_state: s2, p_logout: a === "resetall" });
       toast(r && r.ok ? (a === "resetpage" ? `${p.id} 已重設` : "整堂課已重設，請學生重新輸入座號") : "沒有成功，請再按一次");
       await refresh(); break;

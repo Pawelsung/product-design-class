@@ -1,4 +1,4 @@
-/* Karel Lab 第 2 節（課程 8102）修補坑洞。順序照 SC001 第 1 講後半與填空講義 p.6–7：
+/* Karel Lab 第 2 節（課程 8102）修補坑洞。順序照 SC001 第 1 講後半與填空講義：
    先算要寫幾行 → 拆解成小函式、寫清楚前後狀態 → 實作 PotholeFilling → 用 for 讓 main() 變短。
    文字自己重寫；函式的內容留給學生寫，這裡只給名稱和前後狀態。實作頁的代號維持 kl2-1，另有兩個挑戰題（challenges: 2）。 */
 Object.assign(LESSONS, {
@@ -18,18 +18,18 @@ Object.assign(LESSONS, {
             why: "同樣的 13 行要抄三次，很容易抄錯。同樣的事要做很多次，就該寫成函式。" }
         ] },
 
-      { id: "kl2-split", type: "rslides", time: "6–14 分", title: "把大問題拆小", sub: "講義 p.7", cards: [
+      { id: "kl2-split", type: "rslides", time: "6–14 分", title: "把大問題拆小", cards: [
         { h: "今天的地圖：修補坑洞", art: 8102,
           sub: "路面在第 2 列，三個坑在第 2、4、6 欄。補完要停在 (7, 2)，面向東。" },
         { h: "39 行太長了", big: "把大問題拆成小問題，一次只解決一個。", sub: "這個做法叫「拆解」（decomposition）。" },
-        { h: "補一個坑，拆成三段", reveal: true, lines: [
+        { h: "補一個坑，拆成三段", art: "kw-pothole", reveal: true, lines: [
           "下坑：從坑的左上方走到坑裡",
           "放一個 Beeper",
           "回到路面：從坑裡走到坑的右上方，面向東"] },
         { h: "每個函式都寫清楚開始和結束", code: "def go_in():\n    \"\"\"\n    開始：Karel 在坑的左上方，面向東\n    結束：Karel 在坑裡，面向南\n    \"\"\"",
           sub: "開始的狀態叫前置條件，結束的狀態叫後置條件。",
           note: "函式裡面的指令留給學生寫，這裡只示範怎麼寫說明。" },
-        { h: "三段接得起來嗎？", table: { cols: ["函式", "開始", "結束"], rows: [
+        { h: "三段接得起來嗎？", art: "kw-pothole", table: { cols: ["函式", "開始", "結束"], rows: [
           ["go_in()", "坑的左上方，面向東", "坑裡，面向南"],
           ["put_beeper()", "坑裡", "坑裡，多一個 Beeper"],
           ["go_out()", "坑裡，面向南", "坑的右上方，面向東"]] },
@@ -51,7 +51,7 @@ Object.assign(LESSONS, {
         // 做完基本題的人，在 Lab 裡還有兩個挑戰題（題目寫在 karel/course.js）；不算成績，控制台看得到誰過了
         challenges: 2 },
 
-      { id: "kl2-loop", type: "rslides", time: "36–41 分", title: "讓 main() 變短", sub: "講義 p.6–7", cards: [
+      { id: "kl2-loop", type: "rslides", time: "36–41 分", title: "讓 main() 變短", cards: [
         { h: "主程式先寫成這樣", code: "def main():\n    go_in()\n    put_beeper()\n    go_out()\n    go_in()\n    put_beeper()\n    go_out()\n    go_in()\n    put_beeper()\n    go_out()",
           sub: "同樣的三行出現了三次。" },
         { h: "用 for 收起來", code: "def main():\n    for i in range(3):\n        go_in()\n        put_beeper()\n        go_out()",
@@ -66,7 +66,11 @@ Object.assign(LESSONS, {
         fields: [
           { key: "a", kind: "long", label: "寫出你其中一個函式的名字，還有它的開始狀態和結束狀態。", rows: 3, max: 300 },
           { key: "b", kind: "long", label: "今天哪裡最卡？", rows: 2, max: 200 }
-        ] }
+        ] },
+
+      // 課後任務：老師翻到這一頁，每台平板顯示自己的回家連結（QR code）和任務碼；題目在 karel/course.js 的 homework
+      { id: "kl2-hw", type: "karel", homework: true, time: "下課後", title: "課後任務：坑不一樣遠", sub: "回家寫、回家交，截止前都可以再改再交。",
+        question: "兩個坑在第 2 格和第 5 格，各補一個 Beeper，最後停在 (6, 2) 朝東。", task: 1 }
     ]
   }
 });
