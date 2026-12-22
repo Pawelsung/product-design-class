@@ -345,3 +345,43 @@ test("最近的課堂：再按一次確定才開；開課中鎖住，失敗解�
   el.dataset.confirm = "1"; job = press(); await flush(); next.reply({ id: "B", lesson: 2 }); await job;
   assert.equal(next.went(), "?s=B");
 });
+
+test("上一節的內容帶不過來：確認畫面多一顆「不帶入，直接開」；開好了但上一節沒收乾淨會先提示再換頁", async () => {
+  const c = lastPage(1), next = fakeNext(c);
+  await c.click("sheet", "nextperiod");
+  assert.doesNotMatch(c.app.innerHTML, /不帶入，直接開/);
+  let job = c.click("nextperiod"); await flush();
+  next.reply({ error: "無法讀取第 1 節產品。", canPlain: true }); await job;
+  assert.match(c.app.innerHTML, /data-act="nextperiod" data-v="plain">不帶入，直接開/);
+  // 一般的失敗（例如讀不到這一節）不出現這一顆
+  job = c.click("nextperiod"); await flush();
+  next.reply({ error: "讀不到這一節的資料" }); await job;
+  assert.doesNotMatch(c.app.innerHTML, /不帶入，直接開/);
+  c.run("globalThis.alerts = []; alert = m => alerts.push(m)");
+  job = c.click("nextperiod", "plain"); await flush();
+  next.reply({ id: "B2", lesson: 2, warn: "上一節沒有結束成功" }); await job;
+  assert.deepEqual([...c.run("alerts")], ["上一節沒有結束成功"]);
+  assert.equal(next.went(), "?s=B2");
+});
+test("恢復上一節：接著上的那一堂已經移除，記號拿掉，「接著上」再出現；那一堂還在就留著記號", async () => {
+  for (const [alive, kept] of [[null, false], [{ id: "B2", lesson: 2 }, true]]) {
+    const c = lastPage(1, { nextSession: { id: "B2", lesson: 2 } });
+    c.T.session.active = false;
+    c.run(`refresh = async () => { T.session.active = true; }; liveSync = () => {}; toast = () => {}; CM.nextAlive = async () => (${JSON.stringify(alive)});`);
+    c.run("globalThis.realRpc = rpc"); c.run(`rpc = (fn, a) => fn === "lesson_teacher_close" ? { ok: true } : realRpc(fn, a)`);
+    await c.click("reopenclass");
+    assert.equal(!!c.T.session.state.nextSession, kept);
+    assert.equal(nextBtn.test(c.app.innerHTML), !kept);
+  }
+});
+test("其他裝置正在輸入框打字：先不跳到新的一節，打完才跳；投影不受影響", () => {
+  const c = lastPage(1);
+  c.run("followNext()"); // 先看過「還沒有記號」
+  c.T.session.state.nextSession = { id: "B2", lesson: 2 };
+  c.run(`globalThis.gone = []; location.replace = u => gone.push(u); document.activeElement = { tagName: "INPUT", type: "text" };`);
+  assert.equal(c.run("followNext()"), false);
+  c.run("T.mode = 'screen'"); assert.equal(c.run("followNext()"), true);
+  c.run("T.mode = 'console'; document.activeElement = null; gone.length = 0");
+  assert.equal(c.run("followNext()"), true);
+  assert.deepEqual([...c.run("gone")], ["?s=B2"]);
+});

@@ -165,6 +165,8 @@ const CM = {
      回傳 { id, lesson }；上一節已經接過了回傳 { id, lesson, existed:true }；失敗回傳 { error }。
      成功後停在「準備開課」（CM.launching）直到換頁，避免再按一次多開一堂。 */
   /* 上一節留的「下一節」記號還算不算數：那一堂還在回傳記號；已從清單移除（或不存在）回傳 null；一時讀不到回傳 { error } */
+  /* 這一堂是不是今天開的（看這台裝置的日期） */
+  sameDay(s) { return !s?.created_at || new Date(s.created_at).toDateString()===new Date().toDateString(); },
   async nextAlive(st) {
     const m=st&&st.nextSession; if(!m?.id) return null;
     const r=await rpc('lesson_teacher_poll',{p_token:T.token,p_id:m.id,p_with_private:false});
@@ -190,16 +192,20 @@ const CM = {
         const G=groupSeats(fullMap); fullMap[x]=[...ids].sort((a,b)=>G[a].length-G[b].length||a-b)[0];
       });
       const roster=(Array.isArray(st.roster)&&st.roster.length?st.roster:Object.keys(fullMap)).map(Number).sort((a,b)=>a-b);
-      const out=await CM.start({lesson:n,label:s.class_label,map:{...s.groups},fullMap,roster,absent:roster.filter(x=>!s.groups[x]),classKey:st.classKey,profileId:st.profileId,from:opt&&opt.plain?'':id,quiet:true,more:{prevSession:id}});
+      // 上一節是今天上的才沿用缺席；隔天、隔週接著上，先當全員出席（和從班級清單開課一樣），不然上週請假的人這週進不來
+      const map=CM.sameDay(s) ? {...s.groups} : Object.fromEntries(roster.filter(x=>fullMap[x]).map(x=>[x,+fullMap[x]]));
+      const out=await CM.start({lesson:n,label:s.class_label,map,fullMap,roster,absent:roster.filter(x=>!map[x]),classKey:st.classKey,profileId:st.profileId,from:opt&&opt.plain?'':id,quiet:true,more:{prevSession:id}});
       // canPlain：上一節的內容帶不過來，可以改成不帶入直接開（opt.plain）
       if(!out.id) return out.error?{error:out.error.replace('班級名單已保存，','').replace(/，請(稍後再試|重新選擇來源)或改選「不帶入」/,''),canPlain:!/建立課堂失敗/.test(out.error)}:out;
       // 先留記號、再結束上一節：順序反過來，投影會先看到「已結束」而不知道要跳去哪
-      let cur=s;
-      for(let i=0;i<3;i++) {
+      const wait=ms=>new Promise(r=>setTimeout(r,ms));
+      let cur=s, marked=false, closed=false;
+      for(let i=0;i<3 && !marked;i++) {
         const u=await rpc('lesson_teacher_update',{p_token:T.token,p_id:id,p_rev:cur.rev,p_state:Object.assign({},cur.state||{},{nextSession:{id:out.id,lesson:n}})});
-        if(u?.ok) break;
+        if(u?.ok) { marked=true; break; }
         const again=await rpc('lesson_teacher_poll',{p_token:T.token,p_id:id,p_with_private:false});
-        if(!again?.ok || !again.session) break; cur=again.session;
+        if(!again?.ok || !again.session) { await wait(600); continue; } // 剛好斷線：等一下再試，不要直接放棄
+        cur=again.session;
         // 另一台裝置剛好也按了、而且先留了記號：收掉自己剛開的這一堂，改去對方那一堂，不要一班開兩堂
         const other=cur.state?.nextSession?.id!==out.id ? await CM.nextAlive(cur.state) : null;
         if(other && !other.error) {
@@ -208,8 +214,11 @@ const CM = {
           done=true; return {id:other.id,lesson:other.lesson,existed:true};
         }
       }
-      await rpc('lesson_teacher_close',{p_token:T.token,p_id:id,p_active:false});
-      done=true; return {id:out.id,code:out.code,lesson:n};
+      for(let i=0;i<3 && !closed;i++) { closed=!!(await rpc('lesson_teacher_close',{p_token:T.token,p_id:id,p_active:false}))?.ok; if(!closed) await wait(600); }
+      // 新的一節已經開好；上一節沒收乾淨就告訴老師要自己補哪一步
+      const warn=!closed ? '新的一節開好了，但上一節沒有結束成功（網路不穩）。請回上一節的「登入」分頁按「結束這堂課」，投影也請重新開。'
+        : !marked ? '新的一節開好了，但投影不會自己跳過去（網路不穩），請重新開投影。' : '';
+      done=true; return warn ? {id:out.id,code:out.code,lesson:n,warn} : {id:out.id,code:out.code,lesson:n};
     } finally { if(!done) CM.launching=false; }
   },
   async create(form) {

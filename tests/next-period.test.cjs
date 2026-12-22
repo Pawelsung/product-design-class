@@ -281,3 +281,27 @@ test("示範模式：接著上之後，學生的班級網址接到新的一節�
   const active = await rpc("lesson_poll", { p_code: out.code, p_device: "d3" });
   assert.deepEqual([active.status, active.group, active.session.lesson], ["active", 2, 2]);
 });
+
+test("接著上：上一節不是今天上的（隔週從清單按），新的一節當作全員出席；今天上的才沿用缺席", async () => {
+  const state = { ...LIVE1.state, roster: [1, 2, 3, 4, 5, 6, 7], absent: [5], baseGroups: { ...LIVE1.groups, 5: 3 } };
+  for (const [created_at, absent, seats] of [["2020-01-06T02:00:00Z", [], 7], [new Date().toISOString(), [5], 6]]) {
+    const t = setup([{ ...LIVE1, state, created_at }]); await t.CM.nextPeriod("s1");
+    const a = t.args("lesson_create")[0];
+    assert.deepEqual(a.p_state.absent, absent); assert.equal(a.p_seats, seats);
+    assert.equal(a.p_groups[5], absent.length ? undefined : 3); assert.equal(a.p_state.baseGroups[5], 3);
+  }
+});
+test("接著上：開好新的一節後斷線，會多試幾次；還是不行就照樣開好，並回傳要老師補做的提示", async () => {
+  let t = setup([LIVE1]), n = 0;
+  t.before.lesson_teacher_close = () => ++n < 3 ? { ok: false, error: "NETWORK" } : null; // 前兩次失敗，第三次成功
+  let out = await t.CM.nextPeriod("s1");
+  assert.equal(out.id, "new1"); assert.equal(out.warn, undefined); assert.equal(t.db.get("s1").active, false);
+  t = setup([LIVE1]);
+  t.before.lesson_teacher_close = () => ({ ok: false, error: "NETWORK" });
+  out = await t.CM.nextPeriod("s1");
+  assert.equal(out.id, "new1"); assert.match(out.warn, /上一節沒有結束成功/); assert.equal(t.CM.launching, true);
+  t = setup([LIVE1]);
+  t.before.lesson_teacher_update = () => ({ ok: false, error: "NETWORK" });
+  out = await t.CM.nextPeriod("s1");
+  assert.equal(out.id, "new1"); assert.match(out.warn, /投影不會自己跳/); assert.equal(t.db.get("s1").active, false);
+});

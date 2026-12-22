@@ -200,7 +200,7 @@ function followNext() {
   const next = st().nextSession?.id;
   if (!next) { nextWatch = T.sid; return false; }
   if (nextWatch !== T.sid || CM.launching) return false;
-  if (T.noteEdit || T.memoEdit) return false; // 提詞或便條打到一半：存好或取消後，下一次輪詢再換
+  if (T.noteEdit || T.memoEdit || (T.mode !== "screen" && isTyping())) return false; // 提詞、便條或別的欄位打到一半：打完後，下一次輪詢再換
   clearTimeout(pollT); pollT = null;
   // 用 replace：按瀏覽器「上一頁」不會回到舊的那一節又被帶走
   location.replace("?s=" + encodeURIComponent(next) + (T.mode === "screen" ? "&mode=screen" : ""));
@@ -212,7 +212,7 @@ async function startNextPeriod(id, plain) {
   T.nextFrom = id; render(true);
   const r = await job.catch(() => null);
   if (r && r.busy) return;
-  if (r && r.id) { location.href = "?s=" + encodeURIComponent(r.id); return; }
+  if (r && r.id) { if (r.warn) alert(r.warn); location.href = "?s=" + encodeURIComponent(r.id); return; }
   T.nextPlain = !!(r && r.canPlain) && id; // 上一節的內容帶不過來：確認畫面多一顆「不帶入，直接開」
   toast(r && r.error || "沒有成功，請再按一次"); render(true);
 }
@@ -696,7 +696,7 @@ function nextPeriodSheet() {
   const n = nextLessonOf(T.session.lesson), skipped = nextPeriodSkipped(n), absent = (st().absent || []).slice().sort((a, b) => a - b), open = L().pages.filter(q => PS(q.id).open);
   return `<p><b>${esc(T.session.class_label)}</b>　接著上　<b>${esc(lessonFull(n))}</b></p>
     <ul class="small"><li>分組照現在這一節的分組（${gids().length} 組）。</li>
-    <li>${absent.length ? "今天缺席：" + absent.join("、") + " 號，照樣沿用。" : "今天沒有人缺席。"}開始後可以在「登入」分頁改。</li>
+    <li>${!CM.sameDay(T.session) ? "這一節不是今天上的，新的一節先當作全員出席。" : absent.length ? "今天缺席：" + absent.join("、") + " 號，照樣沿用。" : "今天沒有人缺席。"}開始後可以在「登入」分頁改。</li>
     ${skipped.length ? `<li>第 ${skipped.join("、")} 組還沒送出產品，這幾組不帶入。</li>` : ""}
     <li>這一節會自動結束：學生不能再回來改，作答都留著，之後可以恢復。</li>
     <li>學生要重新點一次座號；投影會自己跳到新的一節。</li></ul>
