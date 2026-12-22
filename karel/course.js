@@ -12,7 +12,9 @@ const lessons=[
 // 代號固定是 c1、c2，和平台那一頁的 challenges 數目對應。check 是過關條件，引擎照它判定：
 //   beepers 是「哪幾格要有幾個」（沒寫到的格子都要是 0 個）；end 是最後的 [欄, 列, 方向]，方向 0 東 1 北 2 西 3 南，
 //   只寫 [欄, 列] 就不管方向，整個不寫就不管停在哪裡；maxLines 是行數上限（不算註解和空行）。
-lessons[0].extra=[
+//   有好幾張地圖、每張的答案不一樣時，check 寫成陣列，順序和 maps 一樣，一張地圖一份。
+const extra=(i,list)=>lessons[i].extra=list.map(c=>({code:lessons[i].code,...c}))
+extra(0,[
  {id:'c1',title:'來回一趟',file:'RoundTrip',maps:['StepUp'],
   goal:'和基本題同一張地圖。先把 Beeper 送到 (4, 2)，再走回起點 (1, 1)，面向東方。結束時地圖上只有 (4, 2) 有一個 Beeper。',
   hint:'先定義自己的 turn_right()，之後要右轉只要寫一行。回程就是把去程倒過來：去的時候最後走的那一段，回來的時候最先走。',
@@ -21,7 +23,37 @@ lessons[0].extra=[
   goal:'一張 3 × 3 的空地圖，沒有 Beeper 可以撿。在 (1, 1)、(2, 2)、(3, 3) 各放一個 Beeper，排成一條斜線。最後停在哪裡、面向哪裡都可以。',
   hint:'把「放一個，再走到右上那一格」寫成一個函式，然後重複使用。放完最後一個之後，還需要再走嗎？',
   check:{beepers:{'1,1':1,'2,2':1,'3,3':1}}}
-].map(c=>({code:lessons[0].code,...c}))
+])
+extra(1,[
+ {id:'c1',title:'坑變多了',file:'MorePotholes',maps:['RegularPotholes'],
+  goal:'路變長了，坑也從三個變成五個，在第 2、4、6、8、10 格。每個坑各放一個 Beeper，最後停在 (11, 2)，面向東方。',
+  hint:'坑和坑之間的距離和基本題一樣，所以「補一個坑」的函式可以原封不動拿來用。要改的只有一個地方：同樣的事要重複幾次？',
+  check:{beepers:{'2,1':1,'4,1':1,'6,1':1,'8,1':1,'10,1':1},end:[11,2,0]}},
+ {id:'c2',title:'每個坑放 99 個',file:'Potholes99',maps:['PotholeFilling'],
+  goal:'回到基本題的地圖，但這次每個坑要放 99 個 Beeper，最後一樣停在 (7, 2)，面向東方。程式不能超過 30 行（不算註解和空行）。',
+  hint:'put_beeper() 寫 99 行一定超過行數。同一件事要做很多次的時候，可以用什麼？先把「放 99 個」做成一個函式，補坑的時候再呼叫它。執行前把速度調成 10× 或「瞬間」，看結果比較快。',
+  check:{beepers:{'2,1':99,'4,1':99,'6,1':99},end:[7,2,0],maxLines:30}}
+])
+extra(2,[
+ {id:'c1',title:'一路撿乾淨',file:'CleanUp',maps:['1x8RandomBeepers','1x8RandomBeepers2'],
+  goal:'路上散著幾個 Beeper，兩張地圖散的位置不一樣。把路上的 Beeper 全部撿起來，最後停在最右邊的 (8, 1)，面向東方。同一份程式要通過兩張地圖。',
+  hint:'沒有 Beeper 的格子硬要撿，程式會出錯停下來，所以撿之前先問一句。寫好之後按「全部測試」：第一格和最後一格都檢查到了嗎？',
+  check:{beepers:{},end:[8,1,0]}},
+ {id:'c2',title:'通通反過來',file:'FlipRow',maps:['1x8RandomBeepers','1x8RandomBeepers2'],
+  goal:'把整條路反過來：原本有 Beeper 的格子要撿走，原本沒有的格子要放一個。最後停在哪裡都可以。同一份程式要通過兩張地圖。',
+  hint:'每一格只做一件事：撿，或是放。如果連續寫兩個 if，剛放下去的會不會馬上又被撿走？想想「二選一」該怎麼寫。',
+  check:[{beepers:{'1,1':1,'3,1':1,'6,1':1,'7,1':1,'8,1':1}},{beepers:{'2,1':1,'4,1':1,'5,1':1,'6,1':1}}]}
+])
+extra(3,[
+ {id:'c1',title:'繞場一圈',file:'Lap',maps:['3x3','Checkerboard6x5'],
+  goal:'沿著牆繞空地一圈，在四個角落各放一個 Beeper，最後回到起點 (1, 1)，面向東方。兩張地圖大小不一樣，同一份程式都要通過。',
+  hint:'每一邊有幾格不要用數的，讓 Karel 自己問「前面還有路嗎」。走到牆邊就左轉，這件事要做幾次才會回到原點？',
+  check:[{beepers:{'1,1':1,'3,1':1,'3,3':1,'1,3':1},end:[1,1,0]},{beepers:{'1,1':1,'5,1':1,'5,6':1,'1,6':1},end:[1,1,0]}]},
+ {id:'c2',title:'有坑才補',file:'AnyPotholes',maps:['AllPotholes1','AllPotholes2'],
+  goal:'這條路的坑沒有固定位置，有些坑已經補過了（坑裡有一個 Beeper）。讓每個坑都剛好有一個 Beeper：空的坑補一個，補過的不能再放。最後停在哪裡都可以。同一份程式要通過兩張地圖。',
+  hint:'Karel 面向東走在路面上，坑會在它的右手邊。哪一個判斷指令可以問「右邊有沒有路」？下到坑裡之後，放之前再問一句。別忘了第一格和最後一格。',
+  check:[{beepers:{'1,1':1,'3,1':1,'6,1':1,'7,1':1,'8,1':1}},{beepers:{'2,1':1,'3,1':1,'6,1':1,'7,1':1}}]}
+])
 function parse(raw,name){
  let [start,size,...lines]=raw.trim().split(/\r?\n/).filter(s=>s.trim())
  let [y,x]=start.split('-').map(Number), W=+size.split(' ')[1],H=W
@@ -31,12 +63,17 @@ function parse(raw,name){
  if(type==='beepers')points[b+','+a]=c
  else for(let i=b;i<=c;i++)walls.push(type==='eastwestwalls'?[i,a,1]:[a,i,0])
  }
- if(name.startsWith('Checkerboard')||name.startsWith('Midpoint')||['BeeperRowAdv','BeeperRowAdv2','MoveToTheEnd','3x3'].includes(name)){
+ if(name.startsWith('Checkerboard')||name.startsWith('Midpoint')||['BeeperRowAdv','BeeperRowAdv2','MoveToTheEnd','3x3','1x8RandomBeepers','1x8RandomBeepers2'].includes(name)){
  W=walls.find(v=>!v[2])[0];H=walls.find(v=>v[2])[1]
  }
  if(name==='Steeplechase')H=13
  if(name.startsWith('StoneMason'))H=8
  if(name==='StepUp')H=4
  if(name==='PotholeFilling')H=4
+ if(['RegularPotholes','AllPotholes1','AllPotholes2'].includes(name)){
+ // 這三張的外牆畫在地圖檔裡：寬度看最右邊那道直的牆；高度和基本題的坑洞圖一樣只留 4 列，上面用不到的空地和牆不畫
+ W=Math.max(...walls.filter(v=>!v[2]).map(v=>v[0]));H=4
+ walls=walls.filter(([a,b])=>a<=W&&b<=H)
+ }
  return {W,H,walls,points,x,y,name}
 }

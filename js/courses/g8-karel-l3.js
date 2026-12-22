@@ -83,7 +83,9 @@ Object.assign(LESSONS, {
         ] },
 
       { id: "kl3-1", type: "karel", time: "22–39 分", title: "沿路補點", sub: "通過三種路況，讓每格剛好有一個點。",
-        question: "前面是牆時，腳下的格子檢查過了嗎？", task: 2 },
+        question: "前面是牆時，腳下的格子檢查過了嗎？", task: 2,
+        // 做完基本題的人，在 Lab 裡還有兩個挑戰題（題目寫在 karel/course.js）；不算成績，控制台看得到誰過了
+        challenges: 2 },
 
       { id: "kl3-wrap", type: "rslides", time: "39–42 分", title: "換一張圖還對嗎", sub: "講義 p.10", cards: [
         { h: "你的程式過了幾張圖？", table: { cols: ["地圖", "特別的地方"], rows: [

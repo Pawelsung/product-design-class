@@ -1,6 +1,6 @@
 /* Karel Lab 第 2 節（課程 8102）修補坑洞。順序照 SC001 第 1 講後半與填空講義 p.6–7：
    先算要寫幾行 → 拆解成小函式、寫清楚前後狀態 → 實作 PotholeFilling → 用 for 讓 main() 變短。
-   文字自己重寫；函式的內容留給學生寫，這裡只給名稱和前後狀態。實作頁的代號維持 kl2-1。 */
+   文字自己重寫；函式的內容留給學生寫，這裡只給名稱和前後狀態。實作頁的代號維持 kl2-1，另有兩個挑戰題（challenges: 2）。 */
 Object.assign(LESSONS, {
   8102: {
     period: 2, title: "第 2 節｜修補坑洞", chip: "Karel · 函式分解", book: "SC001・Python 程式設計",
@@ -47,7 +47,9 @@ Object.assign(LESSONS, {
         ] },
 
       { id: "kl2-1", type: "karel", time: "18–36 分", title: "修補坑洞", sub: "補好第 2、4、6 格的坑，回到 (7, 2) 朝東。",
-        question: "把修一個坑寫成函式。它開始與結束時應該朝哪裡？", task: 1 },
+        question: "把修一個坑寫成函式。它開始與結束時應該朝哪裡？", task: 1,
+        // 做完基本題的人，在 Lab 裡還有兩個挑戰題（題目寫在 karel/course.js）；不算成績，控制台看得到誰過了
+        challenges: 2 },
 
       { id: "kl2-loop", type: "rslides", time: "36–41 分", title: "讓 main() 變短", sub: "講義 p.6–7", cards: [
         { h: "主程式先寫成這樣", code: "def main():\n    go_in()\n    put_beeper()\n    go_out()\n    go_in()\n    put_beeper()\n    go_out()\n    go_in()\n    put_beeper()\n    go_out()",

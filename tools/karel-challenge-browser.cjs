@@ -1,21 +1,27 @@
 // Karel 挑戰題的瀏覽器測試（示範模式，資料只在這個瀏覽器裡）：分頁、上鎖、每題各自的草稿與繳交。
 // 用法和 tools/karel-browser.cjs 一樣：在專案資料夾執行 node tools/karel-challenge-browser.cjs
 // 這裡不放任何一題的解法：「基本題通過」是直接把示範資料庫裡已繳交的結果改成通過，模擬平台上存的那一筆。
+// 前半是第 1 節（第一批）；後半是第 2–4 節（第二批）：題名和地圖、好幾張地圖各自判定、過了前一題才打開。
 const {chromium}=require('../../Karel-Lab/node_modules/playwright')
 const assert=require('node:assert/strict')
 ;(async()=>{
  const browser=await chromium.launch({channel:'chrome'})
  const base='http://127.0.0.1:4192/'
- const ctx=await browser.newContext({serviceWorkers:'block'})
  const errors=[]
- await ctx.route('**/*',route=>{
-  const url=new URL(route.request().url())
-  if(url.origin+'/'!==base)return route.abort()
-  const path='.'+decodeURIComponent(url.pathname)
-  if(!require('fs').existsSync(path))return route.fulfill({status:404,body:''})
-  return route.fulfill({path})
- })
- ctx.on('page',p=>{p.on('pageerror',e=>{console.error(e.message);errors.push(e)});p.setDefaultTimeout(8500)})
+ // 每一段各用一個全新的瀏覽器環境（示範資料存在 localStorage，互不影響）；網頁直接讀專案資料夾裡的檔案
+ const fresh=async()=>{
+  const ctx=await browser.newContext({serviceWorkers:'block'})
+  await ctx.route('**/*',route=>{
+   const url=new URL(route.request().url())
+   if(url.origin+'/'!==base)return route.abort()
+   const path='.'+decodeURIComponent(url.pathname)
+   if(!require('fs').existsSync(path))return route.fulfill({status:404,body:''})
+   return route.fulfill({path})
+  })
+  ctx.on('page',p=>{p.on('pageerror',e=>{console.error(e.message);errors.push(e)});p.setDefaultTimeout(8500)})
+  return ctx
+ }
+ const ctx=await fresh()
  const t=await ctx.newPage(),s=await ctx.newPage()
  const f=s.frameLocator('.kl-dialog iframe')
  const tabs=()=>f.locator('#tabs button')
@@ -111,8 +117,117 @@ const assert=require('node:assert/strict')
  await demo.locator('#tabs button').nth(2).click()
  assert.equal(await demo.locator('#title').innerText(),'斜斜放三個')
  assert.match(await demo.locator('#map').innerText(),/3 × 3/)
+ await ctx.close()
+
+ // ---------- 第二批：第 2–4 節 ----------
+ // 每一節：[課程, 實作頁, 基本題幾張地圖, 挑戰一, 挑戰二]；挑戰題是 [題名, 每張地圖的大小, 起始程式在每張地圖得到的訊息是否不同]
+ const batch=[
+  [8102,'kl2-1',1,['坑變多了',['11 × 4']],['每個坑放 99 個',['7 × 4']]],
+  [8103,'kl3-1',3,['一路撿乾淨',['8 × 1','8 × 1'],true],['通通反過來',['8 × 1','8 × 1'],true]],
+  [8104,'kl4-1',1,['繞場一圈',['3 × 3','5 × 6']],['有坑才補',['8 × 4','7 × 4'],true]]
+ ]
+ const starter='def main():\n    # 在這裡寫下你的指令\n    pass\n'
+ for(const [lesson,pid,baseMaps,...parts] of batch){
+  const ctx=await fresh(),t=await ctx.newPage(),s=await ctx.newPage()
+  const f=s.frameLocator('.kl-dialog iframe')
+  const tabs=()=>f.locator('#tabs button')
+  const locks=()=>tabs().evaluateAll(a=>a.map(b=>b.disabled))
+  const code=()=>f.locator('.CodeMirror').evaluate(n=>n.CodeMirror.getValue())
+  const open=async()=>{await s.locator('[data-op="start"]').click();await f.locator('#message').filter({hasText:'準備就緒'}).waitFor()}
+  const close=()=>s.locator('.kl-dialog button').click()
+  // 把平台上已繳交的某一題改成全部通過（模擬學生真的做對了），再重新整理
+  const pass=async(id,result)=>{
+   await s.evaluate(([pid,id,result])=>{
+    const db=JSON.parse(localStorage.getItem('pdc-demo-db')),r=db.responses.find(r=>r.page===pid)
+    for(const v of [r.sent,r.data]){const part=id==='base'?v:v.extra[id];part.result=result}
+    localStorage.setItem('pdc-demo-db',JSON.stringify(db))
+   },[pid,id,result])
+   await s.reload()
+  }
+  try{
+  await t.goto(base+'teacher.html?demo=1')
+  const session=await t.evaluate(async([lesson,pid])=>{
+   await rpc('lesson_create',{p_label:'Karel 挑戰題',p_lesson:lesson,p_groups:{1:1,2:1},p_seats:2,p_state:{draftId:'test',page:pid,pages:{[pid]:{open:true}},focus:{off:true}}})
+   return JSON.parse(localStorage.getItem('pdc-demo-db')).sessions[0]
+  },[lesson,pid])
+  await s.goto(base+'index.html?c='+session.code+'&seat=1')
+
+  // 一開始挑戰題都鎖著；交一份沒過的基本題，還是鎖著
+  await open()
+  assert.deepEqual(await tabs().allInnerTexts(),['基本題','挑戰一 ★','挑戰二 ★★'])
+  assert.deepEqual(await locks(),[false,true,true])
+  assert.equal(await code(),starter)
+  await f.locator('#submit').click()
+  await s.getByRole('status').filter({hasText:'已繳交 · 基本題 0 / '+baseMaps}).first().waitFor()
+  assert.deepEqual(await locks(),[false,true,true])
+  await close()
+
+  let id='base',all=baseMaps+' / '+baseMaps+' 通過'
+  for(const [i,[title,sizes,differ]] of parts.entries()){
+   // 前一題在平台上變成全部通過：這一題打開，重開 Lab 直接停在這一題
+   await pass(id,all)
+   await open()
+   id='c'+(i+1);all=sizes.length+' / '+sizes.length+' 通過'
+   assert.deepEqual(await locks(),[false,false,i<1])
+   assert.equal(await f.locator('#tabs .active').innerText(),['挑戰一 ★','挑戰二 ★★'][i])
+   assert.equal(await f.locator('#title').innerText(),title)
+   assert.equal(await code(),starter,'挑戰題一開始只有起始程式')
+   assert.deepEqual((await f.locator('#map option').allInnerTexts()).map(x=>x.replace(/\s+/g,' ').trim()),sizes.map((z,j)=>'地圖 '+(j+1)+' '+z))
+   // 起始程式按「全部測試」：每張地圖各自判定，都不過
+   await f.locator('#test').click()
+   await f.locator('#message').filter({hasText:'0 / '+sizes.length+' 通過'}).waitFor()
+   assert.deepEqual(await f.locator('#results button').allInnerTexts(),sizes.map((z,j)=>'× 地圖 '+(j+1)))
+   // 單獨執行某一張：用的是那一張自己的過關條件
+   await f.locator('#speed').selectOption('0')
+   const said=[]
+   for(const j of sizes.keys()){
+    await f.locator('#map').selectOption(String(j))
+    await f.locator('#run').click()
+    await f.locator('#message.bad').waitFor()
+    said.push(await f.locator('#message').innerText())
+    assert.match(said[j],/^座標 \(\d+,\d+\) 應有 \d+ 個 Beeper，目前有 \d+ 個。$/)
+   }
+   if(differ)assert.notEqual(said[0],said[1],title+'：兩張地圖的條件不一樣')
+   // 繳交（沒過）：前面幾題已繳交的結果不變，下一題不會打開
+   const before=(await s.evaluate(pid=>JSON.parse(localStorage.getItem('pdc-demo-db')).responses.find(r=>r.page===pid).sent,pid))
+   await f.locator('#submit').click()
+   await s.getByRole('status').filter({hasText:'已繳交 · '+['挑戰一','挑戰二'][i]+' 0 / '+sizes.length}).first().waitFor()
+   const after=(await s.evaluate(pid=>JSON.parse(localStorage.getItem('pdc-demo-db')).responses.find(r=>r.page===pid).sent,pid))
+   assert.deepEqual([after.code,after.result,after.at],[before.code,before.result,before.at])
+   if(i)assert.deepEqual(after.extra.c1,before.extra.c1)
+   assert.deepEqual(await locks(),[false,false,i<1])
+   await close()
+  }
+  // 最後一題也變成通過：學生頁寫三題都通過；控制台兩行挑戰題名單各有 1 號
+  await pass(id,all)
+  await s.getByText('3 題都通過了！').waitFor()
+  await t.goto(base+'teacher.html?s='+session.id)
+  await t.locator('.kl-page .kl-sum').waitFor({state:'attached'})
+  const sum=await t.locator('.kl-page .kl-sum').textContent()
+  assert.match(sum,/全部通過 1 人 1 號/)
+  assert.match(sum,/挑戰一通過 1 人 1 號/)
+  assert.match(sum,/挑戰二通過 1 人 1 號/)
+  assert.match(await t.locator('.kl-page summary').first().textContent(),/1 號 · \d \/ \d 通過 · 挑戰一 ✓ · 挑戰二 ✓/)
+  }catch(e){for(const p of [t,s])console.log((await p.locator('body').innerText()).slice(0,280));throw e}
+  await ctx.close()
+ }
+
+ // 第 5–8 節沒有挑戰題：Lab 裡沒有分頁
+ for(const n of [5,6,7,8]){
+  const ctx=await fresh(),t=await ctx.newPage(),s=await ctx.newPage(),pid='kl'+n+'-1'
+  await t.goto(base+'teacher.html?demo=1')
+  const session=await t.evaluate(async([lesson,pid])=>{
+   await rpc('lesson_create',{p_label:'Karel',p_lesson:lesson,p_groups:{1:1,2:1},p_seats:2,p_state:{draftId:'test',page:pid,pages:{[pid]:{open:true}},focus:{off:true}}})
+   return JSON.parse(localStorage.getItem('pdc-demo-db')).sessions[0]
+  },[8100+n,pid])
+  await s.goto(base+'index.html?c='+session.code+'&seat=1')
+  await s.locator('[data-op="start"]').click()
+  await s.frameLocator('.kl-dialog iframe').locator('#message').filter({hasText:'準備就緒'}).waitFor()
+  assert.equal(await s.frameLocator('.kl-dialog iframe').locator('#tabs').count(),0,'第 '+n+' 節不該有分頁')
+  await ctx.close()
+ }
  assert.deepEqual(errors,[])
  console.log('Karel challenge integration passed')
- }catch(e){for(const p of [t,s])console.log((await p.locator('body').innerText()).slice(0,280));throw e}
+ }catch(e){for(const p of [t,s])if(!p.isClosed())console.log((await p.locator('body').innerText()).slice(0,280));throw e}
  finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

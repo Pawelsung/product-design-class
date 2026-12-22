@@ -9,7 +9,7 @@ const classroom=location.pathname.endsWith('/karel/index.html')
 const storage=classroom?{}:window.localStorage
 let receiving=false
 // 題目分頁（基本題／挑戰題）：課堂平台開啟、而且這一節有挑戰題時才有。part 是目前這一題的代號，基本題是空字串。
-let part='',items=null,freeAll=false,busy=false,pending=null,canCheck=false
+let part='',items=null,freeAll=false,busy=false,pending=null,canCheck=0
 let room=storage.room||'SC001',nick=storage.nick||'',student=storage.student||crypto.randomUUID()
 storage.student=student
 const params=new URLSearchParams(location.hash.slice(1))
@@ -18,6 +18,7 @@ let state={work:[],tasks:[],teacher:false}
 const key=()=>room+'_'+student+'_'+task+(part?'_'+part:'')
 const studio={title:'自由練習',file:'Playground',goal:'從右側選擇地圖，試著預測每個動作的結果。這裡不計分，切換地圖會保留目前的程式。',hint:'試試 DoubleBeepers，先走到有點的位置，再思考如何將數量加倍。',code:'def main():\n    while front_is_clear():\n        move()\n'}
 const label=()=>task===8?studio:part?lessons[task].extra.find(c=>c.id===part):lessons[task]
+const needs=c=>!c?0:[].concat(c).some(k=>k.maxLines)?2:1
 const msg=(text,cls='')=>{el('message').textContent=text;el('message').className=cls}
 const button=(id,f)=>el(id).onclick=f
 function nav(){
@@ -47,7 +48,8 @@ function choose(i){
  el('chapter').textContent=['第 1 講','第 2 講','作業一'][i<2?0:i<4?1:2]+'　 /　任務 0'+(i+1)
  if(i===8)el("chapter").textContent="地圖實驗室　 /　37 張地圖"
  if(part)el('chapter').textContent+='　 /　'+names[part]
- worlds=l.maps.map(n=>parse(raw[n],n))
+ // 過關條件跟著地圖走：整題一份就每張都帶同一份，寫成陣列就是一張地圖一份（同一份程式每張各自判定）
+ worlds=l.maps.map((n,j)=>Object.assign(parse(raw[n],n),l.check&&{check:Array.isArray(l.check)?l.check[j]:l.check}))
  el('map').innerHTML=worlds.map((m,j)=>'<option value="'+j+'">'+(i===8?m.name:'地圖 '+(j+1))+'　'+m.W+' × '+m.H+'</option>').join('')
  base=worlds[0];cm.setValue(storage[key()]??l.code);cm.clearHistory()
  reset();nav();cm.refresh()
@@ -98,7 +100,7 @@ cm.on('change',()=>{
 el('map').onchange=()=>{base=worlds[+el('map').value];reset()}
 function boot(){
  ready=false;worker=new Worker('./worker.js')
- worker.onmessage=e=>{if(e.data.ready){ready=true;canCheck=!!e.data.check;if(!waiting)msg('準備就緒，按「執行」或「單步」開始。')}}
+ worker.onmessage=e=>{if(e.data.ready){ready=true;canCheck=+e.data.check||0;if(!waiting)msg('準備就緒，按「執行」或「單步」開始。')}}
  worker.onerror=()=>{waiting=false;msg('Python 載入失敗，請重新整理。','bad')}
 }
 function advance(){
@@ -119,8 +121,8 @@ function execute(mode){
  if(!ready||waiting){msg(waiting?'程式執行中，可按重設停止。':'Python 準備中，請稍候。');return}
  if(playing){pause();if(mode==='play')return}
  if(done&&['step','play'].includes(mode)){play(mode);return}
- // 挑戰題的過關條件要新版的判定程式才看得懂；平板還留著舊檔時先不判，免得判錯。
- if(label().check&&!canCheck){msg('Karel Lab 剛更新，請按「返回課堂」，再開一次 Karel Lab。','bad');return}
+ // 挑戰題的過關條件要新版的判定程式才看得懂（有行數上限的題目要第 2 版）；平板還留著舊檔時先不判，免得判錯。
+ if(needs(label().check)>canCheck){msg('Karel Lab 剛更新，請按「返回課堂」，再開一次 Karel Lab。','bad');return}
  reset();waiting=true;msg('正在執行 Python…')
  const all=mode==='submit'||mode==='test'
  const code=cm.getValue()
@@ -147,7 +149,7 @@ function execute(mode){
  }else if(mode==='submit')api('submit',{code,result}).then(()=>msg('已繳交至 '+room+'　·　'+result+(fail?'　'+fail.message:''),fail?'bad':'good')).catch(report)
  }else{done=runs[0];events=done.events;play(mode)}
  }
- worker.postMessage({task,code,worlds:all?worlds:[base],check:label().check})
+ worker.postMessage({task,code,worlds:all?worlds:[base]})
 }
 function play(mode){
  playing=mode==='play'

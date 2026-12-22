@@ -1,12 +1,25 @@
 import ast, json, sys
 
-CHECK=1  # 這一版看得懂題目自帶的過關條件（worker.js 會回報給畫面）
+CHECK=2  # 判定程式的版本，worker.js 會回報給畫面：1 看得懂題目自帶的過關條件；2 行數上限不算三引號說明、一行擠好幾個指令照指令數算
+
+def count_lines(code):
+    # 行數上限怎麼算：空行、# 註解、三引號寫的說明都不算。
+    # 一行擠好幾個指令（用分號，或冒號後面不換行）時，每個指令各算一行。回傳（行數, 有沒有擠在一起）。
+    nodes=[n for n in ast.walk(ast.parse(code)) if isinstance(n,ast.stmt)]
+    doc=[n for n in nodes if isinstance(n,ast.Expr) and isinstance(n.value,ast.Constant) and isinstance(n.value.value,str)]
+    real=len(nodes)-len(doc)
+    starts={n.lineno for n in nodes if not any(n is m for m in doc)}
+    skip={i for n in doc for i in range(n.lineno,n.end_lineno+1)}-starts
+    text=sum(1 for i,l in enumerate(code.splitlines(),1) if l.strip() and not l.strip().startswith('#') and i not in skip)
+    return text+real-len(starts),real>len(starts)
 
 def run(data, w, trace):
     t=data['task']
     # 題目自帶的判定條件（挑戰題用）：{'beepers': {'x,y': n}, 'end': [x, y, d], 'maxLines': n}，end 和 maxLines 可省略。
     # 沒有 check 的就是原本八題，照下面寫好的目標判定。
     check=w.get('check') or data.get('check')
+    # 舊版的畫面不會把條件分給每張地圖，整包（陣列）送過來：不能判，請學生重開拿新版的畫面
+    if isinstance(check,list): return dict(events=[],ok=False,message='Karel Lab 剛更新，請按「返回課堂」，再開一次 Karel Lab。')
     W,H=w['W'],w['H']
     x,y,d=w['x'],w['y'],0
     points=dict(w['points'])
@@ -85,8 +98,8 @@ def run(data, w, trace):
     if not msg and end and (x,y,d)[:len(end)]!=tuple(end):
         msg=f'請停在 ({end[0]}, {end[1]})'+(f' 並面向{"東北西南"[end[2]]}方。' if len(end)>2 else '。')
     if not msg and check and check.get('maxLines'):
-        lines=sum(1 for l in data['code'].splitlines() if l.strip() and not l.strip().startswith('#'))
-        if lines>check['maxLines']: msg=f'目標都達成了，但程式有 {lines} 行。這一題最多 {check["maxLines"]} 行（不算註解和空行）。'
+        lines,packed=count_lines(data['code'])
+        if lines>check['maxLines']: msg=f'目標都達成了，但程式有 {lines} 行。這一題最多 {check["maxLines"]} 行（不算註解和空行）。'+('一行寫好幾個指令的地方，每個指令各算一行。' if packed else '')
     return dict(events=history,ok=not msg,message=msg or '通過！所有目標條件皆已達成。')
 
 def evaluate(request):

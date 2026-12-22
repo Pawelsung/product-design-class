@@ -90,7 +90,9 @@ Object.assign(LESSONS, {
         ] },
 
       { id: "kl4-1", type: "karel", time: "22–40 分", title: "跨欄挑戰", sub: "跨過所有障礙，抵達 (12, 1) 朝東。",
-        question: "怎麼知道現在的高度夠跨過牆？", task: 3 },
+        question: "怎麼知道現在的高度夠跨過牆？", task: 3,
+        // 做完基本題的人，在 Lab 裡還有兩個挑戰題（題目寫在 karel/course.js）；不算成績，控制台看得到誰過了
+        challenges: 2 },
 
       { id: "kl4-wrap", type: "rslides", time: "40–42 分", title: "不數格子的程式", sub: "講義 p.12–13", cards: [
         { h: "你怎麼知道爬夠高了？", big: "請兩位同學說說看：你問了 Karel 哪一個問句？",
