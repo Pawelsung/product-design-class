@@ -34,6 +34,14 @@
   }
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || seed(); } catch (e) { return seed(); } }
   function save(db) { localStorage.setItem(KEY, JSON.stringify(db)); }
+  /* 讀出、修改、寫回要一次做完：控制台、投影、學生分頁共用同一份資料，用瀏覽器的鎖排隊，
+     不然慢一步的分頁會拿舊資料蓋掉別人剛寫的，版本號倒退，控制台就一直衝突。
+     沒有改到資料（例如老師輪詢）就不寫回。 */
+  const locks = typeof navigator !== "undefined" && navigator.locks;
+  function transact(fn) {
+    const run = () => { const raw = localStorage.getItem(KEY), db = load(), out = fn(db); if (JSON.stringify(db) !== raw) save(db); return clone(out); };
+    return locks ? locks.request(KEY, run) : run();
+  }
   function code(db) { let c; do c = String(1000 + Math.floor(Math.random() * 9000)); while (db.sessions.some(s => s.active && s.code === c)); return c; }
   const ms = d => d ? new Date(d).getTime() : null;
   function ctx(db, c, dev) {
@@ -234,18 +242,20 @@
   rpc = async function (fn, args) {
     await new Promise(r => setTimeout(r, 60));
     const h = H[fn]; if (!h) return { ok: false, error: "SERVER", detail: "示範模式沒有 " + fn };
-    const db = load(); const out = h(db, args || {}); save(db); return clone(out);
+    return transact(db => h(db, args || {}));
   };
 
   /* ---------- 學生分頁：網址帶 &seat=座號 就直接用那個座號登入（方便一次開好幾台） ---------- */
   const seatQ = +q.get("seat"), codeQ = (q.get("c") || "").replace(/\D/g, "");
   if (seatQ && codeQ && !/teacher\.html$/.test(location.pathname)) {
     let dev = LS.get("lesson-device", null); if (!dev) { dev = uid(); LS.set("lesson-device", dev); }
-    const db = load();
-    // 這個座號被「全班平板登入」的模擬平板佔著，就直接讓給這個分頁，不必老師再按允許
-    const s = db.sessions.filter(x => x.code === codeQ && x.active)[0];
-    if (s) db.devices.forEach(d => { if (d.session_id === s.id && d.seat === seatQ && d.status === "active" && /^sim-/.test(d.device) || d.session_id === s.id && d.device === dev && d.status === "pending") d.status = "revoked"; });
-    H.lesson_join(db, { p_code: codeQ, p_seat: seatQ, p_device: dev }); save(db);
+    // 先排進隊伍，後面的 rpc 會等它做完
+    transact(db => {
+      // 這個座號被「全班平板登入」的模擬平板佔著，就直接讓給這個分頁，不必老師再按允許
+      const s = db.sessions.filter(x => x.code === codeQ && x.active)[0];
+      if (s) db.devices.forEach(d => { if (d.session_id === s.id && d.seat === seatQ && d.status === "active" && /^sim-/.test(d.device) || d.session_id === s.id && d.device === dev && d.status === "pending") d.status = "revoked"; });
+      H.lesson_join(db, { p_code: codeQ, p_seat: seatQ, p_device: dev });
+    });
   }
 
   /* ---------- 老師控制台的示範工具：全班登入、模擬這一頁的作答、開學生平板 ---------- */
@@ -264,24 +274,28 @@
     const t = e.target.closest("[data-demo]"); if (!t) return;
     const a = t.dataset.demo;
     if (a === "wipe") { if (!confirm("清空所有示範資料（課堂、作答），回到剛開始的樣子？")) return; localStorage.removeItem(KEY); location.href = location.pathname; return; }
-    const db = load(), s = db.sessions.find(x => x.id === T.sid); if (!s) return;
-    if (a === "login") {
-      Object.keys(s.groups).map(Number).forEach(seat => { if (!db.devices.some(d => d.session_id === s.id && d.seat === seat && d.status === "active")) db.devices.push({ session_id: s.id, device: "sim-" + seat + "-" + uid().slice(0, 6), seat, status: "active", created_ms: now(), seen_ms: now() }); });
-      save(db); toast("全班已登入（模擬）"); refresh(); return;
-    }
-    /* 模擬離開：兩人切到別的畫面（一人已回來）、一人用 Gemini；沒有登入的平板就先全班登入 */
-    if (a === "away") {
-      const devs = db.devices.filter(d => d.session_id === s.id && d.status === "active").sort((x, y) => x.seat - y.seat);
-      if (devs.length < 3) { toast("先按「全班平板登入」"); return; }
-      const t = now(), page = s.state.page || "", pick = [devs[1], devs[Math.floor(devs.length / 2)], devs[devs.length - 1]];
-      db.focus = (db.focus || []).filter(f => !(f.session_id === s.id && f.end_ms == null && pick.some(d => d.device === f.device)));
-      db.focus.push({ session_id: s.id, device: pick[0].device, seat: pick[0].seat, page, kind: "hidden", free: false, since_ms: t - 20000, end_ms: null });
-      db.focus.push({ session_id: s.id, device: pick[1].device, seat: pick[1].seat, page, kind: "blur", free: false, since_ms: t - 95000, end_ms: t - 30000 });
-      db.focus.push({ session_id: s.id, device: pick[1].device, seat: pick[1].seat, page, kind: "blur", free: false, since_ms: t - 8000, end_ms: null });
-      db.focus.push({ session_id: s.id, device: pick[2].device, seat: pick[2].seat, page, kind: "gemini", free: false, since_ms: t - 40000, end_ms: null });
-      save(db); toast("已模擬：兩人離開、一人用 Gemini"); refresh(); return;
-    }
-    if (a === "sim") { const p = curP(); const n = simulate(db, s, p); save(db); toast(n ? `已模擬 ${n} 份作答` : "這一頁沒有可以模擬的作答"); refresh(); }
+    const sid = T.sid, p = a === "sim" ? curP() : null;
+    const msg = await transact(db => {
+      const s = db.sessions.find(x => x.id === sid); if (!s) return;
+      if (a === "login") {
+        Object.keys(s.groups).map(Number).forEach(seat => { if (!db.devices.some(d => d.session_id === s.id && d.seat === seat && d.status === "active")) db.devices.push({ session_id: s.id, device: "sim-" + seat + "-" + uid().slice(0, 6), seat, status: "active", created_ms: now(), seen_ms: now() }); });
+        return "全班已登入（模擬）";
+      }
+      /* 模擬離開：兩人切到別的畫面（一人已回來）、一人用 Gemini；沒有登入的平板就先全班登入 */
+      if (a === "away") {
+        const devs = db.devices.filter(d => d.session_id === s.id && d.status === "active").sort((x, y) => x.seat - y.seat);
+        if (devs.length < 3) return "先按「全班平板登入」";
+        const t = now(), page = s.state.page || "", pick = [devs[1], devs[Math.floor(devs.length / 2)], devs[devs.length - 1]];
+        db.focus = (db.focus || []).filter(f => !(f.session_id === s.id && f.end_ms == null && pick.some(d => d.device === f.device)));
+        db.focus.push({ session_id: s.id, device: pick[0].device, seat: pick[0].seat, page, kind: "hidden", free: false, since_ms: t - 20000, end_ms: null });
+        db.focus.push({ session_id: s.id, device: pick[1].device, seat: pick[1].seat, page, kind: "blur", free: false, since_ms: t - 95000, end_ms: t - 30000 });
+        db.focus.push({ session_id: s.id, device: pick[1].device, seat: pick[1].seat, page, kind: "blur", free: false, since_ms: t - 8000, end_ms: null });
+        db.focus.push({ session_id: s.id, device: pick[2].device, seat: pick[2].seat, page, kind: "gemini", free: false, since_ms: t - 40000, end_ms: null });
+        return "已模擬：兩人離開、一人用 Gemini";
+      }
+      if (a === "sim") { const n = simulate(db, s, p); return n ? `已模擬 ${n} 份作答` : "這一頁沒有可以模擬的作答"; }
+    });
+    if (msg) { toast(msg); refresh(); }
   });
 
   /* ---------- 模擬作答 ---------- */
