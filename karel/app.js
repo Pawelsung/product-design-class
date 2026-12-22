@@ -56,7 +56,7 @@ function choose(i){
 }
 let raw
 function draw(){
- let {W,H,x,y,d,walls,points}=w
+ let {W,H,x,y,d,walls,points,dead,bump,hit}=w
  let svg='<svg role="img" aria-label="Karel 地圖" viewBox="-.55 -.13 '+(W+.75)+' '+(H+.75)+'"><rect width="'+W+'" height="'+H+'" rx=".06" fill="white" stroke="#8189a7" stroke-width=".045"/>'
  for(let j=1;j<W;j++)svg+='<path d="M'+j+' 0v'+H+'" stroke="#dfe2ed" stroke-width=".022"/>'
  for(let j=1;j<H;j++)svg+='<path d="M0 '+j+'h'+W+'" stroke="#dfe2ed" stroke-width=".022"/>'
@@ -69,14 +69,28 @@ function draw(){
  const [a,b]=coord.split(',').map(Number)
  svg+='<g transform="translate('+(a-.5)+' '+(H-b+.5)+') scale('+(x===a&&y===b?.6:1)+')"><path d="M0 -.26L.25 0 0 .26 -.25 0Z" fill="#ffc451" stroke="#df881b" stroke-width=".04"/><text y=".07" font-weight="bold" font-size=".2" text-anchor="middle" fill="#764500">'+points[coord]+'</text></g>'
  }
- svg+='<g transform="translate('+(x-.5)+' '+(H-y+.5)+') rotate('+(-90*d)+')"><rect x="-.46" y="-.46" width=".92" height=".92" rx=".16" fill="#7655ed" opacity=".09"/><path d="M0 -.22V-.36" stroke="#5035af" stroke-width=".045"/><circle cy="-.35" r=".058" fill="#8b64fb"/><rect x="-.34" y="-.22" width=".64" height=".51" rx=".15" fill="#7051e5" stroke="#4c37ac" stroke-width=".025"/><rect x="-.24" y="-.125" width=".45" height=".26" rx=".09" fill="#292352"/><g fill="#fff"><circle cx="-.10" r=".045"/><circle cx=".084" r=".045"/></g><path d="M.345 -.114L.48 0 .345 .114Z" fill="#4d33b3"/></g></svg>'
+ // 撞到的那道牆畫成紅色
+ if(hit)svg+='<path d="'+hit+'" stroke="#e5484d" stroke-linecap="round" stroke-width=".13"/>'
+ // bump：撞上去那一下往前衝的距離；dead：撞壞了，身體反白、眼睛變成 ×
+ const [dx,dy]=[[1,0],[0,1],[-1,0],[0,-1]][d],o=bump||0
+ svg+='<g transform="translate('+(x-.5+dx*o)+' '+(H-y+.5-dy*o)+') rotate('+(-90*d)+')">'+(dead
+  ?'<rect x="-.46" y="-.46" width=".92" height=".92" rx=".16" fill="#e5484d" opacity=".16"/><path d="M0 -.22V-.36" stroke="#333851" stroke-width=".045"/><circle cy="-.35" r=".058" fill="#fff" stroke="#333851" stroke-width=".025"/><rect x="-.34" y="-.22" width=".64" height=".51" rx=".15" fill="#fff" stroke="#333851" stroke-width=".035"/><rect x="-.24" y="-.125" width=".45" height=".26" rx=".09" fill="#fff" stroke="#333851" stroke-width=".025"/><path d="M-.145 -.045l.09 .09M-.055 -.045l-.09 .09M.039 -.045l.09 .09M.129 -.045l-.09 .09" stroke="#e5484d" stroke-width=".035" stroke-linecap="round"/><path d="M.345 -.114L.48 0 .345 .114Z" fill="#fff" stroke="#333851" stroke-width=".025"/>'
+  :'<rect x="-.46" y="-.46" width=".92" height=".92" rx=".16" fill="#7655ed" opacity=".09"/><path d="M0 -.22V-.36" stroke="#5035af" stroke-width=".045"/><circle cy="-.35" r=".058" fill="#8b64fb"/><rect x="-.34" y="-.22" width=".64" height=".51" rx=".15" fill="#7051e5" stroke="#4c37ac" stroke-width=".025"/><rect x="-.24" y="-.125" width=".45" height=".26" rx=".09" fill="#292352"/><g fill="#fff"><circle cx="-.10" r=".045"/><circle cx=".084" r=".045"/></g><path d="M.345 -.114L.48 0 .345 .114Z" fill="#4d33b3"/>')+'</g></svg>'
  el('world').innerHTML=svg
- el('coord').textContent='位置 ('+x+', '+y+')　·　朝'+['東','北','西','南'][d]
+ el('coord').textContent='位置 ('+x+', '+y+')　·　朝'+['東','北','西','南'][d]+(dead?'　·　撞壞了':'')
  el('count').textContent=Object.values(points).reduce((a,b)=>a+b,0)+' 個'+(points[x+','+y]?'（腳下 '+points[x+','+y]+'）':'')
 }
 function mark(line){
  if(highlight)cm.removeLineClass(highlight,'background','current')
  if(line){highlight=cm.addLineClass(line-1,'background','current');cm.scrollIntoView({line:line-1,ch:0},35)}
+}
+// 程式執行中出錯：Karel 撞壞。撞牆的先往牆衝一下、牆變紅，再反白、眼睛變成 ×
+function crash(kind){
+ const {x,y,d,H}=w
+ if(kind!=='wall'){w.dead=true;draw();return}
+ w.hit=['M'+x+' '+(H-y)+'v1','M'+(x-1)+' '+(H-y)+'h1','M'+(x-1)+' '+(H-y)+'v1','M'+(x-1)+' '+(H-y+1)+'h1'][d]
+ const now=w;w.bump=.32;draw()
+ setTimeout(()=>{if(w!==now)return;w.bump=0;w.dead=true;draw()},170)
 }
 function pause(){
  playing=false;clearTimeout(timer)
@@ -113,6 +127,8 @@ function advance(){
  if(pos>=events.length){
  pause();if(done.line)mark(done.line)
  msg(done.message,done.ok?'good':'bad')
+ // 舊版判定程式沒有 crash，看有沒有 line 這一欄（只有執行中出錯才會有）
+ if(!done.ok&&(done.crash||'line' in done))crash(done.crash||(/牆/.test(done.message)?'wall':'error'))
  if(task!==8&&done.ok&&worlds.length===1){storage[key()+'passed']='yes';nav()}
  done=null
  }else if(playing)timer=setTimeout(advance,+el('speed').value)
@@ -126,11 +142,11 @@ function execute(mode){
  reset();waiting=true;msg('正在執行 Python…')
  const all=mode==='submit'||mode==='test'
  const code=cm.getValue()
- clock=setTimeout(()=>{reset();msg('執行逾時，已停止。請檢查迴圈的停止條件。','bad')},4000)
+ clock=setTimeout(()=>{reset();crash('error');msg('Karel 撞壞了！執行太久，已停止。請檢查迴圈的停止條件。','bad')},4000)
  worker.onmessage=e=>{
  if(e.data.ready)return
  waiting=false;clearTimeout(clock)
- if(e.data.error)return msg(e.data.error,'bad')
+ if(e.data.error){if(!all)crash('error');return msg(e.data.error,'bad')}
  const runs=e.data.runs
  if(all){
  const passed=runs.filter(r=>r.ok).length

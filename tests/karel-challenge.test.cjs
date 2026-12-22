@@ -314,7 +314,9 @@ test("判定：題目帶 check 就照它判（哪幾格有幾個、停在哪裡�
   assert.ok(run(carry + "    turn_left()\n", { ...check, end: [3, 1] }).ok, "end 只寫位置就不管方向");
   assert.equal(run(carry + "    turn_left()\n    turn_left()\n    move()\n", { ...check, end: [3, 1] }).message, "請停在 (3, 1)。");
   assert.ok(run(carry + "    turn_left()\n    turn_left()\n    move()\n", { beepers: check.beepers }).ok, "不寫 end 就不管停在哪裡");
-  assert.match(run(carry + "    move()\n", check).message, /^第 6 行 · 前方有牆/);
+  const crashed = run(carry + "    move()\n", check);
+  assert.match(crashed.message, /^第 6 行 · Karel 撞牆了/);
+  assert.equal(crashed.crash, "wall", "撞牆：畫面要畫撞上去、牆變紅、Karel 反白打叉");
   assert.ok(run("def main():\n    move()\n    pick_beeper()\n", { beepers: {} }).ok, "beepers 是空的：地圖上不能留 Beeper");
 });
 
@@ -348,7 +350,8 @@ test("判定：好幾張地圖時每張各自判定，同一份程式要每張�
   // 照第一張寫死的程式：第一張過，第二張不過
   const fixed = judge({ task: 0, code: carry, worlds: maps });
   assert.deepEqual(fixed.map(r => r.ok), [true, false]);
-  assert.equal(fixed[1].message, "第 3 行 · 這一格沒有 Beeper 可以撿。");
+  assert.equal(fixed[1].message, "第 3 行 · Karel 撞壞了！這一格沒有 Beeper 可以撿。");
+  assert.equal(fixed[1].crash, "beeper", "沒有 Beeper 還去撿：Karel 也撞壞");
   // 會自己判斷的程式：兩張都過
   const smart = "def main():\n    while not on_beeper():\n        move()\n    pick_beeper()\n    move()\n    put_beeper()\n";
   assert.deepEqual(judge({ task: 0, code: smart, worlds: maps }).map(r => r.ok), [true, true]);
