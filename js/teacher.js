@@ -328,7 +328,7 @@ function clearAnswer(x) { delete x.answer; delete x.answers; delete x.why; }
 const act = {
   // 從「上課前」頁按下一頁時，若還沒開始計時就自動開始
   // endId：先把那一頁收卷再換頁，同一次寫入，學生不會看到兩頁同時開放
-  go: (id, endId) => patchState(s => { if (endId) Object.assign(pg(s, endId), { open: false, ended: true }); if (s.sketch && sketchOn()) SKWALL.live.adhocClose(s); /* 換頁就收掉臨時畫板 */ const from = pageById(T.session.lesson, s.page); if (!s.classStart && from && from.type === "login" && id !== s.page) s.classStart = Clock.now(); s.page = id;
+  go: (id, endId) => patchState(s => { if (endId) Object.assign(pg(s, endId), { open: false, ended: true }); if (s.sketch && sketchOn()) SKWALL.live.adhocClose(s); /* 換頁就收掉臨時畫板 */ const from = pageById(T.session.lesson, s.page); if (!s.classStart && from && from.type === "login" && id !== s.page) s.classStart = Clock.now(); s.page = id; if (s.pages && s.pages[id]) delete s.pages[id].pager; /* 換到新的一頁，投影回到自動翻頁 */
     // 進到手套挑戰帶入頁（或直接跳到 2-2）就先指定第一輪操作者，學生平板馬上看得到
     if ((id === "2-2p" || id === "2-2") && pageById(T.session.lesson, "2-2")) { const x = pg(s, "2-2"); if (!x.round || x.round === 1) fillGloveOps(x, 1); } }),
   open: id => patchState(s => { const x = pg(s, id); x.open = true; x.ended = false; x.openedAt = x.openedAt || Clock.now(); }),
@@ -346,6 +346,8 @@ const act = {
   }),
   classStart: on => patchState(s => { s.classStart = on ? Clock.now() : null; }),
   step: (id, n) => patchState(s => { pg(s, id).step = n; }),
+  // 投影分頁：move 是累計翻了幾次，投影照差額翻；自己翻過就停在那一頁，按「繼續自動翻頁」才會再自己動
+  pager: (id, v) => patchState(s => { const x = pg(s, id), o = x.pager || {}; x.pager = v === "hold" || v === "auto" ? { hold: v === "hold", move: o.move || 0 } : { hold: true, move: (o.move || 0) + Number(v) }; }),
   timer: sec => patchState(s => { s.timer = sec ? { end: Clock.now() + sec * 1000, total: sec } : null; }),
   extend: sec => patchState(s => {
     const now = Clock.now(), on = s.timer && s.timer.end > now;
@@ -776,6 +778,8 @@ function dockRow(p, x) {
   if (p.type === "cards") rows.push(b("seg", 1, "第一段：抽角色卡", { on: (x.seg || 1) === 1 }) + b("seg", 2, "第二段：整理需求", { on: x.seg === 2 }));
   if (p.type === "pickone" || p.type === "form") rows.push(`<span>放大</span>` + gids().map(g => b("focus", g, g + " 組", { on: x.focus === g, aria: `放大第 ${g} 組到投影，再按一次收回` })).join(""));
   if (tool && tool.dock) { const r = tool.dock(p, x, TAPI); if (r) rows.push(...[].concat(r)); }
+  // 投影有分頁時才出現（投影發現放不下會回報 paged，見 reportPaged）
+  if (x.paged) { const hold = !!(x.pager && x.pager.hold); rows.push(b("pager", -1, "‹ 往前翻", { aria: "投影往前翻一頁" }) + b("pager", hold ? "auto" : "hold", hold ? "繼續自動翻頁" : "暫停翻頁", { on: hold }) + b("pager", 1, "往後翻 ›", { aria: "投影往後翻一頁" })); }
   return rows.map(r => `<div class="nb-acts">${r}</div>`).join("");
 }
 function controls(p, x) {
@@ -1480,7 +1484,20 @@ function screenSwap(html) {
   runPagers();
 }
 // 清單放不下時：一次只顯示放得下的幾項，每隔幾秒換下一批；data-pager="tail" 只顯示最後一批（逐行揭示用）
+/* 投影第一次發現這一頁要分頁時，在頁面狀態記一次 paged，控制台才會出現翻頁按鈕。
+   只寫這一次；和老師的操作撞在一起就放棄，過一會兒再試，不跳提示。 */
+async function reportPaged() {
+  if (T.mode !== "screen" || T.busy || !T.session || PS(curP().id).paged || Clock.now() < (PAGER.retry || 0)) return;
+  PAGER.retry = Clock.now() + 5000;
+  const { token, sid } = T, s = JSON.parse(JSON.stringify(st()));
+  s.pages = s.pages || {}; pg(s, curP().id).paged = true;
+  const r = await rpc("lesson_teacher_update", { p_token: token, p_id: sid, p_rev: T.session.rev, p_state: s });
+  if (r && r.ok && canPoll(token, sid)) refresh();
+}
 function runPagers(flip) {
+  const px = T.session && PS(curP().id).pager || {}, now = T.session ? curP().id : null, hold = !!px.hold;
+  if (PAGER.page !== now) { PAGER.page = now; PAGER.move = px.move || 0; }   // 剛換到這一頁：之前翻過幾次不重算
+  const delta = (px.move || 0) - PAGER.move; PAGER.move = px.move || 0;
   document.querySelectorAll(".sc [data-pager]").forEach((box, bi) => {
     const key = bi, sel = box.dataset.pagerItems;
     const items = sel ? [...box.querySelectorAll(sel)] : [...box.children].filter(c => !c.classList.contains("pg-dots"));
@@ -1512,14 +1529,16 @@ function runPagers(flip) {
     // data-pager-new：剛揭曉的項目在別批時，直接翻到那一批
     const fresh = !flip && "pagerNew" in box.dataset ? pages.findIndex(pg => pg.some(c => c.querySelector(".is-new"))) : -1;
     if (fresh >= 0) PAGER.idx[key] = fresh;
-    const due = flip && !tail && PAGER.t % (+box.dataset.pagerMs || PAGER.every) < 1000;
+    const due = flip && !hold && !tail && PAGER.t % (+box.dataset.pagerMs || PAGER.every) < 1000;
     if (due) PAGER.idx[key] = (PAGER.idx[key] || 0) + 1;
-    const i = tail ? pages.length - 1 : (PAGER.idx[key] || 0) % pages.length;
+    if (delta && !tail) PAGER.idx[key] = (PAGER.idx[key] || 0) + delta;
+    const n0 = (PAGER.idx[key] || 0) % pages.length, i = tail ? pages.length - 1 : n0 < 0 ? n0 + pages.length : n0;
+    if (!tail) setTimeout(reportPaged, 0);
     pages.forEach((pg, n) => pg.forEach(c => { if (n !== i) { c.hidden = true; c.setAttribute("data-pager-hidden", ""); } else if (due) c.classList.add("pg-in"); }));
     if (pages[i].length === 1) fitOne(pages[i][0], parseFloat(getComputedStyle(box).fontSize) * 1.5);
     if (!dots) { dots = document.createElement("div"); dots.className = "pg-dots"; box.appendChild(dots); }
     dots.hidden = false;
-    dots.innerHTML = tail ? `<span>只顯示最新的幾行</span>` : pages.map((_, n) => `<i class="${n === i ? "on" : ""}"></i>`).join("") + `<span>${i + 1} / ${pages.length}</span>`;
+    dots.innerHTML = tail ? `<span>只顯示最新的幾行</span>` : pages.map((_, n) => `<i class="${n === i ? "on" : ""}"></i>`).join("") + `<span>${hold ? "暫停　" : ""}${i + 1} / ${pages.length}</span>`;
   });
 }
 if (T.mode === "screen") {
@@ -1621,6 +1640,7 @@ document.addEventListener("click", async e => {
     case "skshow": { const id = t.dataset.v; if (canSketch(p)) await settle(patchState(s => { SKWALL.live.adhocShow(s, id); })); break; }
     case "skend": if (p.adhoc && await settle(patchState(s => { SKWALL.live.adhocClose(s); }))) window.scrollTo(0, 0); break;
     case "skdrive": if (sketchOn()) await SKWALL.drive.click(t, TAPI); break;
+    case "pager": act.pager(p.id, t.dataset.v); break;
     case "panel": patchState(s => { pg(s, p.id).panel = Number(t.dataset.v); }); break;
     case "reveal2": patchState(s => { pg(s, p.id).reveal2 = !pg(s, p.id).reveal2; }); break;
     case "timer": if (await act.timer(+t.dataset.v)) dismissSheet(); break;

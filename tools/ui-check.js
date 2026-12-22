@@ -272,7 +272,9 @@
     const L = LESSONS[T.session.lesson], bad = []; let ok = 0;
     for (const p of L.pages) {
       if (opt.only && !p.id.startsWith(opt.only)) continue;
-      for (const [name, ps] of states(p)) {
+      // 控制台多看一個狀態：投影有分頁時，底部會多一列翻頁按鈕
+      const list = states(p).concat(want ? [] : [["投影分頁", { open: typeof answerable === "function" && answerable(p), paged: true, pager: { hold: true, move: 0 } }]]);
+      for (const [name, ps] of list) {
         let issues;
         try { await showTeacher(p.id, ps, "class"); issues = measure(kind); } catch (e) { issues = [{ type: "錯誤", msg: e.message }]; }
         if (issues.length) bad.push({ where: kind, lesson: T.session.lesson, page: p.id, state: name, issues }); else ok++;
