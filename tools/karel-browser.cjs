@@ -35,7 +35,11 @@ const assert=require('node:assert/strict')
  const f=s.frameLocator('.kl-dialog iframe')
  await f.locator('#message').filter({hasText:'準備就緒'}).waitFor()
  assert.equal(await f.locator('#title').innerText(),'沿路補點')
- const code='def main():\n    while front_is_clear():\n        if not on_beeper():\n            put_beeper()\n        move()\n    if not on_beeper():\n        put_beeper()'
+ // 解答不放在公開的 repo：從老師電腦上不上傳的檔案讀（只含第 3 節基本題解法的 .py 檔）。
+ // 預設在 Karel-Lab 旁邊的 Karel-Planning/solutions/沿路補點.py，也可以用環境變數 KAREL_L3_SOLUTION 指到別的檔。
+ const solution=process.env.KAREL_L3_SOLUTION||require('path').resolve(__dirname,'../../Karel-Planning/solutions/沿路補點.py')
+ if(!require('fs').existsSync(solution))throw new Error('找不到第 3 節的參考解答：'+solution+'（這個檔只放老師電腦，不上傳）')
+ const code=require('fs').readFileSync(solution,'utf8')
  await f.locator('.CodeMirror').evaluate((n,c)=>n.CodeMirror.setValue(c),code)
  await s.waitForFunction(()=>JSON.parse(localStorage.getItem('pdc-demo-db')).responses.some(r=>r.data.code))
  await s.locator('.kl-dialog button').click()
@@ -43,7 +47,8 @@ const assert=require('node:assert/strict')
  await f.locator('#message').filter({hasText:'準備就緒'}).waitFor()
  assert.equal(await f.locator('.CodeMirror').evaluate(n=>n.CodeMirror.getValue()),code)
  await f.locator('#submit').click()
- await s.getByRole('status').filter({hasText:'已繳交 · 3 / 3'}).first().waitFor()
+ // 這一節有挑戰題之後，訊息會多寫是哪一題
+ await s.getByRole('status').filter({hasText:/已繳交 · (基本題 )?3 \/ 3/}).first().waitFor()
  await t.locator('.kl-page details').waitFor({state:'attached'})
  await screen.getByText(/已繳交 1/).waitFor()
  assert.equal(await screen.locator('.kl-page pre').count(),0)
