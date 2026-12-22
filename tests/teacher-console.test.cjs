@@ -385,3 +385,18 @@ test("其他裝置正在輸入框打字：先不跳到新的一節，打完才�
   assert.equal(c.run("followNext()"), true);
   assert.deepEqual([...c.run("gone")], ["?s=B2"]);
 });
+
+test("投影分頁：回報有分頁才出現翻頁按鈕；自己翻就停住，換頁後回到自動翻", async () => {
+  const none = classroom("1-6", { open: true });
+  assert.doesNotMatch(none.app.innerHTML, /data-act="pager"/);
+  const { app, click, T, writes } = classroom("1-6", { open: true, paged: true });
+  assert.equal(app.innerHTML.match(/data-act="pager"/g).length, 3);
+  await click("pager", "hold");
+  assert.deepEqual(JSON.parse(JSON.stringify(writes.at(-1).pages["1-6"].pager)), { hold: true, move: 0 });
+  assert.match(app.innerHTML, /繼續自動翻頁/);
+  await click("pager", "1"); await click("pager", "-1"); await click("pager", "-1");
+  assert.deepEqual(JSON.parse(JSON.stringify(T.session.state.pages["1-6"].pager)), { hold: true, move: -1 });
+  assert.equal(T.session.state.pages["1-6"].open, true);
+  await click("pager", "auto");
+  assert.equal(T.session.state.pages["1-6"].pager.hold, false);
+});
