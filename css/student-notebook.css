@@ -21,7 +21,7 @@ html.st-paper .st-main :focus-visible, html.st-paper .st-top :focus-visible { ou
 /* 頂列：座號、小組、倒數；一條深綠橫線，不用整條色塊 */
 html.st-paper .st-top { background: var(--bg); color: var(--ink); border-bottom: 2px solid var(--ink); box-shadow: none; padding-top: 12px; padding-bottom: 10px; font-size: 1.05rem; }
 html.st-paper .st-top .who b { background: var(--green); color: var(--white); }
-html.st-paper .st-top .tag { background: var(--chip); color: var(--ink); }
+html.st-paper .st-top .tag { background: var(--chip); color: var(--ink); font-size: .84rem; }
 html.st-paper .st-top .tag.me { background: var(--stp-mark); color: var(--ink); }
 html.st-paper .st-top .timer { background: transparent; color: var(--stp-rust); box-shadow: none; font-size: 1.2rem; padding: 0; }
 html.st-paper .st-top .timer.low { background: transparent; color: var(--stp-rust); box-shadow: none; text-decoration: underline; }
@@ -112,6 +112,10 @@ html.st-paper .st-main details > summary { padding: 10px 0; min-height: 44px; cu
 html.st-paper label.soft.row { min-height: 44px; }
 html.st-paper .meme-panel, html.st-paper .meme-crop { background: transparent; }
 html.st-paper .meme-crop img { mix-blend-mode: multiply; }
+
+/* 小標籤與註記：平板上至少 13px */
+html.st-paper .guide-example b { font-size: max(.85em, .82rem); }
+html.st-paper .rolecard .note, html.st-paper .gcard .gc-n { font-size: .84rem; }
 
 /* 封面：和投影的封面同一套——紙色底、深綠標題線，圖留在深綠板子上 */
 html.st-paper .cover-card { background: transparent; background-image: none; color: var(--ink); border: 0; border-radius: 0; padding: 0 0 4px; box-shadow: none; }

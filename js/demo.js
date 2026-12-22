@@ -348,6 +348,15 @@
     });
     return n;
   }
+  /* 給 tools/ui-check.js（全課程畫面檢查）用：一次讓某堂課全班登入、每一頁都模擬作答 */
+  window.DEMO_SIM = {
+    fill(sid) {
+      const db = load(), s = db.sessions.find(x => x.id === sid); if (!s) return 0;
+      Object.keys(s.groups).map(Number).forEach(seat => { if (!db.devices.some(d => d.session_id === s.id && d.seat === seat && d.status === "active")) db.devices.push({ session_id: s.id, device: "sim-" + seat + "-" + uid().slice(0, 6), seat, status: "active", created_ms: now(), seen_ms: now() }); });
+      let n = 0; LESSONS[s.lesson].pages.forEach(p => { if (answerable(p)) n += simulate(db, s, p); });
+      save(db); return n;
+    }
+  };
   function simWSQ(p) {
     const d = {};
     p.sections.forEach(sec => sec.items.forEach(it => {

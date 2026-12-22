@@ -220,17 +220,17 @@ if (typeof document !== "undefined" && document.head && document.createElement) 
 .e4-talk { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(1.4 * var(--u)); }
 .e4-talk.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(2 * var(--u)); }
 .e4-ph { background: var(--white); border: 1px solid var(--line); border-radius: calc(1.4 * var(--u)); padding: calc(1 * var(--u)) calc(1.3 * var(--u)); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: calc(.6 * var(--u)) calc(.6 * var(--u)); }
-.e4-ph b { font-size: calc(2.3 * var(--u)); line-height: 1.2; color: var(--green); }
-.e4-ph span { grid-column: 1 / -1; font-size: calc(1.8 * var(--u)); color: var(--muted); }
+.e4-ph b { font-size: max(calc(2.3 * var(--u)), var(--f18, 0px)); line-height: 1.2; color: var(--green); }
+.e4-ph span { grid-column: 1 / -1; font-size: max(calc(1.8 * var(--u)), var(--f18, 0px)); color: var(--muted); }
 .e4-talk.n4 .e4-ph { padding: calc(2.4 * var(--u)) calc(2.4 * var(--u)); }
 .e4-talk.n4 .e4-ph b { font-size: calc(3.2 * var(--u)); }
-.e4-talk.n4 .e4-ph span { font-size: calc(2.4 * var(--u)); }
+.e4-talk.n4 .e4-ph span { font-size: max(calc(2.4 * var(--u)), var(--f18, 0px)); }
 /* 投影：組裝步驟 */
 .e4-one, .e4-multi { width: 100%; height: 100%; align-self: stretch; }
 .e4-one { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: calc(2.4 * var(--u)); align-items: center; }
 .e4-one > img { width: 100%; max-height: 100%; object-fit: contain; border-radius: calc(1.2 * var(--u)); box-shadow: 0 calc(.3 * var(--u)) calc(1.2 * var(--u)) rgba(0,0,0,.18); }
 .e4-one.wide { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
-.e4-one.wide .e4-ol li { font-size: calc(2 * var(--u)); }
+.e4-one.wide .e4-ol li { font-size: max(calc(2 * var(--u)), var(--f18, 0px)); }
 .e4-pic { width: 100%; height: 100%; align-self: stretch; display: grid; place-items: center; min-height: 0; }
 .e4-pic img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 .e4-side { display: grid; gap: calc(1.4 * var(--u)); align-content: center; }
@@ -241,14 +241,20 @@ if (typeof document !== "undefined" && document.head && document.createElement) 
 .e4-multi figure img { width: 100%; height: 100%; min-height: 0; object-fit: contain; border-radius: calc(1 * var(--u)); }
 .e4-multi > .e4-tip { grid-column: 1 / -1; }
 .e4-ol { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(1 * var(--u)); }
-.e4-ol li, .e4-tip { margin: 0; display: flex; align-items: center; gap: calc(1.2 * var(--u)); background: var(--white); border: 1px solid var(--line); border-radius: calc(1.2 * var(--u)); padding: calc(1 * var(--u)) calc(1.4 * var(--u)); font-size: calc(2.2 * var(--u)); line-height: 1.3; }
-.e4-k, .e4-tip-ic { flex: none; width: calc(3.6 * var(--u)); height: calc(3.6 * var(--u)); border-radius: 50%; background: var(--red); color: #fff; display: grid; place-items: center; font-size: calc(2 * var(--u)); font-weight: 800; }
+.e4-ol li, .e4-tip { margin: 0; display: flex; align-items: center; gap: calc(1.2 * var(--u)); background: var(--white); border: 1px solid var(--line); border-radius: calc(1.2 * var(--u)); padding: calc(1 * var(--u)) calc(1.4 * var(--u)); font-size: max(calc(2.2 * var(--u)), var(--f18, 0px)); line-height: 1.3; }
+.e4-k, .e4-tip-ic { flex: none; width: calc(3.6 * var(--u)); height: calc(3.6 * var(--u)); border-radius: 50%; background: var(--red); color: #fff; display: grid; place-items: center; font-size: max(calc(2 * var(--u)), var(--f18, 0px)); font-weight: 800; }
 .e4-st { flex: 1; min-width: 0; }
 .e4-tip { background: var(--gold-soft); border-color: var(--gold); font-weight: 700; }
 .e4-tip-ic { background: var(--gold); }
+@media (max-aspect-ratio: 3/2) {
+  .e4-one .e4-side, .e4-one .e4-ol { gap: calc(.7 * var(--u)); }
+  .e4-one .e4-side li, .e4-one .e4-side .e4-tip { padding-block: calc(.6 * var(--u)); line-height: 1.25; }
+}
 /* 學生平板 */
 .ls-s .e4-cut, .ls-s .e4-talk { --u: 6px; }
 .ls-s .e4-talk { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ls-s .e4-ph span, .ls-s .e4-dim b small { font-size: 13px; }
+.ls-s .e4-ph .ls-spk { font-size: 1rem; width: 2.2rem; height: 2.2rem; }
 .e4-s { display: grid; gap: 8px; }
 .e4-s > img { width: 100%; max-height: 300px; object-fit: contain; border-radius: 10px; }
 .e4-s .e4-ol li, .e4-s .e4-tip { font-size: 1rem; padding: 8px 10px; gap: 8px; }

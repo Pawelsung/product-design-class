@@ -66,16 +66,19 @@
       let best = null, bestE = Infinity;
       if (hasFan) rows.forEach(r => { const e = predError(fanOf(state, r.g), r.s); if (e != null && e < bestE) { bestE = e; best = r.g; } });
       const maxT = 20;
-      const body = rows.map(r => {
+      const trs = rows.map(r => {
         const s = r.s || {}, gr = grades(p, r.s), v = r.speed, fan = fanOf(state, r.g);
         const pred = hasFan ? `<td class="ct-pred">${fan ? `<span>${fan.predictDist ? fan.predictDist + " cm" : "?"} → <b>${windTxt(s.wind)}</b></span><span>${+fan.predictSpeed > 0 ? fan.predictSpeed : "?"} → <b>${v != null ? v : "—"}</b> cm/s</span>` : `<span class="muted">沒有預測</span>`}${best === r.g ? `<em>🎯 最準</em>` : ""}</td>` : "";
         return `<tr class="${r.rank === 1 ? "top" : ""} ${r.has ? "" : "wait"}"><td class="ct-rk">${medal(r.rank) || "—"}</td><td class="ct-gn">第 ${r.g} 組</td>
           <td>${gradeChip(gr.wind, s.wind != null ? windTxt(s.wind) : "")}</td><td>${gradeChip(gr.speed, v != null ? v + " cm/s" : "")}</td><td>${gradeChip(gr.body)}</td><td>${gradeChip(gr.fan)}</td>
-          <td class="ct-tot"><div class="ct-bar"><b style="width:${r.total / maxT * 100}%"></b></div><span>${r.has ? r.total : "—"}</span></td>${pred}</tr>`;
-      }).join("");
+          <td><div class="ct-tot"><div class="ct-bar"><b style="width:${r.total / maxT * 100}%"></b></div><span>${r.has ? r.total : "—"}</span></div></td>${pred}</tr>`;
+      });
       const done = rows.filter(r => r.has).length;
+      // 分成上下兩張同欄寬的表：放得下就接成一張（第二張表頭收起來），放不下（4:3）就由 data-pager 輪播，字才能維持 18pt
+      const half = Math.ceil(trs.length / 2);
+      const colgroup = `<colgroup>${(hasFan ? [5, 9, 13, 15, 7, 6, 12, 33] : [7, 14, 19, 22, 10, 10, 18]).map(w => `<col style="width:${w}%">`).join("")}</colgroup>`;
       return `<div class="sc-hint">四項等第 A＝5 分 … E＝1 分，滿分 20・已登錄 ${done} / ${G.length} 組${hasFan ? "・右欄對照第 5 節的預測，🎯＝猜得最準" : ""}</div>
-        <table class="ct-board ${hasFan ? "wide" : ""}"><thead><tr><th>名次</th><th>組別</th><th>${TT.bi("Wind", "受風")}</th><th>${TT.bi("Speed", "速度")}</th><th>${TT.bi("Body", "車體")}</th><th>${TT.bi("Fan", "風扇")}</th><th>${TT.bi("Total", "總分")}</th>${hasFan ? `<th>${TT.bi("Predict → Actual", "預測 → 實際")}</th>` : ""}</tr></thead><tbody>${body}</tbody></table>`;
+        <div class="ct-pages" data-pager>${[trs.slice(0, half), trs.slice(half)].filter(a => a.length).map(a => `<table class="ct-board ${hasFan ? "wide" : ""}">${colgroup}<thead><tr><th>名次</th><th>組別</th><th>${TT.bi("Wind", "受風")}</th><th>${TT.bi("Speed", "速度")}</th><th>${TT.bi("Body", "車體")}</th><th>${TT.bi("Fan", "風扇")}</th><th>${TT.bi("Total", "總分")}</th>${hasFan ? `<th>${TT.bi("Predict → Actual", "預測 → 實際")}</th>` : ""}</tr></thead><tbody>${a.join("")}</tbody></table>`).join("")}</div>`;
     },
     controls(p, x, api) {
       const scores = x.scores || {}, G = api.gids();
@@ -136,27 +139,41 @@
 .ct-rub { border-collapse: separate; border-spacing: 4px; width: 100%; min-width: 560px; font-size: .85rem; }
 .ct-rub th { text-align: left; vertical-align: bottom; }
 .ct-rub tbody th { font: 700 1.1rem var(--mono); color: var(--green); vertical-align: middle; }
-.ct-rub tbody th small { display: block; font: 400 .7rem var(--font); color: var(--muted); }
+.ct-rub tbody th small { display: block; font: 400 .82rem var(--font); color: var(--muted); }
 .ct-rub td { background: var(--white); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; vertical-align: top; }
 .ct-rub td.hit { background: var(--gold-soft); border: 2px solid var(--gold); font-weight: 700; }
-.ct-board { width: 100%; border-collapse: separate; border-spacing: 0 calc(.45 * var(--u)); font-size: calc(1.65 * var(--u)); }
-.ct-board th { text-align: left; color: var(--muted); font-weight: 500; font-size: calc(1.1 * var(--u)); padding: 0 calc(.8 * var(--u)); }
-.ct-board td { background: var(--white); padding: calc(.5 * var(--u)) calc(.8 * var(--u)); vertical-align: middle; }
+.ct .bi .zh { font-size: max(.85em, 13px); }
+.ct-pages { display: flex; flex-direction: column; min-height: 0; }
+.ct-pages:not([data-pages="2"]) > .ct-board + .ct-board thead { display: none; }
+.ct-board { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0 calc(.45 * var(--u)); font-size: calc(1.65 * var(--u)); }
+.ct-board th { text-align: left; color: var(--muted); font-weight: 500; font-size: calc(1.1 * var(--u)); padding: 0 calc(.5 * var(--u)); }
+.ct-board td { background: var(--white); padding: calc(.5 * var(--u)); vertical-align: middle; white-space: nowrap; }
+.ct-board td.ct-pred { white-space: normal; }
 .ct-board td:first-child { border-radius: calc(.8 * var(--u)) 0 0 calc(.8 * var(--u)); } .ct-board td:last-child { border-radius: 0 calc(.8 * var(--u)) calc(.8 * var(--u)) 0; }
 .ct-board tr.top td { background: var(--gold-soft); }
 .ct-board tr.wait td { background: var(--card); color: var(--muted); }
 .ct-board .ct-g { font-size: calc(1.8 * var(--u)); border-radius: calc(.6 * var(--u)); }
-.ct-board .ct-g + small { font-size: calc(1 * var(--u)); margin-left: calc(.4 * var(--u)); }
-.ct-rk { font-size: calc(2 * var(--u)); text-align: center; width: calc(4 * var(--u)); font-family: var(--mono); }
+.ct-board .ct-g + small { font-size: max(calc(1 * var(--u)), var(--f18, 0px)); margin-left: calc(.4 * var(--u)); }
+.ct-rk { font-size: max(calc(2 * var(--u)), var(--f18, 0px)); text-align: center; width: calc(4 * var(--u)); font-family: var(--mono); }
 .ct-gn { font-weight: 700; white-space: nowrap; }
-.ct-tot { display: flex; align-items: center; gap: calc(.8 * var(--u)); min-width: calc(14 * var(--u)); }
-.ct-tot span { font: 700 calc(2 * var(--u)) var(--mono); color: var(--green); min-width: calc(2.6 * var(--u)); text-align: right; }
+.ct-tot { display: flex; align-items: center; gap: calc(.6 * var(--u)); }
+.ct-tot span { font: 700 max(calc(2 * var(--u)), var(--f18, 0px)) var(--mono); color: var(--green); min-width: calc(2.6 * var(--u)); text-align: right; }
 .ct-bar { flex: 1; height: calc(1.1 * var(--u)); background: var(--card); border-radius: 999px; overflow: hidden; }
 .ct-bar b { display: block; height: 100%; background: var(--green-2); border-radius: 999px; transition: width .6s; }
 .ct-board tr.top .ct-bar b { background: var(--gold); }
-.ct-pred { font-size: calc(1.25 * var(--u)); }
-.ct-pred span { display: block; white-space: nowrap; }
-.ct-pred em { font-style: normal; font-weight: 700; color: var(--red); }
+.ct-pred { font-size: max(calc(1.25 * var(--u)), var(--f18, 0px)); }
+.ct-pred span { display: inline-block; white-space: nowrap; margin-right: .7em; }
+.ct-pred em { display: inline-block; white-space: nowrap; font-style: normal; font-weight: 700; color: var(--red); }
+@media (max-aspect-ratio: 3/2) {
+  .ct-board.wide col:nth-child(2) { width: 11% !important; }
+  .ct-board.wide col:nth-child(3) { width: 15% !important; }
+  .ct-board.wide col:nth-child(4) { width: 18.5% !important; }
+  .ct-board.wide col:nth-child(5), .ct-board.wide col:nth-child(6) { width: 7% !important; }
+  .ct-board.wide col:nth-child(7) { width: 10% !important; }
+  .ct-board.wide col:nth-child(8) { width: 26.5% !important; }
+  body.screen .sc .ct-board .ct-g { min-width: 1.5em; padding: 0 .15em; }
+  body.screen .sc .ct-board th, body.screen .sc .ct-board td { padding-inline: calc(.35 * var(--u)); }
+}
 .ct-ctl .ct-f { display: grid; grid-template-columns: 5.5em auto 1fr; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
 .ct-ctl .ct-f .ct-g + small { display: none; }
 .ct-ctl .ct-f .row { gap: 6px; flex-wrap: wrap; }

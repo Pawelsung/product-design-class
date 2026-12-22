@@ -186,7 +186,7 @@ body.screen .skw-sc .skw-sc-wait .sc-hint { background: var(--gold-soft); font-s
 /* 只交文字的那一份：框裡放他寫的字 */
 .skw-frame.is-text .skw-wait { align-content: center; gap: 4px; padding: 6px 8px; }
 .skw-wait q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; color: var(--skw-ink, var(--ink)); font-weight: 600; line-height: 1.35; quotes: "「" "」"; }
-.skw-wait small { display: block; font-size: .88em; }
+.skw-wait small { display: block; font-size: max(.88em, 12px); }
 .skw-sc-thumb .skw-wait { font-size: .8em; }
 .skw-stage.is-text { min-height: 180px; }
 .skw-stage.is-text .skw-wait { font-size: 17px; }
@@ -217,4 +217,4 @@ body.screen .skw-sc .skw-sc-wait .sc-hint { background: var(--gold-soft); font-s
 .skw-sc-line { display: flex; align-items: baseline; justify-content: space-between; gap: calc(2 * var(--u)); }
 .skw-sc-ask { min-width: 0; color: var(--muted); font-size: var(--f24, calc(2.65 * var(--u))); line-height: 1.25; }
 .skw-sc-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.skw-sc-tip { display: flex; justify-content: flex-end; color: var(--muted); font-size: calc(1.3 * var(--u)); }
+.skw-sc-tip { display: flex; justify-content: flex-end; color: var(--muted); font-size: max(calc(1.3 * var(--u)), var(--f18, 1px)); }

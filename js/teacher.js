@@ -1221,8 +1221,12 @@ function screenBody(p, x) {
       const result = x.published ? votes + answer : `<div class="sc-opts">${p.options.length <= 2 ? p.options.map(o => `<span>${esc(o)}</span>`).join("") : ""}</div>${votes}`;
       if (p.intro3) {
         const concl = x.step ? p.lines.slice(0, Math.max(0, x.step - p.intro3.length)) : [];
-        if (concl.length) return `<div class="sc-hint">${esc(p.question)}</div>${result}<section class="sc-conclude"><h3>結論</h3><ol>${concl.map(l => `<li>${esc(l)}</li>`).join("")}</ol></section>`;
-        return evidenceChart() + `<div class="sc-defs">${p.intro3.slice(0, x.step || 0).map(([a, b]) => `<div class="sc-def"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join("")}</div><div class="sc-hint">${esc(p.question)}</div>${x.published ? result : `<div class="sc-optrow">${result}</div>`}${x.step ? `<ul class="sc-lines" data-pager="tail">${p.lines.slice(0, Math.max(0, x.step - p.intro3.length)).map(l => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}`;
+        // 公布後長條和答案左右並排，省下的高度留給統計圖
+        const row = `<div class="${x.published ? "sc-pubrow" : "sc-optrow"}">${result}</div>`;
+        if (concl.length) return `<div class="sc-hint">${esc(p.question)}</div>${x.published ? row : result}<section class="sc-conclude"><h3>結論</h3><ol>${concl.map(l => `<li>${esc(l)}</li>`).join("")}</ol></section>`;
+        const defs = p.intro3.slice(0, x.step || 0).map(([a, b]) => `<div class="sc-def"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join("");
+        // 統計圖和三種方法放不下時（4:3 投影公布後）自動輪播，不縮字
+        return `<div class="sc-evpage" data-pager data-pager-new>${evidenceChart()}${defs ? `<div class="sc-defs">${defs}</div>` : ""}</div><div class="sc-hint">${esc(p.question)}</div>${row}`;
       }
       const showReveal = p.revealImg && x.reveal2;
       const mainImg = showReveal ? p.revealImg : p.img;
@@ -1265,7 +1269,7 @@ function screenBody(p, x) {
       return `<div class="sc-groups" data-pager>${G.map(g => { const r = groupResponse(T.responses, p.id, g); const d = r && r.sent;
         const tag = p.id !== "1-8" && productOf(g) ? `<span class="sc-tag sc-prod">${esc(productOf(g))}</span>` : "";
         if (!d) return `<div class="sc-g wait"><h3><span class="sc-gname">第 ${g} 組</span>${tag}</h3><span>${PS(p.id).open ? "討論中…" : "等待開始"}</span></div>`;
-        if (p.id === "1-8") return `<div class="sc-g"><h3>第 ${g} 組</h3><b style="font-size:calc(2 * var(--u))">${esc(productText(d.product))}</b><span>${esc(d.pain || "")}</span><span class="muted">六個階段已寫 ${(d.stages || []).filter(x => (x || "").trim()).length} / 6 格</span></div>`;
+        if (p.id === "1-8") return `<div class="sc-g"><h3>第 ${g} 組</h3><b style="font-size:max(calc(2 * var(--u)), var(--f18))">${esc(productText(d.product))}</b><span>${esc(d.pain || "")}</span><span class="muted">六個階段已寫 ${(d.stages || []).filter(x => (x || "").trim()).length} / 6 格</span></div>`;
         return `<div class="sc-g"><h3><span class="sc-gname">第 ${g} 組</span>${tag}</h3><b>${esc(d.target || "")}</b><span class="muted">依 ${esc(d.basis || "")}</span><span>${(d.needs || []).filter(Boolean).map((n, i) => `${i + 1}. ${esc(n)}`).join("<br>")}</span></div>`; }).join("")}</div>`;
     }
     case "feedback": {
@@ -1505,6 +1509,9 @@ function runPagers(flip) {
     box.dataset.pages = pages.length;
     if (pages.length < 2) { if (items.length === 1) fitOne(items[0], 0); return; }
     const tail = box.dataset.pager === "tail";
+    // data-pager-new：剛揭曉的項目在別批時，直接翻到那一批
+    const fresh = !flip && "pagerNew" in box.dataset ? pages.findIndex(pg => pg.some(c => c.querySelector(".is-new"))) : -1;
+    if (fresh >= 0) PAGER.idx[key] = fresh;
     const due = flip && !tail && PAGER.t % (+box.dataset.pagerMs || PAGER.every) < 1000;
     if (due) PAGER.idx[key] = (PAGER.idx[key] || 0) + 1;
     const i = tail ? pages.length - 1 : (PAGER.idx[key] || 0) % pages.length;
