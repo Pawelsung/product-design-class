@@ -8,14 +8,16 @@ let task=0,worlds=[],w,base,worker,ready=false,waiting=false,clock,timer,events=
 const classroom=location.pathname.endsWith('/karel/index.html')
 const storage=classroom?{}:window.localStorage
 let receiving=false
+// 題目分頁（基本題／挑戰題）：課堂平台開啟、而且這一節有挑戰題時才有。part 是目前這一題的代號，基本題是空字串。
+let part='',items=null,freeAll=false,busy=false,pending=null,canCheck=false
 let room=storage.room||'SC001',nick=storage.nick||'',student=storage.student||crypto.randomUUID()
 storage.student=student
 const params=new URLSearchParams(location.hash.slice(1))
 if(!classroom&&params.has('teacher')){sessionStorage.token=params.get('teacher');history.replaceState(null,'',location.pathname)}
 let state={work:[],tasks:[],teacher:false}
-const key=()=>room+'_'+student+'_'+task
+const key=()=>room+'_'+student+'_'+task+(part?'_'+part:'')
 const studio={title:'自由練習',file:'Playground',goal:'從右側選擇地圖，試著預測每個動作的結果。這裡不計分，切換地圖會保留目前的程式。',hint:'試試 DoubleBeepers，先走到有點的位置，再思考如何將數量加倍。',code:'def main():\n    while front_is_clear():\n        move()\n'}
-const label=()=>task===8?studio:lessons[task]
+const label=()=>task===8?studio:part?lessons[task].extra.find(c=>c.id===part):lessons[task]
 const msg=(text,cls='')=>{el('message').textContent=text;el('message').className=cls}
 const button=(id,f)=>el(id).onclick=f
 function nav(){
@@ -44,6 +46,7 @@ function choose(i){
  el('goal').textContent=l.goal
  el('chapter').textContent=['第 1 講','第 2 講','作業一'][i<2?0:i<4?1:2]+'　 /　任務 0'+(i+1)
  if(i===8)el("chapter").textContent="地圖實驗室　 /　37 張地圖"
+ if(part)el('chapter').textContent+='　 /　'+names[part]
  worlds=l.maps.map(n=>parse(raw[n],n))
  el('map').innerHTML=worlds.map((m,j)=>'<option value="'+j+'">'+(i===8?m.name:'地圖 '+(j+1))+'　'+m.W+' × '+m.H+'</option>').join('')
  base=worlds[0];cm.setValue(storage[key()]??l.code);cm.clearHistory()
@@ -88,14 +91,14 @@ cm.on('change',()=>{
  if(!base)return
  storage[key()]=cm.getValue()
  if(classroom){
-  if(!receiving){parent.postMessage({kind:'draft',code:cm.getValue()},location.origin);el('saved').textContent='編輯中'}
+  if(!receiving){parent.postMessage({kind:'draft',id:part||'base',code:cm.getValue()},location.origin);el('saved').textContent='編輯中'}
  }else el('saved').textContent='本機已儲存'
  reset()
 })
 el('map').onchange=()=>{base=worlds[+el('map').value];reset()}
 function boot(){
  ready=false;worker=new Worker('./worker.js')
- worker.onmessage=e=>{if(e.data.ready){ready=true;if(!waiting)msg('準備就緒，按「執行」或「單步」開始。')}}
+ worker.onmessage=e=>{if(e.data.ready){ready=true;canCheck=!!e.data.check;if(!waiting)msg('準備就緒，按「執行」或「單步」開始。')}}
  worker.onerror=()=>{waiting=false;msg('Python 載入失敗，請重新整理。','bad')}
 }
 function advance(){
@@ -116,6 +119,8 @@ function execute(mode){
  if(!ready||waiting){msg(waiting?'程式執行中，可按重設停止。':'Python 準備中，請稍候。');return}
  if(playing){pause();if(mode==='play')return}
  if(done&&['step','play'].includes(mode)){play(mode);return}
+ // 挑戰題的過關條件要新版的判定程式才看得懂；平板還留著舊檔時先不判，免得判錯。
+ if(label().check&&!canCheck){msg('Karel Lab 剛更新，請按「返回課堂」，再開一次 Karel Lab。','bad');return}
  reset();waiting=true;msg('正在執行 Python…')
  const all=mode==='submit'||mode==='test'
  const code=cm.getValue()
@@ -131,15 +136,18 @@ function execute(mode){
  const fail=runs.find(r=>!r.ok)
  msg(result+(fail?'　'+fail.message:''),fail?'bad':'good')
  if(!fail){storage[key()+'passed']='yes';nav()}
+ const next=items&&order()[order().indexOf(part||'base')+1]
+ if(mode==='test'&&!fail&&next&&locked(next))msg(result+'　再按「繳交作業」，「'+names[next]+'」就會打開。','good')
  el('results').innerHTML=runs.map((r,i)=>'<button class="'+(r.ok?'good':'bad')+'" data-map="'+i+'">'+(r.ok?'✓':'×')+' 地圖 '+(i+1)+'</button>').join('')
  if(mode==='submit'&&classroom){
    if(code!==cm.getValue())return
-   parent.postMessage({kind:'send',code,result},location.origin)
+   pending={id:part||'base',code,result}
+   parent.postMessage({kind:'send',id:pending.id,code,result},location.origin)
    msg('正在送交課堂…')
  }else if(mode==='submit')api('submit',{code,result}).then(()=>msg('已繳交至 '+room+'　·　'+result+(fail?'　'+fail.message:''),fail?'bad':'good')).catch(report)
  }else{done=runs[0];events=done.events;play(mode)}
  }
- worker.postMessage({task,code,worlds:all?worlds:[base]})
+ worker.postMessage({task,code,worlds:all?worlds:[base],check:label().check})
 }
 function play(mode){
  playing=mode==='play'
@@ -195,6 +203,36 @@ async function dashboard(){
  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{closeModal();choose(+b.dataset.go)})
 }
 for(let id of ['room','history'])button(id,()=>dashboard().catch(report))
+// 上鎖只看平台存的已繳交結果（items[id].sent），不看這台裝置自己的紀錄；老師示範時全部不鎖。
+const names={base:'基本題',c1:'挑戰一 ★',c2:'挑戰二 ★★'}
+const allPass=r=>{const m=/^(\d+) \/ (\d+) 通過/.exec(String(r||''));return !!m&&m[1]===m[2]&&+m[2]>0}
+const order=()=>Object.keys(items)
+const before=id=>order()[order().indexOf(id)-1]
+const locked=id=>!freeAll&&!!before(id)&&!allPass(items[before(id)].sent?.result)
+const why=id=>'先繳交並通過「'+names[before(id)]+'」，「'+names[id]+'」才會打開。'
+function tabs(){
+ if(!items)return
+ const now=part||'base'
+ el('tabs').innerHTML=order().map(id=>'<button role="tab" data-part="'+id+'" aria-selected="'+(id===now)+'"'+(id===now?' class="active"':'')+(locked(id)||busy?' disabled':'')+(locked(id)?' title="'+why(id)+'"':'')+'>'+(locked(id)?'<i data-i="lock"></i>':'')+names[id]+(allPass(items[id].sent?.result)?'<i class="ok" data-i="circle-check"></i>':'')+'</button>').join('')
+ const next=order().find(locked)
+ el('lockNote').textContent=next?why(next):''
+ icons()
+}
+// 這一題交過沒有：交過而且沒再改，就顯示上次的結果。
+function mine(){
+ const it=items&&items[part||'base']
+ el('saved').textContent=it&&it.sent?(cm.getValue()===it.sent.code?'已繳交 · '+it.sent.result:'有修改還沒繳交'):''
+}
+// 換題：每一題各有自己的程式、地圖和測試結果，換過去再換回來都還在。
+function openPart(id){
+ if(!items||!items[id]||locked(id)||busy||id===(part||'base'))return
+ items[part||'base'].view=[el('message').textContent,el('message').className,el('results').innerHTML,el('map').value]
+ part=id==='base'?'':id
+ receiving=true;choose(task);receiving=false
+ const v=items[id].view
+ if(v&&v[2]){el('map').value=v[3];el('map').onchange();msg(v[0],v[1]);el('results').innerHTML=v[2]}
+ mine();tabs()
+}
 async function start(){
  if(classroom){
   raw=await (await fetch('./worlds.json')).json()
@@ -205,24 +243,51 @@ async function start(){
    if(data.kind==='init'&&!initialized&&lessons[data.task]){
     initialized=true
     receiving=true
+    task=data.task
+    const extra=(data.work&&lessons[task].extra||[]).filter(c=>data.work[c.id])
+    if(extra.length){
+     items={base:{sent:data.work.base&&data.work.base.sent||null}}
+     for(const c of extra)items[c.id]={sent:data.work[c.id].sent||null}
+     freeAll=!!data.demo
+     for(const id of order()){part=id==='base'?'':id;if(typeof data.work[id]?.code==='string')storage[key()]=data.work[id].code}
+     // 回到上次做到的地方：第一個已經打開、但還沒通過的題目
+     const go=freeAll?'base':order().find(id=>!locked(id)&&!allPass(items[id].sent?.result))||'base'
+     part=go==='base'?'':go
+     $('main').insertAdjacentHTML('afterbegin','<div class="tabs"><div id="tabs" role="tablist" aria-label="題目"></div><small id="lockNote"></small></div>')
+     el('tabs').onclick=e=>{const b=e.target.closest('button');if(b)openPart(b.dataset.part)}
+    }
     if(typeof data.code==='string')storage[room+'_'+student+'_'+data.task]=data.code
     choose(data.task)
     receiving=false
     el('saved').textContent=''
+    mine();tabs()
     el('hint').before(el('guide'))
     if(data.demo)el('submit').hidden=true
     else button('submit',()=>execute('submit'))
     boot()
    }
    if(data.kind==='busy'||(data.kind==='ack'&&data.sent)){
-    const busy=data.kind==='busy'
+    busy=data.kind==='busy'
     cm.setOption('readOnly',busy)
     el('submit').disabled=busy
     el('restore').disabled=busy
+    tabs()
    }
    if(data.kind==='ack'){
     el('saved').textContent=data.message
-    if(data.sent)msg(data.message,data.ok?'good':'bad')
+    if(data.sent){
+     let more=''
+     if(data.ok&&items&&pending){
+      // 平台確認存好了，才把這一題記成已繳交；下一題有沒有打開也是這時候才算
+      const was=order().filter(locked)
+      items[pending.id].sent={code:pending.code,result:pending.result}
+      const open=was.find(id=>!locked(id))
+      if(open)more='　「'+names[open]+'」打開了，點上面的分頁繼續挑戰。'
+      tabs()
+     }
+     pending=null
+     msg(data.message+more,data.ok?'good':'bad')
+    }
    }
   })
   parent.postMessage({kind:'ready'},location.origin)

@@ -1,7 +1,12 @@
 import ast, json, sys
 
+CHECK=1  # 這一版看得懂題目自帶的過關條件（worker.js 會回報給畫面）
+
 def run(data, w, trace):
     t=data['task']
+    # 題目自帶的判定條件（挑戰題用）：{'beepers': {'x,y': n}, 'end': [x, y, d], 'maxLines': n}，end 和 maxLines 可省略。
+    # 沒有 check 的就是原本八題，照下面寫好的目標判定。
+    check=w.get('check') or data.get('check')
     W,H=w['W'],w['H']
     x,y,d=w['x'],w['y'],0
     points=dict(w['points'])
@@ -43,7 +48,7 @@ def run(data, w, trace):
         allowed='Module FunctionDef arguments arg Expr Call Name Load Store If While For Break Continue Pass Return Constant UnaryOp Not BoolOp And Or Assign Compare Eq NotEq Lt Gt LtE GtE BinOp Add Sub USub'.split()
         for node in ast.walk(tree):
             if type(node).__name__ not in allowed: raise ValueError(f'第 {getattr(node,"lineno",1)} 行：本課尚未開放 {type(node).__name__}。')
-            if t==7 and isinstance(node,(ast.Assign,ast.For,ast.arg)): raise ValueError('中點挑戰請用環境標記代替變數與計數器。')
+            if t==7 and not check and isinstance(node,(ast.Assign,ast.For,ast.arg)): raise ValueError('中點挑戰請用環境標記代替變數與計數器。')
         exec(compile(tree,'Karel.py','exec'),env)
         if all(isinstance(s,(ast.FunctionDef,ast.Assign)) or (isinstance(s,ast.Expr) and isinstance(s.value,ast.Constant)) for s in tree.body):
             if 'main' not in env: raise ValueError('請定義 main()。')
@@ -55,9 +60,13 @@ def run(data, w, trace):
             if tb.tb_frame.f_code.co_filename=='Karel.py': line=tb.tb_lineno
             tb=tb.tb_next
         return dict(events=history,ok=False,message=(f'第 {line} 行 · ' if line else '')+str(e)[:180],line=line)
-    if t==8: return dict(events=history,ok=True,message='執行完畢 · 自由練習不計分。')
+    if t==8 and not check: return dict(events=history,ok=True,message='執行完畢 · 自由練習不計分。')
     end=None
     target={}
+    if check:
+        target={k:n for k,n in (check.get('beepers') or {}).items() if n}
+        end=check.get('end')
+        t=None
     if t==0: target={'4,2':1};end=(5,2,0)
     if t==1: target={key(i,1):1 for i in (2,4,6)};end=(7,2,0)
     if t==2: target={key(i,1):1 for i in range(1,W+1)}
@@ -73,7 +82,11 @@ def run(data, w, trace):
         if points.get(k,0)!=target.get(k,0):
             msg=f'座標 ({k}) 應有 {target.get(k,0)} 個 Beeper，目前有 {points.get(k,0)} 個。'
             break
-    if not msg and end and (x,y,d)!=end: msg=f'請停在 ({end[0]}, {end[1]}) 並面向東方。'
+    if not msg and end and (x,y,d)[:len(end)]!=tuple(end):
+        msg=f'請停在 ({end[0]}, {end[1]})'+(f' 並面向{"東北西南"[end[2]]}方。' if len(end)>2 else '。')
+    if not msg and check and check.get('maxLines'):
+        lines=sum(1 for l in data['code'].splitlines() if l.strip() and not l.strip().startswith('#'))
+        if lines>check['maxLines']: msg=f'目標都達成了，但程式有 {lines} 行。這一題最多 {check["maxLines"]} 行（不算註解和空行）。'
     return dict(events=history,ok=not msg,message=msg or '通過！所有目標條件皆已達成。')
 
 def evaluate(request):

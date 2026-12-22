@@ -1,7 +1,8 @@
 importScripts('./pyodide/pyodide.js')
 const ready=Promise.all([loadPyodide({indexURL:'./pyodide/'}),fetch('./engine.py').then(r=>r.text())]).then(([py,src])=>{
  py.runPython(src)
- postMessage({ready:true})
+ // check：這一版的判定程式看得懂題目自帶的過關條件（挑戰題要用）
+ postMessage({ready:true,check:!!py.globals.get('CHECK')})
  return py
 })
 onmessage=async e=>{

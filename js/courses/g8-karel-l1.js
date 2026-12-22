@@ -1,7 +1,7 @@
 /* Karel Lab 第 1 節（課程 8101）登上階梯。順序照 SC001 第 1 講與填空講義 p.4–6：
    Karel 的世界 → 四個指令 → main() 與縮排 → 實作 StepUp → 自己定義 turn_right() 與 for。
    文字和圖都是自己重寫的；講解頁用 rslides、預測和檢查用 rquiz、出場券用 rform（js/tools/research.js）。
-   實作頁的代號維持 kl1-1，已經繳交的程式不會不見。 */
+   實作頁的代號維持 kl1-1，已經繳交的程式不會不見。實作頁另有兩個挑戰題（challenges: 2），通過基本題才會打開。 */
 Object.assign(LESSONS, {
   8101: {
     period: 1, title: "第 1 節｜登上階梯", chip: "Karel · 基本指令", book: "SC001・Python 程式設計",
@@ -64,7 +64,9 @@ Object.assign(LESSONS, {
       ] },
 
       { id: "kl1-1", type: "karel", time: "19–34 分", title: "登上階梯", sub: "撿起 Beeper，送到階梯上的 (4, 2)，停在 (5, 2) 朝東。",
-        question: "Karel 只能左轉，你能讓它朝右嗎？", task: 0 },
+        question: "Karel 只能左轉，你能讓它朝右嗎？", task: 0,
+        // 做完基本題的人，在 Lab 裡還有兩個挑戰題（題目寫在 karel/course.js）；不算成績，控制台看得到誰過了
+        challenges: 2 },
 
       { id: "kl1-right", type: "rslides", time: "34–40 分", title: "自己做一招", sub: "講義 p.6", cards: [
         { h: "你剛才怎麼右轉的？", big: "左轉三次。", sub: "同樣的三行，如果整個程式要寫很多次呢？" },

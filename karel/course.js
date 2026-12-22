@@ -1,5 +1,5 @@
 const lessons=[
- ['登上階梯','StepUp','撿起前方的 Beeper，爬上階梯，在 (4, 2) 放下它。最後走到 (5, 2)，面向東方。','想想看，連續左轉三次，等於往哪邊轉？','StepUp','move()\n    pick_beeper()\n    move()\n    turn_left()\n    move()\n    # 接著，讓 Karel 轉向東方'],
+ ['登上階梯','StepUp','撿起前方的 Beeper，爬上階梯，在 (4, 2) 放下它。最後走到 (5, 2)，面向東方。','想想看，連續左轉三次，等於往哪邊轉？','StepUp'],
  ['修補坑洞','PotholeFilling','在底列第 2、4、6 格各放一個 Beeper。最後停在 (7, 2)，面向東方。','把下坑、放置、回到路面寫成一個 fill_hole()。','PotholeFilling'],
  ['沿路補點','BeeperRowAdv','讓每一格剛好有一個 Beeper。已有的點不能重複放置，試著一次通過三張圖。','while 結束後，最後一格有檢查嗎？','BeeperRowAdv BeeperRowAdv2 MoveToTheEnd'],
  ['跨欄挑戰','Steeplechase','跨越高低不同的牆，抵達底列最右邊的 (12, 1)，面向東方。不要留下 Beeper。','先向北爬到右方暢通，越過後再下到地面。可使用地圖上方的空間。','Steeplechase'],
@@ -8,6 +8,20 @@ const lessons=[
  ['棋盤鋪點','CheckerboardKarel','從左下角開始交錯放置 Beeper，讓相鄰兩格只有一格有點。終點和方向不限。','先試只有一列的圖，再看換列時如何決定第一格。','CheckerboardKarel Checkerboard3x5 Checkerboard6x5 Checkerboard7x7 Checkerboard1x8 Checkerboard8x1 Checkerboard1x1 Checkerboard40x40'],
  ['尋找中點','MidpointKarel','底列中央只留一個 Beeper，Karel 停在該點。偶數寬可選兩個中點之一。請勿使用變數。','從兩端各放一個標記，逐輪向內移動，想想何時會相遇。','MidpointKarel Midpoint1 Midpoint2 Midpoint8']
 ].map(([title,file,goal,hint,list,body])=>({title,file,goal,hint,maps:list.split(' '),code:'def main():\n    '+(body||'# 在這裡寫下你的指令\n    pass')+'\n'}))
+// 挑戰題：掛在某一節的基本題下面，從課堂平台開啟時才會出現分頁（基本題通過後依序打開）。
+// 代號固定是 c1、c2，和平台那一頁的 challenges 數目對應。check 是過關條件，引擎照它判定：
+//   beepers 是「哪幾格要有幾個」（沒寫到的格子都要是 0 個）；end 是最後的 [欄, 列, 方向]，方向 0 東 1 北 2 西 3 南，
+//   只寫 [欄, 列] 就不管方向，整個不寫就不管停在哪裡；maxLines 是行數上限（不算註解和空行）。
+lessons[0].extra=[
+ {id:'c1',title:'來回一趟',file:'RoundTrip',maps:['StepUp'],
+  goal:'和基本題同一張地圖。先把 Beeper 送到 (4, 2)，再走回起點 (1, 1)，面向東方。結束時地圖上只有 (4, 2) 有一個 Beeper。',
+  hint:'先定義自己的 turn_right()，之後要右轉只要寫一行。回程就是把去程倒過來：去的時候最後走的那一段，回來的時候最先走。',
+  check:{beepers:{'4,2':1},end:[1,1,0]}},
+ {id:'c2',title:'斜斜放三個',file:'Diagonal',maps:['3x3'],
+  goal:'一張 3 × 3 的空地圖，沒有 Beeper 可以撿。在 (1, 1)、(2, 2)、(3, 3) 各放一個 Beeper，排成一條斜線。最後停在哪裡、面向哪裡都可以。',
+  hint:'把「放一個，再走到右上那一格」寫成一個函式，然後重複使用。放完最後一個之後，還需要再走嗎？',
+  check:{beepers:{'1,1':1,'2,2':1,'3,3':1}}}
+].map(c=>({code:lessons[0].code,...c}))
 function parse(raw,name){
  let [start,size,...lines]=raw.trim().split(/\r?\n/).filter(s=>s.trim())
  let [y,x]=start.split('-').map(Number), W=+size.split(' ')[1],H=W
@@ -17,7 +31,7 @@ function parse(raw,name){
  if(type==='beepers')points[b+','+a]=c
  else for(let i=b;i<=c;i++)walls.push(type==='eastwestwalls'?[i,a,1]:[a,i,0])
  }
- if(name.startsWith('Checkerboard')||name.startsWith('Midpoint')||['BeeperRowAdv','BeeperRowAdv2','MoveToTheEnd'].includes(name)){
+ if(name.startsWith('Checkerboard')||name.startsWith('Midpoint')||['BeeperRowAdv','BeeperRowAdv2','MoveToTheEnd','3x3'].includes(name)){
  W=walls.find(v=>!v[2])[0];H=walls.find(v=>v[2])[1]
  }
  if(name==='Steeplechase')H=13
