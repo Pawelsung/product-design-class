@@ -1,6 +1,6 @@
 /* 獨立研究課程的頁面工具（中文課，不念英文）。課程內容在 js/courses/g7-research*.js。
    rslides 講解頁：p.cards = [{ h, big, sub, lines: [..], reveal: true, table: { cols, rows }, note }]，老師按「下一步」一段一段揭曉。
-           code: "…" 顯示一段程式（保留縮排）；art: 課程編號 放那一節的封面插圖（js/art.js）；fig: "<svg…>" 放教材檔自己寫的圖。兩種都是黑板底。
+           code: "…" 顯示一段程式（保留縮排）；art: 課程編號 放那一節的封面插圖，或 "kw-…" 放講解用的示意圖（都在 js/art.js；有表格的卡，投影上的圖會縮小一點）；fig: "<svg…>" 放教材檔自己寫的圖。兩種都是黑板底。
    rquiz   自學頁／判斷頁／投票頁（個人）：p.read = [段落]、p.items = [{ q, code（可省，題目下方的程式）, options, ans（第幾個，從 0 起，可省）, why }]。
            p.instant：送出後馬上看到對錯（自學頁）；否則老師按「公布」才看到。資料 { a: { 題號: 選項 }, done }。
    rform   表單頁（個人，或小組 scope "g"）：p.fields = [{ key, kind, label, ... }]
@@ -166,7 +166,7 @@
     if (c.big) h += `<p class="rsl-big">${esc(c.big)}</p>`;
     if (c.sub) h += `<p class="rsl-sub">${esc(c.sub)}</p>`;
     const fig = c.fig || (c.art && typeof ART !== "undefined" && ART[c.art]);
-    if (fig) h += `<div class="rsl-fig">${fig}</div>`;
+    if (fig) h += `<div class="rsl-fig${c.table ? " sm" : ""}">${fig}</div>`;
     if (c.code) h += `<pre class="rsl-code${c.code.split("\n").length > 7 ? " long" : ""}">${esc(c.code)}</pre>`;
     if (c.lines) h += `<ul class="rsl-ul">${c.lines.map((l, i) => `<li class="${!c.reveal || i < r ? "on" : ""}">${esc(l)}</li>`).join("")}</ul>`;
     if (c.table) h += `<table class="rs-tb rsl-tb"><thead><tr>${c.table.cols.map(x => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${c.table.rows.map(row => `<tr>${row.map(x => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
@@ -195,6 +195,7 @@
 .rsl-sc .rsl-code { font-size: calc(2.4 * var(--u)); line-height: 1.5; padding: calc(1.2 * var(--u)) calc(1.8 * var(--u)); align-self: flex-start; min-width: 50%; margin: 0; }
 .rsl-sc .rsl-code.long { font-size: calc(1.8 * var(--u)); line-height: 1.4; padding: calc(.9 * var(--u)) calc(1.8 * var(--u)); }
 .rsl-sc .rsl-fig { align-self: flex-start; width: min(100%, calc(52 * var(--u))); padding: calc(.8 * var(--u)); margin: 0; }
+.rsl-sc .rsl-fig.sm { width: min(100%, calc(40 * var(--u))); }
 .rsl-sc .rsl-tb { font-size: calc(2 * var(--u)); }
 .rsl-sc .rsl-tb th, .rsl-sc .rsl-tb td { padding: calc(.6 * var(--u)) calc(1 * var(--u)); }
 .rsl-dots { position: absolute; bottom: 0; left: calc(3 * var(--u)); display: flex; gap: calc(.5 * var(--u)); }

@@ -1,4 +1,4 @@
-/* Karel Lab 第 3 節（課程 8103）沿路補點。順序照 SC001 第 2 講前半與填空講義 p.8–10：
+/* Karel Lab 第 3 節（課程 8103）沿路補點。順序照 SC001 第 2 講前半與填空講義：
    for 和 while → 先預測走幾步、放幾個 → while 三種常見錯誤 → if、else 與 not → 小測 → 實作 BeeperRowAdv → 換圖測試與最後一格。
    文字和例子自己重寫。程式例子都換成別的地圖和目標；實作題「沒有才放」加上「最後一格」的整段寫法留給學生。
    實作頁的代號維持 kl3-1，已經繳交的程式不會不見。 */
@@ -10,7 +10,7 @@ Object.assign(LESSONS, {
     pages: [
       { id: "kl3-0", type: "login", time: "上課前", title: "沿路補點", sub: "SC001・Python 程式設計" },
 
-      { id: "kl3-loop", type: "rslides", time: "0–5 分", title: "不知道要走幾步", sub: "講義 p.8", cards: [
+      { id: "kl3-loop", type: "rslides", time: "0–5 分", title: "不知道要走幾步", cards: [
         { h: "今天的地圖：沿路補點", art: 8103,
           sub: "一條 8 格的路，有些格子已經有 Beeper。結束時每一格都要剛好一個，已經有的不能再放。",
           note: "先問學生：哪幾格要放？哪幾格不能放？等一下會換三張圖測試。" },
@@ -38,14 +38,14 @@ Object.assign(LESSONS, {
             why: "迴圈只做 5 輪，所以只放了 5 個。Karel 停在第 6 格時迴圈已經結束，這一格沒有放到。" }
         ] },
 
-      { id: "kl3-bugs", type: "rslides", time: "9–14 分", title: "while 常見的三種錯", sub: "講義 p.9", cards: [
+      { id: "kl3-bugs", type: "rslides", time: "9–14 分", title: "while 常見的三種錯", cards: [
         { h: "錯一：問一次，卻走兩步", code: "while front_is_clear():\n    move()\n    move()",
           sub: "問一次只保證前面那一格能走。路如果是 6 格，走到第 5 格再走兩步就撞牆。",
           note: "請學生用手指在 6 格的路上走一次：1 → 3 → 5，接下來呢？" },
         { h: "錯二：停不下來", code: "while on_beeper():\n    turn_left()",
           sub: "如果腳下有 Beeper，它一直都在，問句永遠答「是」，Karel 轉個不停。迴圈裡要有一行會改變答案。",
           note: "Karel Lab 遇到停不下來的迴圈會自己停止，並提醒檢查停止條件。" },
-        { h: "錯三：少做一次", reveal: true, lines: [
+        { h: "錯三：少做一次", art: "kw-fence", reveal: true, lines: [
           "6 格的路，從頭走到尾只走 5 步",
           "迴圈只轉 5 輪，每一輪做的事也只做了 5 次",
           "停下來的那一格，迴圈沒有照顧到",
@@ -53,7 +53,7 @@ Object.assign(LESSONS, {
           note: "先不講怎麼補，留到實作讓學生自己發現。" }
       ] },
 
-      { id: "kl3-if", type: "rslides", time: "14–18 分", title: "只問一次：if", sub: "講義 p.9–10", cards: [
+      { id: "kl3-if", type: "rslides", time: "14–18 分", title: "只問一次：if", cards: [
         { h: "while 問很多次，if 只問一次", code: "if front_is_clear():\n    move()",
           sub: "前面沒有牆就走一步，有牆就什麼都不做。不管哪一種，都接著做下一行。" },
         { h: "二選一：if 和 else", code: "if front_is_clear():\n    move()\nelse:\n    turn_left()",
@@ -87,8 +87,8 @@ Object.assign(LESSONS, {
         // 做完基本題的人，在 Lab 裡還有兩個挑戰題（題目寫在 karel/course.js）；不算成績，控制台看得到誰過了
         challenges: 2 },
 
-      { id: "kl3-wrap", type: "rslides", time: "39–42 分", title: "換一張圖還對嗎", sub: "講義 p.10", cards: [
-        { h: "你的程式過了幾張圖？", table: { cols: ["地圖", "特別的地方"], rows: [
+      { id: "kl3-wrap", type: "rslides", time: "39–42 分", title: "換一張圖還對嗎", cards: [
+        { h: "你的程式過了幾張圖？", art: "kw-3maps", table: { cols: ["地圖", "特別的地方"], rows: [
           ["地圖 1", "中間有幾格已經有 Beeper"],
           ["地圖 2", "最後一格本來就有 Beeper"],
           ["地圖 3", "整條路都是空的"]] },

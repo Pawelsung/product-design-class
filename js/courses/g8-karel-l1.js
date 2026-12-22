@@ -1,4 +1,4 @@
-/* Karel Lab 第 1 節（課程 8101）登上階梯。順序照 SC001 第 1 講與填空講義 p.4–6：
+/* Karel Lab 第 1 節（課程 8101）登上階梯。順序照 SC001 第 1 講與填空講義：
    Karel 的世界 → 四個指令 → main() 與縮排 → 實作 StepUp → 自己定義 turn_right() 與 for。
    文字和圖都是自己重寫的；講解頁用 rslides、預測和檢查用 rquiz、出場券用 rform（js/tools/research.js）。
    實作頁的代號維持 kl1-1，已經繳交的程式不會不見。實作頁另有兩個挑戰題（challenges: 2），通過基本題才會打開。 */
@@ -10,8 +10,8 @@ Object.assign(LESSONS, {
     pages: [
       { id: "kl1-0", type: "login", time: "上課前", title: "登上階梯", sub: "SC001・Python 程式設計" },
 
-      { id: "kl1-world", type: "rslides", time: "0–5 分", title: "Karel 的世界", sub: "講義 p.5", cards: [
-        { h: "Karel 住在格子世界", reveal: true, lines: [
+      { id: "kl1-world", type: "rslides", time: "0–5 分", title: "Karel 的世界", cards: [
+        { h: "Karel 住在格子世界", art: "kw-world", reveal: true, lines: [
           "橫的一排叫「列」，直的一排叫「欄」",
           "位置寫成（欄, 列）：先往右數，再往上數；左下角是 (1, 1)",
           "粗線是牆，Karel 穿不過去",
@@ -35,8 +35,8 @@ Object.assign(LESSONS, {
             why: "每次左轉 90 度，兩次是 180 度。轉向不會改變位置。" }
         ] },
 
-      { id: "kl1-moves", type: "rslides", time: "9–14 分", title: "Karel 只會四招", sub: "講義 p.5", cards: [
-        { h: "Karel 只會四招", table: { cols: ["指令", "做什麼", "什麼時候會出錯"], rows: [
+      { id: "kl1-moves", type: "rslides", time: "9–14 分", title: "Karel 只會四招", cards: [
+        { h: "Karel 只會四招", art: "kw-moves", table: { cols: ["指令", "做什麼", "什麼時候會出錯"], rows: [
           ["move()", "向前走一格", "前面是牆"],
           ["turn_left()", "原地左轉 90 度", "不會出錯"],
           ["pick_beeper()", "撿起腳下的一個 Beeper", "腳下沒有 Beeper"],
@@ -49,7 +49,7 @@ Object.assign(LESSONS, {
         { h: "沒有右轉怎麼辦？", big: "只用 turn_left()，怎麼讓 Karel 面向右邊？", sub: "先想，等一下實作會用到。" }
       ] },
 
-      { id: "kl1-code", type: "rslides", time: "14–19 分", title: "程式長什麼樣", sub: "講義 p.5–6", cards: [
+      { id: "kl1-code", type: "rslides", time: "14–19 分", title: "程式長什麼樣", cards: [
         { h: "一個最小的程式", code: "def main():\n    # 先向東，再向北\n    move()\n    turn_left()\n    move()",
           sub: "Karel Lab 會從 main() 開始，由上往下一行一行做。" },
         { h: "三個要看懂的地方", reveal: true, lines: [
@@ -68,8 +68,8 @@ Object.assign(LESSONS, {
         // 做完基本題的人，在 Lab 裡還有兩個挑戰題（題目寫在 karel/course.js）；不算成績，控制台看得到誰過了
         challenges: 2 },
 
-      { id: "kl1-right", type: "rslides", time: "34–40 分", title: "自己做一招", sub: "講義 p.6", cards: [
-        { h: "你剛才怎麼右轉的？", big: "左轉三次。", sub: "同樣的三行，如果整個程式要寫很多次呢？" },
+      { id: "kl1-right", type: "rslides", time: "34–40 分", title: "自己做一招", cards: [
+        { h: "你剛才怎麼右轉的？", art: "kw-right", big: "左轉三次。", sub: "同樣的三行，如果整個程式要寫很多次呢？" },
         { h: "把三行包成自己的指令", code: "def turn_right():\n    turn_left()\n    turn_left()\n    turn_left()\n\n\ndef main():\n    move()\n    turn_right()",
           sub: "用 def 定義一次，之後寫 turn_right() 就能用。兩個 def 之間空兩行。" },
         { h: "重複的事交給 for", code: "def turn_right():\n    for i in range(3):\n        turn_left()",
