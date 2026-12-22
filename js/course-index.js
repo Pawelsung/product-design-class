@@ -25,7 +25,11 @@ const COURSE_INFO = {
   "8101": {"title":"第 1 節｜登上階梯","period":1,"chip":"Karel · 基本指令","book":"SC001・Python 程式設計","slots":[],"usesAI":false,"pages":[{"id":"kl1-0","title":"登上階梯"}]},
   "8102": {"title":"第 2 節｜修補坑洞","period":2,"chip":"Karel · 函式分解","book":"SC001・Python 程式設計","slots":[],"usesAI":false,"pages":[{"id":"kl2-0","title":"修補坑洞"}]},
   "8103": {"title":"第 3 節｜沿路補點","period":3,"chip":"Karel · 條件與迴圈","book":"SC001・Python 程式設計","slots":[],"usesAI":false,"pages":[{"id":"kl3-0","title":"沿路補點"}]},
-  "8104": {"title":"第 4 節｜跨欄挑戰","period":4,"chip":"Karel · 感測與迴圈","book":"SC001・Python 程式設計","slots":[],"usesAI":false,"pages":[{"id":"kl4-0","title":"跨欄挑戰"}]}
+  "8104": {"title":"第 4 節｜跨欄挑戰","period":4,"chip":"Karel · 感測與迴圈","book":"SC001・Python 程式設計","slots":[],"usesAI":false,"pages":[{"id":"kl4-0","title":"跨欄挑戰"}]},
+  "8105": {"title":"第 5 節｜取回報紙","period":5,"chip":"Karel · 作業一・第 1 題","book":"SC001・Python 程式設計","slots":[],"usesAI":false,"pages":[{"id":"kl5-0","title":"取回報紙"}]},
+  "8106": {"title":"第 6 節｜修復石柱","period":6,"chip":"Karel · 作業一・第 2 題","book":"SC001・Python 程式設計","slots":[],"usesAI":false,"pages":[{"id":"kl6-0","title":"修復石柱"}]},
+  "8107": {"title":"第 7 節｜棋盤鋪點","period":7,"chip":"Karel · 作業一・第 3 題","book":"SC001・Python 程式設計","slots":[],"usesAI":false,"pages":[{"id":"kl7-0","title":"棋盤鋪點"}]},
+  "8108": {"title":"第 8 節｜尋找中點","period":8,"chip":"Karel · 作業一・第 4 題","book":"SC001・Python 程式設計","slots":[],"usesAI":false,"pages":[{"id":"kl8-0","title":"尋找中點"}]}
 };
 const COURSE_BUNDLES = {
   "g9-design": {"scripts":[],"types":[]},
@@ -40,6 +44,9 @@ const COURSE_BUNDLES = {
   "courses/g8-karel-l2.js": {"scripts":["courses/g8-karel-l2.js","tools/research.js","tools/karel.js"],"types":["rquiz","rslides","karel","rform"]},
   "courses/g8-karel-l3.js": {"scripts":["courses/g8-karel-l3.js","tools/research.js","tools/karel.js"],"types":["rslides","rquiz","karel","rform"]},
   "courses/g8-karel-l4.js": {"scripts":["courses/g8-karel-l4.js","tools/research.js","tools/karel.js"],"types":["rslides","rquiz","karel","rform"]},
-  "g8-karel": {"scripts":["tools/karel.js"],"types":["karel"]}
+  "courses/g8-karel-l5.js": {"scripts":["courses/g8-karel-l5.js","tools/research.js","tools/karel.js"],"types":["rslides","rquiz","karel","rform"]},
+  "courses/g8-karel-l6.js": {"scripts":["courses/g8-karel-l6.js","tools/research.js","tools/karel.js"],"types":["rslides","rquiz","karel","rform"]},
+  "courses/g8-karel-l7.js": {"scripts":["courses/g8-karel-l7.js","tools/research.js","tools/karel.js"],"types":["rslides","rquiz","karel","rform"]},
+  "courses/g8-karel-l8.js": {"scripts":["courses/g8-karel-l8.js","tools/research.js","tools/karel.js"],"types":["rslides","rquiz","karel","rform"]}
 };
-const LESSON_BUNDLE = {"1":"g9-design","2":"g9-design","11":"g9-design","12":"g9-design","801":"courses/g8-energy-l1.js","802":"courses/g8-energy-l2.js","803":"courses/g8-energy-l3.js","804":"courses/g8-energy-l4.js","805":"courses/g8-energy-l5.js","806":"courses/g8-energy-l6.js","7011":"g7-research","7012":"g7-research","7021":"g7-research","7022":"g7-research","7031":"g7-research","7032":"g7-research","7041":"g7-research","7042":"g7-research","7051":"g7-research","7052":"g7-research","7061":"g7-research","7062":"g7-research","7071":"g7-research","7072":"g7-research","7081":"g7-research","7082":"g7-research","8101":"courses/g8-karel-l1.js","8102":"courses/g8-karel-l2.js","8103":"courses/g8-karel-l3.js","8104":"courses/g8-karel-l4.js","8105":"g8-karel","8106":"g8-karel","8107":"g8-karel","8108":"g8-karel"};
+const LESSON_BUNDLE = {"1":"g9-design","2":"g9-design","11":"g9-design","12":"g9-design","801":"courses/g8-energy-l1.js","802":"courses/g8-energy-l2.js","803":"courses/g8-energy-l3.js","804":"courses/g8-energy-l4.js","805":"courses/g8-energy-l5.js","806":"courses/g8-energy-l6.js","7011":"g7-research","7012":"g7-research","7021":"g7-research","7022":"g7-research","7031":"g7-research","7032":"g7-research","7041":"g7-research","7042":"g7-research","7051":"g7-research","7052":"g7-research","7061":"g7-research","7062":"g7-research","7071":"g7-research","7072":"g7-research","7081":"g7-research","7082":"g7-research","8101":"courses/g8-karel-l1.js","8102":"courses/g8-karel-l2.js","8103":"courses/g8-karel-l3.js","8104":"courses/g8-karel-l4.js","8105":"courses/g8-karel-l5.js","8106":"courses/g8-karel-l6.js","8107":"courses/g8-karel-l7.js","8108":"courses/g8-karel-l8.js"};
