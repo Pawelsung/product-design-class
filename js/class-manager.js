@@ -112,6 +112,106 @@ const CM = {
     <section class="t-sec"><h3>3. 分組與微調</h3>${f.id?`<button class="btn ghost" data-cm="reuse">沿用已儲存分組</button>`:''}${CM.grouping(f)}</section>
     <section class="t-sec"><h3>4. 選課程與節次，儲存或直接開課</h3>${CM.courseStep(f)}${lessonInfo(f.lesson)?.importFrom?`<label class="lab">${esc(lessonInfo(f.lesson).importFrom.label)}<select data-cm-bind="from"><option value="">不帶入</option>${CM.importable(f).map(s=>`<option value="${s.id}" ${f.from===s.id?'selected':''}>${esc(s.label)} · ${new Date(s.created_at).toLocaleDateString('zh-TW')}</option>`).join('')}</select></label>`:''}${lessonCh(f.lesson)===2?`<label class="lab">帶入第 1 節的產品<select data-cm-bind="from"><option value="">不帶入</option>${T.sessions.filter(s=>lessonCh(s.lesson)===1 && CM.sameClass(s,f)).map(s=>`<option value="${s.id}" ${f.from===s.id?'selected':''}>${esc(s.label)}${lessonV2(s.lesson)?'（新版）':''} · ${new Date(s.created_at).toLocaleDateString('zh-TW')}</option>`).join('')}</select></label><p class="small muted">只帶入組員相同、已送出的產品；組號不同會自動對應，有人請假也算同一組。</p>`:''}${f.error?`<div class="banner bad">${esc(f.error)}</div>`:''}<p class="small muted">儲存會保留完整班級名單與分組。PDF 一張 A4 六張，附裁切線，可重複使用。</p><div class="row"><button class="btn" data-cm="save" ${dis(!CM.saving && !CM.launching)}>儲存班級名單與分組</button><button class="btn" data-cm="saveqr" ${dis(!CM.saving && !CM.launching)}>儲存並產生 QR 桌卡 PDF</button><button class="btn primary" data-cm="create" ${dis(!CM.saving && !CM.launching)}>儲存並開始上課</button><button class="btn ghost" data-act="cancelform">取消</button></div></section>`;
   },
+  /* 開課時從來源那一堂帶進來的內容（第 1 節的產品、課程設定的 importFrom）。
+     source、responses：來源那一堂和它的作答；map：新一堂實際出席的分組；fullMap：含缺席的完整分組；cls：新一堂的班級（profileId、classKey）。
+     回傳 { state：要併進新課堂狀態的欄位, skipped：帶不到產品的組別 }；來源對不上時回傳 { error } */
+  carry(lesson,source,responses,map,fullMap,cls) {
+    const out={state:{},skipped:[]}, imp=lessonInfo(lesson)?.importFrom;
+    if(lessonCh(lesson)===2) {
+      if(!source?.groups || lessonCh(source.lesson)!==1 || !(source.state?.profileId===cls.profileId || source.state?.classKey===cls.classKey))
+        return {error:'無法確認第 1 節的班級與分組，請重新選擇來源或改選「不帶入」。'};
+      // 先比完整名單（有人請假也對得上），對不上再比兩堂實際出席的人
+      const from={}, seats=groupSeats(map);
+      [[source.groups,map],[fullGroups(source),fullMap]].forEach(([a,b])=>lessonTeams(a,b).forEach(({groups:g})=>{if(g[1]&&g[2])from[g[2]]=g[1];}));
+      out.state.products={};
+      Object.keys(seats).map(Number).forEach(g=>{
+        const row=from[g] && responses.find(x=>x.page==='1-8' && x.owner==='g'+from[g]);
+        const product=productText(row?.sent?.product);
+        if(product) out.state.products[g]=product; else out.skipped.push(g);
+      });
+    }
+    if(imp) {
+      /* imp.all（獨立研究）：把上一堂帶著的舊資料和上一堂每一頁的小組作答都帶過來，存成 state[key][組別][頁面代號] */
+      if(imp.all){ const old=source?.state?.[imp.key]; const all=out.state[imp.key]=old&&typeof old==='object'?JSON.parse(JSON.stringify(old)):{};
+        responses.filter(x=>x.owner[0]==='g').forEach(x=>{const d=x.sent||x.data;if(d&&JSON.stringify(d)!=='{}')(all[x.owner.slice(1)]=all[x.owner.slice(1)]||{})[x.page]=d;}); }
+      else { const one=out.state[imp.key]={};responses.filter(x=>x.page===imp.page && x.owner[0]==='g').forEach(x=>{const d=x.sent||x.data;if(d&&JSON.stringify(d)!=='{}')one[x.owner.slice(1)]=d;}); }
+    }
+    return out;
+  },
+  /* 建立一堂課並把班級 QR Code 接過去。班級清單的開課和「接著上下一節」共用這一份。
+     o：lesson、label、map（出席的分組）、fullMap（完整分組）、roster、absent、classKey、profileId、from（要帶入的來源課堂）、
+        more（另外要放進狀態的欄位）、quiet（帶不到產品時不再跳視窗問，呼叫的人已經先告知）。
+     回傳 { id, code }；失敗回傳 { error }；老師在視窗按取消回傳 { cancelled:true } */
+  async start(o) {
+    // draftId：這堂課的唯一代號，學生平板的草稿靠它分辨是不是同一堂（四碼代碼會重複使用）
+    const roles=buildRoles(o.map,o.lesson), state=Object.assign({draftId:uid(),page:lessonInfo(o.lesson).pages[0].id,pages:{},classKey:o.classKey,profileId:o.profileId,roster:[...o.roster],absent:[...o.absent],baseGroups:{...o.fullMap}},o.more||{});
+    const ch2=lessonCh(o.lesson)===2;
+    if(o.from && (ch2 || lessonInfo(o.lesson)?.importFrom)) {
+      const r=await rpc('lesson_teacher_poll',{p_token:T.token,p_id:o.from,p_with_private:false});
+      if(!r?.ok) return {error:ch2?'無法讀取第 1 節產品，請稍後再試或改選「不帶入」。':'無法讀取上一節的資料，請稍後再試或改選「不帶入」。'};
+      const c=CM.carry(o.lesson,r.session,r.responses||[],o.map,o.fullMap,o);
+      if(c.error) return {error:c.error};
+      if(c.skipped.length && !o.quiet && !confirm('第 '+c.skipped.join('、')+' 組的組員有變動或沒有已送出的產品。這些組別將不帶入產品，仍要開課嗎？')) return {cancelled:true};
+      Object.assign(state,c.state);
+    }
+    const r=await rpc('lesson_create',{p_token:T.token,p_lesson:o.lesson,p_label:o.label,p_seats:Object.keys(o.map).length,p_groups:o.map,p_reps:roles.reps,p_ai:roles.ai,p_state:state});
+    if(!r?.ok) return {error:'建立課堂失敗，班級名單已保存，請再試一次。'};
+    // 開新課：這班的固定學生網址（桌卡 QR code）直接改接到新課
+    await rpc('lesson_teacher_live',{p_token:T.token,p_id:r.id,p_mode:'force'});
+    return {id:r.id,code:r.code};
+  },
+  /* 接著上下一節（規劃見 docs/next-period-plan.md）：用 id 那一堂現在的分組、出缺席開同一門課的下一節，
+     在上一節留下 state.nextSession（投影和其他裝置靠它跳過去），再把上一節結束。
+     回傳 { id, lesson }；上一節已經接過了回傳 { id, lesson, existed:true }；失敗回傳 { error }。
+     成功後停在「準備開課」（CM.launching）直到換頁，避免再按一次多開一堂。 */
+  /* 上一節留的「下一節」記號還算不算數：那一堂還在回傳記號；已從清單移除（或不存在）回傳 null；一時讀不到回傳 { error } */
+  async nextAlive(st) {
+    const m=st&&st.nextSession; if(!m?.id) return null;
+    const r=await rpc('lesson_teacher_poll',{p_token:T.token,p_id:m.id,p_with_private:false});
+    if(r?.ok && r.session) return r.session.archived || r.session.state?.archived ? null : m;
+    return r?.error==='NO_SESSION' ? null : {error:'讀不到下一節的資料，請再試一次。'};
+  },
+  async nextPeriod(id, opt) {
+    if(CM.launching || CM.saving) return {busy:true};
+    CM.launching=true; let done=false;
+    try {
+      const r=await rpc('lesson_teacher_poll',{p_token:T.token,p_id:id,p_with_private:false});
+      if(!r?.ok || !r.session) return {error:'讀不到這一節的資料，請再試一次。'};
+      const s=r.session, st=s.state||{}, n=nextLessonOf(s.lesson);
+      // 已經接過：直接去那一堂。那一堂被移除了（按錯重來）就當作沒接過，重新開
+      const had=await CM.nextAlive(st);
+      if(had?.error) return had;
+      if(had) { done=true; return {id:had.id,lesson:had.lesson,existed:true}; }
+      if(n===null || !st.classKey || !s.groups || !Object.keys(s.groups).length) return {error:'這一節沒有可以接著上的下一節。'};
+      // 完整分組：出席的人用這一節現在的組別（含上課中調整過的），缺席的人留在原本那一組
+      const fullMap=Object.assign({},st.baseGroups||{},s.groups), ids=groupIds(s.groups);
+      // 上課中重新分過組、缺席的人原本的組已經不在：改放到人最少的組（和 attendanceChange 同一套規則），晚到才不會自己一組
+      if(fullGroups(s)!==st.baseGroups) Object.keys(fullMap).filter(x=>!ids.includes(+fullMap[x])).forEach(x=>{
+        const G=groupSeats(fullMap); fullMap[x]=[...ids].sort((a,b)=>G[a].length-G[b].length||a-b)[0];
+      });
+      const roster=(Array.isArray(st.roster)&&st.roster.length?st.roster:Object.keys(fullMap)).map(Number).sort((a,b)=>a-b);
+      const out=await CM.start({lesson:n,label:s.class_label,map:{...s.groups},fullMap,roster,absent:roster.filter(x=>!s.groups[x]),classKey:st.classKey,profileId:st.profileId,from:opt&&opt.plain?'':id,quiet:true,more:{prevSession:id}});
+      // canPlain：上一節的內容帶不過來，可以改成不帶入直接開（opt.plain）
+      if(!out.id) return out.error?{error:out.error.replace('班級名單已保存，','').replace(/，請(稍後再試|重新選擇來源)或改選「不帶入」/,''),canPlain:!/建立課堂失敗/.test(out.error)}:out;
+      // 先留記號、再結束上一節：順序反過來，投影會先看到「已結束」而不知道要跳去哪
+      let cur=s;
+      for(let i=0;i<3;i++) {
+        const u=await rpc('lesson_teacher_update',{p_token:T.token,p_id:id,p_rev:cur.rev,p_state:Object.assign({},cur.state||{},{nextSession:{id:out.id,lesson:n}})});
+        if(u?.ok) break;
+        const again=await rpc('lesson_teacher_poll',{p_token:T.token,p_id:id,p_with_private:false});
+        if(!again?.ok || !again.session) break; cur=again.session;
+        // 另一台裝置剛好也按了、而且先留了記號：收掉自己剛開的這一堂，改去對方那一堂，不要一班開兩堂
+        const other=cur.state?.nextSession?.id!==out.id ? await CM.nextAlive(cur.state) : null;
+        if(other && !other.error) {
+          await rpc('lesson_teacher_archive',{p_token:T.token,p_id:out.id});
+          await rpc('lesson_teacher_live',{p_token:T.token,p_id:other.id,p_mode:'force'});
+          done=true; return {id:other.id,lesson:other.lesson,existed:true};
+        }
+      }
+      await rpc('lesson_teacher_close',{p_token:T.token,p_id:id,p_active:false});
+      done=true; return {id:out.id,code:out.code,lesson:n};
+    } finally { if(!done) CM.launching=false; }
+  },
   async create(form) {
     if (CM.launching || CM.saving) return;
     CM.launching = true; let leaving = false;
@@ -119,37 +219,8 @@ const CM = {
     const f = {...form, roster:[...form.roster], absent:[...form.absent], map:{...form.map}};
     try {
       const c=await CM.save(f); if(!c) return;
-      // draftId：這堂課的唯一代號，學生平板的草稿靠它分辨是不是同一堂（四碼代碼會重複使用）
-      const map=CM.activeMap(f), roles=buildRoles(map,f.lesson), state={draftId:uid(),page:lessonInfo(f.lesson).pages[0].id,pages:{},classKey:c.class_key,profileId:c.id,roster:[...f.roster],absent:[...f.absent],baseGroups:{...f.map}};
-      if(lessonCh(f.lesson)===2 && f.from) {
-        const r=await rpc('lesson_teacher_poll',{p_token:T.token,p_id:f.from,p_with_private:false});
-        if(!r?.ok){f.error='無法讀取第 1 節產品，請稍後再試或改選「不帶入」。';return;}
-        const source=r.session;
-        if(!source?.groups || lessonCh(source.lesson)!==1 || !(source.state?.profileId===c.id || source.state?.classKey===c.class_key)) {
-          f.error='無法確認第 1 節的班級與分組，請重新選擇來源或改選「不帶入」。';return;
-        }
-        // 先比完整名單（有人請假也對得上），對不上再比兩堂實際出席的人
-        const from={}, seats=groupSeats(map);
-        [[source.groups,map],[fullGroups(source),f.map]].forEach(([a,b])=>lessonTeams(a,b).forEach(({groups:g})=>{if(g[1]&&g[2])from[g[2]]=g[1];}));
-        state.products={};
-        const skipped=[];
-        Object.keys(seats).map(Number).forEach(g=>{
-          const row=from[g] && (r.responses||[]).find(x=>x.page==='1-8' && x.owner==='g'+from[g]);
-          const product=productText(row?.sent?.product);
-          if(product) state.products[g]=product; else skipped.push(g);
-        });
-        if(skipped.length && !confirm('第 '+skipped.join('、')+' 組的組員有變動或沒有已送出的產品。這些組別將不帶入產品，仍要開課嗎？')) return;
-      }
-      const imp=lessonInfo(f.lesson)?.importFrom;
-      if(imp && f.from) { const r=await rpc('lesson_teacher_poll',{p_token:T.token,p_id:f.from,p_with_private:false});if(!r?.ok){f.error='無法讀取上一節的資料，請稍後再試或改選「不帶入」。';return;}
-        /* imp.all（獨立研究）：把上一堂帶著的舊資料和上一堂每一頁的小組作答都帶過來，存成 state[key][組別][頁面代號] */
-        if(imp.all){ const old=r.session?.state?.[imp.key]; state[imp.key]=old&&typeof old==='object'?JSON.parse(JSON.stringify(old)):{};
-          (r.responses||[]).filter(x=>x.owner[0]==='g').forEach(x=>{const d=x.sent||x.data;if(d&&JSON.stringify(d)!=='{}')(state[imp.key][x.owner.slice(1)]=state[imp.key][x.owner.slice(1)]||{})[x.page]=d;}); }
-        else { state[imp.key]={};(r.responses||[]).filter(x=>x.page===imp.page && x.owner[0]==='g').forEach(x=>{const d=x.sent||x.data;if(d&&JSON.stringify(d)!=='{}')state[imp.key][x.owner.slice(1)]=d;}); } }
-      const r=await rpc('lesson_create',{p_token:T.token,p_lesson:f.lesson,p_label:f.label,p_seats:CM.present(f).length,p_groups:map,p_reps:roles.reps,p_ai:roles.ai,p_state:state});
-      if(!r?.ok) { f.error='建立課堂失敗，班級名單已保存，請再試一次。'; return; }
-      // 開新課：這班的固定學生網址（桌卡 QR code）直接改接到新課
-      await rpc('lesson_teacher_live',{p_token:T.token,p_id:r.id,p_mode:'force'});
+      const r=await CM.start({lesson:f.lesson,label:f.label,map:CM.activeMap(f),fullMap:f.map,roster:f.roster,absent:f.absent,classKey:c.class_key,profileId:c.id,from:f.from});
+      if(!r.id) { if(r.error) f.error=r.error; return; }
       leaving=true; location.href='?s='+encodeURIComponent(r.id);
     } finally {
       Object.assign(form, {id:f.id, rev:f.rev, classKey:f.classKey, error:f.error});

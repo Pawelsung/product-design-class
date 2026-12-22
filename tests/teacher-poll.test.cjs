@@ -247,3 +247,72 @@ test("教材下載中老師登出，舊課不能恢復控制台", async () => {
   assert.equal(t.state.phase, "login");
   assert.equal(t.timers.size, 0);
 });
+
+/* 接著上下一節：上一節的狀態出現 nextSession 記號，投影和老師其他裝置自己換過去 */
+const marked = rev => { const r = lesson(rev); r.session.state = { nextSession: { id: "B", lesson: 2 } }; return r; };
+const watchJump = t => t.run("globalThis.went = []; location.replace = u => { went.push(u); }; went");
+
+test("分頁開著時才出現「下一節」記號，就換到新的一節並停止輪詢", async () => {
+  for (const [mode, url] of [["console", "?s=B"], ["screen", "?s=B&mode=screen"]]) {
+    const t = teacher(lesson(1), mode), went = watchJump(t);
+    await flush();
+    await t.fire(lesson(2));
+    assert.equal(went.length, 0);
+    await t.fire(marked(3));
+    assert.deepEqual([...went], [url]);
+    assert.equal(t.timers.size, 0);
+  }
+});
+
+test("作答沿用快取時，一樣看得到新的記號；中間斷線再連上也會跳", async () => {
+  const t = teacher(lesson(1), "screen"), went = watchJump(t);
+  await flush();
+  t.run("CLASSROOM_SYNC.compact = true");
+  const etag = "a".repeat(64);
+  await t.fire({ ...lesson(2), compact: true, etag });
+  const { responses, ...same } = lesson(3);
+  await t.fire({ ...same, compact: true, unchanged: true, etag });
+  assert.equal(went.length, 0);
+  await t.fire(fail("NETWORK"), fail("NETWORK"));
+  t.run("compactRetryAt = 0");
+  const { responses: _, ...meta } = marked(4);
+  await t.fire({ ...meta, responses: [], compact: true, etag });
+  assert.deepEqual([...went], ["?s=B&mode=screen"]);
+});
+
+test("打開早就接過的舊課不跳走；登出再登入、從新一節按上一頁回來也不跳", async () => {
+  const t = teacher(marked(1)), went = watchJump(t);
+  await flush();
+  await t.fire(marked(2));
+  assert.equal(went.length, 0);
+  assert.equal(t.timers.size, 1);
+  const back = teacher(lesson(1)), went2 = watchJump(back);
+  await flush();
+  back.run("CM.launching = true; T.sheet = 'nextperiod'");
+  back.events.pageshow({ persisted: true });
+  assert.equal(back.run("CM.launching"), false);
+  assert.equal(back.state.sheet, null);
+  await back.fire(marked(2));
+  assert.equal(went2.length, 0);
+  const again = teacher(lesson(1)), went3 = watchJump(again);
+  await flush();
+  again.run("logout()");
+  again.replies.push(marked(2));
+  await again.run('T.token = "token"; boot()');
+  assert.equal(went3.length, 0);
+});
+
+test("自己按「開始第 N 節」的那一台不搶著跳；提詞編輯到一半等存好再跳", async () => {
+  const t = teacher(lesson(1)), went = watchJump(t);
+  await flush();
+  t.run("CM.launching = true");
+  await t.fire(marked(2));
+  assert.equal(went.length, 0);
+  assert.equal(t.timers.size, 1);
+  t.run("CM.launching = false; T.noteEdit = { page: '1-1', lines: [] }");
+  await t.fire(marked(3));
+  assert.equal(went.length, 0);
+  t.run("T.noteEdit = null");
+  await t.fire(marked(4));
+  assert.deepEqual([...went], ["?s=B"]);
+});

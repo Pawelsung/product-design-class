@@ -21,7 +21,8 @@ if [ $# -ge 1 ]; then
 else diff=(git diff --cached); fi
 changed=$("${diff[@]}" --name-only -- css js | grep -v '^js/vendor/' || true)
 [ -z "$changed" ] && exit 0
-if "${diff[@]}" -- "${pages[@]}" | grep -q '^+.*?v=[0-9]\{8\}-'; then exit 0; fi
+# 不用 grep -q：它一找到就結束，變更多的時候前面的 git diff 會被中斷，在 pipefail 底下被誤判成沒更新
+if "${diff[@]}" -- "${pages[@]}" | grep '^+.*?v=[0-9]\{8\}-' > /dev/null; then exit 0; fi
 echo "✗ 改了下列檔案，但網頁的 ?v= 版本號沒有更新：" >&2
 printf '  %s\n' $changed >&2
 echo "  請執行：bash tools/bump-version.sh（再把 index.html、teacher.html 一起 commit）" >&2

@@ -27,6 +27,7 @@ function classroom(page = "1-6", x = { open: true }, lesson = +page[0]) {
     priv: { notes: { "1-6": ["<第一句>", "第二句", "第三句"] }, "1-6": { answer: "測試答案", why: "測試說明" } }
   });
   run("render(true)");
+  document.press = async el => { for (const fn of clicks) await fn({ preventDefault() {}, target: { closest: q => q === "[data-act]" ? el : null } }); };
   const click = async (act, v, { dock = false, keepGuard = false } = {}) => {
     if (!keepGuard) T.actionAfter = 0;
     const el = { dataset: { act, v } };
@@ -228,4 +229,119 @@ test("投影先顯示進度，收票後等待公布，私人提詞與答案不�
     assert.match(published, /答案：規劃.*公開說明/);
     assert.doesNotMatch(published, /sc-progress/);
   }
+});
+
+/* ---------- 接著上下一節（規劃見 docs/next-period-plan.md） ---------- */
+/* 走到第 lesson 節最後一頁；more：另外要放進課堂狀態的欄位；done：最後一頁做完了沒 */
+function lastPage(lesson, more = {}, done = true) {
+  const c = classroom("1-6", {}, 1), { run, T } = c;
+  const id = run(`LESSONS[${lesson}].pages.filter(p => !p.optional).at(-1).id`);
+  Object.assign(T.session, { lesson, state: { page: id, pages: { [id]: done ? { ended: true, published: true } : {} }, classKey: "K1", profileId: "c1", roster: [1, 4, 7], absent: [], focus: { off: true }, ...more } });
+  run("render(true)");
+  return { ...c, id };
+}
+const nextBtn = /<div class="nb-acts"><button class="main" data-act="sheet" data-v="nextperiod">([^<]*)<\/button><\/div>/;
+
+test("接著上下一節：最後一頁做完才出現；沒有下一節、沒有班級代號、已結束、已經接過都不出現", () => {
+  assert.equal(nextBtn.exec(lastPage(1).app.innerHTML)[1], "接著上第 2 節");
+  assert.equal(nextBtn.exec(lastPage(11).app.innerHTML)[1], "接著上第 2 節");
+  assert.doesNotMatch(lastPage(1, {}, false).app.innerHTML, nextBtn, "最後一頁還沒做完");
+  const mid = classroom("1-6", { ended: true, published: true });
+  mid.T.session.state.classKey = "K1"; mid.run("render(true)");
+  assert.doesNotMatch(mid.app.innerHTML, nextBtn, "還沒走到最後一頁");
+  for (const n of [2, 12]) assert.doesNotMatch(lastPage(n).app.innerHTML, nextBtn, "第 2 節沒有下一節");
+  assert.doesNotMatch(lastPage(1, { classKey: undefined }).app.innerHTML, nextBtn);
+  assert.doesNotMatch(lastPage(1, { nextSession: { id: "B", lesson: 2 } }).app.innerHTML, nextBtn);
+  const ended = lastPage(1); ended.T.session.active = false; ended.run("render(true)");
+  assert.doesNotMatch(ended.app.innerHTML, nextBtn);
+});
+
+test("接著上下一節：確認畫面列出缺席、帶不到產品的組別和還開著的頁；來源不能帶入時照樣開得起來", async () => {
+  const { app, click, run, T } = lastPage(1, { roster: [1, 4, 7, 9, 12], absent: [12, 9], baseGroups: { 1: 1, 4: 1, 7: 2, 9: 1, 12: 2 } });
+  const sheet = async () => { T.sheet = null; await click("sheet", "nextperiod"); return app.innerHTML.split("<dialog")[1]; };
+  T.responses = [{ page: "1-8", owner: "g1", sent: { product: { choice: "水壺" } } }];
+  let html = await sheet();
+  assert.match(html, /測試班[\s\S]*第 2 節/);
+  assert.match(html, /今天缺席：9、12 號/);
+  assert.match(html, /第 2 組還沒送出產品，這幾組不帶入。/);
+  assert.doesNotMatch(html, /還在開放作答/);
+  T.responses = [];
+  assert.match(await sheet(), /第 1、2 組還沒送出產品/);
+  T.responses = [1, 2].map(g => ({ page: "1-8", owner: "g" + g, sent: { product: { choice: "水壺" } } }));
+  T.session.state.pages["1-6"] = { open: true };
+  html = await sheet();
+  assert.doesNotMatch(html, /還沒送出產品/);
+  assert.match(html, /1-6 還在開放作答/);
+  run("CM.carry = () => ({ error: '無法確認' })");
+  html = await sheet();
+  assert.doesNotMatch(html, /還沒送出產品|undefined/);
+  assert.match(html, /data-act="nextperiod" >開始第 2 節/);
+  // 其他課程的下一節不帶產品，不列這一行
+  const other = lastPage(801); await other.click("sheet", "nextperiod");
+  assert.match(other.app.innerHTML, /開始第 2 節/);
+  assert.doesNotMatch(other.app.innerHTML, /還沒送出產品/);
+});
+
+/* 假的 CM.nextPeriod：和真的一樣，呼叫當下就鎖住 CM.launching，結果由測試決定 */
+const flush = () => new Promise(done => setImmediate(done));
+function fakeNext({ run }) {
+  run("globalThis.asked = []; globalThis.told = []; toast = m => told.push(m); CM.nextPeriod = id => { if (CM.launching) return Promise.resolve({ busy: true }); asked.push(id); CM.launching = true; return new Promise(done => { globalThis.reply = r => { if (!r.id) CM.launching = false; done(r); }; }); }");
+  const href = run("location.href");
+  return { asked: () => [...run("asked")], told: () => [...run("told")], reply: r => { run("reply")(r); }, went: () => run("location.href") === href ? null : run("location.href") };
+}
+
+test("開始第 N 節：按下後鎖住，連按和關面板都沒用；成功就換頁，失敗留在確認畫面", async () => {
+  for (const extra of [{}, { existed: true }]) {
+    const c = lastPage(1), next = fakeNext(c);
+    await c.click("sheet", "nextperiod");
+    const job = c.click("nextperiod"); await flush();
+    assert.match(c.app.innerHTML, /data-act="dismiss" disabled>先不要[\s\S]*data-act="nextperiod" disabled>準備中…/);
+    await c.click("dismiss");
+    assert.equal(c.T.sheet, "nextperiod");
+    await c.click("nextperiod"); // 忙碌中：不理
+    assert.deepEqual([next.asked(), next.told(), next.went()], [["test"], [], null]);
+    next.reply({ id: "B 2", lesson: 2, ...extra }); await job;
+    assert.equal(next.went(), "?s=B%202");
+    assert.match(c.app.innerHTML, /準備中…/, "換頁前一直鎖著");
+  }
+  const c = lastPage(1), next = fakeNext(c);
+  await c.click("sheet", "nextperiod");
+  const job = c.click("nextperiod"); await flush();
+  next.reply({ error: "讀不到這一節的資料" }); await job;
+  assert.deepEqual([next.told(), next.went(), c.T.sheet], [["讀不到這一節的資料"], null, "nextperiod"]);
+  assert.match(c.app.innerHTML, /data-act="nextperiod" >開始第 2 節/);
+});
+
+test("最近的課堂：同一班還沒有更新的下一節時，才有「接著上第 N 節」", () => {
+  const { app, run, T } = classroom();
+  const row = (id, lesson, day, more) => ({ id, lesson, code: "1000", label: "甲班", created_at: `2026-12-${day}T01:00:00Z`, active: false, classKey: "K1", profileId: "c1", ...more });
+  const list = (...rows) => { T.phase = "sessions"; T.sessions = rows; run("render(true)"); return [...app.innerHTML.matchAll(/data-act="nextfrom" data-id="(\w+)" >([^<]*)</g)].map(m => m[1] + m[2]); };
+  assert.deepEqual(list(row("a", 1, 10)), ["a接著上第 2 節"]);
+  assert.deepEqual(list(row("a", 2, 10), row("b", 12, 10)), [], "沒有下一節");
+  assert.deepEqual(list(row("a", 1, 10, { classKey: null, profileId: null })), [], "舊課沒有班級代號");
+  assert.deepEqual(list(row("b", 2, 11), row("a", 1, 10)), [], "已經接過");
+  assert.deepEqual(list(row("a", 1, 10), row("b", 2, "09")), ["a接著上第 2 節"], "上學期的第 2 節比較舊");
+  assert.deepEqual(list(row("b", 2, 11, { classKey: "K2", profileId: "c2" }), row("a", 1, 10)), ["a接著上第 2 節"], "別班的不算");
+  assert.deepEqual(list(row("b", 12, 11), row("a", 1, 10)), ["a接著上第 2 節"], "新版的第 2 節不算舊版的下一節");
+  // 原本的三顆都還在
+  for (const s of ['href="?s=a">控制台', 'href="?s=a&mode=screen"', 'data-act="archive" data-id="a"']) assert.ok(app.innerHTML.includes(s), s);
+});
+
+test("最近的課堂：再按一次確定才開；開課中鎖住，失敗解開", async () => {
+  const c = classroom(), next = fakeNext(c), { app, T, run } = c;
+  T.phase = "sessions"; T.sessions = [{ id: "a", lesson: 1, code: "1000", label: "甲班", created_at: "2026-12-10T01:00:00Z", active: false, classKey: "K1" }];
+  run("render(true)");
+  const el = { dataset: { act: "nextfrom", id: "a" }, textContent: "接著上第 2 節" };
+  const press = () => run("document").press(el);
+  await press();
+  assert.equal(el.textContent, "再按一次確定");
+  assert.deepEqual(next.asked(), []);
+  let job = press(); await flush();
+  assert.deepEqual(next.asked(), ["a"]);
+  assert.match(app.innerHTML, /data-act="nextfrom" data-id="a" disabled>準備中…/);
+  next.reply({ error: "請再試一次" }); await job;
+  assert.deepEqual([next.told(), next.went()], [["請再試一次"], null]);
+  assert.match(app.innerHTML, /data-id="a" >接著上第 2 節/);
+  el.dataset.confirm = "1"; job = press(); await flush(); next.reply({ id: "B", lesson: 2 }); await job;
+  assert.equal(next.went(), "?s=B");
 });
