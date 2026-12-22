@@ -1,6 +1,7 @@
 /* 獨立研究課程的頁面工具（中文課，不念英文）。課程內容在 js/courses/g7-research*.js。
    rslides 講解頁：p.cards = [{ h, big, sub, lines: [..], reveal: true, table: { cols, rows }, note }]，老師按「下一步」一段一段揭曉。
-   rquiz   自學頁／判斷頁／投票頁（個人）：p.read = [段落]、p.items = [{ q, options, ans（第幾個，從 0 起，可省）, why }]。
+           code: "…" 顯示一段程式（保留縮排）；art: 課程編號 放那一節的封面插圖（js/art.js）；fig: "<svg…>" 放教材檔自己寫的圖。兩種都是黑板底。
+   rquiz   自學頁／判斷頁／投票頁（個人）：p.read = [段落]、p.items = [{ q, code（可省，題目下方的程式）, options, ans（第幾個，從 0 起，可省）, why }]。
            p.instant：送出後馬上看到對錯（自學頁）；否則老師按「公布」才看到。資料 { a: { 題號: 選項 }, done }。
    rform   表單頁（個人，或小組 scope "g"）：p.fields = [{ key, kind, label, ... }]
            kind：text、long、num、link、list（n 條）、table（cols、rows 列）、choice（options）、check（options，可複選）。opt: true 可不填。
@@ -164,6 +165,9 @@
     let h = c.h ? `<h2 class="rsl-h">${esc(c.h)}</h2>` : "";
     if (c.big) h += `<p class="rsl-big">${esc(c.big)}</p>`;
     if (c.sub) h += `<p class="rsl-sub">${esc(c.sub)}</p>`;
+    const fig = c.fig || (c.art && typeof ART !== "undefined" && ART[c.art]);
+    if (fig) h += `<div class="rsl-fig">${fig}</div>`;
+    if (c.code) h += `<pre class="rsl-code${c.code.split("\n").length > 7 ? " long" : ""}">${esc(c.code)}</pre>`;
     if (c.lines) h += `<ul class="rsl-ul">${c.lines.map((l, i) => `<li class="${!c.reveal || i < r ? "on" : ""}">${esc(l)}</li>`).join("")}</ul>`;
     if (c.table) h += `<table class="rs-tb rsl-tb"><thead><tr>${c.table.cols.map(x => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${c.table.rows.map(row => `<tr>${row.map(x => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
     return h;
@@ -181,11 +185,16 @@
 .rsl-sub { color: var(--muted); margin: 4px 0; }
 .rsl-ul { margin: 6px 0; padding-left: 1.3em; display: grid; gap: 6px; }
 .rsl-ul li { visibility: hidden; } .rsl-ul li.on { visibility: visible; }
+.rsl-code { font-family: var(--mono); font-size: .95rem; line-height: 1.6; white-space: pre; overflow-x: auto; background: var(--white); border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 10px; padding: 10px 14px; margin: 6px 0; }
+.rsl-fig { background: var(--board); border-radius: 12px; padding: 10px; margin: 6px 0; } .rsl-fig svg { display: block; width: 100%; height: auto; }
 .rsl-sc { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: calc(1 * var(--u)); padding: 0 calc(3 * var(--u)); min-height: 0; position: relative; }
 .rsl-sc .rsl-h { font-size: calc(3.6 * var(--u)); margin: 0; }
 .rsl-sc .rsl-big { font-size: calc(4.4 * var(--u)); line-height: 1.35; margin: 0; }
 .rsl-sc .rsl-sub { font-size: calc(2.4 * var(--u)); }
 .rsl-sc .rsl-ul { font-size: calc(2.6 * var(--u)); gap: calc(1 * var(--u)); line-height: 1.45; }
+.rsl-sc .rsl-code { font-size: calc(2.4 * var(--u)); line-height: 1.5; padding: calc(1.2 * var(--u)) calc(1.8 * var(--u)); align-self: flex-start; min-width: 50%; margin: 0; }
+.rsl-sc .rsl-code.long { font-size: calc(1.8 * var(--u)); line-height: 1.4; padding: calc(.9 * var(--u)) calc(1.8 * var(--u)); }
+.rsl-sc .rsl-fig { align-self: flex-start; width: min(100%, calc(52 * var(--u))); padding: calc(.8 * var(--u)); margin: 0; }
 .rsl-sc .rsl-tb { font-size: calc(2 * var(--u)); }
 .rsl-sc .rsl-tb th, .rsl-sc .rsl-tb td { padding: calc(.6 * var(--u)) calc(1 * var(--u)); }
 .rsl-dots { position: absolute; bottom: 0; left: calc(3 * var(--u)); display: flex; gap: calc(.5 * var(--u)); }
@@ -229,7 +238,7 @@
       const shown = (p.instant && sent) || api.ps(p).published;
       let h = p.lead ? `<div class="soft small" style="margin-bottom:10px">${esc(p.lead)}</div>` : "";
       if (p.read) h += `<div class="rs-read">${p.read.map(t => `<p>${esc(t)}</p>`).join("")}</div>`;
-      h += p.items.map((it, i) => `<div class="rs-q"><p style="margin:0 0 6px"><b>${p.items.length > 1 ? i + 1 + ". " : ""}${esc(it.q)}</b></p><div class="pillset">${it.options.map((o, k) => `<button data-act="tool" data-op="ans" data-i="${i}" data-v="${k}" aria-pressed="${a[i] === k}" class="${shown && it.ans != null ? (k === it.ans ? "right" : a[i] === k ? "wrong" : "") : ""}" ${ed && !(p.instant && sent) ? "" : "disabled"}>${shown && it.ans === k ? "✓ " : ""}${esc(o)}</button>`).join("")}</div>${shown && it.why ? `<p class="small" style="margin:6px 0 0">${esc(it.why)}</p>` : ""}</div>`).join("");
+      h += p.items.map((it, i) => `<div class="rs-q"><p style="margin:0 0 6px"><b>${p.items.length > 1 ? i + 1 + ". " : ""}${esc(it.q)}</b></p>${it.code ? `<pre class="rsl-code">${esc(it.code)}</pre>` : ""}<div class="pillset">${it.options.map((o, k) => `<button data-act="tool" data-op="ans" data-i="${i}" data-v="${k}" aria-pressed="${a[i] === k}" class="${shown && it.ans != null ? (k === it.ans ? "right" : a[i] === k ? "wrong" : "") : ""}" ${ed && !(p.instant && sent) ? "" : "disabled"}>${shown && it.ans === k ? "✓ " : ""}${esc(o)}</button>`).join("")}</div>${shown && it.why ? `<p class="small" style="margin:6px 0 0">${esc(it.why)}</p>` : ""}</div>`).join("");
       const all = p.items.every((it, i) => a[i] != null);
       if (!(p.instant && sent)) h += `<div class="row"><button class="btn primary" data-act="tool" data-op="send" ${ed && all ? "" : "disabled"}>送出</button>${api.statusBox(p)}</div>`;
       else { const n = p.items.filter(it => it.ans != null).length, ok = p.items.filter((it, i) => it.ans != null && a[i] === it.ans).length; h += `<div class="banner ${ok === n ? "ok" : "info"}">答對 ${ok}／${n} 題。${ok === n ? "" : "看一下錯的那一題下面的說明，等一下老師會講。"}${p.extra ? "　先做完的人：" + esc(p.extra) : ""}</div>`; }
