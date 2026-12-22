@@ -74,6 +74,8 @@
     return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
   }
   const submitted=(p,api)=>api.people(p.id).filter(r=>!r.hidden&&typeof r.sent?.code==="string");
+  // 結果是「通過數 / 地圖數 通過」；兩個數字一樣才算全部通過
+  const passed=result=>{const m=/^(\d+) \/ (\d+) 通過/.exec(String(result||""));return !!m&&m[1]===m[2]&&+m[2]>0};
   const act=(op,title,extra="")=>'<button class="btn sm" data-act="tool" data-op="'+op+'" '+extra+'>'+title+'</button>';
   registerTool("karel",{
     answerable:true,
@@ -90,8 +92,14 @@
     },
     controls(p,x,api){
       const rows=submitted(p,api);
-      return '<div class="t-sec kl-page" data-kl-page="'+p.id+'"><strong>程式檢閱 · '+rows.length+' 份</strong><p>投影前請確認程式與註解沒有個人資訊。成績來自學生自測。</p>'+
-        rows.map((r,i)=>'<details><summary>'+esc(r.owner.slice(1))+' 號 · '+esc(r.sent.result||"")+'</summary><pre>'+esc(r.sent.code)+'</pre>'+
+      // 一眼看到誰全部通過、誰還沒過、誰還沒交；細節再點開看程式
+      const seat=r=>+r.owner.slice(1), list=a=>a.length?a.sort((m,n)=>m-n).join("、")+" 號":"";
+      const pass=rows.filter(r=>passed(r.sent.result)).map(seat), fail=rows.filter(r=>!passed(r.sent.result)).map(seat);
+      const done=new Set(rows.map(seat)), none=api.seats().map(Number).filter(n=>!done.has(n));
+      return '<div class="t-sec kl-page" data-kl-page="'+p.id+'"><strong>程式檢閱 · '+rows.length+' 份</strong>'+
+        '<p class="kl-sum"><span class="chip ok">全部通過 '+pass.length+' 人</span> '+esc(list(pass))+'<br><span class="chip warn">還沒通過 '+fail.length+' 人</span> '+esc(list(fail))+'<br><span class="chip">還沒交 '+none.length+' 人</span> '+esc(list(none))+'</p>'+
+        '<p>投影前請確認程式與註解沒有個人資訊。成績來自學生自測。</p>'+
+        rows.map((r,i)=>'<details><summary>'+(passed(r.sent.result)?"✓ ":"")+esc(r.owner.slice(1))+' 號 · '+esc(r.sent.result||"")+'</summary><pre>'+esc(r.sent.code)+'</pre>'+
           act("share","匿名投影此版本",'data-index="'+i+'"')+'</details>').join("")+'</div>';
     },
     async teacherClick(p,el,api){
@@ -133,6 +141,6 @@
     },
     summary(p,data){return String(data?.result||"未測試")},
     demo(){return {code:"def main():\n    move()",result:"示範作答"}},
-    css:'.kl-page pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:45vh;overflow:auto;text-align:left}.kl-dialog{width:98vw;max-width:98vw;height:96vh;max-height:96vh;border:0;padding:0;border-radius:14px;background:#faf9f4;color:inherit}.kl-dialog::backdrop{background:#10251daa}.kl-dialog>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 12px;height:52px}.kl-dialog iframe{display:block;border:0;width:100%;height:calc(100% - 52px)}.kl-dialog span{font-size:.85rem}'
+    css:'.kl-sum{line-height:2}.kl-page pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:45vh;overflow:auto;text-align:left}.kl-dialog{width:98vw;max-width:98vw;height:96vh;max-height:96vh;border:0;padding:0;border-radius:14px;background:#faf9f4;color:inherit}.kl-dialog::backdrop{background:#10251daa}.kl-dialog>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 12px;height:52px}.kl-dialog iframe{display:block;border:0;width:100%;height:calc(100% - 52px)}.kl-dialog span{font-size:.85rem}'
   });
 })();

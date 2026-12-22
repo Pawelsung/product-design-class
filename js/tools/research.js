@@ -222,8 +222,13 @@
 .rs-card { background: var(--white); border: 2px solid var(--line); border-radius: calc(.8 * var(--u)); padding: calc(.6 * var(--u)) calc(.9 * var(--u)); overflow: hidden; } .rs-card.sent { border-color: var(--ok); }
 .rs-card > h4 { margin: 0 0 calc(.3 * var(--u)); font-size: calc(1.5 * var(--u)); color: var(--green); }
 .rs-card .rs-tb { font-size: calc(1.2 * var(--u)); } .rs-card .rs-tb th, .rs-card .rs-tb td { padding: calc(.2 * var(--u)) calc(.5 * var(--u)); }
-.rs-bars { display: grid; gap: calc(.5 * var(--u)); } .rs-bar { display: grid; grid-template-columns: calc(30 * var(--u)) 1fr; gap: calc(1 * var(--u)); align-items: center; }
-.rs-bar .tr { display: flex; height: calc(2.6 * var(--u)); border-radius: calc(.5 * var(--u)); overflow: hidden; background: var(--card); } .rs-bar .tr i { display: flex; align-items: center; justify-content: center; color: #fff; font-style: normal; font-size: calc(1.2 * var(--u)); background: #7A8C99; border-right: 1px solid #fff; white-space: nowrap; overflow: hidden; } .rs-bar .tr i.ok { background: var(--ok); }
+.rs-bars { display: grid; gap: .55em; } .rs-bar { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 1em; align-items: start; border-top: 1px solid var(--line); padding-top: .5em; } .rs-bar:first-child { border-top: 0; padding-top: 0; }
+.rs-bar .q > span { display: block; font-weight: 700; line-height: 1.4; } .rs-bar .q .rsl-code { font-size: .8em; line-height: 1.4; padding: .4em .8em; margin: .35em 0 0; min-width: 0; }
+.rs-bar .tr { display: flex; flex-wrap: wrap; gap: .35em; } .rs-bar .tr i { display: inline-flex; align-items: baseline; gap: .5em; color: #fff; font-style: normal; font-size: .9em; line-height: 1.35; background: #7A8C99; border-radius: .4em; padding: .2em .7em; } .rs-bar .tr i b { font-weight: 800; white-space: nowrap; border-left: 1px solid currentColor; padding-left: .5em; } .rs-bar .tr i.zero { background: var(--card); color: var(--muted); } .rs-bar .tr i.ok { background: var(--ok); color: #fff; }
+.rs-bar .why { margin: .35em 0 0; font-size: .85em; line-height: 1.4; color: var(--muted); }
+.rs-quiz { font-size: calc(2 * var(--u)); } .rs-quiz .sc-hint { font-size: calc(1.5 * var(--u)); }
+.rs-key { border-top: 1px solid var(--line); padding: 10px 0; } .rs-key > p { margin: 0 0 6px; } .rs-key ul { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; } .rs-key li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 8px; border-radius: 8px; } .rs-key li.key { background: var(--ok-soft); color: var(--ok-ink); font-weight: 700; } .rs-key .who { flex: none; max-width: 60%; text-align: right; font-weight: 400; font-size: .9em; }
+.rs-ans { display: grid; grid-template-columns: 3.2em minmax(0, 1fr); gap: 8px; border-top: 1px solid var(--line); padding: 8px 0; } .rs-ans .rs-sum { margin: 0 0 4px; }
 .rs-nums { display: flex; flex-wrap: wrap; gap: calc(.6 * var(--u)); } .rs-nums span { background: var(--white); border: 2px solid var(--line); border-radius: calc(.6 * var(--u)); padding: calc(.3 * var(--u)) calc(1 * var(--u)); font-size: calc(2.2 * var(--u)); font-weight: 700; }
 .rs-lights { display: flex; flex-wrap: wrap; gap: calc(1 * var(--u)); } .rs-lights span { border-radius: calc(.8 * var(--u)); padding: calc(.8 * var(--u)) calc(1.6 * var(--u)); font-size: calc(2 * var(--u)); font-weight: 700; background: var(--card); } .rs-lights span.ok { background: var(--ok-soft); color: var(--ok-ink); } .rs-lights span.no { background: var(--gold-soft); }
 .rs-now { font-size: calc(3 * var(--u)); font-weight: 800; color: var(--green); }
@@ -253,18 +258,36 @@
     },
     screen(p, x, api) {
       const rows = api.people(p.id).filter(r => r.sent && !r.hidden), N = rows.length;
+      // 題目、程式和選項都完整顯示（不截字）；放不下時 screenMount 會把字縮小到剛好放得下
       const bars = p.items.map((it, i) => {
         const cnt = it.options.map((o, k) => rows.filter(r => ((r.sent || {}).a || {})[i] === k).length);
-        return `<div class="rs-bar"><span>${p.items.length > 1 ? i + 1 + ". " : ""}${esc(cut(it.q, 34))}</span><div class="tr">${cnt.map((c, k) => c ? `<i class="${x.published && it.ans === k ? "ok" : ""}" style="flex:${c}">${esc(cut(it.options[k], 8))} ${c}</i>` : "").join("")}</div></div>`;
+        const key = x.published && it.ans != null;
+        return `<div class="rs-bar"><div class="q"><span>${p.items.length > 1 ? i + 1 + ". " : ""}${esc(it.q)}</span>${it.code ? `<pre class="rsl-code">${esc(it.code)}</pre>` : ""}</div><div class="a"><div class="tr">${it.options.map((o, k) => `<i class="${key && it.ans === k ? "ok" : cnt[k] ? "" : "zero"}">${key && it.ans === k ? "✓ " : ""}${esc(o)}<b>${cnt[k]} 人</b></i>`).join("")}</div>${key && it.why ? `<p class="why">${esc(it.why)}</p>` : ""}</div></div>`;
       }).join("");
-      return `<div class="rs-sc"><div class="sc-hint">${p.instant ? "自學頁：各自讀、各自答，不用等別人。" : "每個人自己選。"}已送出 ${N} 人${x.published ? "・綠色是答案" : ""}</div><div class="rs-bars">${bars}</div></div>`;
+      return `<div class="rs-sc rs-quiz"><div class="sc-hint">${p.instant ? "自學頁：各自讀、各自答，不用等別人。" : "每個人自己選。"}已送出 ${N} 人${x.published ? "・綠色是答案" : ""}</div><div class="rs-bars">${bars}</div></div>`;
+    },
+    screenMount() {
+      const box = document.querySelector(".rs-quiz"); if (!box) return;
+      box.style.fontSize = "";
+      const base = parseFloat(getComputedStyle(box).fontSize);
+      for (let k = 1; k > 0.45 && box.scrollHeight > box.clientHeight + 1; k -= 0.04) box.style.fontSize = base * k + "px";
     },
     progress(p, api) {
       const rows = api.people(p.id).filter(r => r.sent), N = rows.length;
       if (!N) return `<p class="small muted">還沒有人送出。</p>`;
       return `<div class="t-list">${p.items.map((it, i) => it.ans == null ? "" : `<div class="small">${i + 1}. ${esc(cut(it.q, 26))}　<b>${Math.round(100 * rows.filter(r => ((r.sent || {}).a || {})[i] === it.ans).length / N)}%</b> 答對</div>`).join("")}</div><p class="small muted">已送出 ${N} 人。答對率最低的那一題先講。</p>`;
     },
-    controls(p) { return pdfCtl(p); },
+    controls(p, x, api) {
+      const rows = api.people(p.id).filter(r => r.sent), seat = r => +r.owner.slice(1);
+      const items = p.items.map((it, i) => {
+        const opts = it.options.map((o, k) => {
+          const who = rows.filter(r => ((r.sent || {}).a || {})[i] === k).map(seat).sort((m, n) => m - n);
+          return `<li class="${it.ans === k ? "key" : ""}"><span>${it.ans === k ? "✓ " : ""}${esc(o)}</span><span class="who">${who.length ? `${who.length} 人：${who.join("、")} 號` : "0 人"}</span></li>`;
+        }).join("");
+        return `<div class="rs-key"><p><b>${p.items.length > 1 ? i + 1 + ". " : ""}${esc(it.q)}</b></p>${it.code ? `<pre class="rsl-code">${esc(it.code)}</pre>` : ""}<ul>${opts}</ul>${it.why ? `<p class="small muted">${esc(it.why)}</p>` : ""}</div>`;
+      }).join("");
+      return `<div class="t-sec"><h3>答案與作答</h3><p class="small muted">只有控制台看得到。已送出 ${rows.length} 人${p.items.some(it => it.ans != null) ? "，打勾的是正確答案" : ""}。</p>${items}</div>` + pdfCtl(p);
+    },
     teacherClick(p, el, api) { commonTeacherClick(p, el, api); },
     summary(p, d) { const a = (d && d.a) || {}; return p.items.map((it, i) => a[i] != null ? it.options[a[i]] : "").join("｜"); },
     demo(p) { const a = {}; p.items.forEach((it, i) => { a[i] = it.ans != null && Math.random() < 0.7 ? it.ans : Math.floor(Math.random() * it.options.length); }); return { a, done: true }; }
@@ -364,6 +387,10 @@
       if (p.verdict) {
         const vd = x.verdict || {};
         h += `<div class="t-sec"><h3>逐組檢核</h3>${api.gids().map(g => { const d = (api.group(p.id, g) || {}).data, v = vd[g]; return `<details class="box" id="d-rsv-${p.id}-${g}"><summary>第 ${g} 組　${v ? (v.ok ? "✓ 通過" : "再檢查") : "還沒看"}</summary><div class="stack" style="margin-top:8px">${sumHTML(p, d) || `<p class="small muted">還沒填。</p>`}<input id="rsv-${p.id}-${g}" type="text" maxlength="120" placeholder="評語（可不寫）" value="${esc((v && v.note) || "")}"><div class="row"><button class="btn go sm" data-act="tool" data-op="ok" data-g="${g}">通過</button><button class="btn gold sm" data-act="tool" data-op="no" data-g="${g}">再檢查</button></div></div></details>`; }).join("")}</div>`;
+      }
+      if (p.scope !== "g" && !p.peer && !p.verdict) {
+        const rows = api.people(p.id).filter(r => r.sent).sort((m, n) => +m.owner.slice(1) - +n.owner.slice(1));
+        h += `<div class="t-sec"><h3>每個人的作答</h3><p class="small muted">只有控制台看得到。已送出 ${rows.length} 人。</p>${rows.map(r => `<div class="rs-ans"><b>${+r.owner.slice(1)} 號</b><div>${sumHTML(p, r.sent)}</div></div>`).join("") || `<p class="small muted">還沒有人送出。</p>`}</div>`;
       }
       return h + pdfCtl(p);
     },
