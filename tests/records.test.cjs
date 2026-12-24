@@ -138,7 +138,10 @@ test("整堂重設保留課堂草稿識別碼，更新重設版本", async () =>
   const { click, ctx } = setup();
   let state;
   ctx.rpc = async (name, args) => { assert.equal(name, "lesson_teacher_reset"); state = args.p_state; return { ok: true }; };
-  await click("resetall", "", "1");
+  // 確認狀態記在程式裡（T.confirm），不再看按鈕上的 data-confirm：要真的按兩下
+  await click("resetall", "");
+  assert.equal(state, undefined);
+  await click("resetall", "");
   assert.equal(state.draftId, "sample-id");
   assert.ok(state.resetAt > 0);
 });

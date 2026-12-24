@@ -65,7 +65,9 @@
     const saved = await d.save(value);
     return saved ? { ok: true, uploaded: pl.upload, value } : { ok: false, error: d.isOpen() ? "SAVE" : "CLOSED", uploaded: pl.upload, value };
   }
-  const SKT = { sig, reqFor, answer, plan, drawDirty, sameAnswer, ownerOf, draftArgs, submit };
+  /* 交過的那一張拿不回來：圖已經在老師那邊，學生不用重交；重新整理會再拿一次 */
+  const FETCH_FAIL = "這一張現在載不出來。它已經交給老師了，不用重交；等一下重新整理這一頁再看，還是不行就舉手找老師。";
+  const SKT = { sig, reqFor, answer, plan, drawDirty, sameAnswer, ownerOf, draftArgs, submit, FETCH_FAIL };
   if (typeof module !== "undefined" && module.exports) module.exports = SKT;
   root.SKT = SKT;
   if (typeof registerTool !== "function" || typeof document === "undefined") return;
@@ -119,7 +121,7 @@
     m.remoteV = sk.v; m.remote = null; m.remoteErr = "";
     SKAPI.image({ page: p.id, kind: p.scope === "g" ? "g" : "p", v: sk.v, size: "mid" }, auth(api))
       .then(u => { if (alive(m) && m.remoteV === sk.v) { m.remote = u; api.render(true); } },
-        e => { if (alive(m) && m.remoteV === sk.v) { m.remoteErr = SKAPI.errText(e && e.message); api.render(true); } });
+        e => { if (alive(m) && m.remoteV === sk.v) { m.remoteErr = FETCH_FAIL; api.render(true); } });
   }
 
   function view(p, api) {

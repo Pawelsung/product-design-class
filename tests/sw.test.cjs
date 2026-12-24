@@ -10,7 +10,7 @@ const same = (a, b, m) => eq(JSON.stringify(a), JSON.stringify(b), m);
 
 // 網站放在子資料夾（和 GitHub Pages 一樣），順便確認路徑比對沒有寫死在根目錄
 const ORIGIN = 'https://school.test', BASE = ORIGIN + '/class/';
-const CACHE = 'pdc-static-v1';
+const CACHE = 'pdc-static-v2';
 const GFONT_CSS = 'https://fonts.googleapis.com/css2?family=Noto+Sans+TC&display=swap';
 const GFONT_FILE = 'https://fonts.gstatic.com/s/notosanstc/v36/abc.woff2';
 const ZEV_CSS = 'https://cdn.jsdelivr.net/npm/@chiron-fonts/zev-hei-tc-webfont@0.0.8/css/zevheitc_n.css';
@@ -29,7 +29,7 @@ class FakeResponse {
   async text() { return this.body; }
 }
 const ok = body => new FakeResponse(body);
-// 跨網域、沒帶 crossorigin 的請求（兩個 html 裡的字體樣式就是這樣）：看不到狀態碼，成功或失敗都長一樣
+// 跨網域、沒帶 crossorigin 的請求：看不到狀態碼，成功或失敗都長一樣（所以 sw.js 不存；網頁裡的字體樣式都要帶 crossorigin）
 const opaque = () => new FakeResponse('', { status: 0, type: 'opaque' });
 
 // 記憶體版 Cache：完整網址當鍵
@@ -111,9 +111,9 @@ test('安裝：不等舊版關掉，直接接手（skipWaiting）', () => {
   eq(sw.state.skipped, 1, 'skipWaiting 次數');
 });
 
-test('啟用：清掉其他 pdc- 開頭的舊快取，留下目前這一個與別人的快取，並接管已開的分頁', async () => {
+test('啟用：清掉其他 pdc- 開頭的舊快取（含上一版的 pdc-static-v1，裡面可能有看不到狀態碼的舊項目），留下目前這一個與別人的快取，並接管已開的分頁', async () => {
   const sw = boot();
-  for (const n of ['pdc-static-v0', 'pdc-old', CACHE, 'other-app']) await sw.caches.open(n);
+  for (const n of ['pdc-static-v0', 'pdc-static-v1', 'pdc-old', CACHE, 'other-app']) await sw.caches.open(n);
   await sw.dispatch('activate', {}).settle();
   same((await sw.caches.keys()).sort(), ['other-app', CACHE], '留下的快取');
   eq(sw.state.claimed, 1, 'clients.claim 次數');
@@ -161,6 +161,17 @@ test('換了 ?v= 但新版抓回來是錯誤（404）：不存，舊版本也不
   same(await sw.cached(), [oldUrl], '快取沒變');
 });
 
+test('【現況】同一個檔同時被兩個不同的 ?v= 要（例如兩張網頁的版本號沒有一起換）：後存的那一份會把先存的刪掉，兩邊輪流重抓', async () => {
+  const sw = boot(), a = BASE + 'js/common.js?v=100', b = BASE + 'js/common.js?v=101';
+  sw.net.set(a, ok('v100')); sw.net.set(b, ok('v101'));
+  await sw.get(a); same(await sw.cached(), [a], '先要 v=100：存 v=100');
+  await sw.get(b); same(await sw.cached(), [b], '再要 v=101：v=100 被刪掉');
+  eq((await sw.get(a)).res.body, 'v100', '回頭要 v=100：內容還是對的（重新連網拿）');
+  same(await sw.cached(), [a], 'v=101 又被刪掉');
+  eq(sw.net.count(a), 2, 'v=100 連網了兩次'); eq(sw.net.count(b), 1, 'v=101 連網一次');
+  eq((await sw.get(b)).res.body, 'v101', '再要 v=101 也一樣得重抓'); eq(sw.net.count(b), 2, 'v=101 連網了兩次');
+});
+
 /* ---------- 三、沒有 ?v= 的本站檔 ---------- */
 
 test('沒有 ?v= 的本站檔（圖片等）：先回快取，背景連網把快取換成新的', async () => {
@@ -190,6 +201,25 @@ test('沒有 ?v= 的本站檔：沒命中時連網並存入；不帶版本號就
   sw.net.set(url, ok('lib'));
   eq((await sw.get(url)).res.body, 'lib', '回應內容');
   same(await sw.cached(), [url, BASE + 'karel/lib.js?v=9'].sort(), '兩份都在');
+});
+
+test('本站固定版本的第三方檔（karel/pyodide、karel/codemirror）：沒有 ?v= 也當成固定內容，存過就不再連網、不再重寫快取', async () => {
+  const sw = boot();
+  const fixed = [BASE + 'karel/pyodide/pyodide.asm.wasm', BASE + 'karel/pyodide/python_stdlib.zip', BASE + 'karel/codemirror/lib/codemirror.js'];
+  for (const url of fixed) {
+    sw.net.set(url, ok('大檔 ' + url));
+    eq((await sw.get(url)).res.body, '大檔 ' + url, '第一次連網拿到');
+    sw.net.set(url, ok('伺服器上被換過'));
+    eq((await sw.get(url)).res.body, '大檔 ' + url, '第二次回快取');
+    eq(sw.net.count(url), 1, url + ' 只連網一次');
+    eq(await sw.bodyOf(url), '大檔 ' + url, '快取沒被重寫');
+  }
+  // Karel 自己寫的檔（會改）不在此列：照「沒有 ?v=」的規則，背景重抓
+  for (const url of [BASE + 'karel/app.js', BASE + 'karel/worlds.json', BASE + 'pyodide/x.js', BASE + 'js/vendor/qrcode-1.4.4.min.js']) {
+    await sw.seed(url, '舊'); sw.net.set(url, ok('新'));
+    await sw.get(url);
+    eq(sw.net.count(url), 1, url + ' 背景有重抓'); eq(await sw.bodyOf(url), '新', url + ' 快取已換新');
+  }
 });
 
 /* ---------- 四、頁面 ---------- */
@@ -236,11 +266,23 @@ test('頁面：背景抓到錯誤回應（500），不蓋掉快取、不通知�
   same(w.got, [], '沒有通知');
 });
 
-test('頁面：網址以 / 結尾（資料夾首頁）也算頁面，和 index.html 各存各的', async () => {
+test('頁面：網址以 / 結尾（資料夾首頁，帶 ?k= 也一樣）算頁面：快取鍵不含參數，和 index.html 各存各的；命中時背景更新並通知', async () => {
   const sw = boot();
-  sw.net.set(BASE, ok('<html>首頁</html>'));
-  eq((await sw.get(BASE)).res.body, '<html>首頁</html>', '回應內容');
-  same(await sw.cached(), [BASE], '用資料夾網址當鍵');
+  // 只有帶參數的網址連得到：sw 若把它當成一般檔案，會用完整網址當鍵
+  sw.net.set(BASE + '?k=ABC', ok('<html>首頁</html>'));
+  eq((await sw.get(BASE + '?k=ABC')).res.body, '<html>首頁</html>', '回應內容');
+  same(await sw.cached(), [BASE], '用資料夾網址當鍵，不含參數');
+  await sw.seed(BASE + 'index.html', '<html>index</html>');
+  // 命中：換一個參數也回同一份；背景用不帶參數的網址問新版，內容不同就換掉並通知開著首頁的分頁
+  sw.net.calls.length = 0;
+  sw.net.set(BASE, ok('<html>首頁新</html>'));
+  const mine = sw.openWindow(BASE + '?k=XYZ'), other = sw.openWindow(BASE + 'index.html');
+  eq((await sw.get(BASE + '?k=XYZ')).res.body, '<html>首頁</html>', '換了參數也命中，先回舊的');
+  same(sw.net.calls, [{ url: BASE, opts: { cache: 'no-cache' } }], '背景更新：不帶參數、不用瀏覽器快取');
+  eq(await sw.bodyOf(BASE), '<html>首頁新</html>', '快取已換新');
+  eq(await sw.bodyOf(BASE + 'index.html'), '<html>index</html>', 'index.html 那一份沒被動到');
+  same(await sw.cached(), [BASE, BASE + 'index.html'], '還是只有這兩份');
+  same(mine.got, [{ type: 'pdc-update' }], '開著首頁的分頁收到通知'); same(other.got, [], 'index.html 的分頁不通知');
 });
 
 /* ---------- 五、不經快取的請求 ---------- */
@@ -326,27 +368,71 @@ test('伺服器回錯誤（404、500）而且沒有快取：錯誤回應照樣�
   same(await sw.cached(), [], '快取是空的');
 });
 
-/* ---------- 八、現況：opaque 回應會被存起來 ---------- */
+/* ---------- 八、看不到狀態碼的回應（opaque）不存 ---------- */
 
-test('【現況，里程碑 1 的 1-11 要改；改 sw.js 時一起改這個測試】看不到狀態碼的 opaque 回應會被存起來：宙黑體樣式一旦存到錯誤回應就永遠不再重抓', async () => {
+test('看不到狀態碼的 opaque 回應不存：宙黑體樣式這一次拿到什麼就交給頁面，下一次開頁會再連網，不會被一份壞的卡住', async () => {
   const sw = boot();
-  // 兩個 html 的字體樣式 <link> 沒帶 crossorigin，回應是 opaque：就算其實是 CDN 的錯誤頁，sw 也分不出來
+  // 跨網域又沒帶 crossorigin 的請求，回應是 opaque：就算其實是 CDN 的錯誤頁，sw 也分不出來
   sw.net.set(ZEV_CSS, opaque());
-  eq((await sw.get(ZEV_CSS)).res.type, 'opaque', '第一次拿到 opaque');
-  same(await sw.cached(), [ZEV_CSS], 'opaque 被存進快取');
-  // cdn.jsdelivr.net 算固定內容，之後就算 CDN 恢復正常也不會再去問
+  eq((await sw.get(ZEV_CSS)).res.type, 'opaque', '第一次：opaque 照樣交給頁面');
+  same(await sw.cached(), [], '但不存進快取');
+  // CDN 恢復正常（網頁的 <link> 帶 crossorigin，拿到看得到狀態碼的回應）就存，之後才當成固定內容
   sw.net.set(ZEV_CSS, ok('@font-face 正常'));
-  eq((await sw.get(ZEV_CSS)).res.type, 'opaque', '之後一直回那一份 opaque');
-  eq(sw.net.count(ZEV_CSS), 1, '沒有再連網');
+  eq((await sw.get(ZEV_CSS)).res.body, '@font-face 正常', '下一次重新連網，拿到正常的');
+  eq(sw.net.count(ZEV_CSS), 2, '有再連網');
+  same(await sw.cached(), [ZEV_CSS], '正常的才存');
+  eq((await sw.get(ZEV_CSS)).res.body, '@font-face 正常', '之後回快取'); eq(sw.net.count(ZEV_CSS), 2, '不再連網');
 });
 
-test('【現況，里程碑 1 的 1-11 要改；改 sw.js 時一起改這個測試】Google 字體樣式的 opaque 回應也會存，還會蓋掉原本好的那一份；要等下一次背景重抓才換回來', async () => {
+test('宙黑體樣式看得到狀態碼之後：CDN 回錯誤（503）不存，下一次開頁再試', async () => {
+  const sw = boot();
+  sw.net.set(ZEV_CSS, new FakeResponse('Service Unavailable', { status: 503, type: 'cors' }));
+  eq((await sw.get(ZEV_CSS)).res.status, 503, '錯誤回應照樣交給頁面');
+  same(await sw.cached(), [], '不存');
+  sw.net.set(ZEV_CSS, new FakeResponse('@font-face 正常', { type: 'cors' }));
+  eq((await sw.get(ZEV_CSS)).res.body, '@font-face 正常', '下一次拿到正常的');
+  same(await sw.cached(), [ZEV_CSS], '存進快取');
+});
+
+test('Google 字體樣式背景重抓到 opaque 回應：不存，原本好的那一份留著', async () => {
   const sw = boot();
   await sw.seed(GFONT_CSS, '@font-face 好的');
   sw.net.set(GFONT_CSS, opaque());
-  eq((await sw.get(GFONT_CSS)).res.body, '@font-face 好的', '這一次還是回好的');
-  eq((await (await sw.caches.open(CACHE)).match(GFONT_CSS)).type, 'opaque', '快取被 opaque 蓋掉');
-  eq((await sw.get(GFONT_CSS)).res.type, 'opaque', '下一次開頁拿到的是 opaque');
+  eq((await sw.get(GFONT_CSS)).res.body, '@font-face 好的', '這一次回好的');
+  eq(sw.net.count(GFONT_CSS), 1, '背景有重抓');
+  eq(await sw.bodyOf(GFONT_CSS), '@font-face 好的', '快取沒被 opaque 蓋掉');
+  eq((await sw.get(GFONT_CSS)).res.body, '@font-face 好的', '下一次開頁還是好的');
+});
+
+test('預先快取遇到 opaque 回應也不存', async () => {
+  const sw = boot();
+  sw.net.set(ZEV_CSS, opaque()); sw.net.set(GFONT_CSS, opaque());
+  await sw.message({ type: 'pdc-precache', urls: [ZEV_CSS, GFONT_CSS] });
+  same(await sw.cached(), [], '快取是空的');
+});
+
+test('網頁裡跨網域的字體樣式 <link> 都帶 crossorigin="anonymous"（sw.js 才看得到狀態碼）；連到同一個來源的 preconnect 也帶 crossorigin', () => {
+  for (const f of ['index.html', 'teacher.html', 'qr.html']) {
+    const html = fs.readFileSync(root + f, 'utf8');
+    const sheets = html.match(/<link rel="stylesheet" href="https:\/\/[^>]*>/g) || [];
+    if (f !== 'qr.html') eq(sheets.length, 2, f + ' 的跨網域樣式數量（Google 字體、宙黑體）');
+    for (const tag of sheets) eq(/ crossorigin="anonymous">$/.test(tag), true, f + '：' + tag.slice(0, 70) + '… 要帶 crossorigin="anonymous"');
+    for (const tag of html.match(/<link rel="preconnect"[^>]*>/g) || []) eq(/ crossorigin>$/.test(tag), true, f + '：' + tag + ' 要帶 crossorigin');
+  }
+});
+
+test('qr.html 用本站的 QR 程式（js/vendor），不連其他網域的程式；qrcode 的用法和原本一樣畫得出 SVG', () => {
+  const html = fs.readFileSync(root + 'qr.html', 'utf8');
+  const srcs = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
+  same(srcs, ['js/vendor/qrcode-1.4.4.min.js'], 'qr.html 載入的程式');
+  eq(/cdnjs/.test(html), false, '不再連 cdnjs');
+  // 照 qr.html 裡的寫法實際跑一次
+  const ctx = vm.createContext({});
+  vm.runInContext(fs.readFileSync(root + 'js/vendor/qrcode-1.4.4.min.js', 'utf8'), ctx);
+  const call = html.match(/const qr = qrcode\(0, "M"\); qr\.addData\(url\); qr\.make\(\); svg = qr\.createSvgTag\(\{ cellSize: 6, margin: 0, scalable: true \}\);/);
+  eq(!!call, true, 'qr.html 產生 QR 的那一行沒變');
+  const svg = vm.runInContext('(() => { const url = "https://school.test/class/index.html?k=abc"; let svg; ' + call[0] + ' return svg; })()', ctx);
+  eq(/^<svg [^>]*viewBox="0 0 \d+ \d+"/.test(svg), true, '產生可縮放的 SVG'); eq(/<path d="M/.test(svg), true, 'SVG 裡有畫格子');
 });
 
 /* ---------- 九、預先快取（pdc-precache） ---------- */
@@ -364,13 +450,16 @@ test('預先快取：網頁交來的清單裡，頁面、本站檔、字體補�
 test('預先快取：已經在快取裡的不再抓；抓不到或回錯誤的跳過，不影響清單裡其他項目', async () => {
   const sw = boot();
   const have = BASE + 'css/style.css?v=101', page = BASE + 'teacher.html', down = BASE + 'js/down.js?v=101', bad = BASE + 'js/bad.js?v=101', good = BASE + 'js/good.js?v=101';
+  // 回 500 的頁面、被轉址的頁面（例如轉到登入頁）也不能存，否則之後每次開都是那一頁錯誤畫面
+  const badPage = BASE + 'index.html', movedPage = BASE + 'qr.html';
   await sw.seed(have, '已存'); await sw.seed(page, '<html>已存</html>');
   sw.net.set(have, ok('不該被抓')); sw.net.set(page, ok('不該被抓'));
   sw.net.set(bad, new FakeResponse('err', { status: 500 })); sw.net.set(good, ok('good'));
-  await sw.message({ type: 'pdc-precache', urls: [have, page, down, bad, good] });
-  same(await sw.cached(), [have, good, page].sort(), '快取裡的項目');
+  sw.net.set(badPage, new FakeResponse('<html>500</html>', { status: 500 })); sw.net.set(movedPage, new FakeResponse('<html>別頁</html>', { redirected: true }));
+  await sw.message({ type: 'pdc-precache', urls: [have, page, down, bad, badPage + '?k=ABC', movedPage, good] });
+  same(await sw.cached(), [have, good, page].sort(), '快取裡的項目（回 500 或被轉址的頁面沒存）');
   eq(await sw.bodyOf(have), '已存', '已存的沒被換掉'); eq(await sw.bodyOf(page), '<html>已存</html>', '頁面沒被換掉');
-  same(sw.net.calls.map(c => c.url).sort(), [bad, down, good].sort(), '只連了還沒存的');
+  same(sw.net.calls.map(c => c.url).sort(), [bad, badPage, down, good, movedPage].sort(), '只連了還沒存的，頁面不帶參數');
 });
 
 test('其他訊息（type 不對、urls 不是陣列、沒有內容）不做任何事', async () => {

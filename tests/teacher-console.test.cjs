@@ -342,7 +342,9 @@ test("最近的課堂：再按一次確定才開；開課中鎖住，失敗解�
   next.reply({ error: "請再試一次" }); await job;
   assert.deepEqual([next.told(), next.went()], [["請再試一次"], null]);
   assert.match(app.innerHTML, /data-id="a" >接著上第 2 節/);
-  el.dataset.confirm = "1"; job = press(); await flush(); next.reply({ id: "B", lesson: 2 }); await job;
+  // 確認狀態記在程式裡（T.confirm），不記在按鈕上：失敗後要重新按兩下
+  await press(); assert.deepEqual(next.asked(), ["a"]);
+  job = press(); await flush(); next.reply({ id: "B", lesson: 2 }); await job;
   assert.equal(next.went(), "?s=B");
 });
 

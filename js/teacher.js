@@ -152,7 +152,8 @@ async function refresh(withPrivate) {
   clearTimeout(pollT); pollT = null;
   const seq = ++pollSeq;
   // 離開提醒（js/focus.js）另外抓，不等它：它慢或失敗都不影響換頁和作答進度
-  rpc("lesson_teacher_focus", { p_token: token, p_id: sid }).then(f => { if (!canPoll(token, sid) || !T.session) return; FocusTeacher.apply(f); render(); });
+  // 不用每次輪詢都抓：控制台約 3 秒一次、投影約 5 秒一次，上一趟還沒回來就不再發（FocusTeacher.poll）
+  FocusTeacher.poll(token, sid);
   // 老師限定的內容每 15 次輪詢重抓一次：在手機改完筆記，教室電腦也會跟上
   const r = await teacherSnapshot({ p_token: token, p_id: sid, p_with_private: !!withPrivate || !T.priv || ++pollN % 15 === 0 }, seq);
   if (seq !== pollSeq || !canPoll(token, sid)) return;
@@ -277,7 +278,17 @@ async function fillMissingReps() {
 /* 這一頁進行到哪個階段：開放、收票、公布、手套第幾輪、重設過幾次 */
 const pageStage = x => JSON.stringify([!!x.open, !!x.ended, !!x.published, x.round, x.phase, x.resetAt]);
 // more(s)：要和狀態一起存的分組、代表、人數（改出缺席用），同一次寫入，不會只存到一半
+/* 上一個動作還在送出時老師又按了：出一行短提示，不要靜靜地沒反應。
+   只在老師剛按過（tapAt）才出，輪詢或自動動作不出；3 秒內不重複，連按也不會洗版。 */
+let tapAt = 0, busyHintAt = 0;
+function busyHint() {
+  const now = Date.now();
+  // 投影畫面不出這種提示：那是對老師說的話，不給全班看
+  if (T.mode === "screen" || now - tapAt > 1500 || now - busyHintAt < 3000) return;
+  busyHintAt = now; toast("上一個動作還在送出，請稍等");
+}
 async function patchState(fn, more) {
+  if (T.busy) busyHint();
   if (T.busy || !T.session) return false;
   const { token, sid } = T, page = curP().id, before = pageStage(PS(page));
   T.busy = true; document.body.classList.add("busy");
@@ -480,6 +491,38 @@ function renderPace() {
 setInterval(renderLive, 500);
 function toast(msg) { const d = document.createElement("div"); d.className = "toast"; d.setAttribute("role", "status"); d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
 const dis = ok => ok ? "" : "disabled";
+/* ---------- 再按一次確定 ----------
+   待確認的動作記在 T.confirm（{ key, until }），不記在按鈕上：畫面每秒可能整塊重畫，按鈕會被換成新的，
+   記在按鈕上的話學生一交卷、一登入，老師的第一下就白按了。畫按鈕時用 confirmLabel() 決定文字，
+   按下去時用 askTwice() 比對。換了分頁（重設這一頁、提詞、便條還要同一頁）就不算數。 */
+const CONFIRM_MS = 4000;
+const CONFIRM_TEXT = { nextfrom: "再按一次確定", archive: "再按一次確定", resetpage: "再按一次確定", resetall: "再按一次確定",
+  rerole: "再按一次確定重排", close: "再按一次確定結束", notereset: "再按一次確定還原", memodel: "再按一次確定刪除" };
+function confirmKey(a, id) {
+  const inClass = T.phase === "console" && !!T.session;
+  return [a, id || "", inClass ? T.sid : "", inClass ? T.tab : "", inClass && ["resetpage", "notereset", "memodel"].includes(a) ? curP().id : ""].join("|");
+}
+const confirmOn = (a, id) => !!T.confirm && T.confirm.key === confirmKey(a, id) && Date.now() < T.confirm.until;
+// normal：平常的按鈕文字（已經 esc 過的）
+const confirmLabel = (a, id, normal) => confirmOn(a, id) ? CONFIRM_TEXT[a] : normal;
+/* 第一下：記下來、按鈕改成「再按一次確定…」，回傳 true（呼叫的地方就先不做）；4 秒內同一顆再按一下回傳 false，可以做了。
+   逾時不靠 clearTimeout：每次第一下都是一個新的 T.confirm 物件，計時器醒來時只認自己那一個。 */
+function askTwice(t) {
+  const a = t.dataset.act, id = t.dataset.id;
+  if (confirmOn(a, id)) { T.confirm = null; return false; }
+  const old = t.textContent, armed = CONFIRM_TEXT[a];
+  const mine = T.confirm = { key: confirmKey(a, id), until: Date.now() + CONFIRM_MS };
+  t.textContent = armed;
+  setTimeout(() => {
+    if (T.confirm !== mine) return; // 已經按了第二下，或改按別顆
+    T.confirm = null;
+    // 這一顆（或重畫後換上來的那一顆）改回原本的字
+    if (t.textContent === armed) t.textContent = old;
+    app.querySelectorAll(`[data-act="${a}"]`).forEach(el => { if ((el.dataset.id || "") === (id || "") && el.textContent === armed) el.textContent = old; });
+    render();
+  }, CONFIRM_MS);
+  return true;
+}
 
 /* 登入與課堂清單 */
 function loginView() {
@@ -494,14 +537,14 @@ function sessionsView() {
   if (T.form) return h + CM.view(T.form) + `</div>`;
   if (T.weakPin) h += `<div class="banner wait" style="margin-bottom:12px">目前的 PIN 不到 8 碼，比較好猜。請進任一堂課的「登入」分頁，在「更改老師 PIN」改成 8 碼以上。</div>`;
   h += CM.tiles();
-  h += `<section class="t-sec"><h3>最近的課堂</h3><div class="t-list">${T.sessions.length ? T.sessions.map(s => `<div class="it"><span><b class="mono">${s.code}</b>　${esc(lessonFull(s.lesson))}　${esc(s.label)}<br><span class="small muted">${new Date(s.created_at).toLocaleString("zh-TW")}${s.active ? "" : "・已結束"}</span></span><span class="row">${nextFromList(s)}<a class="btn sm" href="?s=${s.id}">控制台</a><a class="btn sm ghost" href="?s=${s.id}&mode=screen" target="_blank" rel="opener">投影</a><button class="btn sm ghost" data-act="archive" data-id="${s.id}">移除</button></span></div>`).join("") : `<p class="muted small">還沒有課堂。</p>`}</div></section>`;
+  h += `<section class="t-sec"><h3>最近的課堂</h3><div class="t-list">${T.sessions.length ? T.sessions.map(s => `<div class="it"><span><b class="mono">${s.code}</b>　${esc(lessonFull(s.lesson))}　${esc(s.label)}<br><span class="small muted">${new Date(s.created_at).toLocaleString("zh-TW")}${s.active ? "" : "・已結束"}</span></span><span class="row">${nextFromList(s)}<a class="btn sm" href="?s=${s.id}">控制台</a><a class="btn sm ghost" href="?s=${s.id}&mode=screen" target="_blank" rel="opener">投影</a><button class="btn sm ghost" data-act="archive" data-id="${s.id}">${confirmLabel("archive", s.id, "移除")}</button></span></div>`).join("") : `<p class="muted small">還沒有課堂。</p>`}</div></section>`;
   return h + `</div>`;
 }
 /* 最近的課堂：隔週接著上從這裡按。沒有班級代號的舊課、最後一節、同一班已經有更新的下一節，都不出現 */
 function nextFromList(s) {
   const n = nextLessonOf(s.lesson), label = nextPeriodLabel(s.lesson);
   if (!s.classKey || !label || T.sessions.some(o => o.lesson === n && CM.sameClass(o, { id: s.profileId, classKey: s.classKey }) && new Date(o.created_at) > new Date(s.created_at))) return "";
-  return `<button class="btn sm" data-act="nextfrom" data-id="${s.id}" ${dis(!CM.launching)}>${CM.launching && T.nextFrom === s.id ? "準備中…" : `接著上${esc(label)}`}</button>`;
+  return `<button class="btn sm" data-act="nextfrom" data-id="${s.id}" ${dis(!CM.launching)}>${CM.launching && T.nextFrom === s.id ? "準備中…" : confirmLabel("nextfrom", s.id, `接著上${esc(label)}`)}</button>`;
 }
 function parseRoster(text, seats) {
   const allowed = Array.isArray(seats) ? seats : Array.from({length: seats}, (_,i)=>i+1);
@@ -648,7 +691,7 @@ function classTab(p) {
   if (st().classStart || !classEnded()) h += `<details class="nb-extra" id="d-clock"><summary>上課計時${st().classStart ? `（${fmtClock(st().classStart)} 開始）` : "（還沒開始）"}</summary><div class="stack">${st().classStart
     ? `<p class="small">按錯或要重來時可以重新計時。</p><div class="row"><button class="btn" data-act="classstart" data-v="1">從現在重新計時</button><button class="btn ghost" data-act="classstart" data-v="0">停止計時</button></div>`
     : `<button class="btn" data-act="classstart" data-v="1">開始上課計時</button><p class="small">從「上課前」按下一頁也會自動開始。</p>`}</div></details>`;
-  if (answerable(p) && !p.adhoc) h += `<details class="nb-extra" id="d-reset-${p.id}"><summary>重設這一頁</summary><div class="stack"><p class="small">清空這一頁所有作答${p.type === "sort" ? "和搶答次數" : ""}，頁面回到「還沒開始」。學生不用重新登入。</p><button class="btn stop" data-act="resetpage">重設 ${esc(p.id)}</button></div></details>`;
+  if (answerable(p) && !p.adhoc) h += `<details class="nb-extra" id="d-reset-${p.id}"><summary>重設這一頁</summary><div class="stack"><p class="small">清空這一頁所有作答${p.type === "sort" ? "和搶答次數" : ""}，頁面回到「還沒開始」。學生不用重新登入。</p><button class="btn stop" data-act="resetpage">${confirmLabel("resetpage", "", `重設 ${esc(p.id)}`)}</button></div></details>`;
   if (window.DEMO_TOOLS) h += DEMO_TOOLS.panel(p);
   if (p.linger && x.open && nextP) h += `<button class="btn nb-linger" data-act="go" data-v="${nextP.id}">保留補交並前往下一頁</button>`;
 
@@ -877,7 +920,7 @@ function notesBox(p) {
       <div class="note-tools"><div class="note-colors" role="group" aria-label="第 ${i + 1} 句的顏色">${NOTE_COLORS.map(([c, n]) => `<button class="sw sw-${c}" data-act="notecolor" data-i="${i}" data-v="${c}" aria-pressed="${l.c === c}" aria-label="${n}" title="${n}"></button>`).join("")}</div>
       <button class="btn ghost sm" data-act="notedel" data-i="${i}">刪除這句</button></div></div>`).join("");
   h += `<button class="btn sm" data-act="noteadd" ${dis(ed.lines.length < 40)}>＋ 加一句</button>`;
-  h += `<div class="row"><button class="btn primary" data-act="notesave">儲存</button><button class="btn ghost" data-act="notecancel">取消</button><span class="spacer"></span>${customNotes(p.id) ? `<button class="btn ghost sm" data-act="notereset">還原成原本內容</button>` : ""}</div>`;
+  h += `<div class="row"><button class="btn primary" data-act="notesave">儲存</button><button class="btn ghost" data-act="notecancel">取消</button><span class="spacer"></span>${customNotes(p.id) ? `<button class="btn ghost sm" data-act="notereset">${confirmLabel("notereset", "", "還原成原本內容")}</button>` : ""}</div>`;
   h += `<div class="small muted">只有老師控制台看得到，投影和學生平板不會顯示。</div>`;
   return h + `</div>`;
 }
@@ -891,7 +934,7 @@ function memoBox(p, x) {
     return `<div class="t-memo editing"><div class="t-notes-head"><b>投影便條・編輯中</b></div>
       <textarea id="memo-text" class="nc-${ed.c}" data-bind="memo" rows="2" maxlength="120" aria-label="投影便條的文字" placeholder="打上要給全班看的一句話">${esc(ed.t)}</textarea>
       <div class="note-colors" role="group" aria-label="便條的顏色">${NOTE_COLORS.map(([c, n]) => `<button class="sw sw-${c}" data-act="memocolor" data-v="${c}" aria-pressed="${ed.c === c}" aria-label="${n}" title="${n}"></button>`).join("")}</div>
-      <div class="row"><button class="btn primary" data-act="memosave" data-v="1">儲存並顯示</button><button class="btn" data-act="memosave" data-v="0">只儲存</button><button class="btn ghost" data-act="memocancel">取消</button><span class="spacer"></span>${m ? `<button class="btn ghost sm" data-act="memodel">刪除便條</button>` : ""}</div>
+      <div class="row"><button class="btn primary" data-act="memosave" data-v="1">儲存並顯示</button><button class="btn" data-act="memosave" data-v="0">只儲存</button><button class="btn ghost" data-act="memocancel">取消</button><span class="spacer"></span>${m ? `<button class="btn ghost sm" data-act="memodel">${confirmLabel("memodel", "", "刪除便條")}</button>` : ""}</div>
       <div class="small muted">最多 120 字。只會疊在這一頁的投影上，學生平板不會顯示；其他班上到這一頁也能用同一張。</div></div>`;
   }
   if (!m) return `<div class="t-memo empty"><button class="btn sm" data-act="memoedit">＋ 寫一張投影便條</button><span class="small muted">打一段字疊在這一頁的投影上，學生平板不會顯示。</span></div>`;
@@ -1067,7 +1110,7 @@ function groupsTab() {
   const G = groupSeats(groupsMap());
   // 一、這堂課的分組：名單、AI 操作員、調整
   let h = `<div class="t-sec"><h3>這堂課的分組</h3><div class="t-list">${Object.entries(G).map(([g, S]) => `<div class="it"><span><b>第 ${g} 組</b>　${S.join("、")} 號</span>${L().usesAI ? `<label class="small row" style="gap:4px">AI 操作員<select data-bind="aiop" data-g="${g}" style="width:auto" aria-label="第 ${g} 組 AI 操作員">${aiOf(g) ? "" : `<option value="" selected disabled>未指定</option>`}${S.map(s => `<option value="${s}" ${aiOf(g) === s ? "selected" : ""}>${s} 號</option>`).join("")}</select></label>` : ""}</div>`).join("")}</div>
-    ${CM.sessionEdit ? CM.grouping(CM.sessionEdit, 'session') + `<div class="row"><button class="btn primary" data-cm="sessionsave">儲存這堂課的分組並重新排代表</button><button class="btn ghost" data-cm="sessioncancel">取消</button></div>` : `<div class="row"><button class="btn" data-cm="sessionedit">調整分組</button><button class="btn ghost" data-act="rerole">重新排代表${L().usesAI ? "和 AI 操作員" : ""}</button></div>`}
+    ${CM.sessionEdit ? CM.grouping(CM.sessionEdit, 'session') + `<div class="row"><button class="btn primary" data-cm="sessionsave">儲存這堂課的分組並重新排代表</button><button class="btn ghost" data-cm="sessioncancel">取消</button></div>` : `<div class="row"><button class="btn" data-cm="sessionedit">調整分組</button><button class="btn ghost" data-act="rerole">${confirmLabel("rerole", "", `重新排代表${L().usesAI ? "和 AI 操作員" : ""}`)}</button></div>`}
     <p class="small muted">只改這堂課；固定的班級分組請回「我的班級」設定。</p></div>`;
   // 二、各組產品（第 2 節）
   if (lessonCh(T.session.lesson) === 2) {
@@ -1092,8 +1135,8 @@ function loginTab() {
     <button class="btn block" data-act="classqr">顯示班級 QR Code／下載桌卡 PDF</button><p class="small muted">一張 A4 六張，附裁切線。同一班可重複使用。</p></div>`;
   h += `<div class="t-sec t-lesson"><h3>這堂課</h3><button class="btn block" data-act="sessions">回課堂清單</button>
     <details class="box" id="d-danger"><summary>重來或結束這堂課</summary><div class="stack" style="margin-top:8px">
-      <p class="small">整堂課重來：清空這堂課所有作答，學生要重新輸入座號，頁面回到第一頁。分組、產品、Gemini 連結和課堂代碼保留。</p><button class="btn stop" data-act="resetall">整堂課重來</button>
-      <p class="small">結束這堂課：學生不能再登入，作答資料保留。</p><button class="btn stop" data-act="close">結束這堂課（學生不能再登入）</button></div></details></div>`;
+      <p class="small">整堂課重來：清空這堂課所有作答，學生要重新輸入座號，頁面回到第一頁。分組、產品、Gemini 連結和課堂代碼保留。</p><button class="btn stop" data-act="resetall">${confirmLabel("resetall", "", "整堂課重來")}</button>
+      <p class="small">結束這堂課：學生不能再登入，作答資料保留。</p><button class="btn stop" data-act="close">${confirmLabel("close", "", "結束這堂課（學生不能再登入）")}</button></div></details></div>`;
   h += `<div class="t-sec t-lesson"><h3>老師帳號</h3>
     ${tokensBox()}
     <details class="box" id="d-pin" ${T.weakPin ? "open" : ""}><summary>更改老師 PIN</summary>${T.weakPin ? `<div class="banner wait" style="margin-top:8px">目前的 PIN 不到 8 碼，比較好猜，請改成 8 碼以上。</div>` : ""}<div class="row" style="margin-top:8px"><input type="password" id="newpin" inputmode="numeric" placeholder="新 PIN（至少 8 碼）" style="flex:1;min-width:0"><button class="btn" data-act="setpin">更改</button></div><p class="small muted">不能是同一個數字或連號（例如 12345678）。改了之後，這台以外的老師裝置都會登出，要用新 PIN 重新登入。</p></details></div>`;
@@ -1551,9 +1594,12 @@ if (T.mode === "screen") {
 document.addEventListener("click", async e => {
   const t = e.target.closest("[data-act]");
   if (!t || t.disabled) return;
+  tapAt = Date.now();
   // 底部主按鈕按完會換成下一個動作：擋掉連按，才不會「開始」馬上變「結束」
   if (!["sheet", "cue"].includes(t.dataset.act) && e.target.closest(".nb-dock")) {
-    if (T.busy || Date.now() < T.actionAfter) return;
+    // 連點的第二下一律安靜（主按鈕按完會換成下一個動作，不能提示老師「再按」）；超過這段時間還在忙才提示
+    if (Date.now() < T.actionAfter) return;
+    if (T.busy) { busyHint(); return; }
     T.actionAfter = Date.now() + 650;
   }
   const settle = async job => { const ok = await job; if (ok) T.actionAfter = Date.now() + 500; return ok; };
@@ -1590,7 +1636,7 @@ document.addEventListener("click", async e => {
     case "dismiss": dismissSheet(); break;
     case "nextperiod": await startNextPeriod(T.sid, t.dataset.v === "plain"); break;
     case "nextfrom":
-      if (t.dataset.confirm !== "1") { const old = t.textContent; t.dataset.confirm = "1"; t.textContent = "再按一次確定"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = old; }, 4000); break; }
+      if (askTwice(t)) break;
       await startNextPeriod(t.dataset.id); break;
     case "go":
       if (p.adhoc && t.dataset.v === st().page) { T.sheet = null; await settle(patchState(s => { SKWALL.live.adhocClose(s); })); } // 從目錄點原本那一頁＝結束臨時畫板
@@ -1698,7 +1744,7 @@ document.addEventListener("click", async e => {
       await refresh(); break;
     }
     case "rerole": {
-      if (t.dataset.confirm !== "1") { const old = t.textContent; t.dataset.confirm = "1"; t.textContent = "再按一次確定重排"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = old; }, 4000); break; }
+      if (askTwice(t)) break;
       const roles = buildRoles(groupsMap(), T.session.lesson);
       const r = await rpc("lesson_teacher_update", { p_token: T.token, p_id: T.sid, p_rev: null, p_state: null, p_reps: roles.reps, p_ai: roles.ai });
       toast(r && r.ok ? "已重新排代表" : "沒有成功"); await refresh(); break;
@@ -1710,7 +1756,7 @@ document.addEventListener("click", async e => {
     case "focuslog": FocusTeacher.loadLog(); break;
     case "focuscsv": FocusTeacher.csv(); break;
     case "resetpage": case "resetall": case "archive": {
-      if (t.dataset.confirm !== "1") { const old = t.textContent; t.dataset.confirm = "1"; t.textContent = "再按一次確定"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = old; }, 4000); break; }
+      if (askTwice(t)) break;
       t.disabled = true;
       let r;
       if (a === "archive") { r = await rpc("lesson_teacher_archive", { p_token: T.token, p_id: t.dataset.id }); toast(r && r.ok ? "已從清單移除" : "沒有成功"); await loadSessions(); break; }
@@ -1722,7 +1768,7 @@ document.addEventListener("click", async e => {
       await refresh(); break;
     }
     case "close": {
-      if (t.dataset.confirm !== "1") { t.dataset.confirm = "1"; t.textContent = "再按一次確定結束"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = "結束這堂課（學生不能再登入）"; }, 4000); break; }
+      if (askTwice(t)) break;
       const r = await rpc("lesson_teacher_close", { p_token: T.token, p_id: T.sid, p_active: false });
       if (r && r.ok && T.session) { T.session.active = false; render(true); } // 計時和離開提醒馬上停，不等下一次輪詢
       toast(r && r.ok ? "這堂課已結束" : "沒有成功"); break;
@@ -1743,7 +1789,7 @@ document.addEventListener("click", async e => {
     case "notecolor": if (T.noteEdit && T.noteEdit.lines[+t.dataset.i]) { T.noteEdit.lines[+t.dataset.i].c = noteColor(t.dataset.v); render(true); } break;
     case "notesave": case "notereset": {
       if (!T.noteEdit) break;
-      if (a === "notereset" && t.dataset.confirm !== "1") { const old = t.textContent; t.dataset.confirm = "1"; t.textContent = "再按一次確定還原"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = old; }, 4000); break; }
+      if (a === "notereset" && askTwice(t)) break;
       const page = T.noteEdit.page;
       const lines = a === "notereset" ? null : T.noteEdit.lines.map(l => ({ t: l.t.trim(), c: l.c })).filter(l => l.t);
       t.disabled = true;
@@ -1759,7 +1805,7 @@ document.addEventListener("click", async e => {
     case "memoshow": patchState(s => { pg(s, p.id).memo = t.dataset.v === "1"; }); break;
     case "memosave": case "memodel": {
       if (!T.memoEdit) break;
-      if (a === "memodel" && t.dataset.confirm !== "1") { const old = t.textContent; t.dataset.confirm = "1"; t.textContent = "再按一次確定刪除"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = old; }, 4000); break; }
+      if (a === "memodel" && askTwice(t)) break;
       const page = T.memoEdit.page, text = T.memoEdit.t.trim(), del = a === "memodel" || !text, show = !del && t.dataset.v === "1";
       t.disabled = true;
       const r = await rpc("lesson_teacher_set_notes", { p_token: T.token, p_page: privKey(T.session.lesson, "memo-" + page), p_lines: del ? null : [{ t: text, c: T.memoEdit.c }] });
@@ -1809,6 +1855,7 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("change", async e => {
   const t = e.target;
+  tapAt = Date.now();
   if (t.dataset.bind === "sharedpc") { T.sharedPc = t.checked; LS.set("lesson-shared-pc", T.sharedPc); return; }
   if (t.dataset.bind === "recsel") { if (!REC.exporting) { REC.sel[t.dataset.v] = t.value; REC.error = ""; } render(true); return; }
   if (t.dataset.bind === "rep") {
@@ -1831,17 +1878,35 @@ document.addEventListener("change", async e => {
   }
   if (t.dataset.bind === "form" && t.tagName === "SELECT") render(true);
 });
+let stepHintAt = 0;
+function stepDoneHint() {
+  const now = Date.now();
+  if (T.mode === "screen" || now - stepHintAt < 3000) return;
+  stepHintAt = now; toast("這一頁已經全部揭曉了。要換頁請在控制台按「下一頁」");
+}
 document.addEventListener("keydown", e => {
   if (e.key === "Enter" && e.target.id === "pin") document.querySelector('[data-act="login"]')?.click();
   // 講解頁：投影上可以用鍵盤或簡報筆翻頁（→／PageDown 下一步，←／PageUp 上一步）
   if (!T.session || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.altKey || e.ctrlKey || e.metaKey) return;
-  const p = curP(), tool = toolOf(p); if (!p || !tool || !tool.steps) return;
-  const sp = stepInfo(p, PS(p.id)); if (!sp) return;
   const fwd = ["ArrowRight", "PageDown", " "].includes(e.key), back = ["ArrowLeft", "PageUp"].includes(e.key);
   if (!fwd && !back) return;
-  e.preventDefault();
+  // 焦點在按鈕或連結上時，空白鍵是「按下那一顆」，不拿來翻頁
+  if (e.key === " " && /^(BUTTON|A|SUMMARY)$/.test(e.target.tagName)) return;
+  // 所有一行一行揭曉的頁都能用（stepInfo 有回傳就算，不再只限工具自己有步驟的頁）
+  const p = curP(); if (!p) return;
+  const sp = stepInfo(p, PS(p.id)); if (!sp) return;
+  // 控制台上空白鍵是用來往下捲的：只有原本就能用鍵盤翻的講解頁（工具自己有步驟）才收空白鍵；
+  // 其他逐行揭曉的頁，控制台只收方向鍵與 PageDown／PageUp（簡報筆送的鍵），投影視窗則全部都收
+  const tool = toolOf(p), old = !!(tool && tool.steps);
+  if (e.key === " " && !old && T.mode !== "screen") return;
   const n = Math.max(0, Math.min(sp.total, sp.n + (fwd ? 1 : -1)));
-  if (n !== sp.n) act.step(p.id, n);
+  // 已經到頭（或到底）：這些頁不攔按鍵，控制台才能照常用鍵盤捲動
+  if (n === sp.n && !old) { if (fwd && !e.repeat) { tapAt = Date.now(); stepDoneHint(); } return; }
+  e.preventDefault();
+  tapAt = Date.now();
+  if (n !== sp.n) { act.step(p.id, n); return; }
+  // 已經全部揭曉還往下按：不換頁（簡報筆多按一下不會把全班帶走），只提醒一次
+  if (fwd && !e.repeat) stepDoneHint();
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { responseCache = null; refresh(); } });
 window.addEventListener("online", () => { responseCache = null; pollFails = 0; return refresh(); });
