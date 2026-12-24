@@ -134,6 +134,14 @@ test("草稿鍵：換座號、換課堂、換題、重設、另一次臨時活�
   assert.equal(SKT.draftArgs(Object.assign({}, base, { sessionId: undefined })), null, "課堂沒有編號不存草稿");
 });
 
+test("交過的那一張拿不回來：說明不用重交、可以重新整理再看，不再借用「沒有交出去」的送出錯誤", () => {
+  assert.equal(SKT.FETCH_FAIL, "這一張現在載不出來。它已經交給老師了，不用重交；等一下重新整理這一頁再看，還是不行就舉手找老師。");
+  const src = fs.readFileSync(path.join(ROOT, "js/tools/sketch.js"), "utf8");
+  const body = src.slice(src.indexOf("function fetchMine("), src.indexOf("function view("));
+  assert.match(body, /m\.remoteErr = FETCH_FAIL;/);
+  assert.doesNotMatch(body, /errText/, "送出用的錯誤說明（…再按一次送出）不適用在取回");
+});
+
 test("學生頁有載入畫板；樣式不另外指定字體", () => {
   const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const at = f => html.indexOf(f);

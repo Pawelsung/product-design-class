@@ -1,9 +1,13 @@
 /* 離線快取：網頁、程式、樣式、圖片、字型存在裝置上，打開時先用本機的版本，背景再檢查新版。
    資料庫（Supabase）的請求完全不經過這裡。 */
-const CACHE = "pdc-static-v1";
+// 快取規則有改、或 karel/pyodide、karel/codemirror 換了版本，就把這個名字的號碼加一：啟用時會把舊名字的快取整個清掉。
+// v2（2026-12）：不再存看不到狀態碼的回應，舊的那幾筆一起清掉
+const CACHE = "pdc-static-v2";
 const FONT_CSS = "fonts.googleapis.com", FONT_FILES = "fonts.gstatic.com";
 // 宙黑體固定在 jsDelivr 的 0.0.8 版，網址含版本號，內容不會變
 const PINNED = "cdn.jsdelivr.net";
+// 放在本站的第三方檔（Karel 的 Python 執行環境約 14 MB、程式編輯器）：整個資料夾是固定版本，檔名不帶 ?v=
+const PINNED_LOCAL = /\/karel\/(pyodide|codemirror)\//;
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil((async () => {
@@ -15,10 +19,12 @@ self.addEventListener("activate", e => e.waitUntil((async () => {
 const isPage = u => u.origin === location.origin && (u.pathname.endsWith(".html") || u.pathname.endsWith("/"));
 // 學生作品圖不走這裡：上傳和取圖都是 POST，畫面上用的 blob: 網址也不存進公用快取
 const isAsset = u => /^https?:$/.test(u.protocol) && ((u.origin === location.origin && !isPage(u) && !u.pathname.endsWith("/sw.js")) || u.hostname === FONT_CSS || u.hostname === FONT_FILES || u.hostname === PINNED);
-// 網址帶版本號（?v=）的檔案和字型檔內容不會變，快取到就不必再問
-const isFixed = u => u.hostname === FONT_FILES || u.hostname === PINNED || (u.origin === location.origin && u.searchParams.has("v"));
+// 網址帶版本號（?v=）的檔案、字型檔、本站固定版本的第三方檔內容不會變，快取到就不必再問
+const isFixed = u => u.hostname === FONT_FILES || u.hostname === PINNED || (u.origin === location.origin && (u.searchParams.has("v") || PINNED_LOCAL.test(u.pathname)));
 const pageKey = u => u.origin + u.pathname;
-const storable = r => r && (r.ok || r.type === "opaque") && !r.redirected;
+// 只存確定成功的回應。看不到狀態碼的（opaque：跨網域又沒帶 crossorigin）分不出是不是錯誤頁，不存；
+// 所以網頁裡跨網域的字體樣式 <link> 都要寫 crossorigin="anonymous"
+const storable = r => r && r.ok && !r.redirected;
 
 async function putAsset(cache, u, res) {
   if (!storable(res)) return;

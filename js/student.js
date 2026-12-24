@@ -19,6 +19,9 @@ const app = document.getElementById("app");
 let generation = 0, pollFlight = null, findSeq = 0;
 let pollFailures = 0, findFailures = 0;
 let pollTimer = null, findTimer = null, lastFind = 0;
+/* 這台在這堂課登入上線過（四碼會重用，所以連課堂編號一起記）。課堂結束時用來分辨「下課了」和「代碼打錯」。 */
+let joined = null;
+let notActive = 0; // 登入過之後，連續幾次被伺服器回「這台沒在這堂課」（沒附課堂資料）
 const pageHints = CLASSROOM_SYNC.stream && !window.DEMO && typeof createPageHints === "function"
   ? createPageHints(CLASSROOM_SYNC.stream, poll, () => S.session?.rev ?? -1, applyPageChange) : null;
 function clearStudent() {
@@ -27,6 +30,7 @@ function clearStudent() {
   clearTimeout(pollTimer);
   clearTimeout(findTimer);
   for (const job of pendingSaves.values()) cancelSave(job);
+  for (const key of [...unsynced.keys()]) dropUnsynced(key);
   tried.clear();
   clearToolLocal(); // 工具頁只存在這台的進度、錄音
   Object.assign(S, {
@@ -36,10 +40,12 @@ function clearStudent() {
   composing = pendingRender = false;
   lastHTML = ""; // 即使新舊畫面 HTML 相同，也要替換仍帶有輸入值的欄位。
 }
-function switchClass(code, message = "") {
+function switchClass(code, message = "", ended = null) {
   clearStudent();
   pollFailures = 0;
   S.net = true;
+  if (joined && joined.code !== code) { joined = null; notActive = 0; }
+  S.ended = ended; // 只有剛下課那一次才有，換代碼或重新連線就清掉
   CODE = code;
   if (CODE) LS.set("lesson-code", CODE); else LS.del("lesson-code");
   S.phase = CODE ? "loading" : KEY ? "waitclass" : "code";
@@ -87,6 +93,9 @@ function poll() {
   return flight.done;
 }
 
+function endedClass() {
+  return !KEY && joined && joined.code === CODE ? { lesson: joined.lesson, label: joined.label } : null;
+}
 async function readStudent(flight) {
   clearTimeout(pollTimer);
   if (!CODE) return;
@@ -95,10 +104,14 @@ async function readStudent(flight) {
   if (login !== generation) return;
   // 撤銷優先於網路恢復，回應即使缺少課堂資料也要立即清空前一人的畫面。
   if ((r?.status === "revoked" || r?.error === "NOT_ACTIVE") && !r.session) {
+    // 被老師登出時，下一次查詢就會回到選座號。連續三次都還是 NOT_ACTIVE，才當成這堂課已經結束。
+    const ended = r.error === "NOT_ACTIVE" && ++notActive >= 3 ? endedClass() : null;
+    if (ended) { switchClass("", "", ended); return; }
     switchClass(CODE);
     schedule(1500);
     return;
   }
+  notActive = 0;
   const receivedAt = Date.now();
   let loaded = true;
   if (r?.status === "active" && r.ok !== false && r.session?.state && r.seat && r.group &&
@@ -111,12 +124,15 @@ async function readStudent(flight) {
   if (!loaded || !r || r.ok === false || !r.session ||
       (r.status === "active" && (!LESSONS[r.session.lesson] || !r.session.state || !r.seat || !r.group))) {
     if (r && r.error === "NO_SESSION") {
-      switchClass("", KEY ? "" : "找不到課堂代碼 " + CODE + "，請確認投影上的代碼。");
+      // 這台剛剛還在這堂課上線：是老師結束課堂，不是代碼打錯。掃班級 QR 的照舊回去等開課。
+      const ended = endedClass();
+      switchClass("", KEY || ended ? "" : "找不到課堂代碼 " + CODE + "，請確認投影上的代碼。", ended);
       if (KEY) findClass();
       return;
     }
     S.net = false; renderLive(); schedule(retryDelay(++pollFailures)); return;
   }
+  const back = !S.net; // 剛從斷線恢復：存檔失敗的草稿趁現在補送
   S.net = true;
   pollFailures = 0;
   // 四碼會重用。只比較同一堂課的版本，等版仍須讀取作答與權限。
@@ -125,6 +141,7 @@ async function readStudent(flight) {
       id && id === sessionId(S.session) && Number.isSafeInteger(r.session.rev) &&
       Number.isSafeInteger(S.session.rev) && r.session.rev < S.session.rev) {
     renderLive();
+    if (back) resendDrafts(true);
     schedule(document.hidden ? 5000 : 1500);
     if (KEY && Date.now() - lastFind > 20000) findClass();
     return;
@@ -132,6 +149,8 @@ async function readStudent(flight) {
   Clock.sync(r.now, receivedAt);
   const prevPhase = S.phase;
   const nextPhase = r.status === "active" || r.status === "pending" ? r.status : "seat";
+  if (joined && (joined.code !== CODE || joined.id !== id)) joined = null;
+  if (nextPhase === "active") joined = { code: CODE, id, lesson: r.session.lesson, label: r.session.label };
   const changed = prevPhase !== nextPhase || sessionKey(S.session) !== sessionKey(r.session)
     || (nextPhase !== "seat" && S.seat !== r.seat) || (nextPhase === "active" && S.group !== r.group);
   const oldPage = prevPhase === "active" ? curPage() : null;
@@ -164,6 +183,12 @@ async function readStudent(flight) {
     clearTimeout(job.timer); job.timer = null;
     if (!job.sending) cancelSave(job);
   }
+  // 老師收票、換代表或重設後，存檔失敗的草稿不再補送
+  for (const [key, u] of [...unsynced]) {
+    if (S.phase === "active" && key === dkey(u.p, u.part) && isEditor(u.p, u.part)) continue;
+    dropUnsynced(key);
+    if (S.status[key] === "local") delete S.status[key];
+  }
   if (S.linger && !pstate(S.session.state, S.linger).open) S.linger = null;
   const pg = S.phase === "active" ? effPageId() : null;
   const force = changed || pg !== S.lastPage ||
@@ -177,6 +202,7 @@ async function readStudent(flight) {
   }
   FocusStudent.sync();
   if (S.phase === "active" && !document.hidden) pageHints?.open(CODE, DEVICE, pageBinding());
+  if (back) resendDrafts(true);
   schedule(document.hidden ? 5000 : 1500);
   if (KEY && Date.now() - lastFind > 20000) findClass();
 }
@@ -217,7 +243,7 @@ function reconnect() {
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) reconnect(); else pageHints?.stop(); });
 // 網路一恢復就馬上重抓，不必等退避時間
-window.addEventListener("online", () => { pollFailures = findFailures = 0; reconnect(); });
+window.addEventListener("online", () => { pollFailures = findFailures = 0; reconnect(); resendDrafts(true); });
 
 /* ---------- 目前頁面與身分 ---------- */
 function lessonNo() { return S.session && S.session.lesson; }
@@ -341,9 +367,43 @@ function saveJob(p, part) {
   clearTimeout(job.timer);
   job.timer = null;
   pendingSaves.set(key, job);
+  const u = unsynced.get(key); // 這一次存檔會接手，原本排的補送先停
+  if (u) { clearTimeout(u.timer); u.timer = null; }
   return job;
 }
+/* 草稿自動存檔遇到網路錯誤：內容已經留在這台，之後照 retryDelay() 的間隔自己補送，網路一恢復也馬上補。
+   只管「存檔失敗」的欄位；重新整理後救回、狀態是 draft 的草稿不在這裡（那是刻意不自動送的）。 */
+const unsynced = new Map(); // 草稿鍵 → { p, part, fails, timer }
+function dropUnsynced(key) {
+  const u = unsynced.get(key);
+  if (!u) return;
+  clearTimeout(u.timer);
+  unsynced.delete(key);
+}
+function holdDraft(job) {
+  const u = unsynced.get(job.key) || { p: job.p, part: job.part, fails: 0 };
+  clearTimeout(u.timer);
+  unsynced.set(job.key, u);
+  u.timer = setTimeout(() => resendDraft(job.key), retryDelay(++u.fails));
+}
+function resendDraft(key) {
+  const u = unsynced.get(key);
+  if (!u) return;
+  clearTimeout(u.timer); u.timer = null;
+  // 換人、重設、老師已收票，或學生已經改按送出：都不補送
+  if (S.phase !== "active" || key !== dkey(u.p, u.part) || S.status[key] !== "local" || !isEditor(u.p, u.part)) {
+    dropUnsynced(key);
+    if (S.status[key] === "local") delete S.status[key];
+    return;
+  }
+  if (pendingSaves.has(key)) return; // 學生又在打字，那一次存檔會帶最新內容
+  save(u.p, u.part, false, true);
+}
+function resendDrafts(now) {
+  for (const [key, u] of [...unsynced]) { if (now) u.fails = 0; resendDraft(key); }
+}
 function cancelSave(job) {
+  dropUnsynced(job.key);
   pendingSaves.delete(job.key);
   clearTimeout(job.timer);
   clearTimeout(job.retry);
@@ -354,13 +414,15 @@ function queueDraft(p, part) {
   const job = saveJob(p, part);
   S.status[job.key] = "draft"; renderLive();
   job.timer = setTimeout(() => {
-    if (pendingSaves.get(job.key) === job) save(p, part, false);
+    if (pendingSaves.get(job.key) === job) save(p, part, false, true);
   }, 900);
 }
-async function save(p, part, send) {
+// auto：打字停下來的自動存檔（或它的補送）。學生自己按的、工具直接呼叫的都不算。
+async function save(p, part, send, auto) {
   if (S.phase !== "active" || !isEditor(p, part)) return;
   const job = saveJob(p, part);
   const { key } = job;
+  if (send) dropUnsynced(key);
   const value = JSON.parse(JSON.stringify(val(p, part)));
   const args = { p_code: CODE, p_device: DEVICE, p_page: p.id, p_kind: p.scope === "g" ? "g" : "p", p_part: part || null, p_value: value, p_send: !!send, p_req: send ? uid() : null, p_slot: slotFor(p, part) };
   S.status[key] = send ? "sending" : "saving"; render();
@@ -381,7 +443,9 @@ async function save(p, part, send) {
   }
   if (request !== job.last || job.timer) return;
   pendingSaves.delete(key);
-  if (r && r.ok) {
+  const ok = !!(r && r.ok);
+  if (ok) {
+    dropUnsynced(key);
     S.status[key] = send ? "sent" : "saved";
     // 先把伺服器狀態更新成剛送出的內容，避免閃回舊資料
     const list = p.scope === "g" ? S.grp : S.mine;
@@ -391,13 +455,19 @@ async function save(p, part, send) {
     if (send) { row.sent = JSON.parse(JSON.stringify(row.data)); row.sent_ms = r.sent_ms || Clock.now(); }
     if (pollFlight) pollFlight.saved.set(key, { p, part, row });
   } else {
-    S.status[key] = "error:" + (r && r.error || "NETWORK");
+    const err = r && r.error || "NETWORK";
+    // 草稿沒存上去不是學生按的，不能叫他「再按一次」：網路錯誤排隊補送，其他原因只說明內容還在這台。
+    if (send || DRAFT_ERRORS.includes(err)) { dropUnsynced(key); S.status[key] = "error:" + err; }
+    else if (err === "NETWORK") { S.status[key] = "local"; holdDraft(job); }
+    else { dropUnsynced(key); S.status[key] = "unsaved"; }
   }
   // 自動存草稿時學生多半還在打字：不強制重畫，否則輸入框被換掉，鍵盤收起、注音選字中斷。
   // 狀態文字由 renderLive 更新；按「送出」是學生自己按的，才強制重畫。
   render(!!send);
-  poll();
+  // 自動存草稿成功時，本機的資料已經更新好了，交給原本排好的輪詢，不另外多查一次。
+  if (send || !ok || !auto) poll();
 }
+const DRAFT_ERRORS = ["CLOSED", "NOT_REP", "NOT_AI", "AI_LOCKED"]; // 這幾種原因本來就有明確的說明
 async function submit(job, args) {
   for (let i = 0; pendingSaves.get(job.key) === job; i++) {
     if (args.p_kind === "p") {
@@ -413,6 +483,10 @@ async function submit(job, args) {
     job.wake = null;
   }
 }
+const STATUS_TEXT = {
+  local: "先存在這台，連上網後會再試著同步。",
+  unsaved: "草稿還沒同步，內容先留在這台。"
+};
 function statusHTML(p, part) {
   const key = dkey(p, part);
   const st = S.status[key] || "";
@@ -420,6 +494,8 @@ function statusHTML(p, part) {
   const local = S.local[key] ?? serverValue(p, part);
   const sentVal = row && row.sent ? (part ? row.sent[part] : row.sent) : null;
   if (st === "sending") return `<span>送出中…</span>`;
+  if (st === "local") return `<span class="dirty">${STATUS_TEXT.local}</span>`;
+  if (st === "unsaved") return `<span class="dirty">${STATUS_TEXT.unsaved}</span>`;
   if (st.startsWith("error:")) {
     const e = st.slice(6);
     const msg = { CLOSED: "老師已經結束作答，這次沒有送出。", NOT_REP: "這一題不是由你送出。", NOT_AI: "只有 AI 操作員可以編輯這一區。", AI_LOCKED: "AI 回答已經交給全組判斷。", NETWORK: "網路不穩，還沒送出，請再按一次。" }[e] || "沒有送出成功，請再按一次。";
@@ -467,7 +543,7 @@ function render(force) {
   else if (samePage && a?.dataset?.act) {
     target = Array.from(app.querySelectorAll("[data-act]")).find(node =>
       Object.entries(a.dataset).every(([key, value]) => node.dataset[key] === value));
-  } else if (!samePage && (pageNow === "code" || pageNow === "seat")) {
+  } else if (!samePage && (pageNow === "code" || pageNow === "seat") && !S.ended) { // 下課畫面不自動跳出鍵盤
     target = document.getElementById(pageNow + "-in");
   }
   if (target && !target.disabled) {
@@ -481,6 +557,7 @@ function renderLive() {
   const t = S.session && S.session.state && S.session.state.timer;
   if (el && t && t.end) { const left = (t.end - Clock.now()) / 1000; el.textContent = fmtLeft(left); el.classList.toggle("low", left <= 30); el.hidden = left <= -2; }
   const nb = document.getElementById("netbar"); if (nb) nb.hidden = S.net;
+  if (S.phase === "loading" && !slowShown && slowLoad()) { render(true); return; }
   document.querySelectorAll("[data-status]").forEach(el => {
     const p = pageOf(el.dataset.page);
     if (!p) return;
@@ -490,10 +567,24 @@ function renderLive() {
 }
 setInterval(renderLive, 500);
 
+/* 「連線中…」停太久（約 8 秒）：補一句說明和重新整理的做法，學生不用舉手等老師。 */
+const SLOW_MS = 8000;
+let loadingAt = 0, slowShown = false;
+function slowLoad() {
+  if (S.phase !== "loading") { loadingAt = 0; slowShown = false; return false; }
+  if (!loadingAt) loadingAt = Date.now();
+  return Date.now() - loadingAt >= SLOW_MS;
+}
+function loadingView() {
+  slowShown = slowLoad();
+  return `<div class="st-main"><p class="muted">連線中…</p>${slowShown ? `<p class="muted small">網路比較慢，還在試。可以先看看 Wi-Fi 有沒有連上，或按下面的「重新整理」。</p><button class="btn ghost sm" data-act="reload">重新整理</button>` : ""}</div>`;
+}
+
 function view() {
+  if (S.phase !== "loading") slowLoad(); // 離開「連線中」就歸零，下次重新計時
   if (S.phase === "code") return codeView();
   if (S.phase === "waitclass") return `<div class="st-main">${coverCard(null, "", `<div class="cv-ok">等老師開課<br><span>老師開始上課後會自動進入，不用重新掃描。班級代號 ${esc(KEY)}</span></div>`)}</div>`;
-  if (S.phase === "loading") return `<div class="st-main"><p class="muted">連線中…</p></div>`;
+  if (S.phase === "loading") return loadingView();
   if (S.phase === "seat") return seatView();
   if (S.phase === "pending") return `<div class="st-main">${coverCard(S.session && S.session.lesson, S.session && S.session.label)}<div class="login-box" style="margin-top:0"><h1>等老師確認</h1><p>${S.seat} 號已經在另一台裝置登入。老師按「允許」後，這台就能開始用，之前送出的作答都還在。</p><p class="muted small">如果你輸錯座號，請舉手請老師幫你登出這台。</p></div></div>`;
   const p = curPage();
@@ -1093,7 +1184,9 @@ function surveyView(p) {
 
 /* ---------- 登入畫面 ---------- */
 function codeView() {
-  return `<div class="st-main"><div class="login-box"><h1>課堂登入</h1>
+  // 剛下課：沿用封面卡說明這堂課結束了，下面照樣可以輸入下一堂的代碼
+  const ended = S.ended ? coverCard(S.ended.lesson, S.ended.label, `<div class="cv-ok">這堂課結束了<br><span>已經送出的作答都留在老師那邊。要再進課堂，請輸入投影上的代碼。</span></div>`) : "";
+  return `<div class="st-main">${ended}<div class="login-box"${ended ? ` style="margin-top:0"` : ""}><h1>課堂登入</h1>
     <label class="lab" for="code-in">輸入投影上的課堂代碼（4 位數）</label>
     <input type="text" inputmode="numeric" id="code-in" data-bind="code" maxlength="4" value="${esc(S.codeInput)}" autocomplete="off">
     ${S.msg ? `<div class="banner bad" role="alert">${esc(S.msg)}</div>` : ""}
@@ -1114,6 +1207,24 @@ function seatView() {
     <button class="btn ghost sm" data-act="changecode">換一個課堂代碼</button></div></div>`;
 }
 
+/* 登入沒成功：照原因告訴學生下一步（自己再按一次，或找老師） */
+function joinError(r) {
+  const e = r && r.error || "NETWORK";
+  if (e === "BAD_SEAT") return "這個座號不在今天的出席名單，請確認或請老師協助。";
+  if (e === "NETWORK") return "網路不穩，還沒登入。等幾秒再按一次「登入」。";
+  return "登入沒有成功。再按一次「登入」，還是不行就舉手找老師。";
+}
+/* 自動複製不成功：幫學生把問法選起來，平板長按就能複製 */
+function selectPrompt() {
+  const el = document.getElementById("ai-prompt");
+  if (!el) return false;
+  try {
+    const rg = document.createRange(); rg.selectNodeContents(el);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(rg);
+    return true;
+  } catch (err) { return false; }
+}
+
 /* ---------- 事件 ---------- */
 document.addEventListener("keydown", e => {
   if (e.key !== "Enter" || composing || e.isComposing || e.repeat) return;
@@ -1127,6 +1238,8 @@ document.addEventListener("click", async e => {
   if (!t || t.disabled) return;
   const a = t.dataset.act;
   const login = generation;
+  // 斷網時整頁重整可能連原本的畫面都沒了：改成重新連一次
+  if (a === "reload") { if (typeof navigator !== "undefined" && navigator.onLine === false) { loadingAt = 0; slowShown = false; poll(); render(true); return; } location.reload(); return; }
   if (a === "code") { switchClass(S.codeInput); poll(); return; }
   if (a === "changecode") { KEY = ""; LS.del("lesson-class"); switchClass(""); return; }
   if (a === "chooseseat") {
@@ -1146,7 +1259,7 @@ document.addEventListener("click", async e => {
       generation++; pollFlight = null;
       S.msg = ""; poll();
     }
-    else { lastHTML = ""; S.msg = r && r.error === "BAD_SEAT" ? "這個座號不在今天的出席名單，請確認或請老師協助。" : "登入失敗，請再試一次。"; render(true); }
+    else { lastHTML = ""; S.msg = joinError(r); render(true); }
     return;
   }
   if (S.phase !== "active") return;
@@ -1158,7 +1271,7 @@ document.addEventListener("click", async e => {
   if (a === "copy") {
     const txt = t.dataset.text;
     try { await navigator.clipboard.writeText(txt); toast("已複製問法"); }
-    catch (err) { const el = document.getElementById("ai-prompt"); const rg = document.createRange(); rg.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(rg); toast("請按 Ctrl＋C 複製"); }
+    catch (err) { toast(selectPrompt() ? "已經幫你選好文字。平板長按選起來的字再點「複製」；有鍵盤就按 Ctrl＋C。" : "沒有複製成功。請把上面的問法選起來：平板長按再點「複製」，有鍵盤就按 Ctrl＋C。"); }
     return;
   }
   if (a === "tool") { const tool = toolOf(p); if (tool && tool.studentClick) await tool.studentClick(p, t, SAPI); return; }

@@ -51,13 +51,54 @@
     return {id,value,result};
   }
   // 平板會先用存在本機的舊版 Lab，背景才換新；進到有 Karel 的課堂就先問一次，學生按「開啟」時多半已經是新版。
-  if(typeof fetch==="function"&&typeof location!=="undefined"&&/^https?:$/.test(location.protocol||""))
-    for(const f of ["index.html","app.js","course.js","worker.js","engine.py","class.css"])fetch("karel/"+f).catch(()=>{});
-  function closeLab() {
+  const WEB=typeof fetch==="function"&&typeof location!=="undefined"&&/^https?:$/.test(location.protocol||"");
+  if(WEB)for(const f of ["index.html","app.js","course.js","worker.js","engine.py","class.css"])fetch("karel/"+f).catch(()=>{});
+  /* Lab 要用的大檔（Python 執行環境約 14 MB、程式編輯器）：學生還在登入、等開課、聽講解時先在背景抓進離線快取（sw.js），
+     按「開啟 Karel Lab」時就不用全班同時現場下載。小的排前面，最大的排最後。
+     - 等頁面閒下來才開始，一次只抓一個，不搶課堂自己的連線
+     - 這台裝置的快取裡已經有的就跳過（sw.js 把 karel/pyodide、karel/codemirror 當成固定內容，存過不會再抓）
+     - 沒有離線快取（本機預覽、sw.js 還沒接手）或開了省流量就不抓；抓不到就停，等學生真的開 Lab 時再照原本的方式載入 */
+  const WARM=["style.css","worlds.json","codemirror/lib/codemirror.css","codemirror/mode/python/python.js","codemirror/lib/codemirror.js",
+    "pyodide/pyodide.js","pyodide/pyodide-lock.json","pyodide/pyodide.asm.js","pyodide/python_stdlib.zip","pyodide/pyodide.asm.wasm"];
+  async function warm(){
+    for(const f of WARM){
+      if(active&&!active.notes)return; // Lab 已經開了，它自己會抓，不要兩邊同時下載同一個檔
+      try{
+        const url=new URL("karel/"+f,location.href).href;
+        if(await caches.match(url,{ignoreVary:true}))continue;
+        const r=await fetch(url);
+        if(!r.ok)return;
+        await r.arrayBuffer(); // 等這一個抓完才抓下一個
+      }catch{return}
+    }
+  }
+  if(WEB&&typeof caches!=="undefined"&&typeof navigator!=="undefined"&&navigator.serviceWorker&&!navigator.connection?.saveData){
+    const sw=navigator.serviceWorker;
+    const later=()=>typeof requestIdleCallback==="function"?requestIdleCallback(()=>{warm()},{timeout:10000}):setTimeout(warm,3000);
+    if(sw.controller)later();else sw.addEventListener("controllerchange",later,{once:true});
+  }
+  // why==="auto"：不是學生自己關的（老師收件、換頁、重設），要說明原因。按「返回課堂」、按 Esc、換人登入都不提示。
+  function closeLab(why) {
     if (!active) return;
-    active.observer.disconnect();
-    active.box.remove();
+    const a=active;
+    a.observer.disconnect();
+    a.box.remove();
     active = null;
+    if(why==="auto")explain(a);
+  }
+  // Lab 寫的程式每改一次就交給課堂存草稿（停手約一秒後送出）。老師收件的那一刻還沒送出的最後幾個字不會再送，
+  // 所以先比對平台上那一份和 Lab 最後交來的是不是一樣，一樣才說「已經存起來了」。
+  function explain(a){
+    const {p,api}=a;
+    if(a.demo||typeof api.toast!=="function"||api.S?.phase!=="active"||api.S.seat!==a.seat)return;
+    const here=!!document.querySelector('[data-kl-page="'+p.id+'"]');
+    if(a.notes){if(!here)api.toast("老師換頁了，互動講義先關起來。");return}
+    if(a.identity!==a.studentId())return api.toast("老師重設了作答，Karel Lab 先關起來。");
+    const why=!here?"老師換頁了":!api.isOpen(p)?"老師已經收件":"";
+    if(!why)return;
+    const data=api.server(p)?.data;
+    api.toast(why+(!a.last?"，Karel Lab 先關起來。":
+      ids(p).every(id=>draftOf(a.last,id)===draftOf(data,id))?"。你寫的程式已經存起來了。":"。最後改的地方可能還沒存到，之前存好的還在。"));
   }
   toolLocal(closeLab);
   function launch(p,api,demo,notes=false) {
@@ -70,11 +111,11 @@
       (demo ? api.T.session?.id===identity : api.S.phase==="active"&&(notes||api.isOpen(p))&&identity===studentId());
     const studentId=()=>JSON.stringify([api.S.seat,api.S.session?.state?.draftId,api.S.session?.state?.resetAt,api.ps(p).resetAt]);
     const identity=demo?api.T.session?.id:studentId();
-    const observer=new MutationObserver(()=>{if(!valid())closeLab()});
-    active={p,api,frame,status,box,demo,notes,observer,valid};
+    const observer=new MutationObserver(()=>{if(!valid())closeLab("auto")});
+    active={p,api,frame,status,box,demo,notes,observer,valid,identity,studentId,seat:demo?null:api.S.seat};
     observer.observe(document.getElementById("app"),{childList:true,subtree:true});
-    box.querySelector("button").onclick=closeLab;
-    box.oncancel=closeLab;
+    box.querySelector("button").onclick=()=>closeLab();
+    box.oncancel=()=>closeLab();
     if(notes)frame.title="Karel 互動講義";
     frame.src=notes?"karel/notes.html?task="+p.task:"karel/index.html";
     document.body.appendChild(box);
@@ -113,6 +154,7 @@
     };
     if(got.error)return ack(false,got.error);
     api.setVal(p,null,value);
+    a.last=value;
     if(!sent){api.queueDraft(p,null);a.status.textContent="草稿編輯中";return}
     a.sending=true;
     a.frame.contentWindow.postMessage({kind:"busy"},location.origin);

@@ -166,6 +166,28 @@ const FocusTeacher = {
     T.away = r && r.ok && Array.isArray(r.away) ? r.away : [];
     this.buzz();
   },
+  /* 多久抓一次：控制台約 3 秒（紅框、標頭、震動最多慢這麼久），投影只要頁尾人數，約 5 秒。
+     老師端主要輪詢每次都會叫 poll()，時間還沒到或上一趟還沒回來就不發；
+     換了一堂課就重新算；回來得比較晚的舊回應（序號不是最新）不能蓋掉新的。 */
+  pollAt: 0, pollBusy: false, pollSeq: 0, pollFor: null,
+  every() { return T.mode === "screen" ? 5000 : 3000; },
+  poll(token, sid) {
+    const now = Date.now(), who = token + "/" + sid;
+    if (this.pollFor !== who) { this.pollFor = who; this.pollAt = 0; this.pollBusy = false; }
+    // 上一趟超過 15 秒沒回來（連線逾時是 12 秒）就當它不會回來了
+    if (this.pollBusy && now - this.pollAt < 15000) return false;
+    if (now - this.pollAt < this.every()) return false;
+    const seq = ++this.pollSeq;
+    this.pollBusy = true; this.pollAt = now;
+    const done = f => {
+      if (seq !== this.pollSeq) return;
+      this.pollBusy = false;
+      if (this.pollFor !== who || !canPoll(token, sid) || !T.session) return;
+      this.apply(f); render();
+    };
+    Promise.resolve(rpc("lesson_teacher_focus", { p_token: token, p_id: sid })).then(done, () => done(null));
+    return true;
+  },
   /* 老師離開後才打開「這頁可以離開」，也一起算允許 */
   /* 按了「結束這堂課」：學生關機後留下的離開紀錄不再顯示（資料分頁的離開紀錄照樣保留） */
   ended() { return !!(T.session && T.session.active === false); },
