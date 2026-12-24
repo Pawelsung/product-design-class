@@ -13,12 +13,12 @@ function classroom(page = "1-6", x = {}, { mode = "console" } = {}) {
   const app = { ...empty }, window = { scrollY: 0, scrollTo() {}, addEventListener() {} };
   const document = {
     ...empty, hasFocus: () => true, body: { classList: { add() {}, remove() {} }, appendChild() {} }, head: { appendChild() {} },
-    createElement: () => ({ dataset: {}, setAttribute() {}, remove() {}, style: {}, classList: { add() {} } }),
+    createElement: () => ({ dataset: {}, setAttribute() {}, remove() {}, click() {}, style: {}, classList: { add() {} } }), // click：重設前下載備份用的連結
     addEventListener(type, fn, capture) { if (handlers[type] && !capture) handlers[type].push(fn); },
     getElementById: id => id === "app" ? app : null
   };
   const context = vm.createContext({
-    document, window, URL, URLSearchParams, console, navigator: {},
+    document, window, URL, Blob, URLSearchParams, console, navigator: {},
     location: { search: mode === "screen" ? "?s=test&mode=screen" : "", hostname: "example.invalid", pathname: "/teacher.html", href: "https://example.invalid/teacher.html" },
     setInterval() {}, clearTimeout() {}, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }),
     setTimeout(fn, ms) { timers.push({ fn, ms }); return timers.length; }

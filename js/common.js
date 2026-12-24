@@ -3,11 +3,14 @@ const SB_URL = "https://zpvaccvsrjzoxaiehxiw.supabase.co";
 const SB_KEY = "sb_publishable_SZQdb13HRuZPYzBvQTN1ow_YWJtfgUN";
 
 // 部署時才填入受信任的 HTTPS 換頁端點。不可從網址參數讀入裝置憑證的目的地。
-const CLASSROOM_SYNC = { stream: "", direct: false, compact: false };
+// lean：學生輪詢「沒變就不傳」（要先在資料庫裝好 lesson_poll_v2，並對那堂課開啟才有作用；沒裝會自動退回原本的做法）。
+// idleMs：學生停在沒有開放作答、沒有倒數的頁時，輪詢間隔拉長成這個毫秒數；0 表示一律 1.5 秒。拉長會讓換頁晚一點到，預設不開。
+const CLASSROOM_SYNC = { stream: "", direct: false, compact: false, lean: false, idleMs: 0 };
 
-async function rpc(fn, args) {
+// ms：等多久算逾時（預設 12 秒）。老師按鈕的寫入用短一點的，逾時後會先確認有沒有送到再決定要不要重送。
+async function rpc(fn, args, ms) {
   const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), 12000);
+  const t = setTimeout(() => ctrl.abort(), ms > 0 ? ms : 12000);
   try {
     const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
       method: "POST",
@@ -37,8 +40,29 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
-  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+  keys() { try { return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(k => k !== null); } catch (e) { return []; } }
 };
+/* 清掉這台裝置上放太久的草稿。草稿的鍵含課堂編號，下課後就再也讀不到，只會一直留著。
+   新的草稿自己帶時間（at）；舊格式沒有時間，第一次看到時記下來，從那時起算。 */
+const DRAFT_KEEP_MS = 14 * 86400000;
+const DRAFT_EPOCH = Date.UTC(2025, 0, 1); // 比這更早的時間當成平板時鐘沒對好
+function sweepDrafts(now) {
+  now = now || Date.now();
+  const seen = LS.get("draft-seen", {}) || {}, next = {};
+  let removed = 0;
+  LS.keys().forEach(k => {
+    if (!/^(pending|draft):/.test(k)) return;
+    const v = LS.get(k, null);
+    // 草稿自己帶的時間只在看起來可信時才用（新格式、而且不是時鐘沒對好的年代）；否則從第一次看到起算
+    const own = v && typeof v === "object" && "value" in v && Number.isFinite(v.at) && v.at > DRAFT_EPOCH && v.at <= now + 86400000;
+    const at = own ? v.at : (Number.isFinite(seen[k]) ? seen[k] : now);
+    if (now - at > DRAFT_KEEP_MS) { LS.del(k); removed++; return; }
+    if (!own) next[k] = at;
+  });
+  if (Object.keys(next).length) LS.set("draft-seen", next); else LS.del("draft-seen");
+  return removed;
+}
 function uid() {
   if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
   return "x" + Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);

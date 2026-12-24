@@ -55,9 +55,37 @@ const CM = {
   },
   /* 課程設定了 importFrom（例如第 6 節帶入第 5 節的扇葉設計）：同一班上過的那一節 */
   importable(f) { const imp=lessonInfo(f.lesson)?.importFrom; return imp?T.sessions.filter(s=>s.lesson===imp.lesson && CM.sameClass(s,f)):[]; },
+  /* 這個班上次上到哪一節：先看課堂清單（伺服器，最近 30 堂），清單裡沒有這個班才用這台電腦開課時記下的。
+     回傳 { lesson, at }；沒有紀錄回傳 null */
+  LAST_KEY:'lesson-class-last',
+  lastOf(c) {
+    if(!c) return null;
+    const mine=T.sessions.filter(s=>lessonInfo(s.lesson) && CM.sameClass(s,{id:c.id,classKey:c.class_key})).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+    if(mine[0]) return {lesson:mine[0].lesson,at:mine[0].created_at};
+    const x=(LS.get(CM.LAST_KEY,null)||{})[c.id];
+    return x && lessonInfo(x.lesson) ? {lesson:x.lesson,at:x.at} : null;
+  },
+  /* 開課成功時記在這台電腦（id：那一堂課，之後從清單移除要跟著忘掉） */
+  remember(profileId,lesson,id) {
+    if(!profileId) return;
+    const m=LS.get(CM.LAST_KEY,null)||{}; m[profileId]={lesson,id,at:new Date().toISOString()}; LS.set(CM.LAST_KEY,m);
+  },
+  forget(id) {
+    const m=LS.get(CM.LAST_KEY,null)||{}, k=Object.keys(m).find(k=>m[k] && m[k].id===id);
+    if(k) { delete m[k]; LS.set(CM.LAST_KEY,m); }
+  },
+  lastLine(c) { const last=CM.lastOf(c), co=last && courseOfLesson(last.lesson); return last ? `<br>上次：${esc(lessonName(last.lesson))}${co?'・'+esc(courseTitle(co)):''}` : ''; },
   open(id) {
     const c=CM.classes.find(c=>c.id===id); T.form=CM.form(c);
-    if(c) T.form.from=CM.defaultFrom(T.form);
+    if(c) {
+      // 預設選這個班上次那門課的下一節（老師仍可改選）；沒有紀錄、或已經是最後一節，維持原本的預設
+      const last=CM.lastOf(c), n=last?nextLessonOf(last.lesson):null;
+      if(n!==null && lessonInfo(n)) {
+        T.form.lesson=n; T.form.suggested={after:last.lesson,lesson:n};
+        const co=courseOfLesson(n); if(co && co.grade!==+T.form.grade) T.form.cgrade=''; // 別的年級的課：課程清單改列全部年級，才看得到選了哪一節
+      }
+      T.form.from=CM.defaultFrom(T.form);
+    }
     render(true);
   },
   async save(f) {
@@ -74,7 +102,7 @@ const CM = {
   /* 移除的班級（archived_at）不刪資料，收到下方「已移除的班級」，可以還原 */
   tiles() {
     const live=CM.classes.filter(c=>!c.archived_at), gone=CM.classes.filter(c=>c.archived_at);
-    return `<section class="t-sec"><h2>我的班級</h2><p class="muted small">名單與固定分組會儲存在雲端。選班級就能開課，不必每次重打。</p>${CM.error?`<div class="banner bad">${esc(CM.error)}</div>`:''}<div class="class-tiles">${live.map(c=>`<article class="class-tile"><h3>${esc(c.label)}</h3><p>${c.roster.length} 人 · 最大座號 ${c.max_seat || Math.max(...c.roster)} · ${groupIds(c.groups).length} 組</p><div class="row"><button class="btn primary" data-cm="open" data-id="${c.id}">設定／開課</button><button class="btn" data-cm="qr" data-id="${c.id}">班級 QR Code／桌卡 PDF</button><button class="btn ghost" data-cm="archive" data-id="${c.id}">移除</button></div></article>`).join('')}</div><button class="btn primary block" data-cm="new">＋ 建立新班級</button>${gone.length?`<details class="box" id="d-archived-classes"><summary>已移除的班級（${gone.length}）</summary><p class="small muted">名單、分組和上過的課都還在，按「還原」就會回到上面。</p><div class="t-list">${gone.map(c=>`<div class="it"><span>${esc(c.label)}　<span class="small muted">${c.roster.length} 人</span></span><button class="btn sm" data-cm="restore" data-id="${c.id}">還原</button></div>`).join('')}</div></details>`:''}</section>`;
+    return `<section class="t-sec"><h2>我的班級</h2><p class="muted small">名單與固定分組會儲存在雲端。選班級就能開課，不必每次重打。</p>${CM.error?`<div class="banner bad">${esc(CM.error)}</div>`:''}<div class="class-tiles">${live.map(c=>`<article class="class-tile"><h3>${esc(c.label)}</h3><p>${c.roster.length} 人 · 最大座號 ${c.max_seat || Math.max(...c.roster)} · ${groupIds(c.groups).length} 組${CM.lastLine(c)}</p><div class="row"><button class="btn primary" data-cm="open" data-id="${c.id}">設定／開課</button><button class="btn" data-cm="qr" data-id="${c.id}">班級 QR Code／桌卡 PDF</button><button class="btn ghost" data-cm="archive" data-id="${c.id}">移除</button></div></article>`).join('')}</div><button class="btn primary block" data-cm="new">＋ 建立新班級</button>${gone.length?`<details class="box" id="d-archived-classes"><summary>已移除的班級（${gone.length}）</summary><p class="small muted">名單、分組和上過的課都還在，按「還原」就會回到上面。</p><div class="t-list">${gone.map(c=>`<div class="it"><span>${esc(c.label)}　<span class="small muted">${c.roster.length} 人</span></span><button class="btn sm" data-cm="restore" data-id="${c.id}">還原</button></div>`).join('')}</div></details>`:''}</section>`;
   },
   board(f,ctx='form') {
     const seats=CM.present(f), groups=groupSeats(CM.activeMap(f));
@@ -93,7 +121,7 @@ const CM = {
       const on=cur&&cur.id===c.id, editing=CM.renaming===c.id;
       return `<article class="course-card${on?' on':''}"><button class="course-pick" data-cm="course" data-id="${c.id}" aria-pressed="${on}"><b>${esc(courseTitle(c))}</b><span class="small">${esc(c.publisher)}・${esc(GRADE_ZH[c.grade]||'')}${c.unit?'・'+esc(c.unit):''}・${c.lessons.length} 節</span>${c.bilingual?'<span class="tag bi">雙語</span>':''}${COURSE_NAMES[c.id]?`<span class="small muted">原名：${esc(c.title)}</span>`:''}</button>${editing?`<div class="row course-rename"><input maxlength="40" data-cm-bind="renameText" data-ctx="rename" value="${esc(CM.renameText||'')}" aria-label="新的課程名稱"><button class="btn sm primary" data-cm="renamesave" data-id="${c.id}" ${dis(!CM.renamingBusy)}>儲存名稱</button>${COURSE_NAMES[c.id]?`<button class="btn sm" data-cm="renamereset" data-id="${c.id}" ${dis(!CM.renamingBusy)}>還原原名</button>`:''}<button class="btn sm ghost" data-cm="renamecancel">取消</button></div>`:`<button class="btn sm ghost" data-cm="rename" data-id="${c.id}">改名稱</button>`}</article>`;}).join('')}</div>`
       :`<p class="muted small">${f.cgrade?(f.cbi?'這個年級還沒有雙語課。':'這個年級還沒有課程。')+'按「全部年級」可以看所有課程。':'還沒有雙語課。'}</p>`;
-    if(cur && list.some(c=>c.id===cur.id)) h+=`<p class="small muted" style="margin:10px 0 4px">選節次</p><div class="pillset">${cur.lessons.map(n=>`<button data-act="flesson" data-v="${n}" aria-pressed="${f.lesson===n}">${esc(lessonInfo(n).title)}</button>`).join('')}</div>`;
+    if(cur && list.some(c=>c.id===cur.id)) h+=`<p class="small muted" style="margin:10px 0 4px">選節次</p><div class="pillset">${cur.lessons.map(n=>`<button data-act="flesson" data-v="${n}" aria-pressed="${f.lesson===n}">${esc(lessonInfo(n).title)}</button>`).join('')}</div>${f.suggested && f.suggested.lesson===f.lesson?`<p class="small muted">上次上到${esc(lessonName(f.suggested.after))}，先幫你選好下一節。要換直接點別節。</p>`:''}`;
     return h;
   },
   async rename(id,name) {
@@ -158,6 +186,7 @@ const CM = {
     if(!r?.ok) return {error:'建立課堂失敗，班級名單已保存，請再試一次。'};
     // 開新課：這班的固定學生網址（桌卡 QR code）直接改接到新課
     await rpc('lesson_teacher_live',{p_token:T.token,p_id:r.id,p_mode:'force'});
+    CM.remember(o.profileId,o.lesson,r.id);
     return {id:r.id,code:r.code};
   },
   /* 接著上下一節（規劃見 docs/next-period-plan.md）：用 id 那一堂現在的分組、出缺席開同一門課的下一節，
