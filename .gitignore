@@ -9,3 +9,6 @@ db/README.md
 db/sketch*.sql
 backend/
 tests/lesson-*.sql
+
+# lint 用的套件（npm install 產生），不進版本庫
+node_modules/
