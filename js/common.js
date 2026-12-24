@@ -19,7 +19,10 @@ async function rpc(fn, args) {
     let body; try { body = JSON.parse(txt); } catch (e) { body = txt; }
     if (!r.ok) {
       const msg = (body && body.message) || String(body);
-      return { ok: false, error: /TEACHER_AUTH/.test(msg) ? "TEACHER_AUTH" : /NOT_ACTIVE/.test(msg) ? "NOT_ACTIVE" : /NO_SESSION/.test(msg) ? "NO_SESSION" : "SERVER", detail: msg };
+      const res = { ok: false, error: /TEACHER_AUTH/.test(msg) ? "TEACHER_AUTH" : /NOT_ACTIVE/.test(msg) ? "NOT_ACTIVE" : /NO_SESSION/.test(msg) ? "NO_SESSION" : "SERVER", detail: msg };
+      // 伺服器錯誤的細節記在這台裝置（js/error-log.js），只記函式名稱與訊息，不記送出的內容
+      if (res.error === "SERVER") try { if (typeof ERRLOG !== "undefined") ERRLOG.add("server", { fn, message: msg }); } catch (e) {}
+      return res;
     }
     return body;
   } catch (e) {
