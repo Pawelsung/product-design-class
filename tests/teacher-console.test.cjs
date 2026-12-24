@@ -2,38 +2,28 @@
    用 teacher.html 實際載入的程式順序，跑過所有課程的每一頁。 */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const vm = require("node:vm");
+const { createEnv } = require("./helpers/env.cjs");
 
+/* 控制台分頁（tests/helpers/env.cjs）：照 teacher.html 的順序載入，再把所有課程的教材載進來；
+   不經過登入和輪詢，直接把一堂課放進 T。寫回課堂狀態（lesson_teacher_update）以外的連線都算錯。 */
 function classroom(page = "1-6", x = { open: true }, lesson = +page[0]) {
-  const clicks = [], writes = [], empty = { querySelector: () => null, querySelectorAll: () => [], addEventListener() {} };
-  const app = { ...empty }, window = { scrollY: 0, scrollTo(_, y) { this.scrollY = y; }, addEventListener() {} };
-  const document = {
-    ...empty, hasFocus: () => true, body: { classList: { add() {}, remove() {} }, appendChild() {} }, head: { appendChild() {} },
-    createElement: () => ({ dataset: {}, setAttribute() {}, remove() {}, style: {}, classList: { add() {} } }),
-    addEventListener(type, fn, capture) { if (type === "click" && !capture) clicks.push(fn); },
-    getElementById: id => id === "app" ? app : null
-  };
-  const context = vm.createContext({
-    document, window, URL, URLSearchParams, console, navigator: {}, location: { search: "", hostname: "example.invalid", pathname: "/teacher.html", href: "https://example.invalid/teacher.html" },
-    setInterval() {}, setTimeout() {}, clearTimeout() {}, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} })
-  });
-  const run = src => vm.runInContext(src, context);
-  require("./course-fixture.cjs").allCourses(run);
-  context.rpc = (fn, args) => { assert.equal(fn, "lesson_teacher_update"); writes.push(args.p_state); return { ok: true, rev: args.p_rev + 1 }; };
-  const T = run("T");
+  const env = createEnv({ page: "teacher" });
+  env.loadAllCourses();
+  const writes = [];
+  env.rpc.on("lesson_teacher_update", args => { writes.push(args.p_state); return { ok: true, rev: args.p_rev + 1 }; });
+  const { run, window } = env, app = env.$("#app"), T = run("T");
   Object.assign(T, {
     token: "token", sid: "test", phase: "console",
     session: { lesson, code: "1234", rev: 1, seats: 3, active: true, class_label: "測試班", groups: { 1: 1, 4: 1, 7: 2 }, reps: {}, state: { page, pages: { [page]: x }, focus: { off: true } } },
     priv: { notes: { "1-6": ["<第一句>", "第二句", "第三句"] }, "1-6": { answer: "測試答案", why: "測試說明" } }
   });
   run("render(true)");
-  document.press = async el => { for (const fn of clicks) await fn({ preventDefault() {}, target: { closest: q => q === "[data-act]" ? el : null } }); };
-  const click = async (act, v, { dock = false, keepGuard = false } = {}) => {
+  // 直接送出某個動作的點擊（畫面上不一定有那顆按鈕）；dock：當成是底部固定列裡的按鈕
+  const click = (act, v, { dock = false, keepGuard = false } = {}) => {
     if (!keepGuard) T.actionAfter = 0;
-    const el = { dataset: { act, v } };
-    for (const fn of clicks) await fn({ preventDefault() {}, target: { closest: q => q === "[data-act]" ? el : q === ".nb-dock" && dock ? {} : null } });
+    return env.act(act, v, { within: dock ? ".nb-dock" : null });
   };
-  return { app, click, run, T, window, writes };
+  return { env, app, click, run, T, window, writes };
 }
 const main = html => /<button class="btn nb-action"[^>]*data-act="(\w+)" data-v="([^"]*)"/.exec(html).slice(1);
 
@@ -284,10 +274,9 @@ test("接著上下一節：確認畫面列出缺席、帶不到產品的組別�
 
 /* 假的 CM.nextPeriod：和真的一樣，呼叫當下就鎖住 CM.launching，結果由測試決定 */
 const flush = () => new Promise(done => setImmediate(done));
-function fakeNext({ run }) {
+function fakeNext({ run, env }) {
   run("globalThis.asked = []; globalThis.told = []; toast = m => told.push(m); CM.nextPeriod = id => { if (CM.launching) return Promise.resolve({ busy: true }); asked.push(id); CM.launching = true; return new Promise(done => { globalThis.reply = r => { if (!r.id) CM.launching = false; done(r); }; }); }");
-  const href = run("location.href");
-  return { asked: () => [...run("asked")], told: () => [...run("told")], reply: r => { run("reply")(r); }, went: () => run("location.href") === href ? null : run("location.href") };
+  return { asked: () => [...run("asked")], told: () => [...run("told")], reply: r => { run("reply")(r); }, went: () => env.location.navigations.at(-1) ?? null };
 }
 
 test("開始第 N 節：按下後鎖住，連按和關面板都沒用；成功就換頁，失敗留在確認畫面", async () => {
@@ -331,8 +320,10 @@ test("最近的課堂：再按一次確定才開；開課中鎖住，失敗解�
   const c = classroom(), next = fakeNext(c), { app, T, run } = c;
   T.phase = "sessions"; T.sessions = [{ id: "a", lesson: 1, code: "1000", label: "甲班", created_at: "2026-12-10T01:00:00Z", active: false, classKey: "K1" }];
   run("render(true)");
-  const el = { dataset: { act: "nextfrom", id: "a" }, textContent: "接著上第 2 節" };
-  const press = () => run("document").press(el);
+  // 測試自己拿著的那一顆按鈕：第一下之後文字會被改成「再按一次確定」
+  const el = c.env.document.createElement("button");
+  el.dataset.act = "nextfrom"; el.dataset.id = "a"; el.textContent = "接著上第 2 節";
+  const press = () => c.env.click(el);
   await press();
   assert.equal(el.textContent, "再按一次確定");
   assert.deepEqual(next.asked(), []);
@@ -376,16 +367,22 @@ test("恢復上一節：接著上的那一堂已經移除，記號拿掉，「�
     assert.equal(nextBtn.test(c.app.innerHTML), !kept);
   }
 });
-test("其他裝置正在輸入框打字：先不跳到新的一節，打完才跳；投影不受影響", () => {
+test("其他裝置正在輸入框打字：先不跳到新的一節，打完才跳；投影不受影響", async () => {
   const c = lastPage(1);
   c.run("followNext()"); // 先看過「還沒有記號」
   c.T.session.state.nextSession = { id: "B2", lesson: 2 };
-  c.run(`globalThis.gone = []; location.replace = u => gone.push(u); document.activeElement = { tagName: "INPUT", type: "text" };`);
+  // 游標停在一個文字輸入框裡
+  const box = c.env.document.createElement("input");
+  box.type = "text";
+  c.env.document.body.appendChild(box);
+  box.focus();
+  const gone = c.env.location.navigations;
   assert.equal(c.run("followNext()"), false);
+  assert.deepEqual(gone, []);
   c.run("T.mode = 'screen'"); assert.equal(c.run("followNext()"), true);
-  c.run("T.mode = 'console'; document.activeElement = null; gone.length = 0");
+  c.run("T.mode = 'console'"); await c.env.blur(); gone.length = 0;
   assert.equal(c.run("followNext()"), true);
-  assert.deepEqual([...c.run("gone")], ["?s=B2"]);
+  assert.deepEqual(gone, ["?s=B2"]);
 });
 
 test("投影分頁：回報有分頁才出現翻頁按鈕；自己翻就停住，換頁後回到自動翻", async () => {

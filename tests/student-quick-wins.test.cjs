@@ -2,9 +2,7 @@
    草稿存檔失敗的說明與自動補送、草稿存好不多查一次、下課畫面、學生做得到的錯誤指示。 */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
+const { createEnv, deferred, NETWORK } = require("./helpers/env.cjs");
 
 function active({ seat = 1, group = 1, id = "lesson-a", open = true, text } = {}) {
   const state = { focus: { off: true }, page: "1-2", pages: { "1-2": open ? { open: true } : { ended: true } } };
@@ -13,73 +11,38 @@ function active({ seat = 1, group = 1, id = "lesson-a", open = true, text } = {}
   return r;
 }
 const seat = (id = "lesson-a") => ({ ...active({ id }), status: "seat" });
-const NET = { ok: false, error: "NETWORK" };
-function deferred() {
-  let resolve;
-  const promise = new Promise(done => { resolve = done; });
-  return { promise, resolve };
-}
+const NET = NETWORK;
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-// 和 tests/student-drafts.test.cjs 同一種替身，多接了 window 的事件（online）、剪貼簿、選取文字與重新整理。
-function tablet(store = new Map()) {
-  const events = {}, winEvents = {}, timers = new Map(), calls = [], replies = [], toasts = [], els = {};
-  const app = { contains: () => true };
-  const sel = { ranges: [], removeAllRanges() { this.ranges = []; }, addRange(r) { this.ranges.push(r); } };
-  const document = {
-    hasFocus: () => true,
-    getElementById: id => id === "app" ? app : els[id] || null,
-    addEventListener: (name, cb) => { (events[name] ||= []).push(cb); },
-    querySelector: () => null, querySelectorAll: () => [],
-    createElement: () => ({ querySelectorAll: () => [] }),
-    createRange: () => ({ selectNodeContents(el) { this.el = el; } })
-  };
-  const location = { search: "", reloads: 0, reload() { this.reloads++; } };
-  const context = vm.createContext({
-    document, URLSearchParams, location, Image: class {}, navigator: {},
-    window: { scrollTo() {}, addEventListener: (name, cb) => { (winEvents[name] ||= []).push(cb); } }, ART: {},
-    getSelection: () => sel,
-    localStorage: {
-      getItem: k => store.get(k) ?? null,
-      setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k)
-    },
-    setInterval() {}, clearTimeout: id => timers.delete(id),
-    setTimeout: (cb, ms) => { timers.set(cb, ms); return cb; }
-  });
-  const run = source => vm.runInContext(source, context);
-  for (const file of ["content", "catalog", "common", "tools", "focus", "student"]) {
-    run(fs.readFileSync(path.join(__dirname, "../js", file + ".js"), "utf8"));
-  }
-  context.rpc = (fn, args) => {
-    calls.push({ fn, args });
-    assert.ok(replies.length, "未預期的 RPC " + fn);
-    return replies.shift();
-  };
-  context.toast = msg => { toasts.push(msg); };
-  run('CODE = "1234"; Math.random = () => 0.5'); // 退避時間固定：2000、4000、8000、10000
+/* 一台學生平板（tests/helpers/env.cjs）：照 index.html 的順序載入，一開始停在輸入代碼的畫面，
+   代碼直接設成 1234。伺服器的回應由測試一筆一筆排（replies.push），沒排到的連線算錯。
+   計時器不會自己跑：fire(毫秒) 直接觸發某一個。store：另一台的 localStorage，傳進來等於同一台重新整理。 */
+function tablet(store) {
+  const env = createEnv({ page: "student", localStorage: store, random: 0.5 }); // 退避時間固定：2000、4000、8000、10000
+  const { run } = env;
+  run('CODE = "1234"');
+  const replies = { push: (...list) => { env.rpc.queue(...list); } };
   return {
-    app, calls, document, run, store, replies, toasts, els, sel, location, context,
+    env, run, replies, app: env.$("#app"), calls: env.rpc.calls, store: env.storage.local, sel: env.selection, location: env.location,
+    get toasts() { return env.toasts(); },
     poll(reply) { replies.push(reply); return run("poll()"); },
-    type(value) { events.input.forEach(cb => cb({ target: { dataset: { bind: "wall" }, value } })); },
-    click(act, button = { dataset: { act } }) { return Promise.all(events.click.map(cb => cb({ target: { closest: q => q === "[data-act]" ? button : null } }))); },
-    online() { (winEvents.online || []).forEach(cb => cb()); },
-    count(ms) { return [...timers.values()].filter(v => v === ms).length; },
-    hasTimer(ms) { return [...timers.values()].includes(ms); },
-    fire(ms) {
-      const timer = [...timers.keys()].find(t => timers.get(t) === ms);
-      assert.ok(timer, "沒有 " + ms + " 毫秒的計時器");
-      timers.delete(timer);
-      timer();
-    },
-    saves() { return calls.filter(c => c.fn === "lesson_save").map(c => c.args); },
-    fns() { return calls.map(c => c.fn); },
+    // 在這一頁的便利貼輸入框打字
+    type(value) { return env.type('#app [data-bind="wall"]', value); },
+    // 直接送出某個動作的點擊（畫面上不一定有那顆按鈕）；data：按鈕上其他的 data-*
+    click(act, data) { return env.act(act, undefined, { data }); },
+    online() { return env.setOnline(true); },
+    count(ms) { return env.timers.count(ms); },
+    hasTimer(ms) { return env.timers.count(ms) > 0; },
+    fire(ms) { return env.timers.fire(ms); },
+    saves() { return env.rpc.of("lesson_save"); },
+    fns() { return env.rpc.names(); },
     status() { return run("S.status[dkey(curPage())]"); },
     line() { return run("statusHTML(curPage())"); }
   };
 }
 /* 打一段字，草稿存檔遇到網路錯誤；接著那一次補查照 pollReply 回 */
 async function failedDraft(t, text, pollReply) {
-  t.type(text);
+  await t.type(text);
   t.replies.push(NET, pollReply);
   t.fire(900);
   await flush();
@@ -118,7 +81,7 @@ test("補送用的是當下最新的內容；學生又開始打字時，原本�
   await t.poll(active());
   await failedDraft(t, "第一段", active());
   assert.equal(t.count(2000), 1);
-  t.type("第一段加第二段");
+  await t.type("第一段加第二段");
   assert.equal(t.count(2000), 0, "排好的補送先停，不會和新的存檔搶");
   assert.equal(t.status(), "draft");
   t.replies.push({ ok: true });
@@ -132,7 +95,7 @@ test("補送用的是當下最新的內容；學生又開始打字時，原本�
 test("按送出遇到網路錯誤：才顯示請再按一次，不會在背後自己重送", async () => {
   const t = tablet();
   await t.poll(active());
-  t.type("正式作答");
+  await t.type("正式作答");
   t.replies.push(NET, NET, NET, NET, active());
   const sending = t.run("save(curPage(), null, true)");
   for (let i = 0; i < 3; i++) { await flush(); t.fire(1200); }
@@ -141,7 +104,7 @@ test("按送出遇到網路錯誤：才顯示請再按一次，不會在背後�
   assert.match(t.line(), /網路不穩，還沒送出，請再按一次。/);
   assert.equal(t.run("unsynced.size"), 0);
   t.replies.push(active());
-  t.online();
+  await t.online();
   await flush();
   assert.equal(t.saves().length, 4, "送出失敗後不自動重送");
 });
@@ -160,7 +123,7 @@ test("草稿存檔失敗後學生改按送出：不再另外補送草稿", async
 test("草稿被伺服器拒絕（不是網路問題）：說明內容留在這台，不叫學生再按一次，也不重送", async () => {
   const t = tablet();
   await t.poll(active());
-  t.type("寫到一半");
+  await t.type("寫到一半");
   t.replies.push({ ok: false, error: "SERVER" }, active());
   t.fire(900);
   await flush();
@@ -171,7 +134,7 @@ test("草稿被伺服器拒絕（不是網路問題）：說明內容留在這�
   // 老師已收票這類有明確原因的，照原本的說明
   const c = tablet();
   await c.poll(active());
-  c.type("太晚了");
+  await c.type("太晚了");
   c.replies.push({ ok: false, error: "CLOSED" }, active());
   c.fire(900);
   await flush();
@@ -186,7 +149,7 @@ test("網路恢復（online 事件）：存檔失敗的草稿馬上補送一次�
   assert.equal(t.run("S.net"), false);
   const before = t.calls.length;
   t.replies.push(active(), { ok: true });
-  t.online();
+  await t.online();
   await flush();
   assert.deepEqual(t.fns().slice(before), ["lesson_poll", "lesson_save"], "重抓一次、補送一次");
   assert.equal(t.saves().at(-1).p_value.text, "斷線時寫的");
@@ -198,7 +161,7 @@ test("網路恢復（online 事件）：存檔失敗的草稿馬上補送一次�
   await u.poll(active());
   await failedDraft(u, "斷線時寫的", NET);
   u.replies.push(NET, { ok: true });
-  u.online();
+  await u.online();
   await flush();
   assert.deepEqual(u.saves().map(x => x.p_value.text), ["斷線時寫的", "斷線時寫的"]);
   assert.equal(u.status(), "saved");
@@ -236,7 +199,7 @@ test("老師已經收票：存檔失敗的草稿不補送，網路恢復也不�
     assert.equal(t.count(2000), 0, "排好的補送也取消");
     const before = t.calls.length;
     t.replies.push(active({ open: false }));
-    t.online();
+    await t.online();
     await flush();
     assert.deepEqual(t.fns().slice(before), ["lesson_poll"]);
     assert.equal(t.saves().length, 1);
@@ -252,7 +215,7 @@ test("換人登入或換課堂：上一位存檔失敗的草稿不會被補送�
     assert.equal(t.run("unsynced.size"), 0);
     const before = t.calls.length;
     t.replies.push(next);
-    t.online();
+    await t.online();
     await flush();
     assert.deepEqual(t.fns().slice(before), ["lesson_poll"]);
   }
@@ -270,7 +233,7 @@ test("重新整理後救回、狀態是 draft 的草稿：網路恢復也不自�
   await t.poll(NET);
   await t.poll(answered());
   t.replies.push(answered());
-  t.online();
+  await t.online();
   await flush();
   assert.deepEqual(t.fns(), ["lesson_poll", "lesson_poll", "lesson_poll", "lesson_poll"]);
   assert.equal(t.status(), "draft");
@@ -281,7 +244,7 @@ test("重新整理後救回、狀態是 draft 的草稿：網路恢復也不自�
 test("自動存草稿成功：不立刻多打一次輪詢，原本排好的輪詢照常；0.9 秒的延遲不變", async () => {
   const t = tablet();
   await t.poll(active());
-  t.type("草稿");
+  await t.type("草稿");
   assert.ok(t.hasTimer(900));
   t.replies.push({ ok: true });
   t.fire(900);
@@ -295,11 +258,11 @@ test("自動存草稿成功：不立刻多打一次輪詢，原本排好的輪�
 test("送出、存檔失敗、不是自動存的草稿（例如交給全組）：維持原本的補查", async () => {
   const t = tablet();
   await t.poll(active());
-  t.type("送出");
+  await t.type("送出");
   t.replies.push({ ok: true, sent_ms: 9 }, active({ text: "送出" }));
   await t.run("save(curPage(), null, true)");
   assert.deepEqual(t.fns(), ["lesson_poll", "lesson_save", "lesson_poll"]);
-  t.type("失敗");
+  await t.type("失敗");
   t.replies.push({ ok: false, error: "SERVER" }, active({ text: "送出" }));
   t.fire(900);
   await flush();
@@ -313,7 +276,7 @@ test("輪詢途中草稿存好：較早出發的輪詢回來不會把剛存的�
   const t = tablet(), old = deferred();
   await t.poll(active({ text: "舊稿" }));
   const reading = t.poll(old.promise);
-  t.type("新稿");
+  await t.type("新稿");
   t.replies.push({ ok: true });
   t.fire(900);
   await flush();
@@ -428,22 +391,23 @@ test("NOT_ACTIVE：一次是被登出，回到選座號；登入過又連續三�
 test("複製失敗：幫學生把問法選起來，平板長按、有鍵盤按 Ctrl＋C 兩種做法都寫", async () => {
   const t = tablet();
   await t.poll(active());
-  t.context.navigator.clipboard = { writeText: async () => { throw new Error("denied"); } };
-  const prompt = { id: "ai-prompt" };
-  t.els["ai-prompt"] = prompt;
-  await t.click("copy", { dataset: { act: "copy", text: "請幫我列出三個點子" } });
+  t.env.window.navigator.clipboard = { writeText: async () => { throw new Error("denied"); } };
+  const prompt = t.env.document.createElement("div"); // 畫面上那一段問法
+  prompt.id = "ai-prompt";
+  t.env.document.body.appendChild(prompt);
+  await t.click("copy", { text: "請幫我列出三個點子" });
   assert.equal(t.sel.ranges.length, 1);
   assert.equal(t.sel.ranges[0].el, prompt, "選起來的是畫面上的問法");
   assert.deepEqual(t.toasts, ["已經幫你選好文字。平板長按選起來的字再點「複製」；有鍵盤就按 Ctrl＋C。"]);
   // 沒辦法選取（找不到那一段）就不說「已經選好」
-  delete t.els["ai-prompt"];
-  await t.click("copy", { dataset: { act: "copy", text: "請幫我列出三個點子" } });
+  prompt.remove();
+  await t.click("copy", { text: "請幫我列出三個點子" });
   assert.equal(t.toasts[1], "沒有複製成功。請把上面的問法選起來：平板長按再點「複製」，有鍵盤就按 Ctrl＋C。");
   assert.ok(t.toasts.every(m => /長按/.test(m) && /Ctrl＋C/.test(m)), "平板與有鍵盤的 Chromebook 兩種做法都要寫");
   // 複製成功照舊
   let copied;
-  t.context.navigator.clipboard = { writeText: async text => { copied = text; } };
-  await t.click("copy", { dataset: { act: "copy", text: "請幫我列出三個點子" } });
+  t.env.window.navigator.clipboard = { writeText: async text => { copied = text; } };
+  await t.click("copy", { text: "請幫我列出三個點子" });
   assert.equal(copied, "請幫我列出三個點子");
   assert.equal(t.toasts[2], "已複製問法");
 });
