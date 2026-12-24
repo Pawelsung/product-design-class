@@ -221,22 +221,24 @@ test("換人登入或換課堂：上一位存檔失敗的草稿不會被補送�
   }
 });
 
-test("重新整理後救回、狀態是 draft 的草稿：網路恢復也不自動補同步（刻意保留）", async () => {
+test("重新整理後救回的草稿：畫面畫好就自己補存一次；補存遇到網路錯誤就照間隔排隊補送", async () => {
   const first = tablet();
   const answered = () => active({ text: "舊稿" });
   await first.poll(answered());
   await failedDraft(first, "離線修改", answered());
   const t = tablet(first.store);
-  await t.poll(answered());
-  assert.equal(t.status(), "draft");
-  assert.match(t.app.innerHTML, /離線修改/);
-  await t.poll(NET);
-  await t.poll(answered());
-  t.replies.push(answered());
-  await t.online();
+  t.replies.push(answered(), NET, answered()); // 輪詢、補存失敗、失敗後的補查
+  await t.run("poll()");
   await flush();
-  assert.deepEqual(t.fns(), ["lesson_poll", "lesson_poll", "lesson_poll", "lesson_poll"]);
-  assert.equal(t.status(), "draft");
+  assert.match(t.app.innerHTML, /離線修改/);
+  assert.deepEqual(t.fns(), ["lesson_poll", "lesson_save", "lesson_poll"]);
+  assert.equal(t.status(), "local", "補存沒成功：說明內容還在這台");
+  assert.equal(t.count(2000), 1, "排了補送");
+  t.replies.push({ ok: true });
+  t.fire(2000);
+  await flush();
+  assert.equal(t.status(), "saved");
+  assert.deepEqual(t.saves().map(s => [s.p_value.text, s.p_send]), [["離線修改", false], ["離線修改", false]]);
 });
 
 /* ---------- 1-6 草稿存好不再多查一次 ---------- */

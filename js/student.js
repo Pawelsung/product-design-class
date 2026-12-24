@@ -27,6 +27,7 @@ const pageHints = CLASSROOM_SYNC.stream && !window.DEMO && typeof createPageHint
 function clearStudent() {
   pageHints?.stop();
   generation++; pollFlight = null; findSeq++;
+  leanCache = null; recovered.clear();
   clearTimeout(pollTimer);
   clearTimeout(findTimer);
   for (const job of pendingSaves.values()) cancelSave(job);
@@ -93,6 +94,47 @@ function poll() {
   return flight.done;
 }
 
+/* 「沒變就不傳」：把上次的指紋帶給伺服器，內容一樣就只回時間。開關在 CLASSROOM_SYNC.lean，預設關。
+   伺服器還沒裝新函式、或回覆不合規格時，退回原本的查法，一分鐘後再試。 */
+let leanCache = null, leanRetryAt = 0;
+function leanReusable(cache) {
+  return !!cache && cache.code === CODE && cache.gen === generation && S.phase === "active" && S.net &&
+    cache.session === S.session && cache.mine === S.mine && cache.grp === S.grp && Date.now() - cache.at < 60000;
+}
+async function studentSnapshot() {
+  const args = { p_code: CODE, p_device: DEVICE };
+  if (!CLASSROOM_SYNC.lean || window.DEMO || Date.now() < leanRetryAt) { leanCache = null; return rpc("lesson_poll", args); }
+  const cache = leanCache, reuse = leanReusable(cache);
+  const r = await rpc("lesson_poll_v2", { ...args, p_etag: reuse ? cache.tag : null });
+  if (!r || r.ok === false || r.error) {
+    // 連不上、課堂結束、被登出：照原本的流程處理。只有伺服器不認得新函式才退回舊的。
+    if (r?.error === "SERVER") { leanRetryAt = Date.now() + 60000; leanCache = null; return rpc("lesson_poll", args); }
+    return r;
+  }
+  if (r.lean !== true) return r; // 這堂課沒開，回的是完整內容
+  if (r.unchanged === true) {
+    if (reuse && r.etag === cache.tag && r.session === undefined) {
+      if (leanCache === cache && leanReusable(cache)) return { ...r, same: true };
+      // 查詢途中這台自己換了頁或存了檔：回覆沒有錯，只是不能沿用，這一次改抓完整的，不必停用一分鐘
+      leanCache = null;
+      return rpc("lesson_poll", args);
+    }
+  } else if (/^[a-f0-9]{64}$/.test(r.etag || "") && r.session) {
+    r.leanTag = r.etag;
+    return r;
+  }
+  leanRetryAt = Date.now() + 60000; leanCache = null;
+  return rpc("lesson_poll", args);
+}
+/* 下一次輪詢隔多久。背景 5 秒；idleMs 有設定時，停在沒開放作答、沒有倒數、沒有東西要存的頁可以慢一點。 */
+function pollDelay() {
+  if (document.hidden) return 5000;
+  const slow = CLASSROOM_SYNC.idleMs;
+  if (!(slow > 1500) || S.phase !== "active" || pendingSaves.size || unsynced.size || S.linger) return 1500;
+  const st = S.session?.state, p = curPage();
+  if (!st || !p || isOpen(p) || (st.timer && st.timer.end) || adhocPage()) return 1500;
+  return slow;
+}
 function endedClass() {
   return !KEY && joined && joined.code === CODE ? { lesson: joined.lesson, label: joined.label } : null;
 }
@@ -100,8 +142,22 @@ async function readStudent(flight) {
   clearTimeout(pollTimer);
   if (!CODE) return;
   const login = generation;
-  const r = await rpc("lesson_poll", { p_code: CODE, p_device: DEVICE });
+  const r = await studentSnapshot();
   if (login !== generation) return;
+  if (r?.same) {
+    // 和上次一模一樣：只對時、補送草稿、排下一次，不重讀也不重畫
+    const back = !S.net;
+    S.net = true; pollFailures = 0; notActive = 0;
+    Clock.sync(r.now, Date.now());
+    if (leanCache) leanCache.at = Date.now();
+    renderLive();
+    if (S.phase === "active" && !document.hidden) pageHints?.open(CODE, DEVICE, pageBinding());
+    if (back) resendDrafts(true);
+    schedule(pollDelay());
+    if (KEY && Date.now() - lastFind > 20000) findClass();
+    return;
+  }
+  leanCache = null;
   // 撤銷優先於網路恢復，回應即使缺少課堂資料也要立即清空前一人的畫面。
   if ((r?.status === "revoked" || r?.error === "NOT_ACTIVE") && !r.session) {
     // 被老師登出時，下一次查詢就會回到選座號。連續三次都還是 NOT_ACTIVE，才當成這堂課已經結束。
@@ -142,7 +198,7 @@ async function readStudent(flight) {
       Number.isSafeInteger(S.session.rev) && r.session.rev < S.session.rev) {
     renderLive();
     if (back) resendDrafts(true);
-    schedule(document.hidden ? 5000 : 1500);
+    schedule(pollDelay());
     if (KEY && Date.now() - lastFind > 20000) findClass();
     return;
   }
@@ -203,7 +259,10 @@ async function readStudent(flight) {
   FocusStudent.sync();
   if (S.phase === "active" && !document.hidden) pageHints?.open(CODE, DEVICE, pageBinding());
   if (back) resendDrafts(true);
-  schedule(document.hidden ? 5000 : 1500);
+  syncRecovered();
+  // 這次的內容有被本機補列過（存檔回覆比輪詢先到）：手上的不等於伺服器那一份，不能記指紋，下一次抓完整的
+  if (r.leanTag && S.phase === "active" && !(flight && flight.saved.size)) leanCache = { code: CODE, gen: generation, tag: r.leanTag, session: S.session, mine: S.mine, grp: S.grp, at: Date.now() };
+  schedule(pollDelay());
   if (KEY && Date.now() - lastFind > 20000) findClass();
 }
 function pageBinding() {
@@ -228,6 +287,7 @@ function applyPageChange({ rev, from, page }, binding) {
   const dest = pstate(state, page);
   if (!target || !["info", "reveal", "wall"].includes(target.type) ||
       target.scope === "g" || dest.open || dest.published) return false;
+  leanCache = null;
   S.session.rev = rev;
   state.page = S.lastPage = page;
   lastHTML = "";
@@ -316,16 +376,19 @@ function val(p, part) {
   }
   if (!(key in S.local)) {
     const stored = sessionId(S.session);
-    const draft = stored && p.scope !== "g" && LS.get("pending:" + key, null);
+    const draft = stored && LS.get("pending:" + key, null);
     const legacy = stored && !draft && !hasContent(sv) && LS.get("draft:" + key, null);
-    // 個人修改只在伺服器仍為編輯起點，或是這台先前寫入的內容時復原。多人共用欄位仍以伺服器為準。
+    // 這台沒同步上去的修改，只在伺服器仍為編輯起點，或是這台先前寫入的內容時復原。
+    // 小組題也一樣：鍵含座號，只有同一位代表在同一台才讀得到；別人已經改過（伺服器不是起點）就以伺服器為準。
     if (draft && typeof draft === "object" && "value" in draft && !same(draft.value, sv) &&
         (same(draft.base, sv) || (draft.tried || []).includes(mark(sv)))) {
       S.local[key] = draft.value;
       S.status[key] = "draft";
+      recovered.set(key, { p, part });
     } else if (legacy) {
       S.local[key] = legacy;
       S.status[key] = "draft";
+      recovered.set(key, { p, part });
     } else {
       S.local[key] = JSON.parse(JSON.stringify(sv ?? (part ? null : {})));
     }
@@ -337,8 +400,7 @@ function setVal(p, part, v) {
   const key = dkey(p, part);
   S.local[key] = v;
   if (!sessionId(S.session)) return;
-  if (p.scope === "g") LS.set("draft:" + key, v);
-  else LS.set("pending:" + key, { base: serverValue(p, part), tried: tried.get(key), value: v });
+  LS.set("pending:" + key, { base: serverValue(p, part), tried: tried.get(key), value: v, at: Date.now() });
 }
 
 function fillDefaults(p, v) {
@@ -351,6 +413,16 @@ function fillDefaults(p, v) {
 
 /* ---------- 存檔 ---------- */
 const pendingSaves = new Map();
+/* 重新整理後從這台救回來的草稿（val() 裡記下）。畫面畫好後自動補存一次，老師才看得到，學生也不用再改一個字才會同步。
+   救回的條件已經確認伺服器上還是當初的起點，補存不會蓋掉別人的新內容。 */
+const recovered = new Map(); // 草稿鍵 → { p, part }
+function syncRecovered() {
+  for (const [key, { p, part }] of [...recovered]) {
+    recovered.delete(key);
+    if (S.phase !== "active" || key !== dkey(p, part) || S.status[key] !== "draft" || pendingSaves.has(key) || !isEditor(p, part)) continue;
+    save(p, part, false, true);
+  }
+}
 /* 這台寫過、伺服器可能已經收下的內容。回覆中斷時不知道有沒有存進去，重整後要認得出那是自己的舊稿。
    只記短短的指紋，斷線很久也不會塞滿儲存空間。 */
 const tried = new Map();
@@ -431,14 +503,14 @@ async function save(p, part, send, auto) {
   job.last = request; job.sending = job.sending || !!send;
   const r = await request;
   if (pendingSaves.get(key) !== job) return;
-  if (r?.ok && p.scope !== "g" && sessionId(S.session)) {
+  if (r?.ok && sessionId(S.session)) {
     const draft = LS.get("pending:" + key, null);
     tried.set(key, [mark(value)]); // 伺服器現在就是這一筆，更早的不用再記
+    LS.del("draft:" + key); // 舊格式的草稿：伺服器已經有內容，之後不會再讀它
     if (draft && same(draft.value, value)) {
       LS.del("pending:" + key);
-      LS.del("draft:" + key);
     } else if (draft) {
-      LS.set("pending:" + key, { base: value, tried: tried.get(key), value: draft.value });
+      LS.set("pending:" + key, { base: value, tried: tried.get(key), value: draft.value, at: Date.now() });
     }
   }
   if (request !== job.last || job.timer) return;
@@ -446,6 +518,7 @@ async function save(p, part, send, auto) {
   const ok = !!(r && r.ok);
   if (ok) {
     dropUnsynced(key);
+    leanCache = null; // 伺服器的內容已經不同，手上的作答列也要就地改：舊指紋作廢
     S.status[key] = send ? "sent" : "saved";
     // 先把伺服器狀態更新成剛送出的內容，避免閃回舊資料
     const list = p.scope === "g" ? S.grp : S.mine;
@@ -470,10 +543,8 @@ async function save(p, part, send, auto) {
 const DRAFT_ERRORS = ["CLOSED", "NOT_REP", "NOT_AI", "AI_LOCKED"]; // 這幾種原因本來就有明確的說明
 async function submit(job, args) {
   for (let i = 0; pendingSaves.get(job.key) === job; i++) {
-    if (args.p_kind === "p") {
-      const list = tried.get(job.key) || [], m = mark(args.p_value);
-      if (!list.includes(m)) tried.set(job.key, [...list, m]);
-    }
+    const list = tried.get(job.key) || [], m = mark(args.p_value);
+    if (!list.includes(m)) tried.set(job.key, [...list, m]);
     const r = await rpc("lesson_save", args);
     if (pendingSaves.get(job.key) !== job || !args.p_send || r?.error !== "NETWORK" || i === 3) return r;
     await new Promise(resolve => {
@@ -529,7 +600,7 @@ function render(force) {
   const notice = S.phase === "active" || S.phase === "code" ? "" :
     `<div id="netbar" role="status" class="banner bad" ${S.net ? "hidden" : ""}>連線暫時中斷，正在重試…</div>`;
   const html = notice + view();
-  if (html === lastHTML) { renderLive(); return; }
+  if (html === lastHTML) { renderLive(); if (recovered.size) syncRecovered(); return; }
   lastHTML = html;
   app.innerHTML = html;
   if (S.phase === "active") { const tp = curPage(), tool = toolOf(tp); if (tool && tool.studentMount) try { tool.studentMount(tp, SAPI); } catch (err) { console.error(err); } }
@@ -551,6 +622,8 @@ function render(force) {
     if (sel && sel[0] != null && target.setSelectionRange) target.setSelectionRange(...sel);
   }
   renderLive();
+  // 這一次畫面救回了留在這台的草稿（重新整理後、或點「還沒完成」回到那一頁）：補存一次
+  if (recovered.size) syncRecovered();
 }
 function renderLive() {
   const el = document.querySelector("[data-timer]");
@@ -565,7 +638,7 @@ function renderLive() {
     if (el.innerHTML !== html) el.innerHTML = html;
   });
 }
-setInterval(renderLive, 500);
+setInterval(() => { if (!document.hidden) renderLive(); }, 500);
 
 /* 「連線中…」停太久（約 8 秒）：補一句說明和重新整理的做法，學生不用舉手等老師。 */
 const SLOW_MS = 8000;
@@ -957,7 +1030,8 @@ function cardsView(p) {
   h += memberNote(p, p.slot2);
   const needs = val(p, "needs") || [];
   const list = needs.length ? needs : [{}, {}, {}];
-  if (!needs.length && ed) setVal(p, "needs", list);
+  // 只是先擺三條空白給代表填：不寫進這台的草稿，否則沒打字也會被當成沒同步的修改存上去
+  if (!needs.length && ed) S.local[dkey(p, "needs")] = list;
   h += list.map((n, i) => {
     const src = n.src || {};
     return `<div class="needrow"><b>第 ${i + 1} 條</b>
@@ -1439,6 +1513,7 @@ function toast(msg) { const d = document.createElement("div"); d.className = "to
 
 // 離開提醒（js/focus.js）：已登入上課中才記錄
 FocusStudent.init({ ok: () => S.phase === "active" && !!S.session, state: () => S.session?.state, page: () => effPageId(), code: () => CODE, device: () => DEVICE });
+sweepDrafts();
 render(true);
 if (KEY) findClass(); else if (CODE) poll();
 Object.values(IMAGES).forEach(src => { const i = new Image(); i.src = src; });

@@ -16,7 +16,14 @@ function deferred() {
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 // 直接載入學生端，以本機儲存、計時器、RPC 替身測試輪詢與實際產生的 HTML。
-function tablet(store = new Map()) {
+/* recoveredSaves：重新整理（或 recover()）之後、測試沒有另外排回應時，這台自己補存的草稿。
+   這些存檔一律當成成功、也不進 calls，所以用到重新整理的測試結尾都要斷言它的內容：
+   該補存的寫出存了什麼，不該補存的（例如伺服器已經是別台寫的內容）要是空陣列。 */
+const savedTexts = t => t.recoveredSaves.map(a => [a.p_value.text, a.p_send]);
+function tablet(store) {
+  let reloaded = !!store; // 同一台沒重新整理、但登出再登入或收票後重開也會救回草稿：測試自己呼叫 recover() 打開
+  const recoveredSaves = [];
+  store = store || new Map();
   const events = {}, timers = new Map(), calls = [], replies = [];
   const app = { contains: () => true };
   const document = {
@@ -41,13 +48,15 @@ function tablet(store = new Map()) {
     run(fs.readFileSync(path.join(__dirname, "../js", file + ".js"), "utf8"));
   }
   context.rpc = (fn, args) => {
+    // 重新整理後救回的草稿會自己補存一次（不是送出）。沒有特別排回應的測試，這一筆當作存成功，也不列入 calls。
+    if (!replies.length && fn === "lesson_save" && args.p_send === false && reloaded) { recoveredSaves.push(args); return { ok: true }; }
     calls.push({ fn, args });
     assert.ok(replies.length, "未預期的 RPC " + fn);
     return replies.shift();
   };
   run('CODE = "1234"');
   return {
-    app, calls, document, run, store, replies,
+    app, calls, document, run, store, replies, recoveredSaves, recover() { reloaded = true; },
     poll(reply) { replies.push(reply); return run("poll()"); },
     type(value) { events.input.forEach(cb => cb({ target: { dataset: { bind: "wall" }, value } })); },
     click(act, button = { dataset: { act } }) { return Promise.all(events.click.map(cb => cb({ target: { closest: q => q === "[data-act]" ? button : null } }))); },
@@ -94,6 +103,8 @@ test("同一頁直接換人、換組、四碼重用或重設時，即使正在�
     const reload = tablet(t.store);
     await reload.poll(active(changes));
     assert.doesNotMatch(reload.app.innerHTML, /sample A/);
+    await flush();
+    assert.deepEqual(savedTexts(reload), [], "換了人、換了組或重設過：上一位的草稿不能存到新的身分底下");
   }
 });
 
@@ -104,12 +115,20 @@ test("同人同堂重整可復原，優先採用伺服器作答，沒有唯一�
     t.type("sample A");
     await t.poll(active(ids));
     assert.match(t.app.innerHTML, /sample A/);
-    const reload = tablet(t.store);
+    const kept = ids.id !== null || !!ids.draftId;
+    assert.equal([...t.store.keys()].some(k => /^pending:/.test(k)), kept, "有唯一識別碼才把草稿寫進這台");
+    // 兩台各拿一份當時的儲存內容：補存成功會把草稿清掉，共用同一份的話後面那一台就沒有東西可以救、測不到
+    const reload = tablet(new Map(t.store));
     await reload.poll(active(ids));
-    assert.equal(reload.app.innerHTML.includes("sample A"), ids.id !== null || !!ids.draftId);
-    const online = tablet(t.store);
+    await flush();
+    assert.equal(reload.app.innerHTML.includes("sample A"), kept);
+    assert.deepEqual(savedTexts(reload), kept ? [["sample A", false]] : [], "救回來的補存一次（不是送出）；沒救回就不存");
+    const online = tablet(new Map(t.store));
     await online.poll({ ...active(ids), mine: [{ page: "1-2", data: { text: "server" } }] });
+    await flush();
     assert.match(online.app.innerHTML, /server/);
+    assert.doesNotMatch(online.app.innerHTML, /sample A/);
+    assert.deepEqual(savedTexts(online), [], "伺服器已經有別的內容：這台的草稿不能存上去");
   }
 });
 
@@ -123,16 +142,19 @@ test("較早的輪詢及已撤銷登入的送出回應都不能改動重新登�
   t.replies.push(stale.promise);
   const polling = t.run("readStudent()");
   await t.poll({ ...active(), status: "revoked" });
+  t.recover(); // 重新登入同一座號：留在這台的 sample A 會救回並補存一次
   await t.poll(active());
+  assert.deepEqual(t.recoveredSaves.map(a => a.p_value.text), ["sample A"]);
   t.type("sample B");
-  const count = t.calls.length;
+  const count = t.calls.length, mine = t.run("JSON.stringify(S.mine)");
   stale.resolve(active({ seat: 2 }));
   save.resolve({ ok: true });
   await Promise.all([polling, sending]);
   assert.equal(t.calls.length, count);
   assert.equal(t.run("S.seat"), 1);
   assert.equal(t.run("val(curPage()).text"), "sample B");
-  assert.equal(t.run("S.mine.length"), 0);
+  assert.equal(t.run("JSON.stringify(S.mine)"), mine, "只有補存的 sample A，遲到的回應沒有改到");
+  assert.equal(JSON.parse(mine).map(r => r.data.text).join(), "sample A");
   assert.equal(t.run("S.status[dkey(curPage())]"), "draft");
 });
 
@@ -269,21 +291,33 @@ function withAnswer(text) {
   return { ...active({ id: null, draftId: "class-a" }), mine: [{ page: "1-2", data: { text } }] };
 }
 
-test("舊稿已同步，離線修改後重整只在伺服器仍為舊稿時復原，不自動送出", async () => {
+test("舊稿已同步，離線修改後重整只在伺服器仍為舊稿時復原，復原後自動補存一次", async () => {
   const t = tablet();
   await t.poll(withAnswer("舊稿"));
   t.type("離線修改");
   t.replies.push({ ok: false, error: "NETWORK" }, withAnswer("舊稿"));
   t.fire(900);
   await flush();
-  const reload = tablet(t.store);
-  await reload.poll(withAnswer("舊稿"));
-  assert.match(reload.app.innerHTML, /離線修改/);
-  assert.match(reload.app.innerHTML, /尚未同步/);
-  assert.equal(reload.calls.length, 1);
-  const changed = tablet(t.store);
+  // 伺服器已經是別台寫的新稿：不復原，也不補存
+  const changed = tablet(new Map(t.store));
   await changed.poll(withAnswer("另一台新稿"));
   assert.equal(changed.run("val(curPage()).text"), "另一台新稿");
+  assert.equal(changed.calls.length, 1);
+  assert.deepEqual(changed.recoveredSaves, [], "別台已經改過：這台的舊稿不能存上去");
+  // 伺服器還是舊稿：復原，畫面畫好後自己補存（不是送出），存好就不再留在這台
+  const reload = tablet(t.store);
+  reload.replies.push(withAnswer("舊稿"), { ok: true });
+  await reload.run("poll()");
+  await flush();
+  assert.match(reload.app.innerHTML, /離線修改/);
+  assert.deepEqual(reload.calls.map(c => c.fn), ["lesson_poll", "lesson_save"]);
+  const saved = reload.calls[1].args;
+  assert.equal(saved.p_value.text, "離線修改");
+  assert.equal(saved.p_send, false);
+  assert.equal(saved.p_req, null);
+  assert.equal(reload.run("S.status[dkey(curPage())]"), "saved");
+  assert.equal([...t.store.keys()].some(k => /^pending:/.test(k)), false);
+  assert.deepEqual(savedTexts(reload), [], "補存的那一筆排了回應、在 calls 裡，之後沒有再多存");
 });
 
 test("儲存期間繼續打字，前一筆成功後重整仍能取回最新修改", async () => {
@@ -295,9 +329,17 @@ test("儲存期間繼續打字，前一筆成功後重整仍能取回最新修�
   t.type("第二筆");
   first.resolve({ ok: true });
   await flush();
+  // 伺服器已經是別台寫的內容：不復原，也不補存
+  const other = tablet(new Map(t.store));
+  await other.poll(withAnswer("別台寫的"));
+  await flush();
+  assert.equal(other.run("val(curPage()).text"), "別台寫的");
+  assert.deepEqual(savedTexts(other), []);
   const reload = tablet(t.store);
   await reload.poll(withAnswer("第一筆"));
+  await flush();
   assert.equal(reload.run("val(curPage()).text"), "第二筆");
+  assert.deepEqual(savedTexts(reload), [["第二筆", false]], "救回的最新修改補存一次");
 });
 
 test("老師收票時輸入框仍有焦點也要鎖定，重新開放可接續未同步內容", async () => {
@@ -310,8 +352,11 @@ test("老師收票時輸入框仍有焦點也要鎖定，重新開放可接續�
   await t.poll(closed);
   assert.match(t.app.innerHTML, /<textarea[^>]*disabled/);
   assert.equal(t.hasTimer(900), false);
+  assert.equal(t.calls.filter(c => c.fn === "lesson_save").length, 0, "收票期間不存");
+  t.recover(); // 重新開放：接回沒同步的內容，並自己補存一次
   await t.poll(withAnswer("原稿"));
   assert.match(t.app.innerHTML, /新稿/);
+  assert.deepEqual(t.recoveredSaves.map(a => [a.p_value.text, a.p_send]), [["新稿", false]]);
 });
 
 test("抽卡失敗且輪詢畫面相同時，原按鈕可再次操作", async () => {
@@ -351,13 +396,17 @@ test("舊版草稿可讀，成功儲存後不會再把它當作未同步修改",
   await t.poll(active());
   t.run('LS.set("draft:" + dkey(curPage()), { text: "舊版草稿" })');
   const reload = tablet(t.store);
-  await reload.poll(active());
+  reload.replies.push(active(), { ok: true }); // 舊版草稿救回後也會自己補存一次
+  await reload.run("poll()");
+  await flush();
   assert.match(reload.app.innerHTML, /舊版草稿/);
+  assert.equal(reload.calls[1].args.p_value.text, "舊版草稿");
   reload.type("更新");
   reload.replies.push({ ok: true }, { ...active(), mine: [{ page: "1-2", data: { text: "更新" } }] });
   reload.fire(900);
   await flush();
   assert.equal([...t.store.keys()].some(k => /^(draft|pending):/.test(k)), false);
+  assert.deepEqual(savedTexts(reload), [], "每一筆存檔都排了回應、都在 calls 裡，沒有多存的");
 });
 
 test("草稿已存進伺服器但回覆中斷，繼續打字後重整仍保留最新內容", async () => {
@@ -371,9 +420,17 @@ test("草稿已存進伺服器但回覆中斷，繼續打字後重整仍保留�
     await flush();
   }
   t.type("第三筆");
+  // 伺服器已經是別台寫的內容（不是這台送過的任何一筆）：不復原，也不補存
+  const other = tablet(new Map(t.store));
+  await other.poll(withAnswer("別台寫的"));
+  await flush();
+  assert.equal(other.run("val(curPage()).text"), "別台寫的");
+  assert.deepEqual(savedTexts(other), []);
   const reload = tablet(t.store);
   await reload.poll(withAnswer("第一筆"));
+  await flush();
   assert.equal(reload.run("val(curPage()).text"), "第三筆");
+  assert.deepEqual(savedTexts(reload), [["第三筆", false]], "救回的最新修改補存一次");
 });
 
 test("草稿存檔成功但還沒輪詢就斷線，繼續打字後重整仍保留最新內容", async () => {
@@ -389,9 +446,17 @@ test("草稿存檔成功但還沒輪詢就斷線，繼續打字後重整仍保�
   t.fire(900);
   await flush();
   t.type("第三筆");
+  // 伺服器已經是別台寫的內容（不是這台送過的任何一筆）：不復原，也不補存
+  const other = tablet(new Map(t.store));
+  await other.poll(withAnswer("別台寫的"));
+  await flush();
+  assert.equal(other.run("val(curPage()).text"), "別台寫的");
+  assert.deepEqual(savedTexts(other), []);
   const reload = tablet(t.store);
   await reload.poll(withAnswer("第一筆"));
+  await flush();
   assert.equal(reload.run("val(curPage()).text"), "第三筆");
+  assert.deepEqual(savedTexts(reload), [["第三筆", false]], "救回的最新修改補存一次");
 });
 
 test("資料庫回傳的欄位順序不同，仍視為同一份內容", () => {

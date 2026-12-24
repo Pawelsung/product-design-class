@@ -59,7 +59,47 @@ async function boot() {
   if (!T.token) { T.phase = "login"; render(); return; }
   loadCourseNames();
   if (T.sid) { T.phase = T.mode; render(true); await refresh(true); return; }
+  if (T.mode === "screen") { await waitForClass(); return; }
   await loadSessions();
+}
+/* 投影網址沒帶課堂編號（教室電腦的書籤）：停在「等老師開課」，每隔幾秒查一次課堂清單。
+   今天開的、還在上的課堂剛好一堂就自己進去；不只一堂就列出來讓人點，不亂選。
+   帶了課堂編號（?s=）不會走到這裡。 */
+const WAIT_MS = 6000;
+let waitT = null;
+const waitingClasses = list => list.filter(s => s && s.id && s.active && CM.sameDay(s)).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+const screenLink = id => "?s=" + encodeURIComponent(id) + "&mode=screen";
+async function waitForClass() {
+  const token = T.token;
+  clearTimeout(waitT); waitT = null;
+  if (!token || T.sid || T.mode !== "screen") return;
+  if (T.phase !== "wait") { T.phase = "wait"; T.waiting = []; T.net = true; render(true); }
+  const r = await rpc("lesson_teacher_sessions", { p_token: token }).catch(() => null);
+  if (token !== T.token || T.phase !== "wait") return;
+  if (r && r.error === "TEACHER_AUTH") { logout(); return; }
+  T.net = Array.isArray(r);
+  if (T.net) {
+    const live = waitingClasses(r);
+    // 用 replace：按瀏覽器「上一頁」不會回到等待畫面又被帶進來
+    if (live.length === 1) { location.replace(screenLink(live[0].id)); return; }
+    T.waiting = live;
+  }
+  render();
+  waitT = setTimeout(waitForClass, document.hidden ? WAIT_MS * 3 : WAIT_MS);
+}
+function waitView() {
+  const live = T.waiting || [];
+  const side = live.length
+    ? `<div class="cv-agenda"><b>點要投影的那一堂</b><div class="t-list" style="display:grid;gap:.5em;margin-top:.5em">${live.map(s => `<a class="btn block" href="${screenLink(s.id)}" style="text-decoration:none">${esc(s.label)}　${esc(lessonFull(s.lesson))}　${fmtClock(Date.parse(s.created_at))} 開的</a>`).join("")}</div></div>`
+    : `<div class="cv-agenda"><b>怎麼開始</b><ol><li>老師在自己的手機或電腦開課</li><li>這裡會自己換成那堂課的投影，不用再點</li></ol></div>`;
+  return `<div class="sc sc-cover">
+    <div class="cv-row"><span class="cv-chip">${SITE_NAME}</span><span class="cv-date">${todayZh()}</span></div>
+    <div class="cv-main">
+      <div class="cv-left"><h1 class="cv-title">等老師開課</h1><div class="cv-meta">${live.length ? `今天有 ${live.length} 堂課還沒結束，請點右邊要投影的那一堂。` : "還沒有今天開的課堂。"}</div></div>
+      <div class="cv-right">${side}<a class="btn ghost" href="${esc(location.pathname)}" style="text-decoration:none">看全部課堂</a></div>
+    </div>
+  </div>
+  <div class="sc-overlay err" id="netbar" ${T.net ? "hidden" : ""}>網路中斷，重新連線中…</div>`;
 }
 async function loadSessions() {
   const token = T.token;
@@ -287,6 +327,7 @@ function busyHint() {
   if (T.mode === "screen" || now - tapAt > 1500 || now - busyHintAt < 3000) return;
   busyHintAt = now; toast("上一個動作還在送出，請稍等");
 }
+const WRITE_MS = 7000; // 老師按鈕的寫入等這麼久就算逾時（一般查詢是 12 秒）
 async function patchState(fn, more) {
   if (T.busy) busyHint();
   if (T.busy || !T.session) return false;
@@ -300,8 +341,28 @@ async function patchState(fn, more) {
       s.pages = s.pages || {};
       fn(s);
       const extra = more ? more(s) : null;
-      const r = await rpc("lesson_teacher_update", Object.assign({ p_token: token, p_id: sid, p_rev: T.session.rev, p_state: s }, extra));
+      const sentRev = T.session.rev;
+      const args = Object.assign({ p_token: token, p_id: sid, p_rev: sentRev, p_state: s }, extra);
+      let r = await rpc("lesson_teacher_update", args, WRITE_MS);
       if (!canPoll(token, sid) || !T.session) return false;
+      if (r && r.error === "NETWORK") {
+        // 連線斷掉或逾時：不知道有沒有送到。把「一模一樣的那一筆」（同一個版號、同一份內容）再送一次：
+        // 伺服器只收版號對得上的寫入，前一筆若已經送到（或晚一點才到），這一筆會被擋下來，不會做兩次。
+        // 不能重新算一次再送：「加 30 秒」「下一步」重算會變成做兩次。
+        r = await rpc("lesson_teacher_update", args, WRITE_MS);
+        if (!canPoll(token, sid) || !T.session) return false;
+        if (r && !r.ok) {
+          // 被擋下來（多半是前一筆其實送到了）或還是連不上：重抓課堂狀態，內容已經是要寫的那一份就算成功
+          for (let k = 0; k < 2; k++) {
+            await refresh();
+            if (!canPoll(token, sid) || !T.session) return false;
+            if (same(T.session.state, s)) { render(true); return true; }
+            if (T.session.rev !== sentRev) break; // 已經拿到新的狀態，而且不是我們要寫的
+          }
+          toast(r.error === "CONFLICT" ? "課堂狀態已更新，請確認後再操作" : "沒有成功，請再按一次（" + (r.error || "網路") + "）");
+          return false;
+        }
+      }
       if (r && r.ok) {
         if (!(r.rev < T.session.rev)) {
           T.session.state = s; T.session.rev = r.rev;
@@ -392,7 +453,17 @@ const TAPI = {
   get isScreen() { return T.mode === "screen"; }
 };
 /* ---------- 畫面 ---------- */
-function isTyping() { const a = document.activeElement; return a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && /text|number|password/.test(a.type)) || a.tagName === "SELECT"); }
+/* 下拉選單：只有「正在選」的那幾秒才算（重畫會把展開的選單關掉）。選完之後游標還停在上面，不能讓整個控制台一直不更新。 */
+let selectAt = 0;
+const SELECT_MS = 8000;
+["pointerdown", "keydown", "focusin"].forEach(type => document.addEventListener(type, e => { if (e.target && e.target.tagName === "SELECT") selectAt = Date.now(); }, true));
+document.addEventListener("change", e => { if (e.target && e.target.tagName === "SELECT") selectAt = 0; }, true);
+function isTyping() {
+  const a = document.activeElement;
+  if (!a) return false;
+  if (a.tagName === "SELECT") return Date.now() - selectAt < SELECT_MS;
+  return a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && /text|number|password/.test(a.type));
+}
 let lastHTML = "";
 /* 工具自己管的畫面（例如畫板的作品牆，不能每秒整塊重畫）：每次重畫或輪詢之後叫工具的 live()，讓它把那一塊接回去、餵新資料 */
 function toolLive() {
@@ -423,7 +494,7 @@ function renderMain(force) {
   // 正在改提詞或便條時，別的裝置換頁也先不重畫，打到一半的字才不會不見
   if (!force && (isTyping() || T.sheet === "notes" || (changed && (T.noteEdit || T.memoEdit)))) { renderLive(); return; }
   if (changed) Object.assign(T, { viewKey: key, cue: 0, sheet: null, jumpTo: null, noteEdit: null, memoEdit: null });
-  const html = T.phase === "login" ? loginView() : T.phase === "sessions" ? sessionsView() : consoleView();
+  const html = T.phase === "login" ? loginView() : T.phase === "wait" ? waitView() : T.phase === "sessions" ? sessionsView() : consoleView();
   if (html === lastHTML && !force) { renderLive(); return; }
   const a = document.activeElement, id = a && a.id;
   const btnAt = !force && !changed && a && a.tagName === "BUTTON" ? [...app.querySelectorAll("button")].indexOf(a) : -1;
@@ -1157,7 +1228,30 @@ function dataTab() {
   const p = basePage(); // 臨時畫板開著時，「這一頁」指的還是課程裡原本那一頁
   return `<div class="t-sec"><h3>下課後：學習紀錄（第 1、2 節合併）</h3>${recPanel()}</div>
     <div class="t-sec"><h3>下課後：離開紀錄</h3>${FocusTeacher.record()}</div>
-    <div class="t-sec"><h3>下課後：下載作答資料（CSV，可用 Excel 開）</h3><div class="row"><button class="btn" data-act="csv" data-v="${p.id}" ${dis(!REC.exporting)}>這一頁（${p.id}）</button><button class="btn" data-act="csv" data-v="" ${dis(!REC.exporting)}>這一節全部</button></div>${REC.exporting === "csv" ? `<p class="small" role="status">讀取最新作答中…</p>` : ""}${REC.csvError ? `<p class="small" role="alert">${esc(REC.csvError)}</p>` : ""}</div>${sketchOn() ? SKWALL.drive.panel(TAPI) : ""}`;
+    <div class="t-sec"><h3>下課後：下載作答資料（CSV，可用 Excel 開）</h3><div class="row"><button class="btn" data-act="csv" data-v="${p.id}" ${dis(!REC.exporting)}>這一頁（${p.id}）</button><button class="btn" data-act="csv" data-v="" ${dis(!REC.exporting)}>這一節全部</button></div>${REC.exporting === "csv" ? `<p class="small" role="status">讀取最新作答中…</p>` : ""}${REC.csvError ? `<p class="small" role="alert">${esc(REC.csvError)}</p>` : ""}</div>${overviewBox()}${sketchOn() ? SKWALL.drive.panel(TAPI) : ""}`;
+}
+/* ---------- 各頁作答一覽：不換頁就能看別頁誰交了、寫了什麼 ----------
+   只讀手上已經有的作答（T.responses 是整節每一頁的），不送出任何東西。
+   哪幾塊打開記在 T.ovOpen（換一堂課就不算）；沒打開的那一塊不產生內容。 */
+const ovOpen = id => !!T.ovOpen && T.ovOpen.sid === T.sid && !!T.ovOpen[id];
+function overviewBox() {
+  const pages = L().pages.filter(p => answerable(p));
+  if (!pages.length) return "";
+  const open = ovOpen("d-ov");
+  return `<div class="t-sec"><h3>各頁作答一覽</h3><details class="box" id="d-ov"${open ? " open" : ""}><summary>這一節 ${pages.length} 頁的作答</summary>${open ? `<div class="stack" style="margin-top:8px"><p class="small muted">點一頁看誰交了、寫了什麼。只是看，學生和投影不會換頁。</p>${pages.map(overviewPage).join("")}</div>` : ""}</details></div>`;
+}
+function overviewPage(p) {
+  const id = "d-ov-" + p.id, open = ovOpen(id), n = nbProgress(p, PS(p.id));
+  return `<details class="box" id="${esc(id)}"${open ? " open" : ""}><summary>${esc(p.id)} ${esc(p.title)}　<span class="small muted">已${n.verb} ${n.count} / ${n.total} ${p.scope === "g" ? "組" : "人"}</span></summary>${open ? `<div class="stack" style="margin-top:8px">${progress(p)}${overviewAnswers(p)}</div>` : ""}</details>`;
+}
+function overviewAnswers(p) {
+  const tried = r => !!(r.attempts && r.attempts.length);
+  const rows = T.responses.filter(r => r.page === p.id && (r.sent || hasData(r.data) || tried(r))).sort((a, b) => a.owner.localeCompare(b.owner, "en", { numeric: true }));
+  if (!rows.length) return `<p class="small muted">這一頁還沒有人作答。</p>`;
+  return `<div class="t-list">${rows.map(r => {
+    const text = [summarize(p, r.sent || r.data), p.type === "sort" && tried(r) ? recSort(r) : ""].filter(Boolean).join("｜");
+    return `<div class="it"><span class="small"><b>${r.owner[0] === "g" ? `第 ${esc(r.owner.slice(1))} 組` : `${esc(r.owner.slice(1))} 號`}</b>　${esc(text)}</span><span class="row">${r.sent ? "" : `<span class="chip">還沒送出</span>`}${r.hidden ? `<span class="chip warn">已隱藏</span>` : ""}</span></div>`;
+  }).join("")}</div>`;
 }
 
 /* ---------- CSV ---------- */
@@ -1185,7 +1279,8 @@ function summarize(p, d) {
   const tool = toolOf(p); if (tool && tool.summary) return tool.summary(p, d);
   return JSON.stringify(d);
 }
-function downloadCSV(pageId, { session, responses }) {
+// 作答資料排成一列一列（第一列是欄名）。pageId 空白＝這一節全部
+function csvRows(pageId, { session, responses }) {
   const pages = LESSONS[session.lesson].pages.filter(p => answerable(p) && (!pageId || p.id === pageId));
   const rows = [["頁", "標題", "座號或組別", "狀態", "送出時間", "內容摘要", "原始資料"]];
   pages.forEach(p => {
@@ -1195,11 +1290,33 @@ function downloadCSV(pageId, { session, responses }) {
       if (p.type === "sort" && r.attempts && r.attempts.length) r.attempts.forEach((a, i) => rows.push([p.id, "排序第 " + (a.n || i + 1) + " 次", `第 ${r.owner.slice(1)} 組`, a.orderOk && a.descOk ? "答對" : "有錯", fmtSec(a.ms), `順序${a.orderOk ? "對" : "錯"}、說明${a.descOk ? "對" : "錯"}`, JSON.stringify(a)]));
     });
   });
+  return rows;
+}
+function saveCSV(name, rows) {
   const csv = "﻿" + rows.map(r => r.map(csvEscape).join(",")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  a.download = `${lessonName(session.lesson).replace(/\s/g, "")}_${session.code}${pageId ? "_" + pageId : ""}.csv`;
+  a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function downloadCSV(pageId, data) {
+  saveCSV(`${lessonName(data.session.lesson).replace(/\s/g, "")}_${data.session.code}${pageId ? "_" + pageId : ""}.csv`, csvRows(pageId, data));
+}
+/* 重設之前先留一份：把會被清掉的作答下載成 CSV（格式和「資料」分頁下載的一樣）。pageId 空白＝整堂課。
+   計分、名次這類記在課堂狀態裡的東西重設後也會不見，接在最後面一起留。
+   回傳有沒有下載；沒有東西可留就不下載。下載不了會丟錯，由呼叫的地方決定怎麼辦。 */
+function backupBeforeReset(pageId) {
+  const session = T.session, rows = csvRows(pageId, { session, responses: T.responses });
+  const kept = v => !!v && typeof v === "object" && Object.keys(v).length > 0;
+  LESSONS[session.lesson].pages.filter(p => !pageId || p.id === pageId).forEach(p => {
+    const x = ((session.state || {}).pages || {})[p.id];
+    if (x && Object.values(x).some(kept)) rows.push([p.id, p.title, "老師端", "", "", "這一頁的課堂紀錄（計分、名次等）", JSON.stringify(x)]);
+  });
+  if (rows.length < 2) return false;
+  const d = new Date(Clock.now()), two = n => String(n).padStart(2, "0"), safe = v => String(v || "").replace(/[\s\\/:*?"<>|]/g, "");
+  const when = `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}`;
+  saveCSV(`重設前備份_${[safe(session.class_label), safe(lessonName(session.lesson)), session.code, pageId || "整堂課", when].filter(Boolean).join("_")}.csv`, rows);
+  return true;
 }
 
 /* ---------- 投影 ---------- */
@@ -1756,15 +1873,28 @@ document.addEventListener("click", async e => {
     case "focuslog": FocusTeacher.loadLog(); break;
     case "focuscsv": FocusTeacher.csv(); break;
     case "resetpage": case "resetall": case "archive": {
+      // 上一下備份沒成功、按鈕還停在「再按一次確定」：這一下不再備份，直接重設
+      const skipBackup = a !== "archive" && confirmOn(a, t.dataset.id) && !!T.confirm.noBackup;
       if (askTwice(t)) break;
       t.disabled = true;
       let r;
-      if (a === "archive") { r = await rpc("lesson_teacher_archive", { p_token: T.token, p_id: t.dataset.id }); toast(r && r.ok ? "已從清單移除" : "沒有成功"); await loadSessions(); break; }
+      if (a === "archive") { r = await rpc("lesson_teacher_archive", { p_token: T.token, p_id: t.dataset.id }); if (r && r.ok) CM.forget(t.dataset.id); toast(r && r.ok ? "已從清單移除" : "沒有成功"); await loadSessions(); break; }
+      // 重設之前先下載一份備份。下載不了就先不重設，按鈕留在「再按一次確定」，再按一下才重設
+      let saved = false;
+      if (!skipBackup) {
+        try { saved = backupBeforeReset(a === "resetpage" ? p.id : ""); }
+        catch {
+          const mine = T.confirm = { key: confirmKey(a, t.dataset.id), until: Date.now() + CONFIRM_MS, noBackup: true };
+          setTimeout(() => { if (T.confirm === mine) { T.confirm = null; render(); } }, CONFIRM_MS);
+          toast("沒有備份成功，還沒重設。再按一次就直接重設");
+          render(true); break;
+        }
+      }
       const s2 = JSON.parse(JSON.stringify(T.session.state || {})); s2.pages = s2.pages || {};
       if (a === "resetpage") { s2.pages[p.id] = { resetAt: Clock.now() }; if (p.id === "2-2" || p.type === "glove") s2.timer = null; }
       else { const keep = { products: s2.products, classKey: s2.classKey, geminiUrl: s2.geminiUrl, draftId: s2.draftId };   /* Gemini 連結是一學期設定一次的，重來也保留 */ Object.keys(s2).forEach(k => delete s2[k]); Object.assign(s2, keep, { page: L().pages[0].id, pages: {}, resetAt: Clock.now() }); }
       r = await rpc("lesson_teacher_reset", { p_token: T.token, p_id: T.sid, p_page: a === "resetpage" ? p.id : null, p_state: s2, p_logout: a === "resetall" });
-      toast(r && r.ok ? (a === "resetpage" ? `${p.id} 已重設` : "整堂課已重設，請學生重新輸入座號") : "沒有成功，請再按一次");
+      toast(r && r.ok ? (saved ? "已先下載一份備份。" : "") + (a === "resetpage" ? `${p.id} 已重設` : "整堂課已重設，請學生重新輸入座號") : "沒有成功，請再按一次");
       await refresh(); break;
     }
     case "close": {
@@ -1844,6 +1974,13 @@ document.addEventListener("toggle", e => {
   T.allNotes = e.target.open; LS.set("lesson-all-notes", T.allNotes);
 }, true);
 document.addEventListener("toggle", e => { if (e.target.id === "d-devices" && e.target.open) loadTokens(); }, true);
+// 「各頁作答一覽」：打開哪一塊才產生那一塊的內容
+document.addEventListener("toggle", e => {
+  const id = e.target.id || "";
+  if (!/^d-ov(-|$)/.test(id) || !e.target.isConnected || ovOpen(id) === e.target.open) return;
+  if (!T.ovOpen || T.ovOpen.sid !== T.sid) T.ovOpen = { sid: T.sid };
+  T.ovOpen[id] = e.target.open; render();
+}, true);
 document.addEventListener("input", e => {
   const t = e.target, b = t.dataset.bind;
   if (b === "pin") T.pin = t.value;
