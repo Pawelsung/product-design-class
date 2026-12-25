@@ -652,7 +652,7 @@ test("教材下載中學生換班，舊課不能恢復登入", async () => {
 
 test("選座號時先顯示封面，教材背景下載完成才進入作答", async () => {
   const t = tablet();
-  t.run("let finish, requested; const download = new Promise(r => finish = r); const CourseLoader = { ready: () => false, ensure: n => { requested = n; return download; } }");
+  t.run("let finish, requested; const download = new Promise(r => finish = r); const CourseLoader = { ready: () => false, ensure: n => { requested = n; return download; }, sketchReady: () => true }");
   await t.poll({ status: "seat", session: active().session });
   assert.equal(t.run("S.phase"), "seat");
   assert.equal(t.run("requested"), 1);

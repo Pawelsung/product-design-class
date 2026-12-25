@@ -34,7 +34,7 @@
       }
       const s = p.steps[k];
       return `${dots}<div class="as-head"><span class="as-no">Step ${k + 1} / ${n}</span><span class="as-part">${esc(s.part)}</span></div>
-        <div class="as-split"><img class="as-img" src="${esc(stepImg(s))}" alt="步驟 ${k + 1} 照片：${esc(s.zh)}"><div>
+        <div class="as-split"><img class="as-img" src="${esc(stepImg(s))}"${imgSize(stepImg(s))} decoding="async" alt="步驟 ${k + 1} 照片：${esc(s.zh)}"><div>
         <div class="as-text"><div class="row">${TT.speakBtn(s.en, "")}<span class="as-en">${esc(s.en)}</span></div><div class="as-zh">${esc(s.zh)}</div></div>
         <div class="as-btns"><button class="btn ghost" data-act="tool" data-op="back" ${ed && k > 0 ? "" : "disabled"}>← 上一步 Back</button><button class="btn go" data-act="tool" data-op="done" ${ed ? "" : "disabled"}>✓ Done 完成這一步</button></div>${ro}${api.statusBox(p)}</div></div>`;
     },
@@ -98,7 +98,7 @@
 .as-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
 .as-no { font-family: var(--mono); font-weight: 800; font-size: 1.2rem; color: var(--green); }
 .as-part { color: var(--muted); }
-.as-img { width: 100%; border-radius: 12px; border: 1px solid var(--line); background: #fff; display: block; }
+.as-img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: #fff; display: block; }
 .as-text { background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
 @media (min-width: 760px) { .as-split { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; align-items: start; } .as-split .as-text { margin-top: 0; } .as-split .as-btns { grid-template-columns: 1fr; } .as-split .as-btns .btn.go { order: -1; } }
 .as-en { font-weight: 700; font-size: 1.08rem; }

@@ -192,8 +192,8 @@
         case "flow": h += `<div class="ls-s-flow">${c.items.filter((it, i) => !c.reveal || i + 1 <= r).map(it => `<span>${it.icon || ""} ${bi(it)}</span>`).join("<i>→</i>")}</div>`; break;
         case "quiz": h += c.items.map((it, i) => `<div class="ls-s-q"><span class="ic">${it.icon || ""}</span>${bi(it)}<b>${i + 1 <= r ? esc(it.ans) : "?"}</b></div>${i + 1 <= r && it.say ? line(it.say) : ""}`).join(""); break;
         case "youtube": h += `<p class="ls-s-watch">📺 ${TT.bi("Watch the video on the screen.", "看投影上的影片")}</p>${(c.ask || []).map(a => line(a)).join("")}`; break;
-        case "photo": h += `<img class="ls-s-img" src="${esc(c.src)}" alt="">${(c.steps || []).map(s => line(s)).join("")}${c.table ? table(c.table) : ""}`; break;
-        case "gallery": h += c.items.map(it => `<figure class="ls-s-fig"><img class="ls-s-img" src="${esc(it.src)}" alt="">${it.en || it.zh ? `<figcaption>${bi(it)}</figcaption>` : ""}</figure>`).join(""); break;
+        case "photo": h += `<img class="ls-s-img" src="${esc(c.src)}"${imgSize(c.src)} loading="lazy" decoding="async" alt="">${(c.steps || []).map(s => line(s)).join("")}${c.table ? table(c.table) : ""}`; break;
+        case "gallery": h += c.items.map(it => `<figure class="ls-s-fig"><img class="ls-s-img" src="${esc(it.src)}"${imgSize(it.src)} loading="lazy" decoding="async" alt="">${it.en || it.zh ? `<figcaption>${bi(it)}</figcaption>` : ""}</figure>`).join(""); break;
         case "table": h += table(c); break;
         case "html": h += c.student ? c.student : `<p class="small muted">看投影上的圖。</p>`; break;
       }
@@ -349,7 +349,7 @@
 .ls-s-q { display: flex; gap: 10px; align-items: center; background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
 .ls-s-q .ic { font-size: 1.6rem; }
 .ls-s-q b { margin-left: auto; color: var(--green); }
-.ls-s-img { width: 100%; border-radius: 12px; display: block; }
+.ls-s-img { width: 100%; height: auto; border-radius: 12px; display: block; }
 .ls-s-fig { margin: 0; }
 .ls-s-watch { background: var(--gold-soft); border-radius: 12px; padding: 10px 12px; margin: 0; }
 .ls-s-say { display: grid; gap: 6px; border-top: 1px dashed var(--line); padding-top: 8px; }

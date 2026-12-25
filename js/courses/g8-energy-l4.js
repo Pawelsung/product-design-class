@@ -1,3 +1,6 @@
+/* ↓ 圖片寬高：node tools/build-img-sizes.cjs 依資料夾裡的檔案產生，請勿手改 */
+registerImgSizes({"img/energy/l4/part1-frame.webp":[800,450],"img/energy/l4/part1-holes-in.webp":[800,450],"img/energy/l4/part1-parts.webp":[1280,720],"img/energy/l4/part2-parallel.webp":[800,450],"img/energy/l4/part2-parts.webp":[1280,720],"img/energy/l4/part3-axis.webp":[800,450],"img/energy/l4/part3-check.webp":[800,450],"img/energy/l4/part3-extend.webp":[800,479],"img/energy/l4/part3-glue.webp":[800,450],"img/energy/l4/part3-mark.webp":[800,479],"img/energy/l4/part3-parts.webp":[1280,720],"img/energy/l4/part3-stick.webp":[800,450],"img/energy/l4/strip-a.webp":[1400,64],"img/energy/l4/strip-b.webp":[1400,67],"img/energy/l4/strips-stack.webp":[1280,720],"img/energy/l4/trans-crown.webp":[800,450],"img/energy/l4/trans-lower-stopper.webp":[800,450],"img/energy/l4/trans-mark.webp":[800,450],"img/energy/l4/trans-parts.webp":[1280,692],"img/energy/l4/trans-spur-back.webp":[800,450],"img/energy/l4/trans-spur.webp":[800,450],"img/energy/l4/trans-test.webp":[800,450],"img/energy/l4/trans-upper-stopper.webp":[800,450],"img/energy/l4/trans-wheels-1.webp":[800,450],"img/energy/l4/trans-wheels-2.webp":[800,450]});
+/* ↑ 圖片寬高 */
 /* Spin to Win 第 4 節（課程 804）Assemble 組裝。共用資料（ASSEMBLY_STEPS…）在 g8-energy.js，這個檔要在它後面載入。
    講解頁是 type: "lesson"（js/tools/lesson.js），內容依簡報 p.83–103 與教案第 4 節重寫：
    - 課室用語（p.84）做成會念的詞卡；學生用語取自教案 students' classroom English
@@ -18,10 +21,12 @@ const E4K = (function () {
     { src: "strip-b.webp", segs: [[0, .343, "10"], [.346, .579, "7"], [.582, .811, "7"], [.925, .999, "2.2"]] }
   ];
   const pc = v => (v * 100).toFixed(1) + "%";
-  function cut() {
+  /* 學生平板的照片：帶上寬高（圖還沒載進來就先留好位置）、捲到附近才載。投影的版面是固定的，照原樣 */
+  const lazy = (file, student) => student ? imgSize(E4_IMG + file) + ' loading="lazy" decoding="async"' : "";
+  function cut(student) {
     return `<div class="e4-cut">${STRIPS.map((s, i) => `<div class="e4-strip">
       <div class="e4-dims">${s.segs.map(([a, b, t]) => `<span class="e4-dim" style="left:${pc(a)};width:${pc(b - a)}"><b>${t}<small> cm</small></b></span>`).join("")}</div>
-      <img src="${E4_IMG}${s.src}" alt="第 ${i + 1} 根木條：${s.segs.map(x => x[2]).join("、")} 公分"></div>`).join("")}
+      <img src="${E4_IMG}${s.src}"${lazy(s.src, student)} alt="第 ${i + 1} 根木條：${s.segs.map(x => x[2]).join("、")} 公分"></div>`).join("")}
       <p class="e4-sum">${bi("Cut 9 pieces.", "一共裁成 9 段")}</p></div>`;
   }
 
@@ -35,14 +40,14 @@ const E4K = (function () {
   function steps(photos, tip, student, wide) {
     const li = ([k, en, zh]) => `<li><b class="e4-k">${k}</b><span class="e4-st">${bi(en, zh)}</span>${spk(en)}</li>`;
     const ol = p => `<ol class="e4-ol">${p.steps.map(li).join("")}</ol>`;
-    const img = p => `<img src="${E4_IMG}${p.src}" alt="${q(p.steps.map(s => s[2]).join(" "))}">`;
+    const img = p => `<img src="${E4_IMG}${p.src}"${lazy(p.src, student)} alt="${q(p.steps.map(s => s[2]).join(" "))}">`;
     const tipH = tip ? `<p class="e4-tip"><span class="e4-tip-ic">!</span><span class="e4-st">${bi(tip[0], tip[1])}</span>${spk(tip[0])}</p>` : "";
     if (student) return `<div class="e4-s">${photos.map(p => img(p) + ol(p)).join("")}${tipH}</div>`;
     if (photos.length === 1) return `<div class="e4-one${wide ? " wide" : ""}">${img(photos[0])}<div class="e4-side">${ol(photos[0])}${tipH}</div></div>`;
     return `<div class="e4-multi n${photos.length}">${photos.map(p => `<figure>${img(p)}${ol(p)}</figure>`).join("")}${tipH}</div>`;
   }
   /* 一張大照片（沒有旁邊的步驟） */
-  const pic = (src, alt) => `<div class="e4-pic"><img src="${E4_IMG}${src}" alt="${q(alt)}"></div>`;
+  const pic = (src, alt, student) => `<div class="e4-pic"><img src="${E4_IMG}${src}"${lazy(src, student)} alt="${q(alt)}"></div>`;
   return { cut, talk, steps, pic };
 })();
 
@@ -101,7 +106,7 @@ Object.assign(LESSONS, {
 
       /* 3–8 分：材料與組裝步驟（p.85–102）。教案 Presentation 1 講車體；Presentation 2 講齒輪（傳動系統）時再回到這頁後半 */
       { id: "e4-parts", type: "lesson", time: "3–8 分", title: "Materials & Steps 材料與組裝步驟", cards: [
-        { kind: "html", head: { en: "Cut the wood strips", zh: "裁切木條（單位：公分）" }, html: E4K.cut(), student: E4K.cut(),
+        { kind: "html", head: { en: "Cut the wood strips", zh: "裁切木條（單位：公分）" }, html: E4K.cut(), student: E4K.cut(true),
           say: [{ en: "Cut the wood strips into nine pieces.", zh: "把木條裁成 9 段。" }],
           note: "簡報 p.85。照片上打 ✕ 的段落沒有標尺寸（簡報原圖也沒標），請口頭提醒學生那段不用。教案 Presentation 1：講完車體（到 Part 3）就切到「組裝闖關」讓各組動手。" },
         { kind: "photo", head: { en: "9 pieces of wood strips", zh: "裁好的 9 段木條" }, src: E4_IMG + "strips-stack.webp",
@@ -145,7 +150,7 @@ Object.assign(LESSONS, {
           say: [{ en: "Let's install the gears.", zh: "我們來安裝齒輪。" }],
           note: "教案 Presentation 2（約 5 分鐘）：各組車體做好後，回到這頁從這張卡講齒輪組裝，講完再切回「組裝闖關」。" },
         { kind: "html", head: { en: "Transmission system", zh: "傳動系統：四組軸（A 最長、D 最短）" },
-          html: E4K.pic("trans-parts.webp", "傳動系統零件：A、B、C、D 四組軸，A 最長、D 最短"), student: E4K.pic("trans-parts.webp", "傳動系統零件：A、B、C、D 四組軸，A 最長、D 最短"),
+          html: E4K.pic("trans-parts.webp", "傳動系統零件：A、B、C、D 四組軸，A 最長、D 最短"), student: E4K.pic("trans-parts.webp", "傳動系統零件：A、B、C、D 四組軸，A 最長、D 最短", true),
           say: [{ en: "A is the longest. D is the shortest.", zh: "A 最長，D 最短。" }],
           note: "簡報 p.95。左圖是每組軸在車上的位置，右邊照片是每組軸的零件。" },
         e4Step({ en: "Transmission system", zh: "傳動系統：平齒輪" }, [
@@ -252,11 +257,12 @@ if (typeof document !== "undefined" && document.head && document.createElement) 
 }
 /* 學生平板 */
 .ls-s .e4-cut, .ls-s .e4-talk { --u: 6px; }
+.ls-s .e4-strip img { height: auto; }
 .ls-s .e4-talk { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ls-s .e4-ph span, .ls-s .e4-dim b small { font-size: 13px; }
 .ls-s .e4-ph .ls-spk { font-size: 1rem; width: 2.2rem; height: 2.2rem; }
 .e4-s { display: grid; gap: 8px; }
-.e4-s > img { width: 100%; max-height: 300px; object-fit: contain; border-radius: 10px; }
+.e4-s > img { width: 100%; height: auto; max-height: 300px; object-fit: contain; border-radius: 10px; }
 .e4-s .e4-ol li, .e4-s .e4-tip { font-size: 1rem; padding: 8px 10px; gap: 8px; }
 .e4-s .e4-k, .e4-s .e4-tip-ic { width: 28px; height: 28px; font-size: .9rem; }`;
   document.head.appendChild(st);

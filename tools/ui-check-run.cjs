@@ -7,7 +7,9 @@
      node tools/ui-check-run.cjs --only e1- --sizes 1024x768    只跑某幾頁、某個尺寸
      node tools/ui-check-run.cjs --shot 801:e1-3:公布 --sizes 1366x768 --out 資料夾
                                                                 把某個狀態截圖（課號:頁id:狀態名）
-   有問題時每行一題：尺寸、畫面、課號、頁、類型、說明、出現的狀態。有問題的話結束碼是 1。 */
+   有問題時每行一題：尺寸、畫面、課號、頁、類型、說明、出現的狀態。有問題的話結束碼是 1。
+   學生畫面另外檢查「缺樣式」：學生頁載的是精簡過的 css/style-student.css（tools/build-student-css.cjs），
+   畫面上如果出現了被它當成「投影、控制台專用」而拿掉的 class，那個 class 的樣式就不見了。 */
 const fs = require("node:fs"), http = require("node:http"), path = require("node:path"), os = require("node:os");
 const { chromium } = (() => { for (const m of ["playwright", "playwright-core"]) try { return require(m); } catch (e) {} throw new Error("找不到 playwright，請先安裝，或用 NODE_PATH 指到它的 node_modules"); })();
 const arg = (k, d) => { const i = process.argv.indexOf("--" + k); return i < 0 ? d : process.argv[i + 1]; };
@@ -24,6 +26,14 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 const checker = fs.readFileSync(path.join(__dirname, "ui-check.js"), "utf8");
+const { TEACHER_CLASS } = require("./build-student-css.cjs");
+// 在學生頁裡記下畫面上出現過的每一個 class（包含一閃而過的）
+const collectClasses = () => {
+  const seen = window.__uiClasses = new Set();
+  const add = el => { if (el.nodeType !== 1) return; for (const c of el.classList) seen.add(c); for (const d of el.querySelectorAll("[class]")) for (const c of d.classList) seen.add(c); };
+  new MutationObserver(list => { for (const m of list) { if (m.type === "attributes") add(m.target); else m.addedNodes.forEach(add); } })
+    .observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+};
 const FONTS = /^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net)\//;
 
 async function open(browser, origin, [kind, w, h], lesson) {
@@ -35,6 +45,7 @@ async function open(browser, origin, [kind, w, h], lesson) {
   await page.goto(origin + "/teacher.html");
   await page.evaluate(checker);
   const ids = await page.evaluate(k => UICheck.prepare({ only: [k] }), lesson), s = ids[lesson];
+  if (kind === "student") await page.addInitScript(collectClasses);
   await page.goto(origin + (kind === "student" ? `/index.html?c=${s.code}&seat=1` : `/teacher.html?s=${s.id}${kind === "screen" ? "&mode=screen" : ""}`));
   await page.waitForFunction(kind === "student" ? () => S.phase === "active" : () => T.session);
   await page.evaluate(checker);
@@ -72,6 +83,10 @@ async function open(browser, origin, [kind, w, h], lesson) {
             return { ok: r.ok, rows: UICheck.summary(r, name) };
           }, [size[0], { only }, name]);
           ok += r.ok; rows.push(...r.rows);
+          if (size[0] === "student") {
+            const gone = (await page.evaluate(() => [...(window.__uiClasses || [])])).filter(c => TEACHER_CLASS.test("." + c));
+            if (gone.length) rows.push({ size: name, where: size[0], lesson, page: "", type: "缺樣式", msg: "學生頁出現了 css/style-student.css 拿掉的 class：" + gone.sort().join("、") + "（改 tools/build-student-css.cjs 的規則，或換個 class 名稱）", states: [] });
+          }
           [...new Set(errors)].forEach(m => rows.push({ size: name, where: size[0], lesson, page: "", type: "程式錯誤", msg: m, states: [] }));
           await ctx.close();
         } catch (e) { rows.push({ size: name, where: size[0], lesson, page: "", type: "跑不完", msg: e.message.split("\n")[0], states: [] }); }

@@ -137,6 +137,10 @@ PDF 在瀏覽器本機產生：A4 直式、每頁 2×3 張、有組別標籤與�
 - `node tests/focus.test.cjs`：離開提醒的資料庫規則（不到 5 秒不算、登出的平板不算）、老師紅框／標頭／斷線、投影三種顯示、每頁開關、課後紀錄與 CSV，以及學生端什麼時候算離開（切分頁、側邊欄、嵌入影片、確認視窗、Gemini、可以離開的頁、整堂關閉）。
 - 資料庫：`db/class_profiles.sql` 為此次已套用的變更來源。資料表不直接開放讀寫，RPC 使用既有老師 token 與版本號避免覆蓋。
 - 全課程畫面檢查：`node tools/ui-check-run.cjs`（只在本機示範模式用，需要 Playwright 和本機 Chrome，不碰正式資料庫）。每一堂課、每一頁、每個狀態都用 30 人 8 組的示範資料畫一次，檢查文字重疊、超出畫面、被切字、投影字小於 18pt、按鈕太小。投影量 1920×1080、1366×768、1024×768，老師手機量 390×844，學生平板量 1366×768。改了版面或加新課之後跑一次；用法和參數寫在 `tools/ui-check-run.cjs`、`tools/ui-check.js` 開頭。
+- 學生頁載的樣式 `css/style-student.css` 是從 `css/style.css` 產生的（少了投影與老師控制台專用的規則，檔案約四成大）：改了 `css/style.css` 之後執行 `node tools/build-student-css.cjs`。老師頁照舊載整份 `css/style.css`。哪些 class 算「投影、控制台專用」寫在那支工具開頭；學生頁如果用到被拿掉的 class，畫面檢查會回報「缺樣式」。
+- 能源課的照片換了或加了之後執行 `node tools/build-img-sizes.cjs`，把寬高寫進各節教材檔最前面（學生平板的 `<img>` 會帶寬高，圖載進來時下面的內容不會被擠開）。
+- 以上兩支和 `node tools/build-course-index.cjs` 一樣，忘了跑測試會擋下（`tests/loading.test.cjs`）。
+- 學生頁的手寫畫板（`js/sketch.js`、`js/sketch-api.js`、`js/tools/sketch.js`、`css/sketch.css`）不寫在 `index.html` 裡，登入上課後才由 `js/course-loader.js` 的 `CourseLoader.ensureSketch()` 載入；老師頁照舊一開始就載畫板工具。
 - 修改 JS／CSS 後執行 `bash tools/bump-version.sh`，一次更新 `index.html`、`teacher.html`、`karel/notes.html` 的資源版本（要管哪幾張網頁寫在 `tools/pages.sh`），並確認 GitHub Pages 實際部署完成。
 - `node --test tests/*.cjs`：一次跑完全部測試（GitHub 上也是跑這一行）。另外還有：
   - `student-drafts`：學生平板換座號、換組、換課堂、老師重設後，看不到上一個人的草稿、成績和錄音；斷線不清掉作答。

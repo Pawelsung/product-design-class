@@ -1,3 +1,6 @@
+/* ↓ 圖片寬高：node tools/build-img-sizes.cjs 依資料夾裡的檔案產生，請勿手改 */
+registerImgSizes({"img/energy/l3/car-body-3d.webp":[1199,1199],"img/energy/l3/car-body-front.webp":[1107,1107],"img/energy/l3/car-body-side.webp":[1070,1070],"img/energy/l3/daily-bike.webp":[640,480],"img/energy/l3/daily-tape.webp":[360,270],"img/energy/l3/daily-watch.webp":[640,480],"img/energy/l3/gear-crown.webp":[423,422],"img/energy/l3/gear-double.webp":[422,422],"img/energy/l3/gear-spur.webp":[422,422],"img/energy/l3/gear-worm.webp":[422,422]});
+/* ↑ 圖片寬高 */
 /* Spin to Win 第 3 節（課程 803）Headwind Car 逆風車與齒輪。共用資料（ARCADE_ITEMS…）在 g8-energy.js，這個檔要在它後面載入。
    講解頁是 type: "lesson"（js/tools/lesson.js），內容依簡報 p.57–82 與教案時間軸重寫：
    - 逆風問題、能量路徑、三個關鍵因素、齒輪種類、主動輪／被動輪畫成 SVG（齒輪會轉：CSS 動畫，系統設定「減少動態」時不轉）

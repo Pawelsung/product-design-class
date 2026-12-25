@@ -142,11 +142,12 @@ test("交過的那一張拿不回來：說明不用重交、可以重新整理�
   assert.doesNotMatch(body, /errText/, "送出用的錯誤說明（…再按一次送出）不適用在取回");
 });
 
-test("學生頁有載入畫板；樣式不另外指定字體", () => {
-  const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-  const at = f => html.indexOf(f);
-  for (const f of ["css/sketch.css?v=", "js/sketch.js?v=", "js/sketch-api.js?v=", "js/tools/sketch.js?v="]) assert.ok(at(f) > 0, f);
-  assert.ok(at("js/tools.js?v=") < at("js/sketch.js?v=") && at("js/sketch-api.js?v=") < at("js/tools/sketch.js?v=") && at("js/tools/sketch.js?v=") < at("js/student.js?v="));
+test("學生頁的畫板登入後才載（清單在 js/course-loader.js）；樣式不另外指定字體", () => {
+  const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), loader = fs.readFileSync(path.join(ROOT, "js/course-loader.js"), "utf8");
+  assert.doesNotMatch(html, /sketch/, "畫板的程式和樣式不放在一開頁就載的清單裡");
+  // 順序：畫板本體 → 收發 → 工具（工具登記時要用到前兩支）
+  assert.match(loader, /const SKETCH = \{ styles: \["\.\.\/css\/sketch\.css"\], scripts: \["sketch\.js", "sketch-api\.js"\], tool: "tools\/sketch\.js" \};/);
+  for (const f of ["css/sketch.css", "js/sketch.js", "js/sketch-api.js", "js/tools/sketch.js"]) assert.ok(fs.existsSync(path.join(ROOT, f)), f);
   assert.doesNotMatch(fs.readFileSync(path.join(ROOT, "js/tools/sketch.js"), "utf8"), /font-family/);
   // 作品圖不進公用快取：離線快取只收 http(s) 的 GET
   assert.match(fs.readFileSync(path.join(ROOT, "sw.js"), "utf8"), /const isAsset = u => \/\^https\?:\$\/\.test\(u\.protocol\)/);

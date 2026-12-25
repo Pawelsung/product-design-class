@@ -465,7 +465,8 @@ test("每一節只下載索引列的那一包，就有完整的頁面，而且�
     for (const file of c.get(`COURSE_BUNDLES[LESSON_BUNDLE[${n}]].scripts`)) c.run("js/" + file);
     const got = c.get(`(LESSONS[${n}] && LESSONS[${n}].pages || []).map(p => ({ id: p.id, type: p.type, tool: !!TOOLS[p.type] }))`);
     assert.deepEqual(Array.from(got, p => p.id), Array.from(env.LESSONS[n].pages, p => p.id), `${course.id}｜${n}：只下載這一包拿到的頁面和完整教材不一樣`);
-    for (const p of got) assert.ok(p.tool || env.builtin.includes(p.type), `${course.id}｜${n}｜${p.id}｜type：下載清單沒有帶到 ${p.type} 這個工具，學生會看到空白頁`);
+    // 畫板工具不跟著課程走：老師頁一開始就載，學生頁由 CourseLoader.ensureSketch() 載（tests/loading.test.cjs 有測）
+    for (const p of got) assert.ok(p.tool || p.type === "sketch" || env.builtin.includes(p.type), `${course.id}｜${n}｜${p.id}｜type：下載清單沒有帶到 ${p.type} 這個工具，學生會看到空白頁`);
     const types = c.get(`COURSE_BUNDLES[LESSON_BUNDLE[${n}]].types`);
     for (const t of types) assert.ok(c.get(`!!TOOLS[${JSON.stringify(t)}]`), `${course.id}｜${n}：索引說這一包有 ${t} 工具，下載後卻沒有登記`);
   }
