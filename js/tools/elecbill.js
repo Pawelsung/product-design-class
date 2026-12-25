@@ -47,7 +47,8 @@
     const g = id => (document.getElementById(id) || {}).value || "";
     const w = parseFloat(g("eb-w")), h = parseFloat(g("eb-h"));
     const m = { name: g("eb-name").trim().slice(0, 30), w: isFinite(w) ? w : 0, h: isFinite(h) ? h : 0 };
-    m.kwh = mineValid(m) ? num(kwhOf(m.w, m.h)) : 0; m.cost = num(m.kwh * rate);
+    // 電費用沒四捨五入的度數算，和畫面上的算式同一個數字
+    const k = mineValid(m) ? kwhOf(m.w, m.h) : 0; m.kwh = num(k); m.cost = num(k * rate);
     return m;
   }
 
@@ -90,7 +91,8 @@
       if (op === "q") { g.i = +el.dataset.i; api.render(true); return; }
       if (op === "pick") {
         const v = Object.assign({}, api.val(p) || {}), guesses = (v.guesses || []).slice();
-        const i = g.i == null ? pairs.findIndex((_, k) => !guesses.some(x => x.i === k)) : g.i, pr = pairs[i];
+        // 和畫面用同一個規則找題號：沒指定，或指到結果頁（★）但還有題目沒猜，就是第一題沒猜的
+        const i = g.i == null || g.i >= pairs.length ? pairs.findIndex((_, k) => !guesses.some(x => x.i === k)) : g.i, pr = pairs[i];
         if (!pr || guesses.some(x => x.i === i)) return;
         const ka = kwhOf(pr.a.w, pr.a.h), kb = kwhOf(pr.b.w, pr.b.h), pick = el.dataset.v;
         const ok = ka === kb || (pick === "a" ? ka > kb : kb > ka);
@@ -143,8 +145,7 @@
       const guesses = pairs.map((pr, i) => { const ka = kwhOf(pr.a.w, pr.a.h), kb = kwhOf(pr.b.w, pr.b.h), right = ka >= kb ? "a" : "b"; const pick = Math.random() < .6 ? right : (right === "a" ? "b" : "a"); return { i, pick, ok: pick === right || ka === kb }; });
       const homes = [["冷氣", 900, 6], ["電腦", 300, 3], ["電視", 120, 4], ["冰箱", 150, 24], ["吹風機", 1200, .2], ["電鍋", 800, 1], ["洗衣機", 500, 1], ["電暖器", 1500, 2], ["電燈", 20, 6], ["微波爐", 1000, .3]];
       const [name, w, h] = homes[((o && o.seat) || 0) % homes.length];
-      const kwh = num(kwhOf(w, h));
-      return { guesses, mine: { name, w, h, kwh, cost: num(kwh * rate) } };
+      return { guesses, mine: { name, w, h, kwh: num(kwhOf(w, h)), cost: num(kwhOf(w, h) * rate) } };
     },
     summary(p, d) {
       const g = d.guesses || [], m = d.mine;

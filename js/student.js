@@ -620,8 +620,15 @@ function statusHTML(p, part) {
   }
   if (st === "draft") return `<span>草稿尚未同步</span>`;
   if (st === "saving") return `<span>儲存草稿…</span>`;
-  if (hasContent(local)) return `<span>草稿（已自動儲存）</span>`;
+  if (hasContent(local) && !onlyDefaults(p, part, local)) return `<span>草稿（已自動儲存）</span>`;
   return "";
+}
+/* 只有畫面自己先擺好的空格子（排序的六格、判斷表的空列、星等的 0…），學生一個字都還沒動：不算草稿。 */
+function onlyDefaults(p, part, v) {
+  if (part || !v || typeof v !== "object") return false;
+  const blank = {};
+  fillDefaults(p, blank);
+  return hasContent(blank) && same(v, blank);
 }
 
 /* ---------- 畫面 ---------- */
@@ -765,7 +772,8 @@ function memberNote(p, slot) {
   const rs = repSeat(slot || p.slot);
   const others = (groupSeats(S.session.groups || {})[S.group] || []).filter(n => n !== S.seat);
   if (rs === S.seat) return `<div class="banner rep"><b>這一題由你操作、送出</b>　你的畫面會同步到組員的裝置。先問問${others.length ? " " + others.join("、") + " 號" : "組員"}的想法，大家同意再按送出。</div>`;
-  return `<div class="banner info"><b>你是組員：</b>畫面同步顯示 ${rs || "代表"} 號的作答，選項都看得到。把你的想法說給 ${rs || "代表"} 號聽，幫忙一起完成，由 ${rs || "代表"} 號送出。</div>`;
+  const who = rs ? `${rs} 號` : "代表"; // 還沒指定代表時不寫成「代表 號」
+  return `<div class="banner info"><b>你是組員：</b>畫面同步顯示 ${who}的作答，選項都看得到。把你的想法說給 ${who}聽，幫忙一起完成，由 ${who}送出。</div>`;
 }
 const dis = ok => ok ? "" : "disabled";
 /* 組員看不到下拉選單裡的選項：不能編輯時改成顯示已選的完整文字 */
@@ -1228,10 +1236,13 @@ function wsqView(p) {
 
 /* Q 牆：學生看投影；自己的提問列在這裡 */
 function qwallView(p) {
-  const src = pageById(lessonNo(), p.from), row = S.mine.find(r => r.page === p.from), d = (row && (row.sent || row.data)) || {};
-  const mine = src ? src.sections.flatMap(s => s.items.filter(i => i.qwall)).map(i => String(d[i.key] || "").trim()).filter(Boolean) : [];
+  const src = pageById(lessonNo(), p.from), row = S.mine.find(r => r.page === p.from);
+  // 投影的 Q 牆只收送出的；寫了沒送出的另外列，不說成「送出的提問」
+  const asked = d => src && d ? src.sections.flatMap(s => s.items.filter(i => i.qwall)).map(i => String(d[i.key] || "").trim()).filter(Boolean) : [];
+  const mine = asked(row && row.sent), unsent = asked(row && row.data).filter(t => !mine.includes(t));
   let h = `<div class="banner info"><b>看投影</b>　老師正在回答 Q 牆上的提問。聽到跟你有關的，記下來。</div>`;
   h += mine.length ? `<div class="card stack"><b>你在 ${esc(p.from)} 送出的提問</b>${mine.map(t => `<div class="soft">${esc(t)}</div>`).join("")}</div>` : `<p class="small muted">你在 ${esc(p.from)} 沒有送出提問。</p>`;
+  if (unsent.length) h += `<div class="card stack"><b>你在 ${esc(p.from)} 寫了但沒送出的提問</b><p class="small muted">沒送出的不會出現在 Q 牆上。</p>${unsent.map(t => `<div class="soft">${esc(t)}</div>`).join("")}</div>`;
   return h;
 }
 

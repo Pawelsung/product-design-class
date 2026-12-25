@@ -118,6 +118,24 @@ test("例句朗讀：老師結束作答後詞塊不能點；跳到別句再回�
   assert.equal(s.rpc.of("lesson_save").length, 0);
 });
 
+test("例句朗讀：收件後畫面還沒鎖住就點到詞塊——不算，排好的不會變多、不存", async () => {
+  const room = room1();
+  const s = await openStudent({ room, seat: 3 });
+  await s.click(tile(0));
+  room.setPage(PAGE, { open: false, ended: true });
+  await s.tick(1500);
+  const before = placed(s);
+  // 模擬「狀態已經收件、畫面上的詞塊還是亮的」那一瞬間：每一塊都點一次
+  for (let k = 0; k < 6; k++) {
+    const b = s.$(tile(k)); if (!b) continue;
+    b.disabled = false;
+    await s.click(b);
+  }
+  assert.deepEqual(placed(s), before);
+  await s.tick(900);
+  assert.equal(s.rpc.of("lesson_save").length, 0);
+});
+
 test("例句朗讀：老師計分黃 1、綠 2、粉 3；自願加讀只讓下一筆加倍；復原拿掉最後一筆", async () => {
   const room = room1();
   const t = await openTeacher({ room });

@@ -55,7 +55,8 @@ const TT = {
   /* 英文在上、中文在下的雙語字卡 */
   bi(en, zh, cls) { return `<span class="bi ${cls || ""}"><span class="en">${esc(en)}</span>${zh ? `<span class="zh">${esc(zh)}</span>` : ""}</span>`; },
   /* 挑最自然的語音：Chrome／Chromebook 的「Google US English」等 Google 語音最優先，
-     其次是 Natural／Enhanced 等高品質語音；Albert、Bad News 這類玩具聲音永遠不選。 */
+     其次是 Natural／Enhanced 等高品質語音；Albert、Bad News 這類玩具聲音排最後，
+     整台只剩玩具聲音時才會用到（有聲音總比沒聲音好）。 */
   pickVoice(lang) {
     try {
       const L = (lang || "en-US").replace("_", "-");

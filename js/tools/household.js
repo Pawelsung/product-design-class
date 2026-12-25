@@ -95,6 +95,8 @@
       if (op === "go") { g.cur = +el.dataset.i || 0; api.render(true); return; }
       const it = items[g.cur]; if (!it) return;
       const s = st(p, it.id), zh = plainZh(it);
+      // 老師收件後，畫面還沒換成鎖住的樣子前點到選項：不算
+      if ((op === "in" || op === "out") && !api.isOpen(p)) { api.render(true); return; }
       if (op === "in") {
         s.input = el.dataset.v;
         if (s.input !== it.input) { s.tries++; s.msg = it.input === "Electricity" ? `再想想：${zh}要插電才能用喔！` : `再想想：${zh}不用插電，它用的是電池或燃料裡儲存的能量。`; }
