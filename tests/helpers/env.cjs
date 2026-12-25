@@ -67,6 +67,7 @@
      load(檔案) / loadLesson(節次)      另外載一支 js／照網站的方式（CourseLoader）載入某一節的教材和工具（要 await）
      loadAllCourses()         一次載入所有課程的教材和工具（清單來自 COURSE_BUNDLES，同步）
      scripts                  實際載入的檔案（照順序）
+     styles                   網站動態加上的樣式檔（<link rel="stylesheet">，照順序；網頁裡原本寫的不算）
      document / window / context / selection / logs / spoken（念出來的英文）/ clipboard（複製的文字）/ images
 
    classroom(選項)：假的課堂伺服器（只在記憶體裡）。
@@ -121,7 +122,7 @@ class FakeStorage {
 
 function createEnv(o = {}) {
   const page = o.page || "student", htmlFile = htmlOf(page);
-  const env = { page, logs: [], dialogs: [], spoken: [], clipboard: [], images: [], scripts: [], confirmAnswer: true, promptAnswer: null };
+  const env = { page, logs: [], dialogs: [], spoken: [], clipboard: [], images: [], scripts: [], styles: [], confirmAnswer: true, promptAnswer: null };
   let jobs = 0; // 還沒做完的「真的」非同步工作（動態載入的 <script>）
   const jobErrors = []; // 動態載入時丟出來的錯，留到下一次 flush() 再丟，測試才接得到
 
@@ -280,7 +281,20 @@ function createEnv(o = {}) {
     installRpc();
   };
   // 網站用 document.head.appendChild(<script>) 動態載入教材：照樣從磁碟讀來執行，下一輪才觸發 onload
+  // 動態加的樣式（<link rel="stylesheet">，學生頁的畫板樣式）：檔案在就觸發 onload，記在 env.styles，不會真的套用
   doc.onInsert = el => {
+    if (el.localName === "link" && el.rel === "stylesheet" && el.href) {
+      const target = new URL(el.href, url), file = decodeURIComponent(target.pathname.slice(1));
+      jobs++;
+      setImmediate(() => {
+        try {
+          if (target.origin !== ORIGIN || !fs.existsSync(path.join(ROOT, file))) { if (el.onerror) el.onerror({ type: "error", target: el }); return; }
+          env.styles.push(file);
+          if (el.onload) el.onload({ type: "load", target: el });
+        } catch (error) { jobErrors.push(error); } finally { jobs--; }
+      });
+      return;
+    }
     if (el.localName !== "script" || !el.src) return;
     const target = new URL(el.src, url);
     const file = decodeURIComponent(target.pathname.slice(1));

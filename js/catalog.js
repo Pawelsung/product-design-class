@@ -33,3 +33,11 @@ function coursesFor(filter) {
   const f = filter || {};
   return COURSES.filter(c => (!f.grade || c.grade === +f.grade) && (!f.bilingual || c.bilingual));
 }
+
+/* 圖片的寬高（網址 → [寬, 高]）。各節教材檔最前面用 registerImgSizes 登記，由 node tools/build-img-sizes.cjs 產生。
+   imgSize(網址) 回傳要寫進 <img> 的 width／height；瀏覽器在圖載進來之前就先留好位置，下面的內容不會被擠開。
+   用的地方 CSS 要有 height: auto（或自己指定高度），不然會照這裡的高度畫、圖被拉長。沒登記的圖回傳空字串。
+   放在這個檔是因為教材檔一載入就會用到，而這個檔在所有教材檔之前載入。 */
+const IMG_SIZES = {};
+function registerImgSizes(map) { Object.assign(IMG_SIZES, map); }
+function imgSize(src) { const d = IMG_SIZES[src]; return d ? ` width="${d[0]}" height="${d[1]}"` : ""; }

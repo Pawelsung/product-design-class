@@ -9,7 +9,7 @@
 
   /* 預覽頁會先載 js/common.js 的 esc；沒有的話用這個備援 */
   const E = typeof esc === "function" ? esc : s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const rulesOf = () => (typeof SKDEMO !== "undefined" ? SKDEMO.rules : root.SKDEMO.rules);
+  const rulesOf = () => (typeof SKRULES !== "undefined" ? SKRULES : root.SKRULES).rules;
   const kb = n => { const k = (n || 0) / 1024; return (k > 0 && k < 10 ? k.toFixed(1) : String(Math.round(k))) + " KB"; };
   /* 作品編號 → 座號或組別：預覽頁是 s07v2，課堂上是 p7v2（7 號）、g2v1（第 2 組） */
   const seatOf = id => +((/^[a-z]?(\d+)v/.exec(String(id)) || [])[1] || 0);
@@ -200,7 +200,7 @@
       works.forEach((w, i) => {
         let li = have.get(w.id);
         if (!li) {
-          const box = SKDEMO.fit(w.w, w.h, SKDEMO.SIZES.thumb);
+          const box = SKRULES.fit(w.w, w.h, SKRULES.SIZES.thumb);
           li = doc.createElement("li"); li.dataset.id = w.id;
           li.innerHTML = `<button type="button" class="skw-tile" data-act="skw" data-op="tile" data-id="${E(w.id)}">${frame("skw-thumb", w.noimg ? "" : w.id + "|thumb", "", box.w, box.h, true, w.text)}<span class="skw-cap"></span></button>`;
         }

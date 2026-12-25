@@ -12,7 +12,8 @@
         root 是手寫畫板那幾支檔案的寫法：(function (root) { … root.SK = SK; })(globalThis)
      2. loadContexts() 讀專案根目錄每個 .html 的 <script src="js/…">，知道每一頁載入哪些檔；
         有載 js/course-loader.js 的頁，再讀 js/course-index.js 的 COURSE_BUNDLES，
-        知道每一包課程會動態載入哪些教材與工具檔。
+        知道每一包課程會動態載入哪些教材與工具檔；學生頁登入後才載的畫板程式
+        （js/course-loader.js 的 SKETCH）也各算一種情境。
      3. 每支檔案看得到的全域＝所有「有載入它」的情境裡都宣告了的名稱（交集）：
         - 只有學生頁載的檔（js/student.js）看不到老師頁才有的 T、refresh…；反過來也一樣。
         - 兩頁都載的共用檔（common.js、tools.js、focus.js…）和工具檔、教材檔，
@@ -146,18 +147,30 @@ function vendorGlobals(html, scripts) {
   return VENDOR_GLOBALS.filter(v => text.includes(v.file)).map(v => v.name);
 }
 
+// js/course-loader.js 的 SKETCH：學生頁登入後才載入的畫板程式（老師頁一開始就載了工具，不走這裡）
+function sketchBundle() {
+  // scripts 是畫板本體，tool 是最後才載的工具（清單最後一支）
+  const m = /const SKETCH = \{[^}]*scripts: \[([^\]]*)\][^}]*tool: "([^"]+\.js)"/.exec(readText("js/course-loader.js"));
+  return m ? [...[...m[1].matchAll(/"([^"]+\.js)"/g)].map(x => x[1]), m[2]].map(f => "js/" + f) : [];
+}
+
 /* 載入情境：一頁「一開始載入的檔」算一個情境（plain）；有示範模式的頁，加上示範模式那幾支再算一個；
-   有載 course-loader.js 的頁，上面每一個再配上每一包課程各算一個。
+   有載 course-loader.js 的頁，上面每一個再配上每一包課程各算一個；
+   一開始沒有載畫板工具的頁（學生頁），以上每一個再各多一個「畫板程式也載好了」的情境。
    每支檔案看得到的全域＝所有「有載入它」的情境裡，都宣告了的名稱（交集）。 */
 function loadContexts() {
-  const bundles = courseBundles(), contexts = [];
+  const bundles = courseBundles(), sketch = sketchBundle(), contexts = [];
   for (const html of fs.readdirSync(ROOT).filter(name => name.endsWith(".html")).sort()) {
     const { always, maybe } = pageScripts(html);
     if (!always.length) continue;
     const starts = maybe.length ? [always, [...always, ...maybe]] : [always];
     for (const start of starts) {
       const sets = [start];
-      if (always.includes("js/course-loader.js")) for (const bundle of bundles) sets.push([...start, ...bundle]);
+      if (always.includes("js/course-loader.js")) {
+        for (const bundle of bundles) sets.push([...start, ...bundle]);
+        // 老師頁一開始就載了畫板工具（清單最後一支），不會再走 ensureSketch；它沒有、也不需要 js/sketch.js
+        if (sketch.length && !always.includes(sketch[sketch.length - 1])) for (const files of [...sets]) sets.push([...files, ...sketch]);
+      }
       for (const files of sets) contexts.push({ html, plain: files === always, files: new Set(files), vendor: vendorGlobals(html, files) });
     }
   }
@@ -200,8 +213,11 @@ const GUARDED = {
     T: "包在 try { … } catch 裡，而且先判斷不是學生頁"
   },
   "js/focus.js": { T: TEACHER_ONLY_HALF, st: TEACHER_ONLY_HALF, canPoll: TEACHER_ONLY_HALF },
-  "js/sketch-demo.js": {
+  "js/sketch-rules.js": {
     SK: "fit() 先判斷 typeof SK !== \"undefined\"，沒有就用自己的 fitLocal（老師頁沒有載 js/sketch.js）"
+  },
+  "js/sketch-wall.js": {
+    SKDEMO: "先判斷 window.DEMO && typeof SKDEMO !== \"undefined\"；js/sketch-demo.js 只在本機預覽與獨立預覽頁才載入"
   },
   "js/sw-register.js": {
     S: "studentIdle() 先判斷 typeof S === \"undefined\" 就回傳 false，而且整段包在 try 裡"

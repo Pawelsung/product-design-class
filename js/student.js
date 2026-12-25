@@ -215,6 +215,7 @@ async function readStudent(flight) {
   if (changed) clearStudent();
   S.phase = nextPhase;
   S.session = r.session;
+  preloadLessonImages(r.session.lesson);
   if (nextPhase !== "seat") S.seat = r.seat;
   if (nextPhase === "active") {
     S.group = r.group;
@@ -256,6 +257,8 @@ async function readStudent(flight) {
   if (changed && nextPhase === "seat" && typeof CourseLoader !== "undefined" && !CourseLoader.ready(r.session.lesson)) {
     void CourseLoader.ensure(r.session.lesson);
   }
+  // 登入上課後在背景把畫板程式載好，老師臨時開畫板時不用等；沒載到的話之後每次輪詢再試。
+  if (nextPhase === "active") warmSketch();
   FocusStudent.sync();
   if (S.phase === "active" && !document.hidden) pageHints?.open(CODE, DEVICE, pageBinding());
   if (back) resendDrafts(true);
@@ -307,12 +310,51 @@ window.addEventListener("online", () => { pollFailures = findFailures = 0; recon
 
 /* ---------- 目前頁面與身分 ---------- */
 function lessonNo() { return S.session && S.session.lesson; }
+/* 產品設計課（js/content.js 那四節）的圖先抓好，翻頁不用等。其他課用不到這些圖，就不抓。 */
+let imagesPreloaded = false;
+function preloadLessonImages(lesson) {
+  if (imagesPreloaded || !LESSON_LIST.includes(+lesson)) return;
+  imagesPreloaded = true;
+  Object.values(IMAGES).forEach(src => { const i = new Image(); i.src = src; });
+}
 /* 老師臨時開的畫板（state.sketch = "sk-數字"）：開著的時候全班改看這一頁，關掉就回到原本那一頁。
    原本那一頁的作答、草稿都用自己的頁面代號存著，不會被動到。 */
 let adhocCache = null;
+/* 畫板程式（js/sketch.js 等）學生頁登入後才在背景載。還沒載好時不擋輪詢、不擋進課：
+   老師臨時開的畫板先不換過去（留在原本那一頁），課程裡的畫板題先顯示「畫板載入中」，載好自己換上。 */
+function sketchLoaded() { return typeof CourseLoader === "undefined" || CourseLoader.sketchReady(); }
+/* 學生現在看的這一頁用不用得到畫板：老師臨時開了畫板，或目前這一頁就是畫板題 */
+function needsSketch(session, group) {
+  const st = session && session.state, L = session && LESSONS[session.lesson];
+  if (!st) return false;
+  if (typeof st.sketch === "string" && /^sk-\d+$/.test(st.sketch)) return true;
+  const id = S.linger || (st.hold && st.hold[group]) || st.page;
+  const p = L && ((L.pages || []).find(x => x.id === id) || (L.pages || [])[0]);
+  return !!(p && p.type === "sketch");
+}
+let sketchWarming = false, sketchRetryAt = 0, sketchWarned = false;
+function warmSketch() {
+  if (sketchLoaded() || sketchWarming || Date.now() < sketchRetryAt) return;
+  sketchWarming = true;
+  CourseLoader.ensureSketch().then(ok => {
+    sketchWarming = false;
+    const wanted = S.phase === "active" && needsSketch(S.session, S.group);
+    if (!ok) {
+      sketchRetryAt = Date.now() + 3000;
+      // 用得到才提示，而且只提示一次；沒用到的學生不必知道背景在重試
+      if (wanted && !sketchWarned) { sketchWarned = true; toast("畫板載入失敗，正在重試，若持續失敗請重新整理。"); }
+      return;
+    }
+    sketchWarned = false;
+    if (wanted) { S.lastPage = effPageId(); lastHTML = ""; render(true); }
+  });
+}
+function sketchWaitView() {
+  return `<section class="card stack"><p class="small muted">畫板載入中，請稍候。</p></section>`;
+}
 function adhocPage() {
   const st = S.session && S.session.state, id = st && st.sketch;
-  if (typeof id !== "string" || !/^sk-\d+$/.test(id) || !toolOf({ type: "sketch" })) return null;
+  if (typeof id !== "string" || !/^sk-\d+$/.test(id) || !sketchLoaded() || !toolOf({ type: "sketch" })) return null;
   const x = pstate(st, id), title = x.title || "手寫畫板", prompt = x.prompt || "";
   if (!adhocCache || adhocCache.id !== id || adhocCache.title !== title || adhocCache.prompt !== prompt) adhocCache = { id, type: "sketch", adhoc: true, time: "臨時活動", title, prompt };
   return adhocCache;
@@ -758,6 +800,7 @@ function body(p) {
     case "needcheck": return needcheckView(p);
     case "survey": return surveyView(p);
   }
+  if (p.type === "sketch" && !sketchLoaded()) return sketchWaitView();
   const tool = toolOf(p);
   return tool && tool.student ? tool.student(p, SAPI) : "";
 }
@@ -1516,4 +1559,3 @@ FocusStudent.init({ ok: () => S.phase === "active" && !!S.session, state: () => 
 sweepDrafts();
 render(true);
 if (KEY) findClass(); else if (CODE) poll();
-Object.values(IMAGES).forEach(src => { const i = new Image(); i.src = src; });

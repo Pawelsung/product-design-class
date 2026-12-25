@@ -49,8 +49,8 @@ const errors = async (code, filePath) => (await lint(code, filePath)).filter(m =
 
 test("網站腳本：打錯的名稱抓得到，兩頁都有的全域不會誤報", { skip: needsInstall }, async () => {
   assert.deepEqual(await errors("rpc.x = notDeclaredAnywhere;\n", "js/new-file.js"), ["no-undef"]);
-  // rpc（common.js）、TOOLS（tools.js）、LESSONS（content.js）、ERRLOG（window.ERRLOG）、SKT（root.SKT）：學生頁和老師頁都有
-  const shared = "[rpc, TOOLS, LESSONS, ERRLOG, SKT, CourseLoader, document, localStorage];\n";
+  // rpc（common.js）、TOOLS（tools.js）、LESSONS（content.js）、ERRLOG（window.ERRLOG）：學生頁和老師頁都有
+  const shared = "[rpc, TOOLS, LESSONS, ERRLOG, CourseLoader, document, localStorage];\n";
   for (const file of ["js/student.js", "js/teacher.js", "js/tools.js", "js/tools/arcade.js", "js/tools/new-tool.js", "js/courses/g8-energy-l1.js", "js/courses/new-course.js", "js/new-file.js"])
     assert.deepEqual(await errors(shared, file), [], file);
 });
@@ -59,11 +59,15 @@ test("網站腳本：打錯的名稱抓得到，兩頁都有的全域不會誤�
 const undef = async (code, filePath) => (await lint(code, filePath)).filter(m => m.error && m.rule === "no-undef").map(m => /'([^']+)'/.exec(m.text)[1]);
 
 test("全域分頁面：學生頁的檔用老師頁才有的全域會報 no-undef，反過來也一樣", { skip: needsInstall }, async () => {
-  // T、refresh、SKWALL、qrcode、PDFLib 只有老師頁有；S、CODE、SK 只有學生頁有
-  const teacherOnly = "[T, refresh, SKWALL, qrcode, PDFLib];\n", studentOnly = "[S, CODE, SK];\n";
+  // T、refresh、SKWALL、qrcode、PDFLib 只有老師頁有；S、CODE 只有學生頁有
+  const teacherOnly = "[T, refresh, SKWALL, qrcode, PDFLib];\n", studentOnly = "[S, CODE];\n";
   assert.deepEqual(await undef(teacherOnly, "js/student.js"), ["T", "refresh", "SKWALL", "qrcode", "PDFLib"]);
   assert.deepEqual(await undef(studentOnly, "js/student.js"), []);
-  assert.deepEqual(await undef(studentOnly, "js/teacher.js"), ["S", "CODE", "SK"]);
+  assert.deepEqual(await undef(studentOnly, "js/teacher.js"), ["S", "CODE"]);
+  // 畫板程式（SK、SKAPI、SKT）學生頁登入後才載：一開頁就載的 student.js 不能直接用，畫板自己的檔可以
+  assert.deepEqual(await undef("[SK, SKAPI, SKT];\n", "js/student.js"), ["SK", "SKAPI", "SKT"]);
+  assert.deepEqual(await undef("[SK, SKAPI, S, CODE];\n", "js/sketch.js"), []);
+  assert.deepEqual(await undef("[SK, S, T];\n", "js/tools/sketch.js"), ["S", "T"], "tools/sketch.js 兩頁都會載：只有一頁有的 S、T 不能直接用（SK 有防護，列在例外清單）");
   assert.deepEqual(await undef(teacherOnly, "js/teacher.js"), []);
   assert.deepEqual(await undef("[T, S];\n", "js/page-hints.js"), ["T"], "page-hints.js 只有學生頁載入");
   assert.deepEqual(await undef("[T, S];\n", "js/class-manager.js"), ["S"], "class-manager.js 只有老師頁載入");
