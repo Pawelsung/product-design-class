@@ -7,7 +7,7 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://course.localhost");
   const old = url.pathname.startsWith("/old/");
   const file = url.pathname.replace(/^\/(old\/)?/, "");
-  if (!/^(index\.html|teacher\.html|sw\.js|js\/[\w./-]+\.js|css\/[\w-]+\.css)$/.test(file) ||
+  if (!/^(index\.html|teacher\.html|try\.html|try-student\.html|sw\.js|js\/[\w./-]+\.js|css\/[\w-]+\.css)$/.test(file) ||
       file.includes("..") || file.includes("private") || (old && !process.argv[2])) return res.writeHead(404).end();
   const target = path.join(old && !file.endsWith(".css") ? process.argv[2] : ".", file);
   if (!fs.existsSync(target)) return res.writeHead(404).end();
@@ -20,7 +20,7 @@ const server = http.createServer((req, res) => {
   const origin = "http://course.localhost:" + server.address().port;
   const browser = await chromium.launch({ channel: "chrome", args: ["--host-resolver-rules=MAP course.localhost 127.0.0.1, MAP * ~NOTFOUND"] });
   try {
-    for (const entry of ["index.html", "teacher.html"]) {
+    for (const entry of ["index.html", "teacher.html", "try.html", "try-student.html"]) {
       const ctx = await browser.newContext();
       await ctx.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
       const page = await ctx.newPage(), errors = [];
@@ -47,7 +47,7 @@ const server = http.createServer((req, res) => {
       assert.deepEqual(errors, []);
       console.log(entry, "offline PASS");
       await ctx.close();
-      if (!process.argv[2]) continue;
+      if (!process.argv[2] || entry.startsWith("try")) continue; // 舊版不一定有試上頁，不比速度
       const times = { old: [], current: [] };
       for (let i = 0; i < 5; i++) for (const version of i % 2 ? ["current","old"] : ["old","current"]) {
         const c = await browser.newContext({ serviceWorkers: "block" });

@@ -7,6 +7,20 @@ const SB_KEY = "sb_publishable_SZQdb13HRuZPYzBvQTN1ow_YWJtfgUN";
 // idleMs：學生停在沒有開放作答、沒有倒數的頁時，輪詢間隔拉長成這個毫秒數；0 表示一律 1.5 秒。拉長會讓換頁晚一點到，預設不開。
 const CLASSROOM_SYNC = { stream: "", direct: false, compact: false, lean: false, idleMs: 0 };
 
+// 老師頁「我的班級」上面的「備課試上」按鈕（連到 try.html）。這是新畫面，老師看過、同意之後才改成 true；關著時老師頁和原本完全一樣。
+const TRY_ENTRY = false;
+
+/* 備課試上的兩張網頁（<html data-try>）少載到 js/try.js 或 js/demo.js 時（網路瞬斷、主機出錯），會變成連正式資料庫的真控制台，
+   老師以為在試上，一按開課就動到真的班級。所以缺一支就完全不准連資料庫：rpc、離開提醒（rpcKeep）、畫板都用 fetch，一起在這裡擋。
+   兩支都在時由 js/try.js 把關；正式的兩頁沒有 data-try，這一段不會執行。 */
+if (typeof document !== "undefined" && document.documentElement?.dataset?.try) {
+  const send = window.fetch;
+  window.fetch = function (input, init) {
+    if (!(window.TRY && window.DEMO) && String(input && input.url || input).startsWith(SB_URL)) return Promise.reject(new TypeError("試上沒有載好，不連正式資料庫"));
+    return send.call(window, input, init);
+  };
+}
+
 // ms：等多久算逾時（預設 12 秒）。老師按鈕的寫入用短一點的，逾時後會先確認有沒有送到再決定要不要重送。
 async function rpc(fn, args, ms) {
   const ctrl = new AbortController();

@@ -1,6 +1,6 @@
 #!/bin/bash
 # 一次更新所有網頁裡的 ?v=YYYYMMDD-n（改了 css 或 js 之後執行，學生才不會讀到舊檔）。
-# 會改的網頁列在 tools/pages.sh：index.html、teacher.html、karel/notes.html。
+# 會改的網頁列在 tools/pages.sh：index.html、teacher.html、try.html、try-student.html、karel/notes.html。
 # 用法：bash tools/bump-version.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."

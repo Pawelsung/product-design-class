@@ -1,18 +1,23 @@
 /* 示範模式：只在本機預覽（localhost／127.0.0.1）時啟用，正式網站（GitHub Pages）不會啟用。
    把資料庫函式換成存在這台電腦瀏覽器裡的假資料庫，不連 Supabase、不用老師 PIN。
    同一個瀏覽器開的老師控制台、投影、學生分頁共用同一份資料，可以完整走一遍上課流程。
-   網址加 ?demo=0 可改回連正式資料庫（仍在本機），?demo=1 再切回示範。 */
+   網址加 ?demo=0 可改回連正式資料庫（仍在本機），?demo=1 再切回示範。
+
+   備課試上（try.html、try-student.html）也用這一套，在正式網站也會啟用：js/try.js 先設好 window.TRY，
+   這裡看到 TRY 就改用另一份資料（TRY.key），並等入場檢查（TRY.gate()）完成才回應。
+   所以 window.DEMO 是 true 不代表在本機；「老師還沒同意、只給本機看」的開關要另外確認網址或 window.TRY。 */
 (function () {
+  const TRY = window.TRY || null;
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-  if (!local) return;
+  if (!local && !TRY) return;
   const q = new URLSearchParams(location.search);
-  try {
+  if (!TRY) try {
     if (q.get("demo") === "0") localStorage.setItem("pdc-demo", "0");
     if (q.get("demo") === "1") localStorage.setItem("pdc-demo", "1");
     if (localStorage.getItem("pdc-demo") === "0") return;
   } catch (e) { return; }
   window.DEMO = true;
-  const KEY = "pdc-demo-db";
+  const KEY = TRY ? TRY.key : "pdc-demo-db";
 
   /* 每個分頁是一台「平板」：裝置代號放 sessionStorage，開多個學生分頁才不會互相搶 */
   const lsGet = LS.get, lsSet = LS.set, lsDel = LS.del;
@@ -26,9 +31,10 @@
   function seed() {
     const roster = Array.from({ length: 28 }, (_, i) => i + 1), groups = {};
     [5, 5, 5, 5, 4, 4].reduce((s, n, gi) => { for (let k = 0; k < n; k++) groups[s + k] = gi + 1; return s + n; }, 1);
+    const demo = { id: "demo-class", label: "示範班（九年 1 班）", grade: 9, class_no: 1, max_seat: 28, roster, groups, class_key: "DEMO01", rev: 1, updated_at: new Date().toISOString() };
     return {
       sessions: [], devices: [], responses: [],
-      classes: [{ id: "demo-class", label: "示範班（九年 1 班）", grade: 9, class_no: 1, max_seat: 28, roster, groups, class_key: "DEMO01", rev: 1, updated_at: new Date().toISOString() }],
+      classes: !TRY ? [demo] : TRY.classes.length ? clone(TRY.classes) : [Object.assign(demo, { id: "try-class", label: "試上班（九年 1 班）", class_key: "TRY001" })],
       my_notes: {}
     };
   }
@@ -38,11 +44,27 @@
      不然慢一步的分頁會拿舊資料蓋掉別人剛寫的，版本號倒退，控制台就一直衝突。
      沒有改到資料（例如老師輪詢）就不寫回。 */
   const locks = typeof navigator !== "undefined" && navigator.locks;
+  /* 試上：① 資料庫不存在時，和剛 seed() 出來的內容比，沒改到就不寫。不然「結束試上」清掉之後，
+     還開著的投影、學生分頁一輪詢就會再生一份出來。② 瀏覽器空間滿了回錯誤，不丟例外。
+     ③ 這個分頁已經停住（TRY.here 回 false）就不讀不寫，也永遠不回應；等待要放在鎖外面，不然會卡住別的分頁。 */
+  function tryTransact(fn) {
+    const STOP = {};
+    const run = () => {
+      const raw = localStorage.getItem(KEY); if (!TRY.here(raw)) return STOP;
+      const db = load(), before = raw === null ? JSON.stringify(db) : raw, out = fn(db), after = JSON.stringify(db);
+      if (after !== before) { try { localStorage.setItem(KEY, after); } catch (e) { TRY.full(); return { ok: false, error: "SERVER" }; } TRY.here(after); }
+      return clone(out);
+    };
+    return Promise.resolve(locks ? locks.request(KEY, run) : run()).then(v => v === STOP ? TRY.NEVER : v);
+  }
   function transact(fn) {
+    if (TRY) return tryTransact(fn);
     const run = () => { const raw = localStorage.getItem(KEY), db = load(), out = fn(db); if (JSON.stringify(db) !== raw) save(db); return clone(out); };
     return locks ? locks.request(KEY, run) : run();
   }
-  function code(db) { let c; do c = String(1000 + Math.floor(Math.random() * 9000)); while (db.sessions.some(s => s.active && s.code === c)); return c; }
+  // 正式代碼一律 1000 以上；試上用 0 開頭的四位數，抄到正式網站也進不了別班的課
+  const newCode = () => TRY ? String(Math.floor(Math.random() * 1000)).padStart(4, "0") : String(1000 + Math.floor(Math.random() * 9000));
+  function code(db) { let c; do c = newCode(); while (db.sessions.some(s => s.active && s.code === c)); return c; }
   const ms = d => d ? new Date(d).getTime() : null;
   function ctx(db, c, dev) {
     const s = db.sessions.filter(x => x.code === c && x.active).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
@@ -75,21 +97,38 @@
     return p || db.sessions.filter(x => x.active && x.state.classKey === key).sort((x, y) => y.created_at.localeCompare(x.created_at))[0] || null;
   };
 
+  /* 老師限定資料：試上用真的那一份（TRY.priv()），還沒拿到就回 null，控制台會再要。
+     提詞與便條（my_notes）以真的那份當底，試上改過的蓋在上面；試上刪掉的記成 null，不會露出原本的。 */
+  const privNow = () => TRY ? TRY.priv() || {} : DEMO_PRIVATE;
+  function notesOf(db) {
+    if (!TRY) return clone(db.my_notes || {});
+    const all = Object.assign({}, privNow().my_notes, db.my_notes);
+    return clone(Object.fromEntries(Object.entries(all).filter(([, v]) => v)));
+  }
+  const privateOf = db => TRY && !TRY.priv() ? null : Object.assign(clone(privNow()), { my_notes: notesOf(db) });
+  // 1-5 搶答的正確答案。學生試上頁拿不到老師限定資料，用公開的階段順序判斷
+  function sortKey() { const k = (privNow()["1-5"] || {}).key; return k && k.order && k.desc ? k : PUBLIC_KEY; }
+  // 1-7 的答案。試上按「模擬全班作答」時，部分答案會跟著模擬的作答存進試上資料，結束試上才清掉
+  const judgeAnswers = s => (TRY ? privGet(privNow(), s.lesson, "1-7") || {} : DEMO_PRIVATE["1-7"] || {}).answers;
+
   const H = {
     lesson_teacher_login: () => ({ ok: true, token: "demo" }),
-    lesson_teacher_set_pin: () => ({ ok: true }),
+    lesson_teacher_set_pin: () => ({ ok: !TRY }),
+    lesson_teacher_tokens_list: () => ({ ok: true, items: [] }),
     lesson_teacher_sessions: db => db.sessions.filter(s => !s.archived).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(s => ({ id: s.id, code: s.code, lesson: s.lesson, label: s.class_label, created_at: s.created_at, active: s.active, classKey: s.state.classKey, profileId: s.state.profileId })),
     lesson_classes: db => clone(db.classes),
     lesson_class_archive: (db, a) => { const c = db.classes.find(x => x.id === a.p_id); if (!c) return { ok: false, error: "NOT_FOUND" }; c.archived_at = a.p_archived ? new Date().toISOString() : null; c.rev = (c.rev || 0) + 1; return { ok: true, profile: clone(c) }; },
     lesson_class_save: (db, a) => {
       const p = a.p_profile; let c = db.classes.find(x => x.id === p.id);
       if (c && a.p_rev && c.rev !== a.p_rev) return { ok: false, error: "CONFLICT" };
-      if (!c) { c = { id: "demo-" + uid().slice(0, 8), class_key: "D" + Math.random().toString(36).slice(2, 7).toUpperCase(), rev: 0 }; db.classes.push(c); }
+      if (!c) { c = { id: (TRY ? "try-" : "demo-") + uid().slice(0, 8), class_key: (TRY ? "TRY" : "D") + Math.random().toString(36).slice(2, 7).toUpperCase(), rev: 0 }; db.classes.push(c); }
       Object.assign(c, { label: p.label, grade: p.grade, class_no: p.class_no, max_seat: p.max_seat, roster: p.roster, groups: p.groups, rev: (c.rev || 0) + 1, updated_at: new Date().toISOString() });
       return { ok: true, profile: clone(c) };
     },
     lesson_create: (db, a) => {
       const s = { id: uid(), code: code(db), lesson: a.p_lesson, class_label: a.p_label || "", seats: a.p_seats, groups: a.p_groups, reps: a.p_reps || {}, ai_ops: a.p_ai || {}, state: a.p_state || {}, rev: 1, active: true, created_at: new Date().toISOString() };
+      // 試上在同一台電腦切來切去，一定會一直跳「離開」，所以預設關；要看的時候可以在「離開提醒」打開
+      if (TRY && !s.state.focus) s.state.focus = { off: true };
       db.sessions.push(s); return { ok: true, id: s.id, code: s.code };
     },
     lesson_teacher_poll: (db, a) => {
@@ -97,7 +136,7 @@
       return { ok: true, now: now(), session: sessionRow(s),
         devices: db.devices.filter(d => d.session_id === s.id).map(d => ({ device: d.device, seat: d.seat, status: d.status, created_ms: d.created_ms, seen_ms: d.seen_ms })),
         responses: db.responses.filter(r => r.session_id === s.id && !r.page.includes("~")).map(pub),
-        private: a.p_with_private ? Object.assign(clone(DEMO_PRIVATE), { my_notes: clone(db.my_notes || {}) }) : null };
+        private: a.p_with_private ? privateOf(db) : null };
     },
     lesson_teacher_update: (db, a) => {
       const s = db.sessions.find(x => x.id === a.p_id); if (!s || (a.p_rev != null && s.rev !== a.p_rev)) return { ok: false, error: "CONFLICT" };
@@ -130,8 +169,8 @@
       else d.status = "revoked";
       return { ok: true };
     },
-    lesson_course_names: (db, a) => { db.course_names = db.course_names || {}; if (a.p_id) { const nm = String(a.p_name || "").trim(); if (nm.length > 40) return { ok: false, error: "TOO_LONG" }; if (nm) db.course_names[a.p_id] = nm; else delete db.course_names[a.p_id]; } return { ok: true, names: clone(db.course_names) }; },
-    lesson_teacher_set_notes: (db, a) => { db.my_notes = db.my_notes || {}; if (a.p_lines) db.my_notes[a.p_page] = a.p_lines; else delete db.my_notes[a.p_page]; return { ok: true, notes: clone(db.my_notes) }; },
+    lesson_course_names: (db, a) => { if (a.p_id) { db.course_names = db.course_names || {}; const nm = String(a.p_name || "").trim(); if (nm.length > 40) return { ok: false, error: "TOO_LONG" }; if (nm) db.course_names[a.p_id] = nm; else delete db.course_names[a.p_id]; } return { ok: true, names: clone(db.course_names || {}) }; },
+    lesson_teacher_set_notes: (db, a) => { db.my_notes = db.my_notes || {}; if (a.p_lines) db.my_notes[a.p_page] = a.p_lines; else if (TRY) db.my_notes[a.p_page] = null; else delete db.my_notes[a.p_page]; return { ok: true, notes: notesOf(db) }; },
     lesson_find: (db, a) => { const s = classCurrent(db, a.p_key); return { ok: true, code: s ? s.code : null }; },
     lesson_teacher_live: (db, a) => {
       const s = db.sessions.find(x => x.id === a.p_id); if (!s) return { ok: false, error: "NO_SESSION" };
@@ -220,7 +259,7 @@
         return { ok: true, orderOk: last.orderOk, descOk: last.descOk, left: 2 - att.length };
       }
       if (att.length >= 2 || att.some(x => x.orderOk && x.descOk)) return { ok: false, error: "NO_TRIES" };
-      const k = DEMO_PRIVATE["1-5"].key, opened = (c.s.state.pages["1-5"] || {}).openedAt || now();
+      const k = sortKey(), opened = (c.s.state.pages["1-5"] || {}).openedAt || now();
       const at = { order: a.p_order, desc: a.p_desc, orderOk: JSON.stringify(a.p_order) === JSON.stringify(k.order), descOk: JSON.stringify(a.p_desc) === JSON.stringify(k.desc), ms: now() - opened, n: att.length + 1, by: c.seat };
       r.attempts = att.concat([at]); r.data = { order: a.p_order, desc: a.p_desc }; r.sent = clone(r.data); r.sent_ms = now(); r.last_req = a.p_req;
       return { ok: true, orderOk: at.orderOk, descOk: at.descOk, left: 2 - r.attempts.length };
@@ -240,14 +279,19 @@
   };
 
   rpc = async function (fn, args) {
+    if (TRY) await TRY.gate();
     await new Promise(r => setTimeout(r, 60));
+    if (TRY && TRY.stopped()) return TRY.NEVER;
     const h = H[fn]; if (!h) return { ok: false, error: "SERVER", detail: "示範模式沒有 " + fn };
-    return transact(db => h(db, args || {}));
+    const r = await transact(db => h(db, args || {}));
+    // 等控制台自己的「已儲存」收掉再提醒，才不會疊在一起
+    if (TRY && fn === "lesson_teacher_set_notes" && r && r.ok) setTimeout(() => { if (!TRY.stopped()) toast("試上改的提詞和便條不會留下，要留請回老師頁改"); }, 2700);
+    return r;
   };
 
   /* ---------- 學生分頁：網址帶 &seat=座號 就直接用那個座號登入（方便一次開好幾台） ---------- */
   const seatQ = +q.get("seat"), codeQ = (q.get("c") || "").replace(/\D/g, "");
-  if (seatQ && codeQ && !/teacher\.html$/.test(location.pathname)) {
+  if (seatQ && codeQ && (TRY ? TRY.role === "student" : !/teacher\.html$/.test(location.pathname))) {
     let dev = LS.get("lesson-device", null); if (!dev) { dev = uid(); LS.set("lesson-device", dev); }
     // 先排進隊伍，後面的 rpc 會等它做完
     transact(db => {
@@ -262,19 +306,23 @@
   window.DEMO_TOOLS = {
     panel(p) {
       const s = T.session; if (!s) return "";
-      const seats = sessionSeatNumbers(s), base = new URL("index.html", location.href).href.split("?")[0];
+      const seats = sessionSeatNumbers(s), base = new URL(TRY ? "try-student.html" : "index.html", location.href).href.split("?")[0];
       const G = groupSeats(s.groups || {});
-      return `<details class="box demo-box" id="d-demo" open><summary>示範工具（只在本機預覽）</summary><div class="stack" style="margin-top:8px">
-        <div class="row"><button class="btn" data-demo="login">全班平板登入</button><button class="btn gold" data-demo="sim" ${answerable(p) ? "" : "disabled"}>模擬全班作答這一頁</button><button class="btn ghost sm" data-demo="away">模擬 3 人離開</button><button class="btn ghost sm" data-demo="wipe">清空示範資料</button></div>
-        <div class="row"><button class="btn ghost sm" data-demo="past" ${pastLessons(s.lesson).length ? "" : "disabled"}>補齊這門課前面幾節</button><button class="btn ghost sm" data-demo="classes">加兩個班上同一節</button></div>
-        <p class="small muted">這兩顆用來看「資料」分頁的合併與跨班結果：補出來的課堂都已結束、日期較早，作答是隨機的範例，不影響現在這一堂。</p>
-        <p class="small muted">「模擬全班作答」會替每個人或每組填一份範例答案並送出，投影就看得到結果。要自己操作學生畫面，點下面的座號開一台平板（新分頁）。</p>
+      // 「加兩個班」是給跨班對照看的：試上時那個區塊有開才放這一顆，正式網站上不提還沒開放的東西
+      const more = !TRY || typeof recOn === "function" && recOn("compare");
+      return `<details class="box demo-box" id="d-demo" open><summary>${TRY ? "試上工具" : "示範工具（只在本機預覽）"}</summary><div class="stack" style="margin-top:8px">
+        <div class="row"><button class="btn" data-demo="login">全班平板登入</button><button class="btn gold" data-demo="sim" ${answerable(p) ? "" : "disabled"}>模擬全班作答這一頁</button><button class="btn ghost sm" data-demo="away">模擬 3 人離開</button><button class="btn ghost sm" data-demo="wipe">${TRY ? "清空，重新開始" : "清空示範資料"}</button>${TRY ? `<button class="btn ghost sm" data-demo="end">結束試上</button>` : ""}</div>
+        <div class="row"><button class="btn ghost sm" data-demo="past" ${pastLessons(s.lesson).length ? "" : "disabled"}>補齊這門課前面幾節</button>${more ? `<button class="btn ghost sm" data-demo="classes">加兩個班上同一節</button>` : ""}</div>
+        <p class="small muted">${more ? "這兩顆用來看「資料」分頁的合併與跨班結果" : "用來看需要前面幾節內容的地方，例如下課後的學習紀錄、開課時帶入上一節"}：補出來的課堂都已結束、日期較早，作答是隨機的範例，不影響現在這一堂。</p>
+        <p class="small muted">「模擬全班作答」會替每個人或每組填一份範例答案並送出，投影就看得到結果。要自己操作學生畫面，點下面的座號開一台平板（新分頁）。${TRY ? "用完請按「結束試上」，這台電腦才不會留下試上的課堂、作答和答案。" : ""}</p>
         <div class="demo-seats">${Object.entries(G).map(([g, S]) => `<span><b>第 ${g} 組</b>${S.map(n => `<a href="${base}?c=${s.code}&seat=${n}" target="_blank" rel="noopener">${n}</a>`).join("")}</span>`).join("")}</div></div></details>`;
     }
   };
   document.addEventListener("click", async e => {
     const t = e.target.closest("[data-demo]"); if (!t) return;
     const a = t.dataset.demo;
+    if (TRY && a === "end") { await TRY.end(); return; }
+    if (TRY && a === "wipe") { await TRY.restart(); return; }
     if (a === "wipe") { if (!confirm("清空所有示範資料（課堂、作答），回到剛開始的樣子？")) return; localStorage.removeItem(KEY); location.href = location.pathname; return; }
     if (a === "past" || a === "classes") { await addOldSessions(a); return; }
     const sid = T.sid, p = a === "sim" ? curP() : null;
@@ -286,6 +334,7 @@
       }
       /* 模擬離開：兩人切到別的畫面（一人已回來）、一人用 Gemini；沒有登入的平板就先全班登入 */
       if (a === "away") {
+        if (TRY && focusConf(s.state).off) return "試上預設關閉離開提醒。先在「離開提醒」打開，再按一次才看得到";
         const devs = db.devices.filter(d => d.session_id === s.id && d.status === "active").sort((x, y) => x.seat - y.seat);
         if (devs.length < 3) return "先按「全班平板登入」";
         const t = now(), page = s.state.page || "", pick = [devs[1], devs[Math.floor(devs.length / 2)], devs[devs.length - 1]];
@@ -298,7 +347,7 @@
       }
       if (a === "sim") { const n = simulate(db, s, p); return n ? `已模擬 ${n} 份作答` : "這一頁沒有可以模擬的作答"; }
     });
-    if (msg) { toast(msg); refresh(); }
+    if (typeof msg === "string") { toast(msg); refresh(); } // 試上空間滿了會回錯誤物件，js/try.js 已經提示過
   });
 
   /* ---------- 模擬作答 ---------- */
@@ -342,13 +391,13 @@
       if (tool && tool.demo) { const d = tool.demo(p, { g, state: s.state }); if (d) put(og, d); return; }
       switch (p.type) {
         case "sort": {
-          const k = DEMO_PRIVATE["1-5"].key, wrong = Math.random() < .4;
+          const k = sortKey(), wrong = Math.random() < .4;
           const bad = { order: k.order.slice(), desc: k.desc.slice() }; if (wrong) { [bad.desc[2], bad.desc[3]] = [bad.desc[3], bad.desc[2]]; }
           const att = [{ order: bad.order, desc: bad.desc, orderOk: true, descOk: !wrong, ms: 60000 + g * 9000, n: 1 }];
           if (wrong && Math.random() < .8) att.push({ order: k.order, desc: k.desc, orderOk: true, descOk: true, ms: 150000 + g * 7000, n: 2 });
           put(og, { order: att[att.length - 1].order, desc: att[att.length - 1].desc }, { attempts: att }); break;
         }
-        case "judge": { const ans = (DEMO_PRIVATE["1-7"] || {}).answers || p.rows.map(() => ({ v: "對" })); put(og, { rows: ans.map((a, i) => Math.random() < .7 ? { v: a.v, to: a.to, basis: DESC_ORDER[i], rewrite: a.v === "籠統" ? "選握起來不滑手的材質，重量控制在 100 公克內" : "" } : { v: "對", basis: DESC_ORDER[i] }) }); break; }
+        case "judge": { const ans = judgeAnswers(s) || p.rows.map(() => ({ v: "對" })); put(og, { rows: ans.map((a, i) => Math.random() < .7 ? { v: a.v, to: a.to, basis: DESC_ORDER[i], rewrite: a.v === "籠統" ? "選握起來不滑手的材質，重量控制在 100 公克內" : "" } : { v: "對", basis: DESC_ORDER[i] }) }); break; }
         case "form":
           if (p.id === "1-8") put(og, { product: { choice: pr }, pain: PRODUCT_PAINS[pr] || "用起來不方便", stages: ["訪問同學什麼時候最不方便", "畫 3 種改法的草圖，查市面產品", "想要搭配什麼配件", "決定尺寸和材料", "請同學試用一週，看哪裡還卡", "先做 10 個給班上試用"] });
           else { const own = ownRow("2-7", g); const needs = ((own && own.data && own.data.needs) || []).map(x => `${x.who}在${x.when}，需要${x.need}`); put(og, { target: pick(["每天搭公車上學的國中生", "下午有體育課的學生", "放學要去補習的學生"]), basis: pick(["使用情境", "通勤方式", "每天用多久"]), needs: needs.length >= 3 ? needs.slice(0, 3) : ["一手就能打開", "放進書包不會漏", "下午也有水喝"], needSrc: [1, 2, 3] }); }
@@ -428,11 +477,12 @@
       // 教材要先載好才能模擬作答；transact 裡面不能等，所以在外面載。少一節就整批不建
       for (const n of new Set(oldSessionPlans(db0, cur, kind).map(o => o.lesson))) if (!await CourseLoader.ensure(n)) { toast(`${lessonName(n)}的教材載不到，沒有補課堂，請再試一次`); return; }
       const n = await transact(db => { const s = find(db); if (!s) return 0; const plans = oldSessionPlans(db, s, kind); plans.forEach(o => addOldSession(db, o)); return plans.length; });
+      if (n && n.ok === false) return; // 試上空間滿了，js/try.js 已經提示過
       if (!n) { toast(kind === "past" ? "前面幾節都已經有課堂了" : "這兩個班都已經有這一節的課堂了"); return; }
       // 重新開一次控制台，「資料」分頁才會重抓課堂清單；訊息留到開好再顯示
       sessionStorage.setItem("pdc-demo-msg", kind === "past" ? `已補上前面 ${n} 節（都已結束）` : `已加上 ${n} 個班的這一節（都已結束）`);
       location.reload();
-    } catch (e) { console.warn(e); toast("沒有補成功，可能是這台電腦的示範資料滿了，請按「清空示範資料」再試"); }
+    } catch (e) { console.warn(e); toast("沒有補成功，可能是這台電腦的" + (TRY ? "試上資料滿了，請按「清空，重新開始」再試" : "示範資料滿了，請按「清空示範資料」再試")); }
     finally { adding = false; }
   }
   /* 給 tools/ui-check.js（全課程畫面檢查）用：一次讓某堂課全班登入、每一頁都模擬作答 */
@@ -458,14 +508,15 @@
 
   /* 老師限定資料（答案、追問提示）放在本機的 js/demo-private.js（不進 git、不上線）。
      沒有那個檔案時，示範一樣能跑，只是沒有答案和提示；排序賽的對錯用公開的階段順序判斷。 */
-  const DEMO_PRIVATE = window.DEMO_PRIVATE || { "1-5": { key: { order: STAGES.slice(), desc: DESC_ORDER.slice() } }, notes: {} };
+  const PUBLIC_KEY = { order: STAGES.slice(), desc: DESC_ORDER.slice() };
+  const DEMO_PRIVATE = window.DEMO_PRIVATE || { "1-5": { key: PUBLIC_KEY }, notes: {} };
   /* 正式資料庫裡新版有自己的一份（v2- 開頭）；示範時新舊版共用同一份內容 */
   ["1-6", "1-7", "2-8", "notes"].forEach(k => { if (DEMO_PRIVATE[k] !== undefined && DEMO_PRIVATE["v2-" + k] === undefined) DEMO_PRIVATE["v2-" + k] = DEMO_PRIVATE[k]; });
 
   /* 頁面角落的示範標記 */
   addEventListener("load", () => {
     const b = document.createElement("div"); b.className = "demo-badge";
-    b.innerHTML = `示範模式・資料只存在這台電腦，不會上線`;
+    b.innerHTML = TRY ? `試上中・不接學生、不留紀錄` : `示範模式・資料只存在這台電腦，不會上線`;
     document.body.appendChild(b);
     const msg = sessionStorage.getItem("pdc-demo-msg"); if (msg) { sessionStorage.removeItem("pdc-demo-msg"); toast(msg); }
   });

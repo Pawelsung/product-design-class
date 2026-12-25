@@ -1,6 +1,6 @@
 #!/bin/bash
 # 檢查改了 css／js 之後有沒有更新網頁的 ?v= 版本號（忘了更新，學生平板會一直用舊檔）。
-# 要檢查的網頁列在 tools/pages.sh：index.html、teacher.html、karel/notes.html。
+# 要檢查的網頁列在 tools/pages.sh：index.html、teacher.html、try.html、try-student.html、karel/notes.html。
 # 用法：
 #   bash tools/check-version.sh            檢查這次要 commit 的變更（pre-commit 用）
 #   bash tools/check-version.sh origin/main 檢查目前分支相對 origin/main 的所有變更（PR 檢查用）

@@ -30,7 +30,8 @@ const T = {
 const app = document.getElementById("app");
 if (T.mode === "screen") document.body.classList.add("screen");
 
-const STUDENT_URL = () => new URL("index.html", location.href).href.split("?")[0];
+// 備課試上（try.html，window.TRY 由 js/try.js 設定）的學生頁是另一張網頁，不會連到正式的學生頁
+const STUDENT_URL = () => new URL(window.TRY ? "try-student.html" : "index.html", location.href).href.split("?")[0];
 const L = () => LESSONS[T.session.lesson];
 const st = () => T.session.state || {};
 /* 老師臨時開的畫板（state.sketch，見 js/sketch-wall.js 的 SKWALL.live）：開著的時候「現在這一頁」就是那張畫板，
@@ -608,9 +609,13 @@ function sessionsView() {
   if (T.form) return h + CM.view(T.form) + `</div>`;
   if (T.weakPin) h += `<div class="banner wait" style="margin-bottom:12px">目前的 PIN 不到 8 碼，比較好猜。請進任一堂課的「登入」分頁，在「更改老師 PIN」改成 8 碼以上。</div>`;
   h += CM.tiles();
+  if (TRY_ENTRY && !window.TRY) h += tryEntry();
   h += `<section class="t-sec"><h3>最近的課堂</h3><div class="t-list">${T.sessions.length ? T.sessions.map(s => `<div class="it"><span><b class="mono">${s.code}</b>　${esc(lessonFull(s.lesson))}　${esc(s.label)}<br><span class="small muted">${new Date(s.created_at).toLocaleString("zh-TW")}${s.active ? "" : "・已結束"}</span></span><span class="row">${nextFromList(s)}<a class="btn sm" href="?s=${s.id}">控制台</a><a class="btn sm ghost" href="?s=${s.id}&mode=screen" target="_blank" rel="opener">投影</a><button class="btn sm ghost" data-act="archive" data-id="${s.id}">${confirmLabel("archive", s.id, "移除")}</button></span></div>`).join("") : `<p class="muted small">還沒有課堂。</p>`}</div></section>`;
   return h + `</div>`;
 }
+/* 「備課試上」入口（開關是 js/common.js 的 TRY_ENTRY）。畫面上排在「我的班級」上面；
+   程式裡放在後面再用 order 提上來，因為大標的樣式只給 .t-wrap 的第一個區塊。 */
+function tryEntry() { return `<a class="btn ghost" href="try.html" style="order:-1;text-decoration:none">備課試上</a>`; }
 /* 最近的課堂：隔週接著上從這裡按。沒有班級代號的舊課、最後一節、同一班已經有更新的下一節，都不出現 */
 function nextFromList(s) {
   const n = nextLessonOf(s.lesson), label = nextPeriodLabel(s.lesson);
