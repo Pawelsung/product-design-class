@@ -30,6 +30,12 @@ async function open({ page = "1-6", responses = true, state } = {}) {
 const dataTab = t => t.click('[data-act="tab"][data-v="data"]');
 
 /* ---------- 4-3 各頁作答一覽 ---------- */
+/* 備份檔名裡的時間：照執行環境的時區（GitHub 上是 UTC，老師電腦是台灣時間） */
+function stamp(ms) {
+  const d = new Date(ms), two = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}`;
+}
+
 test("4-3 資料分頁有「各頁作答一覽」，預設收合：沒點開之前不列出任何一頁", async () => {
   const { t } = await open();
   await dataTab(t);
@@ -193,8 +199,8 @@ test("4-4 重設這一頁：第一下只是確認，第二下先下載這一頁�
   assert.equal(resets[0].p_page, "1-6");
   const file = names();
   assert.equal(file.length, 1);
-  // 檔名有班級、節次、課堂代碼、頁、時間（測試環境的時間是 2026-01-05 10:00）
-  assert.match(file[0], /^重設前備份_七年1班_第1節_\d+_1-6_20260105-1000\.csv$/);
+  // 檔名有班級、節次、課堂代碼、頁、時間（測試環境的時間在台灣是 2026-01-05 10:00；檔名用這台電腦的時區）
+  assert.match(file[0], new RegExp("^重設前備份_七年1班_第1節_\\d+_1-6_" + stamp(t.now()) + "\\.csv$"));
   const [csv] = await saved();
   const lines = csv.text.split("\r\n");
   assert.equal(csv.bom, true);
@@ -256,7 +262,7 @@ test("4-4 整堂課重來：備份整節每一頁的作答，檔名寫「整堂�
   assert.equal(resets.length, 1);
   assert.equal(resets[0].p_page, null);
   assert.equal(resets[0].p_logout, true);
-  assert.match(names()[0], /^重設前備份_七年1班_第1節_\d+_整堂課_20260105-1000\.csv$/);
+  assert.match(names()[0], new RegExp("^重設前備份_七年1班_第1節_\\d+_整堂課_" + stamp(t.now()) + "\\.csv$"));
   const [csv] = await saved();
   const lines = csv.text.split("\r\n");
   assert.ok(lines.some(l => /^1-2,.+,5 號,已送出/.test(l)), "別頁的作答也在");
