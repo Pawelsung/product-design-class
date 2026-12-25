@@ -44,7 +44,7 @@ function tablet(store) {
     setTimeout: (cb, ms) => { timers.set(cb, ms); return cb; }
   });
   const run = source => vm.runInContext(source, context);
-  for (const file of ["content", "catalog", "common", "tools", "focus", "student"]) {
+  for (const file of ["content", "catalog", "common", "tools", "makeup", "focus", "student"]) {
     run(fs.readFileSync(path.join(__dirname, "../js", file + ".js"), "utf8"));
   }
   context.rpc = (fn, args) => {

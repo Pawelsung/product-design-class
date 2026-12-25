@@ -270,7 +270,10 @@
       const a = flat(p), n = Math.min(a.length - 1, x.step || 0), [ci, r] = a[n], c = p.cards[ci], more = r < revs(c);
       return { total: a.length - 1, label: more ? "揭曉下一段" : "下一張", hint: `第 ${ci + 1}／${p.cards.length} 張${c.h ? "：" + c.h : ""}。${c.note ? "提示：" + c.note : ""}` };
     },
-    student(p, api) { const [ci, r] = at(p, api.ps(p).step); return `<div class="rsl rsl-s">${cardHTML(p.cards[ci], r)}</div><p class="small muted">跟著投影看，老師會換下一步。</p>`; },
+    student(p, api) {
+      if (api.solo) return `${p.cards.map(c => `<div class="rsl rsl-s">${cardHTML(c, revs(c))}</div>`).join("")}<p class="small muted">這是上課講過的內容。</p>`;
+      const [ci, r] = at(p, api.ps(p).step); return `<div class="rsl rsl-s">${cardHTML(p.cards[ci], r)}</div><p class="small muted">跟著投影看，老師會換下一步。</p>`;
+    },
     screen(p, x) { const [ci, r] = at(p, x.step); return `<div class="rsl rsl-sc">${cardHTML(p.cards[ci], r)}<div class="rsl-dots">${p.cards.map((c, i) => `<i class="${i === ci ? "on" : ""}"></i>`).join("")}</div></div>`; },
     css: `
 .rsl-h { font-size: 1.25rem; margin: 0 0 8px; }

@@ -398,20 +398,37 @@ function gloveOpShown(x, round, g, seats) {
 }
 /* 收起結果或重新開放作答：公布時寫進課堂狀態的答案也要拿掉，不然學生平板還讀得到 */
 function clearAnswer(x) { delete x.answer; delete x.answers; delete x.why; }
+/* 留著補交的頁（規則在 js/makeup.js）：open 不動，記 late 和老師第一次離開的時間 lateAt，之後才送出的算補交 */
+function keepLate(s, id) { const x = pg(s, id); x.late = true; x.lateAt = x.lateAt || Clock.now(); }
+// 收卷：不再是補交中，但 lateAt 留著，之後公布、下載 CSV 還分得出誰是補交
+function endPage(x) { x.open = false; x.ended = true; delete x.late; }
+/* 換頁要改的狀態，act.go 和 act.goLate 共用 */
+function goState(s, id) {
+  if (s.sketch && sketchOn()) SKWALL.live.adhocClose(s); // 換頁就收掉臨時畫板
+  const from = pageById(T.session.lesson, s.page);
+  if (!s.classStart && from && from.type === "login" && id !== s.page) s.classStart = Clock.now();
+  // 2-8 這種標 linger 的頁離開時不問，本來就留著補交；在這裡記時間，從哪一顆按鈕離開都記得到
+  if (makeupOn("late") && from && from.linger && id !== s.page && pg(s, from.id).open) keepLate(s, from.id);
+  s.page = id;
+  if (s.pages && s.pages[id]) { delete s.pages[id].pager; /* 換到新的一頁，投影回到自動翻頁 */ delete s.pages[id].late; /* 翻回補交中的頁，全班又一起作答了 */ }
+  if (makeupOn("pass")) { const x = pg(s, id); x.at = x.at || Clock.now(); } // 教過哪些頁：課後頁只列教過的
+  // 進到手套挑戰帶入頁（或直接跳到 2-2）就先指定第一輪操作者，學生平板馬上看得到
+  if ((id === "2-2p" || id === "2-2") && pageById(T.session.lesson, "2-2")) { const x = pg(s, "2-2"); if (!x.round || x.round === 1) fillGloveOps(x, 1); }
+}
 const act = {
   // 從「上課前」頁按下一頁時，若還沒開始計時就自動開始
   // endId：先把那一頁收卷再換頁，同一次寫入，學生不會看到兩頁同時開放
-  go: (id, endId) => patchState(s => { if (endId) Object.assign(pg(s, endId), { open: false, ended: true }); if (s.sketch && sketchOn()) SKWALL.live.adhocClose(s); /* 換頁就收掉臨時畫板 */ const from = pageById(T.session.lesson, s.page); if (!s.classStart && from && from.type === "login" && id !== s.page) s.classStart = Clock.now(); s.page = id; if (s.pages && s.pages[id]) delete s.pages[id].pager; /* 換到新的一頁，投影回到自動翻頁 */
-    // 進到手套挑戰帶入頁（或直接跳到 2-2）就先指定第一輪操作者，學生平板馬上看得到
-    if ((id === "2-2p" || id === "2-2") && pageById(T.session.lesson, "2-2")) { const x = pg(s, "2-2"); if (!x.round || x.round === 1) fillGloveOps(x, 1); } }),
+  go: (id, endId) => patchState(s => { if (endId) endPage(pg(s, endId)); goState(s, id); }),
+  // 換頁，但 from 那一頁留著讓沒交的人補交
+  goLate: (id, from) => patchState(s => { keepLate(s, from); goState(s, id); }),
   open: id => patchState(s => { const x = pg(s, id); x.open = true; x.ended = false; x.openedAt = x.openedAt || Clock.now(); }),
-  end: id => patchState(s => { const x = pg(s, id); x.open = false; x.ended = true; }),
-  reopen: id => patchState(s => { const x = pg(s, id), tool = toolOf(curP()); x.open = true; x.ended = false; if (!(tool && tool.reopenKeepsPublished)) { x.published = false; clearAnswer(x); } x.openedAt = x.openedAt || Clock.now(); }),
+  end: id => patchState(s => endPage(pg(s, id))),
+  reopen: id => patchState(s => { const x = pg(s, id), tool = toolOf(curP()); x.open = true; x.ended = false; if (!(tool && tool.reopenKeepsPublished)) { x.published = false; clearAnswer(x); } x.openedAt = x.openedAt || Clock.now(); delete x.late; delete x.lateAt; }),
   publish: id => patchState(s => {
     const x = pg(s, id); if (id === "2-2" && !x.published && !gloveCanPublish(x)) return;
     if (!x.published && (x.open || !x.ended)) return; // 還在作答就不能公布：先按「結束作答」
     if (x.published) clearAnswer(x);
-    x.published = !x.published; if (x.published) { x.open = false; x.ended = true; }
+    x.published = !x.published; if (x.published) endPage(x);
     // 有標準答案的頁（1-6 投票、1-7 判斷）：答案平時放在老師限定資料，按公布才寫進課堂狀態，學生和投影才看得到
     const key = privGet(T.priv, T.session.lesson, id), type = pageById(T.session.lesson, id).type;
     if (x.published && key && key.answer && type === "vote") { x.answer = key.answer; x.why = key.why || ""; }
@@ -569,7 +586,7 @@ const dis = ok => ok ? "" : "disabled";
    按下去時用 askTwice() 比對。換了分頁（重設這一頁、提詞、便條還要同一頁）就不算數。 */
 const CONFIRM_MS = 4000;
 const CONFIRM_TEXT = { nextfrom: "再按一次確定", archive: "再按一次確定", resetpage: "再按一次確定", resetall: "再按一次確定",
-  rerole: "再按一次確定重排", close: "再按一次確定結束", notereset: "再按一次確定還原", memodel: "再按一次確定刪除" };
+  rerole: "再按一次確定重排", close: "再按一次確定結束", notereset: "再按一次確定還原", memodel: "再按一次確定刪除", lateend: "再按一次確定收件" };
 function confirmKey(a, id) {
   const inClass = T.phase === "console" && !!T.session;
   return [a, id || "", inClass ? T.sid : "", inClass ? T.tab : "", inClass && ["resetpage", "notereset", "memodel"].includes(a) ? curP().id : ""].join("|");
@@ -857,8 +874,9 @@ function sheetView(p, x, { main, spare, prevP, nextP, stats, vote, publish }) {
   else if (T.sheet === "jump") {
     title = vote ? "投票中" : "作答中";
     const dest = L().pages.find(q => q.id === T.jumpTo);
-    body = `<p>請先結束本頁${vote ? "投票" : "作答"}。${stats.summary}，已收到的內容會保留${publish ? "，結果不會自動公布" : ""}。</p>
-      ${dest ? `<p>將前往 ${esc(dest.id)}　${esc(dest.title)}</p><button class="btn" data-act="endgo" data-v="${esc(dest.id)}">${vote ? "收票" : "收卷"}並換頁</button>` : ""}
+    const late = makeupOn("late") && lateAllowed(p, x);
+    body = `<p>${late ? "本頁還在" : "請先結束本頁"}${vote ? "投票" : "作答"}。${stats.summary}，已收到的內容會保留${publish ? "，結果不會自動公布" : ""}。</p>
+      ${dest ? `<p>將前往 ${esc(dest.id)}　${esc(dest.title)}</p><button class="btn" data-act="endgo" data-v="${esc(dest.id)}">${vote ? "收票" : "收卷"}並換頁</button>${late ? `<button class="btn" data-act="golate" data-v="${esc(dest.id)}">留著讓沒交的人補交，換到${dest === nextP ? "下一頁" : " " + esc(dest.id)}</button><p class="small">留著補交的頁，之後在「資料」分頁收件${publish ? "；收件後才能公布結果" : ""}。</p>` : ""}` : ""}
       <button class="btn primary" data-act="dismiss">留在本頁</button>`;
   }
   return `<dialog class="nb-sheet" aria-labelledby="sheet-title"><div class="nb-sheet-head"><h2 id="sheet-title">${title}</h2><button data-act="dismiss" aria-label="關閉">${nbIcon("close")}</button></div><div class="nb-body">${body}</div></dialog>`;
@@ -1234,9 +1252,94 @@ function dataTab() {
   // 產品設計（和課程目錄裡沒有的舊課）照舊用 recPanel()；其他課程等開關打開才換成新的（開關在 js/records-data.js）
   const course = courseOfLesson(T.session.lesson), design = course?.id === "g9-design";
   const record = course && !design && recOn("course") ? RC.panel() : `<div class="t-sec"><h3>下課後：學習紀錄（第 1、2 節合併）</h3>${recPanel()}</div>`;
-  return `${record}${design && recOn("score") ? RC.scorePanel() : ""}
+  return `${makeupOn("pass") ? makeupBox() : ""}${record}${design && recOn("score") ? RC.scorePanel() : ""}
     <div class="t-sec"><h3>下課後：離開紀錄</h3>${FocusTeacher.record()}</div>
-    <div class="t-sec"><h3>下課後：下載作答資料（CSV，可用 Excel 開）</h3><div class="row"><button class="btn" data-act="csv" data-v="${p.id}" ${dis(!REC.exporting)}>這一頁（${p.id}）</button><button class="btn" data-act="csv" data-v="" ${dis(!REC.exporting)}>這一節全部</button></div>${REC.exporting === "csv" ? `<p class="small" role="status">讀取最新作答中…</p>` : ""}${REC.csvError ? `<p class="small" role="alert">${esc(REC.csvError)}</p>` : ""}</div>${recOn("compare") ? RCMP.panel() : ""}${overviewBox()}${sketchOn() ? SKWALL.drive.panel(TAPI) : ""}`;
+    <div class="t-sec"><h3>下課後：下載作答資料（CSV，可用 Excel 開）</h3><div class="row"><button class="btn" data-act="csv" data-v="${p.id}" ${dis(!REC.exporting)}>這一頁（${p.id}）</button><button class="btn" data-act="csv" data-v="" ${dis(!REC.exporting)}>這一節全部</button></div>${REC.exporting === "csv" ? `<p class="small" role="status">讀取最新作答中…</p>` : ""}${REC.csvError ? `<p class="small" role="alert">${esc(REC.csvError)}</p>` : ""}</div>${recOn("compare") ? RCMP.panel() : ""}${makeupOn("late") ? lateBox() : ""}${overviewBox()}${sketchOn() ? SKWALL.drive.panel(TAPI) : ""}`;
+}
+/* ---------- 收票後補交：還留著補交的頁，在這裡一頁一頁收件 ----------
+   老師正在上的那一頁不列，它有底部的「結束作答」。 */
+const lateList = () => latePages(L(), st()).filter(p => p.id !== st().page);
+function lateBox() {
+  const pages = lateList();
+  if (!pages.length) return "";
+  return `<div class="t-sec"><h3>補交中</h3><div class="t-list">${pages.map(p => {
+    const group = p.scope === "g", all = group ? gids() : sessionSeatNumbers(T.session);
+    const left = all.filter(n => !lateDone(p, T.responses.find(r => r.page === p.id && r.owner === (group ? "g" : "p") + n))).length;
+    return `<div class="it"><span><b>${esc(p.id)}</b>　${esc(p.title)}<br><span class="small muted">${left ? `還有 ${left} ${group ? "組" : "人"}沒交` : "全部都交了"}</span></span><span class="row"><button class="btn sm" data-act="lateend" data-id="${esc(p.id)}">${confirmLabel("lateend", p.id, "收件")}</button></span></div>`;
+  }).join("")}</div><p class="small muted">收件之後，學生就不能再補交這一頁。</p></div>`;
+}
+/* ---------- 補課與課後回看 ----------
+   老師按「開放」：先替整份名單（含缺席）拿連結，拿到了才寫進課堂狀態，不會只開一半。
+   state.makeup：at 第一次開放的時間（判斷補交用，關閉再開也不變）、until 補寫截止、pages 可以補寫的頁、
+   review 是 false 代表全部關閉、all 沒教到的頁也給看。
+   連結不進課堂狀態，記在 T.mk；名單或課堂變了就重拿。已結束的課堂也能開放。 */
+const MAKEUP_DAY = 86400000, MAKEUP_DAYS = 7, MAKEUP_BATCH = 60; // 開放幾天；一次最多拿幾個座號
+function makeupKeys() {
+  const seats = makeupRoster(T.session).map(r => r.seat), want = [T.sid, seats].join("|");
+  if (!T.mk || T.mk.want !== want) T.mk = { want, seats, busy: false, keys: null, error: "" };
+  return T.mk;
+}
+async function makeupIssue() {
+  const mk = makeupKeys(), { token, sid } = T, keys = {};
+  if (mk.busy) return false;
+  mk.busy = true; mk.error = "";
+  for (let i = 0; i < mk.seats.length && !mk.error; i += MAKEUP_BATCH) {
+    const r = await rpc("lesson_teacher_pass_issue", { p_token: token, p_id: sid, p_seats: mk.seats.slice(i, i + MAKEUP_BATCH) });
+    if (r && r.ok) (r.list || []).forEach(k => { keys[k.seat] = k; });
+    else mk.error = !r || r.error === "NETWORK" ? "網路連不上，請再試一次。" : r.error === "SERVER" ? "這個功能現在不能用，可能是資料庫還沒裝好。" : `沒有成功，請再試一次（${r.error}）。`;
+  }
+  mk.busy = false;
+  if (!mk.error) mk.keys = keys;
+  if (!canPoll(token, sid) || !T.session) return false;
+  render();
+  return !mk.error;
+}
+async function makeupOpen() {
+  const job = makeupIssue();
+  render(true); // 按鈕換成「準備中…」
+  if (!await job) return;
+  const pages = makeupPages(L());
+  if (await patchState(s => {
+    const now = Clock.now(), old = s.makeup || {};
+    s.makeup = Object.assign({}, old, { at: old.at || now, until: now + MAKEUP_DAYS * MAKEUP_DAY, pages, review: true });
+  })) toast("已開放，學生用自己的 QR code 就能打開");
+}
+// 改已經開放的設定；別台控制台剛好清掉（整堂課重來）就不動
+const makeupSet = fn => patchState(s => { if (s.makeup) fn(s.makeup, Clock.now()); });
+const makeupQRs = new Map(); // 同一個連結只畫一次，不用每次重畫都重算
+function makeupQR(url) {
+  if (!makeupQRs.has(url)) {
+    let svg = "";
+    try { const q = qrcode(0, "M"); q.addData(url); q.make(); svg = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch { /* 畫不出來就只留連結 */ }
+    makeupQRs.set(url, svg);
+  }
+  return makeupQRs.get(url);
+}
+function makeupRow({ seat, g }, m, keys) {
+  const k = keys[seat], pages = m.pages || [];
+  const sent = pages.filter(id => T.responses.some(r => r.page === id && r.owner === "p" + seat && lateDone(pageById(T.session.lesson, id) || {}, r))).length;
+  const url = k && k.key ? STUDENT_URL() + "#p=" + encodeURIComponent(k.key) : "";
+  return `<div class="it mk-row"><span><b>${seat} 號</b>　${g ? `第 ${g} 組` : "沒有組別"}<br><span class="small muted">${pages.length ? `已交 ${sent} / ${pages.length} 頁` : "這一節沒有要補寫的頁"}${k && k.code ? `<br>任務碼 <span class="mono">${esc(k.code)}</span>` : ""}</span></span>${url ? `<a class="mk-qr" href="${esc(url)}" target="_blank" rel="noopener" aria-label="打開 ${seat} 號的補課頁">${makeupQR(url) || "打開連結"}</a>` : ""}</div>`;
+}
+function makeupBox() {
+  const m = st().makeup, mk = makeupKeys(), roster = makeupRoster(T.session), away = roster.filter(r => r.absent), rest = roster.filter(r => !r.absent);
+  const head = `<div class="t-sec"><h3>補課與課後回看</h3>`, error = mk.error ? `<p class="small" role="alert">${esc(mk.error)}</p>` : "";
+  if (!m || m.review === false) {
+    const n = makeupPages(L()).length;
+    return head + `<p class="small">開放之後，每個學生有自己的 QR code，不用登入就能看這一節教過的頁和自己寫的內容${n ? `，還可以補寫 ${n} 頁，${MAKEUP_DAYS} 天後截止` : "。這一節沒有可以自己補寫的頁"}。</p>
+      <p class="small">${away.length ? `缺席：${away.map(r => r.seat + " 號").join("、")}` : "這堂課沒有人缺席。"}</p>
+      ${classEnded() ? "" : `<p class="small muted">建議快下課時再開放：開放之後才交的作答，都會標成補交。</p>`}${error}
+      <button class="btn primary" data-act="mkopen" ${dis(!mk.busy)}>${mk.busy ? "準備中…" : m ? "重新開放補課與課後回看" : "開放補課與課後回看"}</button></div>`;
+  }
+  if (!mk.keys && !mk.busy && !mk.error) makeupIssue(); // 重新整理過，或名單多了人：連結再拿一次
+  const over = !(m.until > Clock.now()), list = who => `<div class="t-list">${who.map(r => makeupRow(r, m, mk.keys || {})).join("")}</div>`, open = ovOpen("d-mk-rest");
+  return head + `<p>${over ? "補寫已經截止，學生只能看。" : `開放中，可以補寫到 <b>${fmtWhen(m.until)}</b>。`}</p>
+    <div class="row"><button class="btn sm" data-act="mkday">${over ? "再開放一天" : "延長一天"}</button>${over ? "" : `<button class="btn sm" data-act="mkend">現在截止</button>`}<button class="btn sm ghost" data-act="mkoff">全部關閉</button></div>
+    <label class="row small"><input type="checkbox" data-bind="mkall" ${m.all ? "checked" : ""}> 整節都給看（沒教到的頁也看得到）</label>
+    ${error ? error + `<button class="btn sm" data-act="mkkeys">再拿一次連結</button>` : mk.keys ? "" : `<p class="small" role="status">正在準備 QR code…</p>`}
+    ${away.length ? `<h4>缺席的學生</h4>${list(away)}` : `<p class="small">這堂課沒有人缺席。</p>`}
+    ${rest.length ? `<details class="box" id="d-mk-rest"${open ? " open" : ""}><summary>其他 ${rest.length} 位學生</summary>${open ? list(rest) : ""}</details>` : ""}
+    <p class="small muted">QR code 是每個人自己的，拿到的人可以替他作答，請只給本人。</p></div>`;
 }
 /* ---------- 各頁作答一覽：不換頁就能看別頁誰交了、寫了什麼 ----------
    只讀手上已經有的作答（T.responses 是整節每一頁的），不送出任何東西。
@@ -1294,7 +1397,7 @@ function csvRows(pageId, { session, responses }) {
   pages.forEach(p => {
     responses.filter(r => r.page === p.id).sort((a, b) => a.owner.localeCompare(b.owner, "en", { numeric: true })).forEach(r => {
       const d = r.sent || r.data;
-      rows.push([p.id, p.title, r.owner[0] === "g" ? `第 ${r.owner.slice(1)} 組` : `${r.owner.slice(1)} 號`, r.sent ? "已送出" : "草稿", r.sent_ms ? new Date(r.sent_ms).toLocaleString("zh-TW") : "", summarize(p, d), JSON.stringify(d)]);
+      rows.push([p.id, p.title, r.owner[0] === "g" ? `第 ${r.owner.slice(1)} 組` : `${r.owner.slice(1)} 號`, r.sent ? isLate(session.state, p.id, r) ? "已送出（補交）" : "已送出" : "草稿", r.sent_ms ? new Date(r.sent_ms).toLocaleString("zh-TW") : "", summarize(p, d), JSON.stringify(d)]);
       if (p.type === "sort" && r.attempts && r.attempts.length) r.attempts.forEach((a, i) => rows.push([p.id, "排序第 " + (a.n || i + 1) + " 次", `第 ${r.owner.slice(1)} 組`, a.orderOk && a.descOk ? "答對" : "有錯", fmtSec(a.ms), `順序${a.orderOk ? "對" : "錯"}、說明${a.descOk ? "對" : "錯"}`, JSON.stringify(a)]));
     });
   });
@@ -1774,6 +1877,23 @@ document.addEventListener("click", async e => {
       if (T.jumpTo !== dest || !PS(p.id).open) { dismissSheet(); break; }
       await settle(act.go(dest, p.id)); break;
     }
+    case "golate": {
+      const dest = t.dataset.v, x = PS(p.id);
+      if (T.jumpTo !== dest || !x.open || !makeupOn("late") || !lateAllowed(p, x)) { dismissSheet(); break; }
+      await settle(act.goLate(dest, p.id)); break;
+    }
+    case "lateend": {
+      const id = t.dataset.id;
+      if (!lateList().some(q => q.id === id)) { render(true); break; } // 別台控制台剛收掉，或已經翻回那一頁
+      if (askTwice(t)) break;
+      if (await act.end(id)) toast(`${id} 已收件`);
+      break;
+    }
+    case "mkopen": await makeupOpen(); break;
+    case "mkkeys": { const job = makeupIssue(); render(true); await job; break; }
+    case "mkday": await makeupSet((m, now) => { m.until = Math.max(now, m.until || 0) + MAKEUP_DAY; }); break;
+    case "mkend": await makeupSet((m, now) => { m.until = now; }); break;
+    case "mkoff": if (await makeupSet(m => { m.review = false; })) toast("已全部關閉，QR code 打不開了"); break;
     case "classstart": act.classStart(t.dataset.v === "1"); break;
     case "livehere": liveSync("force"); break;
     case "reopenclass": {
@@ -1899,7 +2019,7 @@ document.addEventListener("click", async e => {
         }
       }
       const s2 = JSON.parse(JSON.stringify(T.session.state || {})); s2.pages = s2.pages || {};
-      if (a === "resetpage") { s2.pages[p.id] = { resetAt: Clock.now() }; if (p.id === "2-2" || p.type === "glove") s2.timer = null; }
+      if (a === "resetpage") { const { at } = s2.pages[p.id] || {}; s2.pages[p.id] = Object.assign({ resetAt: Clock.now() }, at && { at }); /* 教過這一頁的紀錄留著，課後頁才看得到 */ if (p.id === "2-2" || p.type === "glove") s2.timer = null; }
       else { const keep = { products: s2.products, classKey: s2.classKey, geminiUrl: s2.geminiUrl, draftId: s2.draftId };   /* Gemini 連結是一學期設定一次的，重來也保留 */ Object.keys(s2).forEach(k => delete s2[k]); Object.assign(s2, keep, { page: L().pages[0].id, pages: {}, resetAt: Clock.now() }); }
       r = await rpc("lesson_teacher_reset", { p_token: T.token, p_id: T.sid, p_page: a === "resetpage" ? p.id : null, p_state: s2, p_logout: a === "resetall" });
       toast(r && r.ok ? (saved ? "已先下載一份備份。" : "") + (a === "resetpage" ? `${p.id} 已重設` : "整堂課已重設，請學生重新輸入座號") : "沒有成功，請再按一次");
@@ -1982,10 +2102,10 @@ document.addEventListener("toggle", e => {
   T.allNotes = e.target.open; LS.set("lesson-all-notes", T.allNotes);
 }, true);
 document.addEventListener("toggle", e => { if (e.target.id === "d-devices" && e.target.open) loadTokens(); }, true);
-// 「各頁作答一覽」：打開哪一塊才產生那一塊的內容
+// 「各頁作答一覽」和補課的「其他學生」：打開哪一塊才產生那一塊的內容
 document.addEventListener("toggle", e => {
   const id = e.target.id || "";
-  if (!/^d-ov(-|$)/.test(id) || !e.target.isConnected || ovOpen(id) === e.target.open) return;
+  if (!/^d-(ov(-|$)|mk-rest$)/.test(id) || !e.target.isConnected || ovOpen(id) === e.target.open) return;
   if (!T.ovOpen || T.ovOpen.sid !== T.sid) T.ovOpen = { sid: T.sid };
   T.ovOpen[id] = e.target.open; render();
 }, true);
@@ -2002,6 +2122,7 @@ document.addEventListener("change", async e => {
   const t = e.target;
   tapAt = Date.now();
   if (t.dataset.bind === "sharedpc") { T.sharedPc = t.checked; LS.set("lesson-shared-pc", T.sharedPc); return; }
+  if (t.dataset.bind === "mkall") { const on = t.checked; await makeupSet(m => { if (on) m.all = true; else delete m.all; }); render(true); return; }
   if (t.dataset.bind === "recsel") { if (!REC.exporting) { REC.sel[t.dataset.v] = t.value; REC.error = ""; } render(true); return; }
   if (t.dataset.bind === "rep") {
     const reps = JSON.parse(JSON.stringify(T.session.reps || {})); reps[t.dataset.slot] = reps[t.dataset.slot] || {}; reps[t.dataset.slot][t.dataset.g] = +t.value;

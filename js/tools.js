@@ -31,6 +31,7 @@
    學生端 api（SAPI，student.js 建立）：
      api.S（座號 S.seat、組別 S.group、課堂 S.session）、api.val(p, part)、api.setVal(p, part, v)、
      api.save(p, part, send)、api.queueDraft(p, part)、api.render(force)、api.isOpen(p)、api.ps(p)＝這頁狀態、
+     api.solo（課後頁：學生自己看，沒有老師在換頁；講解頁要整頁給看）、
      api.statusBox(p, part)、api.iAmRep(slot)、api.repSeat(slot)、api.mySeats()、api.toast(msg)、api.server(p)
      個人作答 p.scope 不設；小組作答 p.scope = "g"、p.slot = 頁面代號（只有代表能送出）。
    老師端 api（TAPI，teacher.js 建立）：
@@ -148,8 +149,8 @@ if (typeof document !== "undefined") document.addEventListener("click", e => {
    p.slides = [投影片頁碼...]；p.video = { url, label }（選填，投影右上角出現播放影片的按鈕）；p.say = 這頁的英文句子（選填，學生平板可以點來聽） */
 registerTool("slides", {
   student(p, api) {
-    const n = p.slides[Math.min(p.slides.length - 1, api.ps(p).step || 0)];
-    return `<img class="sl-img" src="${TT.slide(n)}" alt="投影片 ${n}">${p.say ? `<div class="sl-say">${p.say.map(s => `<div class="sl-line">${TT.speakBtn(s.en, "")}<span>${TT.bi(s.en, s.zh)}</span></div>`).join("")}</div>` : ""}<p class="small muted">跟著投影看，老師會換下一張。</p>`;
+    const now = p.slides[Math.min(p.slides.length - 1, api.ps(p).step || 0)];
+    return `${(api.solo ? p.slides : [now]).map(n => `<img class="sl-img" src="${TT.slide(n)}" alt="投影片 ${n}">`).join("")}${p.say ? `<div class="sl-say">${p.say.map(s => `<div class="sl-line">${TT.speakBtn(s.en, "")}<span>${TT.bi(s.en, s.zh)}</span></div>`).join("")}</div>` : ""}<p class="small muted">${api.solo ? "這是上課講過的內容。" : "跟著投影看，老師會換下一張。"}</p>`;
   },
   screen(p, x) {
     const i = Math.min(p.slides.length - 1, x.step || 0), n = p.slides[i];

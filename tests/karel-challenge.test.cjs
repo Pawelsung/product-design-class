@@ -25,7 +25,7 @@ function platform() {
   });
   // Karel 的教材檔全部載入（之後哪一節搬到自己的檔案，這裡不用改）
   const karel = fs.readdirSync(root + "js/courses").filter(f => /^g8-karel-.*\.js$/.test(f)).sort().map(f => "courses/" + f.slice(0, -3));
-  for (const f of ["content", "catalog", "courses/g8-karel", ...karel, "common", "tools", "class-manager", "qr-desk", "teacher"]) vm.runInContext(read("js/" + f + ".js").replace(/\nboot\(\);/, ""), ctx);
+  for (const f of ["content", "catalog", "courses/g8-karel", ...karel, "common", "tools", "makeup", "class-manager", "qr-desk", "teacher"]) vm.runInContext(read("js/" + f + ".js").replace(/\nboot\(\);/, ""), ctx);
   vm.runInContext(read("js/tools/karel.js"), ctx);
   const { LESSONS, TOOLS } = vm.runInContext("({ LESSONS, TOOLS })", ctx);
   return { LESSONS, K: TOOLS.karel, posted, status, send: data => listeners[0]({ origin: "https://example.test", source: frame.contentWindow, data }) };

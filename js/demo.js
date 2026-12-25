@@ -275,8 +275,91 @@
         d.cards = d.cards.map(x => x === a.p_swap ? pick : x); d.swap = { from: a.p_swap, to: pick, reason: a.p_reason || "" };
       }
       r.data = d; r.updated_ms = now(); r.updated_by = c.seat; return { ok: true, cards: d.cards };
+    },
+    /* 課後頁（缺席補課、課後回看）：每個座號整堂課一把鑰匙（連結）和一組 8 碼任務碼，老師開放的設定在課堂狀態的 makeup。
+       示範版不擋任務碼連續猜錯。這五支用到 js/makeup.js 的函式，只能在執行時才用（有的測試單獨載這支檔案）。 */
+    lesson_pass_issue: (db, a) => {
+      const c = ctx(db, a.p_code, a.p_device); if (c.err) return { ok: false, error: c.err };
+      if (!passOpen(c.s)) return { ok: false, error: "NOT_OPEN" };
+      const k = passKeys(db, c.s.id, c.seat); return { ok: true, key: k.key, code: k.code, until: passUntil(c.s), now: now() };
+    },
+    // 不必先開放：控制台先領到鑰匙，確定功能能用，才寫開放的設定
+    lesson_teacher_pass_issue: (db, a) => {
+      const s = db.sessions.find(x => x.id === a.p_id); if (!s) return { ok: false, error: "NO_SESSION" };
+      if (s.archived) return { ok: false, error: "ARCHIVED" };
+      const seats = a.p_seats, known = new Set(makeupRoster(s).map(x => x.seat));
+      if (!Array.isArray(seats) || !seats.length || seats.length > 60) return { ok: false, error: "BAD_INPUT" };
+      if (!seats.every(n => known.has(n))) return { ok: false, error: "BAD_SEAT" };
+      return { ok: true, now: now(), list: seats.map(seat => { const k = passKeys(db, s.id, seat); return { seat, key: k.key, code: k.code }; }) };
+    },
+    // 下課了也打得開（lesson_poll 只找上課中的）。課堂狀態只回需要的欄位，不回名單、缺席、離開紀錄和各組分數
+    lesson_pass_open: (db, a) => {
+      const { k, s } = passFind(db, a); if (!s || !passOpen(s)) return { ok: false, error: "NOT_FOUND" };
+      const st = s.state, me = makeupRoster(s).find(x => x.seat === k.seat); if (!me) return { ok: false, error: "NOT_FOUND" };
+      const own = db.responses.filter(r => r.session_id === s.id && r.owner === "p" + k.seat && !r.page.includes("~"));
+      const team = me.absent ? [] : db.responses.filter(r => r.session_id === s.id && r.owner === "g" + me.g && !r.page.includes("~"));
+      const pages = clone(st.pages || {});
+      Object.entries(pages).forEach(([id, x]) => {
+        ["scores", "hist", "duel", "now", "share"].forEach(f => delete x[f]);
+        if (!own.some(r => r.page === id && r.sent)) ["answer", "answers", "why", "published"].forEach(f => delete x[f]); // 還沒交就不給答案
+      });
+      const state = { page: st.page, pages, makeup: { until: passUntil(s) } };
+      ["draftId", "classKey", "products", "resetAt"].forEach(f => { if (st[f] !== undefined) state[f] = st[f]; });
+      return { ok: true, now: now(), status: "active", seat: k.seat, group: me.g, absent: me.absent, key: a.p_key ? null : k.key,
+        until: passUntil(s), writable: st.makeup.pages || [], pages: st.makeup.all ? null : Object.keys(pages).filter(id => pages[id].at),
+        session: { lesson: s.lesson, label: s.class_label, seats: s.seats, groups: Object.fromEntries(Object.entries(s.groups).filter(([, g]) => +g === me.g)), reps: {}, ai_ops: {}, state, rev: s.rev },
+        mine: own.map(pub), grp: team.map(pub), voices: [] };
+    },
+    lesson_pass_save: (db, a) => {
+      if (!a.p_part && (!a.p_value || typeof a.p_value !== "object" || Array.isArray(a.p_value))) return { ok: false, error: "TOO_LARGE" };
+      const { k, s } = passFind(db, { p_key: a.p_key }); if (!s || !passOpen(s)) return { ok: false, error: "NOT_FOUND" };
+      const old = row(db, s.id, a.p_page, "p" + k.seat, false), x = pstate(s.state, a.p_page);
+      // 上一次其實有存到、只是回覆沒收到：要排在其他檢查前面，不然交出後立刻鎖住的頁會變成「沒有送出」
+      if (old && a.p_req && old.last_req === a.p_req) return { ok: true, dup: true, sent_ms: old.sent_ms, updated_ms: old.updated_ms, until: passUntil(s) };
+      if (!(passUntil(s) > now()) || !(s.state.makeup.pages || []).includes(a.p_page)) return { ok: false, error: "CLOSED", until: passUntil(s) };
+      // 只擋老師現在給全班、或停給某一組看的那一頁。留著補交的頁也一直開著，但老師已經在上別頁了
+      if (s.active && x.open && (s.state.page === a.p_page || Object.values(s.state.hold || {}).includes(a.p_page))) return { ok: false, error: "IN_CLASS" };
+      if (old && old.sent && x.published) return { ok: false, error: "READ_ONLY" }; // 交過又看過答案
+      if ((old ? old.updated_ms : null) !== (a.p_seen ?? null)) return { ok: false, error: "STALE", row: old ? pub(old) : null }; // 別的地方改過
+      const r = old || row(db, s.id, a.p_page, "p" + k.seat, true);
+      r.data = a.p_part ? Object.assign({}, r.data, { [a.p_part]: a.p_value }) : a.p_value;
+      if (a.p_send) { r.sent = clone(r.data); r.sent_ms = now(); }
+      r.updated_ms = now(); r.updated_by = k.seat; r.last_req = a.p_req;
+      return { ok: true, sent_ms: r.sent_ms, updated_ms: r.updated_ms, until: passUntil(s) };
+    },
+    // 同一班較早的課堂裡，還開著、自己還有沒交的
+    lesson_pass_pending: (db, a) => {
+      const c = ctx(db, a.p_code, a.p_device); if (c.err) return { ok: false, error: c.err };
+      const key = c.s.state.classKey, t = now();
+      const list = !key ? [] : db.sessions.filter(s => s.id !== c.s.id && s.state.classKey === key && s.created_at < c.s.created_at && !s.archived && passOpen(s) && passUntil(s) > t && makeupRoster(s).some(x => x.seat === c.seat))
+        .sort((x, y) => x.created_at.localeCompare(y.created_at)).flatMap(s => {
+          const left = (s.state.makeup.pages || []).filter(id => !(row(db, s.id, id, "p" + c.seat, false) || {}).sent).length;
+          if (!left) return [];
+          const k = passKeys(db, s.id, c.seat);
+          return [{ lesson: s.lesson, page: "*", until: passUntil(s), left, key: k.key, code: k.code }];
+        });
+      return { ok: true, list, now: t };
     }
   };
+  const passOpen = s => !!s.state.makeup && s.state.makeup.review !== false;
+  const passUntil = s => { const v = s.state.makeup && s.state.makeup.until; return v == null ? null : +v; };
+  function passFind(db, a) {
+    const code = String(a.p_code || "").replace(/\s/g, "").toUpperCase();
+    const k = (db.passes || []).find(x => a.p_key ? x.key === a.p_key : code && x.code === code), s = k && db.sessions.find(x => x.id === k.session_id && !x.archived);
+    return { k, s };
+  }
+  /* 這個座號整堂課的鑰匙：由課堂和座號算出來，重領幾次都一樣 */
+  function passKeys(db, sid, seat) {
+    db.passes = db.passes || [];
+    let k = db.passes.find(x => x.session_id === sid && x.seat === seat);
+    if (!k) {
+      const make = (chars, n, salt) => Array.from({ length: n }, (_, i) => seededShuffle([...chars], [sid, seat, salt, i].join(":"))[0]).join("");
+      let salt = 0, c;
+      do c = make("ABCDEFGHJKMNPQRSTUVWXYZ23456789", 8, "code" + salt++); while (db.passes.some(x => x.code === c));
+      k = { key: make("0123456789abcdef", 24, "key"), code: c, session_id: sid, seat }; db.passes.push(k);
+    }
+    return k;
+  }
 
   rpc = async function (fn, args) {
     if (TRY) await TRY.gate();

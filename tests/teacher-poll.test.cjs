@@ -29,7 +29,7 @@ function teacher(first, mode = "console") {
   });
   const run = src => vm.runInContext(src, context);
   const load = file => run(fs.readFileSync(path.join(__dirname, "../js", file + ".js"), "utf8"));
-  ["content", "catalog", "common", "tools", "focus", "class-manager"].forEach(load);
+  ["content", "catalog", "common", "tools", "makeup", "focus", "class-manager"].forEach(load);
   context.rpc = (fn, args) => {
     // 這幾個和主要輪詢分開抓，失敗也不影響課堂
     if (/^lesson_(teacher_focus|teacher_live|course_names)$/.test(fn)) return Promise.resolve({ ok: false });

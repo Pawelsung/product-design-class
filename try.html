@@ -13,36 +13,37 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&family=JetBrains+Mono:wght@500;700&display=swap" crossorigin="anonymous">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@chiron-fonts/zev-hei-tc-webfont@0.0.8/css/zevheitc_n.css" crossorigin="anonymous">
-<link rel="stylesheet" href="css/style.css?v=20261225-4">
-<link rel="stylesheet" href="css/teacher-notebook.css?v=20261225-4">
-<link rel="stylesheet" href="css/teacher-notebook-pages.css?v=20261225-4">
-<link rel="stylesheet" href="css/projection.css?v=20261225-4">
-<link rel="stylesheet" href="css/sketch-wall.css?v=20261225-4">
+<link rel="stylesheet" href="css/style.css?v=20261225-5">
+<link rel="stylesheet" href="css/teacher-notebook.css?v=20261225-5">
+<link rel="stylesheet" href="css/teacher-notebook-pages.css?v=20261225-5">
+<link rel="stylesheet" href="css/projection.css?v=20261225-5">
+<link rel="stylesheet" href="css/sketch-wall.css?v=20261225-5">
 </head>
 <body>
 <main id="app"><div class="t-wrap"><p class="muted">載入中…</p></div></main>
-<script src="js/error-log.js?v=20261225-4"></script>
+<script src="js/error-log.js?v=20261225-5"></script>
 <script src="js/vendor/qrcode-1.4.4.min.js"></script>
-<script src="js/content.js?v=20261225-4"></script>
-<script src="js/catalog.js?v=20261225-4"></script>
-<script src="js/courses/g8-energy.js?v=20261225-4"></script>
-<script src="js/courses/g7-research.js?v=20261225-4"></script>
-<script src="js/courses/g8-karel.js?v=20261225-4"></script>
-<script src="js/art.js?v=20261225-4"></script>
-<script src="js/common.js?v=20261225-4"></script>
-<script src="js/focus.js?v=20261225-4"></script>
-<script src="js/tools.js?v=20261225-4"></script>
-<script src="js/course-index.js?v=20261225-4"></script>
-<script src="js/course-loader.js?v=20261225-4"></script>
-<script src="js/sketch-api.js?v=20261225-4"></script>
-<script src="js/sketch-rules.js?v=20261225-4"></script>
-<script src="js/sketch-wall.js?v=20261225-4"></script>
-<script src="js/tools/sketch.js?v=20261225-4"></script>
+<script src="js/content.js?v=20261225-5"></script>
+<script src="js/catalog.js?v=20261225-5"></script>
+<script src="js/courses/g8-energy.js?v=20261225-5"></script>
+<script src="js/courses/g7-research.js?v=20261225-5"></script>
+<script src="js/courses/g8-karel.js?v=20261225-5"></script>
+<script src="js/art.js?v=20261225-5"></script>
+<script src="js/common.js?v=20261225-5"></script>
+<script src="js/focus.js?v=20261225-5"></script>
+<script src="js/tools.js?v=20261225-5"></script>
+<script src="js/makeup.js?v=20261225-5"></script>
+<script src="js/course-index.js?v=20261225-5"></script>
+<script src="js/course-loader.js?v=20261225-5"></script>
+<script src="js/sketch-api.js?v=20261225-5"></script>
+<script src="js/sketch-rules.js?v=20261225-5"></script>
+<script src="js/sketch-wall.js?v=20261225-5"></script>
+<script src="js/tools/sketch.js?v=20261225-5"></script>
 <!-- 備課試上：資料庫換成這台電腦瀏覽器裡的假資料（js/try.js、js/demo.js）。這四段以外的程式與樣式要和 teacher.html 完全一樣（tests/try-pages.test.cjs 會檢查） -->
-<script>/* 本機開發才有的老師限定資料，正式網站不會下載 */ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) document.write('<script src="js/demo-private.js?v=20261225-4"><\/script>');</script>
-<script src="js/try.js?v=20261225-4"></script>
-<script src="js/sketch-demo.js?v=20261225-4"></script>
-<script src="js/demo.js?v=20261225-4"></script>
+<script>/* 本機開發才有的老師限定資料，正式網站不會下載 */ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) document.write('<script src="js/demo-private.js?v=20261225-5"><\/script>');</script>
+<script src="js/try.js?v=20261225-5"></script>
+<script src="js/sketch-demo.js?v=20261225-5"></script>
+<script src="js/demo.js?v=20261225-5"></script>
 <script>
   /* 上面兩支少載到任何一支就停在這裡，不讓後面的程式啟動：不然這一頁會變成正式的頁，動到真的課（連線另外由 js/common.js 擋住） */
   if (!(window.TRY && window.DEMO)) {
@@ -53,15 +54,15 @@
     window.stop();
   }
 </script>
-<script src="js/qr-desk.js?v=20261225-4"></script>
-<script src="js/class-manager.js?v=20261225-4"></script>
-<script src="js/records.js?v=20261225-4"></script>
-<script src="js/scores.js?v=20261225-4"></script>
-<script src="js/records-data.js?v=20261225-4"></script>
-<script src="js/records-course.js?v=20261225-4"></script>
-<script src="js/records-compare.js?v=20261225-4"></script>
-<script src="js/teacher.js?v=20261225-4"></script>
-<script src="js/sw-register.js?v=20261225-4"></script>
+<script src="js/qr-desk.js?v=20261225-5"></script>
+<script src="js/class-manager.js?v=20261225-5"></script>
+<script src="js/records.js?v=20261225-5"></script>
+<script src="js/scores.js?v=20261225-5"></script>
+<script src="js/records-data.js?v=20261225-5"></script>
+<script src="js/records-course.js?v=20261225-5"></script>
+<script src="js/records-compare.js?v=20261225-5"></script>
+<script src="js/teacher.js?v=20261225-5"></script>
+<script src="js/sw-register.js?v=20261225-5"></script>
 <script>
   // 圖片先預先載入，換頁時不會等
   Object.values(IMAGES).forEach(src => { const i = new Image(); i.src = src; });

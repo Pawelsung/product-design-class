@@ -133,3 +133,21 @@ html.st-paper .stm-zh, html.st-paper .fd-sum .unset, html.st-paper .fd-sum .unse
 html.st-paper .stm-core { color: #6e5310; }
 html.st-paper .e4-tip-ic { color: var(--ink); }
 html.st-paper .hh-out { color: #7a5500; }
+
+/* ---------- 課後頁（缺席補課、課後回看）：只有 index.html#p=… 的畫面有這些 class ---------- */
+/* 翻頁列固定在最下面，內容多留一段空白才不會被擋住 */
+html.st-paper .st-main.aft { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+html.st-paper .aft-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; justify-content: center; gap: 10px; background: var(--bg); border-top: 2px solid var(--ink);
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+html.st-paper .aft-nav .btn { flex: 1 1 0; max-width: 420px; min-height: 48px; }
+/* 進度列：深綠＝看過或已交、黃底深框＝現在這一頁、灰＝還沒、虛線＝上課才做 */
+html.st-paper .aft-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: .92rem; color: var(--muted); }
+html.st-paper .aft-bar b { color: var(--ink); }
+html.st-paper .aft-cells { display: flex; flex-wrap: wrap; gap: 4px; }
+html.st-paper .aft-cells i { box-sizing: border-box; width: 16px; height: 16px; border-radius: 4px; background: var(--line); }
+html.st-paper .aft-cells i.done { background: var(--green); }
+html.st-paper .aft-cells i.skip { background: transparent; border: 1.5px dashed #829586; }
+html.st-paper .aft-cells i.now { background: var(--stp-mark); border: 2px solid var(--ink); }
+/* 投票頁還沒選時的提示：課後沒有老師收票，改成截止前；不能寫的頁不用提示 */
+html.st-paper .st-main.aft .big-choices + .status-line:empty::before { content: "點一個答案就會送出，截止前可以改選。"; }
+html.st-paper .st-main.aft-ro .big-choices + .status-line:empty { display: none; }

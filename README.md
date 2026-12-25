@@ -167,6 +167,7 @@ PDF 在瀏覽器本機產生：A4 直式、每頁 2×3 張、有組別標籤與�
   - `sw-register`：收到「有新版本」時，投影、學生頁、老師控制台各自怎麼反應。
   - `karel-lab`：Karel Lab 被老師收件或換頁關掉時的說明、背景預先下載 Python 環境。
   - `course-loader`：`js/course-index.js` 和教材檔對得上。
+  - `makeup-rules`、`makeup-pass`、`makeup-student`、`makeup-teacher`、`makeup-demo`：補課與課後回看（開關在 `js/makeup.js`，正式網站預設關，本機示範模式自動開）。開關關著時畫面和請求都和原本一樣；同一個連結開在兩個地方時不互相蓋掉；老師開放、截止、每人的 QR code。
   - `try-core`、`try-pages`、`try-entry`：備課試上不寫正式資料庫、不動到正式頁存的東西、結束後清乾淨；少載到程式就停住；入口開關。
 - 程式檢查（lint）：第一次先 `npm install`（只裝檢查用的 ESLint，裝在 `node_modules/`，不會上傳；網站本身不需要安裝任何東西），之後 `npm run lint`。只抓真的錯誤：用到沒宣告的名稱、重複的物件欄位、永遠跑不到的程式、`typeof` 打錯字等等，不管排版。`error` 要修到 0 才能合併（GitHub 上也會跑）；`warning` 只是提醒有變數沒用到。規則和「別支檔案的全域變數怎麼認」寫在 `eslint.config.js` 開頭。`npm test` 等同 `node --test tests/*.cjs`。
 - 忘了更新版本號的防呆：`bash tools/check-version.sh` 會在「改了 `css/`、`js/` 卻沒換 `?v=`」時擋下。清單外的網頁寫了日期版本號也會擋下。每份 clone 執行一次 `git config core.hooksPath .githooks`，之後每次 commit 都會自動檢查；GitHub 上的 PR 與 push 到 main 也會跑同樣的檢查和全部測試（`.github/workflows/check-version.yml`）。
