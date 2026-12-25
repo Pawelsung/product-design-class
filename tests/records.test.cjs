@@ -27,7 +27,7 @@ function setup() {
     } }
   });
   const run = src => vm.runInContext(src, ctx);
-  for (const name of ["content", "catalog", "common", "tools", "focus", "class-manager", "records", "teacher"]) {
+  for (const name of ["content", "catalog", "common", "tools", "makeup", "focus", "class-manager", "records", "teacher"]) {
     run(fs.readFileSync(path.join(__dirname, "../js", name + ".js"), "utf8").replace(/\nboot\(\);/, ""));
   }
   run("render = toast = refresh = () => {}");

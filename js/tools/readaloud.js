@@ -145,6 +145,10 @@
       done.forEach(id => { tries[id] = Math.random() < .6 ? 0 : 1 + Math.floor(Math.random() * 3); });
       return { done, tries };
     },
+    /* 排句子沒有對錯分數（點錯不扣分），有沒有完成看「已交」就好 */
+    score() { return null; },
+    /* 老師給的組別朗讀分沒有滿分，不能混進得分率：另外列一欄，不加進合計。這一組還沒有分數就回 null */
+    scoreExtra(p, { x, g }) { const l = (x.scores || {})[g] || []; return l.length ? { label: "口說加分", value: groupTotal(l) } : null; },
     summary(p, d) {
       const done = d.done || [], total = (p.sentences || []).length;
       if (!done.length) return "";

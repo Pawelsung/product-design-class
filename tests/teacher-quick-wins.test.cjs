@@ -147,7 +147,7 @@ test("1-1 結束這堂課：重畫後第二下才真的結束", async () => {
 test("1-1 程式裡不再把確認狀態記在按鈕上", () => {
   const src = require("./course-fixture.cjs").read("js/teacher.js");
   assert.doesNotMatch(src, /dataset\.confirm/);
-  assert.equal(src.match(/askTwice\(t\)/g).length, 7, "nextfrom、rerole、resetpage／resetall／archive、close、notereset、memodel 共用同一個函式");
+  assert.equal(src.match(/askTwice\(t\)/g).length, 8, "nextfrom、lateend、rerole、resetpage／resetall／archive、close、notereset、memodel 共用同一個函式");
 });
 
 /* ---------- 1-2 忙碌時按按鈕 ---------- */

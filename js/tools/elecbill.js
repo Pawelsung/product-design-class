@@ -146,6 +146,13 @@
       const kwh = num(kwhOf(w, h));
       return { guesses, mine: { name, w, h, kwh, cost: num(kwh * rate) } };
     },
+    /* 計分：猜對的題數／教材的題數。送出的是「算我家」，所以可能還沒猜完：沒猜的不算對，備註寫只猜幾題；完全沒猜不計分。
+       猜題沒有送出鈕，猜了就不能改；送出後才回頭補猜的題只存在草稿（row.data），也要算，和投影的猜對率一致。 */
+    score(p, { data, row }) {
+      const all = [].concat(data.guesses || [], row?.data?.guesses || []);
+      const pairs = p.pairs || [], g = pairs.map((_, i) => all.find(y => y?.i === i)).filter(Boolean), left = g.length < pairs.length;
+      return g.length ? { got: g.filter(y => y.ok).length, max: pairs.length, note: left ? `只猜 ${g.length} 題` : "", partial: left } : null;
+    },
     summary(p, d) {
       const g = d.guesses || [], m = d.mine;
       const a = g.length ? `猜對 ${g.filter(x => x.ok).length}/${g.length}` : "";

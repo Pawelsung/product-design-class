@@ -163,7 +163,7 @@ function tablet() {
     localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) },
     setInterval() {}, clearTimeout: id => timers.delete(id), setTimeout: (cb, ms) => { timers.set(cb, ms); return cb; } });
   const run = src => vm.runInContext(src, context);
-  for (const f of ["content", "catalog", "common", "tools", "focus"]) run(fs.readFileSync(path.join(ROOT, "js", f + ".js"), "utf8"));
+  for (const f of ["content", "catalog", "common", "tools", "makeup", "focus"]) run(fs.readFileSync(path.join(ROOT, "js", f + ".js"), "utf8"));
   run('registerTool("sketch", { answerable: true, student: p => "[畫板:" + p.id + ":" + p.title + ":" + p.prompt + "]" })');
   run(fs.readFileSync(path.join(ROOT, "js/student.js"), "utf8"));
   context.rpc = () => replies.shift();

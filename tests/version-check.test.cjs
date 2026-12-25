@@ -25,7 +25,7 @@ function ownPages() {
 
 test("兩支腳本都讀同一份網頁清單", () => {
   for (const f of ["tools/bump-version.sh", "tools/check-version.sh"]) assert.match(read(f), /source tools\/pages\.sh/, f);
-  for (const p of ["index.html", "teacher.html", "karel/notes.html"]) assert.ok(listed.includes(p), p + " 要在清單裡");
+  for (const p of ["index.html", "teacher.html", "try.html", "try-student.html", "karel/notes.html"]) assert.ok(listed.includes(p), p + " 要在清單裡");
   for (const p of listed) assert.ok(fs.existsSync(path.join(root, p)), "清單裡的 " + p + " 不存在");
 });
 
@@ -65,6 +65,8 @@ function repo(t) {
   write(dir, "index.html", `<link rel="stylesheet" href="css/style.css?${v}"><script src="js/common.js?${v}"></script>`);
   write(dir, "teacher.html", `<link rel="stylesheet" href="css/style.css?${v}"><script src="js/vendor/qr.min.js"></script>`);
   write(dir, "karel/notes.html", `<link rel="stylesheet" href="../css/style.css?${v}"><link rel="stylesheet" href="notes.css">`);
+  // 清單裡其他的網頁（例如 try.html）也要有，不然 bump 會因為找不到檔案失敗；以後清單變長不用改這裡
+  for (const p of listed) if (!fs.existsSync(path.join(dir, p))) write(dir, p, `<script src="js/common.js?${v}"></script>`);
   write(dir, "karel/index.html", `<script src="./app.js"></script>`);
   write(dir, "karel/app.js", "1");
   write(dir, "karel/codemirror/demo.html", `<script src="x.js?${v}"></script>`);
@@ -90,8 +92,7 @@ test("check：沒有改動時通過，第三方資料夾裡的網頁不算", t =
 
 test("check：karel/notes.html 停在舊版本號會被擋下", t => {
   const dir = repo(t);
-  write(dir, "index.html", fs.readFileSync(path.join(dir, "index.html"), "utf8").replace(VER, "v=20260102-1"));
-  write(dir, "teacher.html", fs.readFileSync(path.join(dir, "teacher.html"), "utf8").replace(VER, "v=20260102-1"));
+  for (const p of listed) if (p !== "karel/notes.html") write(dir, p, fs.readFileSync(path.join(dir, p), "utf8").replace(VER, "v=20260102-1"));
   const r = check(dir);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /不一致/);
@@ -117,8 +118,8 @@ test("check：改了 css 沒換版本號會被擋下，執行 bump 之後通過"
 
   assert.equal(bump(dir).status, 0);
   const seen = new Set();
-  for (const p of ["index.html", "teacher.html", "karel/notes.html"]) for (const v of fs.readFileSync(path.join(dir, p), "utf8").match(VER)) seen.add(v);
-  assert.equal(seen.size, 1, "三張網頁要換成同一個版本號");
+  for (const p of listed) for (const v of fs.readFileSync(path.join(dir, p), "utf8").match(VER)) seen.add(v);
+  assert.equal(seen.size, 1, "清單裡每一張網頁都要換成同一個版本號");
   assert.ok(!seen.has("v=20260101-1"));
   assert.match(fs.readFileSync(path.join(dir, "karel/codemirror/demo.html"), "utf8"), /v=20260101-1/, "第三方資料夾不改");
   assert.deepEqual(fs.readdirSync(dir).filter(f => f.endsWith(".bak")), []);

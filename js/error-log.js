@@ -51,12 +51,14 @@ const ERRLOG = (function () {
   }
   const num = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0; };
 
-  /* 這一頁是學生頁、控制台還是投影；目前課堂頁面代號與座號（拿得到才記）。
+  /* 這一頁是學生頁、控制台還是投影；備課試上（try.html、try-student.html）另外標 try: true，才不會和真的上課混在一起。
+     目前課堂頁面代號與座號（拿得到才記）。
      S、T 是 student.js、teacher.js 的全域狀態，還沒載入時讀它會丟錯，所以分開包起來。 */
   function where() {
     const w = { view: "student" };
     try {
-      if (/teacher\.html$/.test(location.pathname)) w.view = /[?&]mode=screen(&|$)/.test(location.search) ? "screen" : "console";
+      if (/\/try(-student)?\.html$/.test(location.pathname)) w.try = true;
+      if (/(teacher|\/try)\.html$/.test(location.pathname)) w.view = /[?&]mode=screen(&|$)/.test(location.search) ? "screen" : "console";
     } catch (e) {}
     let ses = null;
     try { if (w.view === "student") { ses = S.session; const seat = num(S.seat); if (seat && seat < 100) w.seat = seat; } } catch (e) {}
@@ -105,7 +107,7 @@ const ERRLOG = (function () {
       e.n = 1;
 
       const list = load().slice();
-      const same = x => x.kind === e.kind && x.msg === e.msg && (x.src || "") === (e.src || "") && (x.line || 0) === (e.line || 0) && (x.fn || "") === (e.fn || "");
+      const same = x => x.kind === e.kind && x.msg === e.msg && (x.src || "") === (e.src || "") && (x.line || 0) === (e.line || 0) && (x.fn || "") === (e.fn || "") && !!x.try === !!e.try;
       for (let i = list.length - 1; i >= 0; i--) {
         const x = list[i];
         if (same(x) && now - (x.last || x.t || 0) < MERGE_MS) {
@@ -133,6 +135,7 @@ const ERRLOG = (function () {
       const out = [`錯誤記錄（只存在這台裝置）　共 ${rows.length} 筆　匯出時間 ${when(Date.now())}`];
       rows.forEach((x, i) => {
         const head = [`#${i + 1}`, when(x.t), x.kind, VIEW[x.view] || x.view || ""];
+        if (x.try) head.push("備課試上");
         if (x.lesson) head.push(`課程 ${x.lesson}`);
         if (x.page) head.push(`頁面 ${x.page}`);
         if (x.seat) head.push(`座號 ${x.seat}`);

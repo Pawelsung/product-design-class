@@ -169,6 +169,27 @@
     else send(cmd === "pause" ? "pauseVideo" : "playVideo");
   }
 
+  /* 學生平板上的一張卡，揭曉到第 r 段 */
+  function studentCard(c, r) {
+    let h = c.head ? `<h2 class="ls-s-head">${bi(c.head)}</h2>` : "";
+    const line = (o, shown) => shown === false ? "" : `<div class="ls-s-line">${TT.speakBtn(o.en, "")}<span>${bi(o)}</span></div>`;
+    switch (c.kind) {
+      case "cover": case "end": h += `<div class="ls-s-cover">${c.num ? `<b>${esc(c.num)}</b>` : ""}${bi(c)}</div>`; break;
+      case "points": h += c.items.map((it, i) => line(it, !c.reveal || i + 1 <= r)).join(""); break;
+      case "big": h += line(c); break;
+      case "vs": h += [c.left, c.right].map(s => `<div class="ls-s-side"><h3>${s.icon || ""} ${bi(s)}</h3>${(s.lines || []).map(l => line(l, !c.reveal || r >= 1)).join("")}</div>`).join(""); break;
+      case "flow": h += `<div class="ls-s-flow">${c.items.filter((it, i) => !c.reveal || i + 1 <= r).map(it => `<span>${it.icon || ""} ${bi(it)}</span>`).join("<i>→</i>")}</div>`; break;
+      case "quiz": h += c.items.map((it, i) => `<div class="ls-s-q"><span class="ic">${it.icon || ""}</span>${bi(it)}<b>${i + 1 <= r ? esc(it.ans) : "?"}</b></div>${i + 1 <= r && it.say ? line(it.say) : ""}`).join(""); break;
+      case "youtube": h += `<p class="ls-s-watch">📺 ${TT.bi("Watch the video on the screen.", "看投影上的影片")}</p>${(c.ask || []).map(a => line(a)).join("")}`; break;
+      case "photo": h += `<img class="ls-s-img" src="${esc(c.src)}"${imgSize(c.src)} loading="lazy" decoding="async" alt="">${(c.steps || []).map(s => line(s)).join("")}${c.table ? table(c.table) : ""}`; break;
+      case "gallery": h += c.items.map(it => `<figure class="ls-s-fig"><img class="ls-s-img" src="${esc(it.src)}"${imgSize(it.src)} loading="lazy" decoding="async" alt="">${it.en || it.zh ? `<figcaption>${bi(it)}</figcaption>` : ""}</figure>`).join(""); break;
+      case "table": h += table(c); break;
+      case "html": h += c.student ? c.student : `<p class="small muted">看投影上的圖。</p>`; break;
+    }
+    if (c.say) h += `<div class="ls-s-say"><span class="small muted">Say it 跟著說</span>${c.say.map(s => line(s)).join("")}</div>`;
+    return `<div class="ls-s">${h}</div>`;
+  }
+
   registerTool("lesson", {
     steps(p, x) {
       const a = flat(p), n = Math.min(a.length - 1, x.step || 0), [ci, r] = a[n];
@@ -181,24 +202,10 @@
       };
     },
     student(p, api) {
-      const [ci, r] = at(p, api.ps(p).step), c = p.cards[ci];
-      let h = c.head ? `<h2 class="ls-s-head">${bi(c.head)}</h2>` : "";
-      const line = (o, shown) => shown === false ? "" : `<div class="ls-s-line">${TT.speakBtn(o.en, "")}<span>${bi(o)}</span></div>`;
-      switch (c.kind) {
-        case "cover": case "end": h += `<div class="ls-s-cover">${c.num ? `<b>${esc(c.num)}</b>` : ""}${bi(c)}</div>`; break;
-        case "points": h += c.items.map((it, i) => line(it, !c.reveal || i + 1 <= r)).join(""); break;
-        case "big": h += line(c); break;
-        case "vs": h += [c.left, c.right].map(s => `<div class="ls-s-side"><h3>${s.icon || ""} ${bi(s)}</h3>${(s.lines || []).map(l => line(l, !c.reveal || r >= 1)).join("")}</div>`).join(""); break;
-        case "flow": h += `<div class="ls-s-flow">${c.items.filter((it, i) => !c.reveal || i + 1 <= r).map(it => `<span>${it.icon || ""} ${bi(it)}</span>`).join("<i>→</i>")}</div>`; break;
-        case "quiz": h += c.items.map((it, i) => `<div class="ls-s-q"><span class="ic">${it.icon || ""}</span>${bi(it)}<b>${i + 1 <= r ? esc(it.ans) : "?"}</b></div>${i + 1 <= r && it.say ? line(it.say) : ""}`).join(""); break;
-        case "youtube": h += `<p class="ls-s-watch">📺 ${TT.bi("Watch the video on the screen.", "看投影上的影片")}</p>${(c.ask || []).map(a => line(a)).join("")}`; break;
-        case "photo": h += `<img class="ls-s-img" src="${esc(c.src)}"${imgSize(c.src)} loading="lazy" decoding="async" alt="">${(c.steps || []).map(s => line(s)).join("")}${c.table ? table(c.table) : ""}`; break;
-        case "gallery": h += c.items.map(it => `<figure class="ls-s-fig"><img class="ls-s-img" src="${esc(it.src)}"${imgSize(it.src)} loading="lazy" decoding="async" alt="">${it.en || it.zh ? `<figcaption>${bi(it)}</figcaption>` : ""}</figure>`).join(""); break;
-        case "table": h += table(c); break;
-        case "html": h += c.student ? c.student : `<p class="small muted">看投影上的圖。</p>`; break;
-      }
-      if (c.say) h += `<div class="ls-s-say"><span class="small muted">Say it 跟著說</span>${c.say.map(s => line(s)).join("")}</div>`;
-      return `<div class="ls-s">${h}</div><p class="small muted">跟著投影看，老師會換下一步。</p>`;
+      // 課後頁沒有老師換下一張：整頁的卡依序排下來，全部揭曉
+      if (api.solo) return `${p.cards.map(c => studentCard(c, reveals(c))).join("")}<p class="small muted">這是上課講過的內容。</p>`;
+      const [ci, r] = at(p, api.ps(p).step);
+      return `${studentCard(p.cards[ci], r)}<p class="small muted">跟著投影看，老師會換下一步。</p>`;
     },
     screen(p, x, api) {
       const [ci, r] = at(p, x.step), c = p.cards[ci];

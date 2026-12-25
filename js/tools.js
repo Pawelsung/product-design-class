@@ -16,6 +16,14 @@
      tally(p, api)          // → { all, done, empty }：誰該交、誰交了（不給就看有沒有送出；empty 是 all 為空時的說明）
      progress(p, api)       // → 控制台「作答進度」HTML（不給就用預設）
      summary(p, data)       // → CSV 一格文字
+     detail(p, d)           // 選填 → 學習紀錄列印用的 HTML（d＝作答，可能是草稿）；沒寫就用 esc(summary)
+     score(p, ctx)          // 選填 → { got, max, note, partial }，或 null（沒有客觀分數、資料看不懂）。給課程成績表、跨班對照用
+                            //   partial: true＝沒做完或沒登錄完，分數會偏低；note 會寫進成績表的備註
+                            //   ctx = { data, row, owner, g, seat, x, session }：data＝已送出的那一份作答、row＝整列、owner＝"g組別" 或 "p座號"、
+                            //   g＝組別、seat＝座號（算在組上時是 null）、x＝這一頁的 state.pages[id]（沒有就是 {}）、session＝那一堂課
+                            //   還沒送出時不會呼叫。滿分從教材 p 算，不用學生資料裡的。只能用 ctx，不能用 T（這支學生頁也會載入）
+     scoreBy: "g"           // 選填：分數算在組上，但頁面沒寫 scope: "g"（目前只有 contest）。不看有沒有作答，一律呼叫 score，data 可能是 null
+     scoreExtra(p, ctx)     // 選填 → { label, value } 或 null：另外列一欄、不加進合計的加分（沒有滿分，例如口說加分）。不看有沒有交，data 可能是 null
      demo(p, { seat, g, state })  // → 示範模式「模擬全班作答」用的一份範例資料（個人頁有 seat；小組頁只有 g）
      css: "..."             // 這個工具的樣式（自動加進頁面一次）；class 名稱請用工具名稱開頭，避免撞名
    })
@@ -23,6 +31,7 @@
    學生端 api（SAPI，student.js 建立）：
      api.S（座號 S.seat、組別 S.group、課堂 S.session）、api.val(p, part)、api.setVal(p, part, v)、
      api.save(p, part, send)、api.queueDraft(p, part)、api.render(force)、api.isOpen(p)、api.ps(p)＝這頁狀態、
+     api.solo（課後頁：學生自己看，沒有老師在換頁；講解頁要整頁給看）、
      api.statusBox(p, part)、api.iAmRep(slot)、api.repSeat(slot)、api.mySeats()、api.toast(msg)、api.server(p)
      個人作答 p.scope 不設；小組作答 p.scope = "g"、p.slot = 頁面代號（只有代表能送出）。
    老師端 api（TAPI，teacher.js 建立）：
@@ -140,8 +149,8 @@ if (typeof document !== "undefined") document.addEventListener("click", e => {
    p.slides = [投影片頁碼...]；p.video = { url, label }（選填，投影右上角出現播放影片的按鈕）；p.say = 這頁的英文句子（選填，學生平板可以點來聽） */
 registerTool("slides", {
   student(p, api) {
-    const n = p.slides[Math.min(p.slides.length - 1, api.ps(p).step || 0)];
-    return `<img class="sl-img" src="${TT.slide(n)}" alt="投影片 ${n}">${p.say ? `<div class="sl-say">${p.say.map(s => `<div class="sl-line">${TT.speakBtn(s.en, "")}<span>${TT.bi(s.en, s.zh)}</span></div>`).join("")}</div>` : ""}<p class="small muted">跟著投影看，老師會換下一張。</p>`;
+    const now = p.slides[Math.min(p.slides.length - 1, api.ps(p).step || 0)];
+    return `${(api.solo ? p.slides : [now]).map(n => `<img class="sl-img" src="${TT.slide(n)}" alt="投影片 ${n}">`).join("")}${p.say ? `<div class="sl-say">${p.say.map(s => `<div class="sl-line">${TT.speakBtn(s.en, "")}<span>${TT.bi(s.en, s.zh)}</span></div>`).join("")}</div>` : ""}<p class="small muted">${api.solo ? "這是上課講過的內容。" : "跟著投影看，老師會換下一張。"}</p>`;
   },
   screen(p, x) {
     const i = Math.min(p.slides.length - 1, x.step || 0), n = p.slides[i];

@@ -211,6 +211,8 @@
       const last = ms.strong || ms.fast || { a: 12, b: 24 };
       return { missions: ms, ratio: ratioOf(last.a, last.b) };
     },
+    /* 計分：完成的任務數／3 */
+    score(p, { data }) { const ms = data.missions; return ms ? { got: MISSIONS.filter(m => ms[m.k]).length, max: MISSIONS.length } : null; },
     summary(p, d) {
       const ms = d.missions || {}, n = MISSIONS.filter(m => ms[m.k]).length;
       return `任務 ${n}/3` + (ms.fast ? `・快：主動 ${ms.fast.a}→被動 ${ms.fast.b}` : "") + (ms.strong ? `・力：主動 ${ms.strong.a}→被動 ${ms.strong.b}` : "") + (ms.turn ? "・轉向 ✓" : "") + (d.ratio ? `・最後齒輪比 ${d.ratio}` : "");

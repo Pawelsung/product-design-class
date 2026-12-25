@@ -62,6 +62,12 @@ test("能源分類：玩完一局會送出成績，投影看得到", async () =>
 - **`console.error` 會讓測試失敗**：網站只在接住不該發生的例外時才印。
 - **亂數**：工具會洗牌，要固定順序傳 `random: 0.5`（`openStudent({ room, seat, random: 0.5 })`）。
 - `classroom()` 是簡化的伺服器：不檢查「已收件」「不是代表」這類權限，要測被拒絕的情況請自己用 `rpc.once` 回錯誤。
+- **行內 `<script>` 不會執行**，也沒有 `window.stop`、`navigator.locks`、`indexedDB`。要測的話自己用 `before(env)` 放替身，
+  寫法看 `tests/try-core.test.cjs` 的 `fakeLocks()`、`fakeIndexedDB()` 和 `tests/try-pages.test.cjs` 的 `openBroken()`。
+- **備課試上與示範模式的假資料庫每次等 60 毫秒**，直接 `await env.click()` 會永遠等不到。要先點、讓時間走、再等：
+  `const job = env.click(目標); await room.tick(700); await job;`（`tests/try-core.test.cjs` 的 `press()`）。停住的分頁永遠不會回應，那時不要等 `job`。
+- **試上頁的 `env.rpc` 記的是「真的連到正式資料庫」的呼叫**，走假資料庫的不會出現在裡面。`storage` 事件不會自動傳到別的分頁，
+  要用 `env.fire(env.window, "storage", { key, newValue })`。
 - 簡易 DOM 沒有版面、不會套 CSS；遇到不支援的選擇器會直接說。真的要看畫面請用 `tools/ui-check-run.cjs`。
 
 ## 新測試怎麼寫

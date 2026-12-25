@@ -1,0 +1,32 @@
+<!-- 載入清單中 -->
+<p class="small muted">載入這一班的課堂中…</p>
+
+<!-- 讀不到清單 -->
+<p role="alert">無法讀取課堂清單。</p><button class="btn" data-act="recload">重新讀取清單</button>
+
+<!-- 兩節都不使用 -->
+<p class="small muted">把同一班第 1、2 節的作答合在一起。預設用每一節最近的一堂，測試用的課堂可以換掉。</p><label class="small">第 1 節<select data-bind="recsel" data-v="1"  style="margin-top:4px"><option value="">不使用</option><option value="other-version" >九年 1 班（新版）｜3/16｜代碼 3303</option><option value="old-1" >九年 1 班｜3/2｜代碼 1101</option><option value="earlier" >九年 1 班 &lt;試教&gt;｜2/23｜代碼 5505</option></select></label><label class="small">第 2 節<select data-bind="recsel" data-v="2"  style="margin-top:4px"><option value="">不使用</option><option value="old-2" >九年 1 班｜3/9｜代碼 1202（這一堂）</option></select></label>
+    
+    
+    <button class="btn" data-act="recsheet" disabled>下載整班分析表（Excel 可開）</button>
+    <p class="small muted">一個學生一列、一題一欄，依組別排序。小組題會填進每個組員那一列。1-5 依搶答紀錄，1-6、1-7 依最後送出的答案計分，草稿不計分。最後兩欄留給你填分數和備註。</p>
+    <div class="row"><button class="btn" data-act="recgroups" data-v="teacher" disabled>每組學習紀錄（老師版）</button><button class="btn" data-act="recgroups" data-v="student" disabled>每組學習紀錄（發給學生）</button></div>
+    <p class="small muted">一組一頁，可以列印或存成 PDF。老師版含每個組員的個人作答和課堂回饋；組員不同時分開列印。學生版只含已送出的小組作答、搶答結果及公布過的答案。</p>
+
+<!-- 匯出中 -->
+<p class="small muted">把同一班第 1、2 節的作答合在一起。預設用每一節最近的一堂，測試用的課堂可以換掉。</p><label class="small">第 1 節<select data-bind="recsel" data-v="1" disabled style="margin-top:4px"><option value="">不使用</option><option value="other-version" >九年 1 班（新版）｜3/16｜代碼 3303</option><option value="old-1" selected>九年 1 班｜3/2｜代碼 1101</option><option value="earlier" >九年 1 班 &lt;試教&gt;｜2/23｜代碼 5505</option></select></label><label class="small">第 2 節<select data-bind="recsel" data-v="2" disabled style="margin-top:4px"><option value="">不使用</option><option value="old-2" selected>九年 1 班｜3/9｜代碼 1202（這一堂）</option></select></label>
+    <p role="status">讀取最新作答中…</p>
+    
+    <button class="btn" data-act="recsheet" disabled>下載整班分析表（Excel 可開）</button>
+    <p class="small muted">一個學生一列、一題一欄，依組別排序。小組題會填進每個組員那一列。1-5 依搶答紀錄，1-6、1-7 依最後送出的答案計分，草稿不計分。最後兩欄留給你填分數和備註。</p>
+    <div class="row"><button class="btn" data-act="recgroups" data-v="teacher" disabled>每組學習紀錄（老師版）</button><button class="btn" data-act="recgroups" data-v="student" disabled>每組學習紀錄（發給學生）</button></div>
+    <p class="small muted">一組一頁，可以列印或存成 PDF。老師版含每個組員的個人作答和課堂回饋；組員不同時分開列印。學生版只含已送出的小組作答、搶答結果及公布過的答案。</p>
+
+<!-- 第 1 節讀不到 -->
+<p class="small muted">把同一班第 1、2 節的作答合在一起。預設用每一節最近的一堂，測試用的課堂可以換掉。</p><label class="small">第 1 節<select data-bind="recsel" data-v="1"  style="margin-top:4px"><option value="">不使用</option><option value="other-version" >九年 1 班（新版）｜3/16｜代碼 3303</option><option value="old-1" selected>九年 1 班｜3/2｜代碼 1101</option><option value="earlier" >九年 1 班 &lt;試教&gt;｜2/23｜代碼 5505</option></select></label><label class="small">第 2 節<select data-bind="recsel" data-v="2"  style="margin-top:4px"><option value="">不使用</option><option value="old-2" selected>九年 1 班｜3/9｜代碼 1202（這一堂）</option></select></label>
+    
+    <p role="alert">無法讀取第 1 節的最新作答，未匯出。請再按一次匯出按鈕重試。</p>
+    <button class="btn" data-act="recsheet" >下載整班分析表（Excel 可開）</button>
+    <p class="small muted">一個學生一列、一題一欄，依組別排序。小組題會填進每個組員那一列。1-5 依搶答紀錄，1-6、1-7 依最後送出的答案計分，草稿不計分。最後兩欄留給你填分數和備註。</p>
+    <div class="row"><button class="btn" data-act="recgroups" data-v="teacher" >每組學習紀錄（老師版）</button><button class="btn" data-act="recgroups" data-v="student" >每組學習紀錄（發給學生）</button></div>
+    <p class="small muted">一組一頁，可以列印或存成 PDF。老師版含每個組員的個人作答和課堂回饋；組員不同時分開列印。學生版只含已送出的小組作答、搶答結果及公布過的答案。</p>

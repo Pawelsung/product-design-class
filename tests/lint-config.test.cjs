@@ -99,12 +99,13 @@ test("全域分頁面：示範模式（只在本機預覽載入）的全域，�
 test("全域分頁面：頁面與課程包都讀得到，每支網站腳本至少有一頁載入", { skip: needsInstall }, () => {
   const info = require("../eslint.config.js").pageGlobals;
   const pages = [...new Set(info.contexts.map(c => c.html))];
-  assert.deepEqual(pages, ["index.html", "sketch-preview.html", "teacher.html"]);
+  assert.deepEqual(pages, ["index.html", "sketch-preview.html", "teacher.html", "try-student.html", "try.html"]);
   const loadedBy = file => [...new Set(info.contexts.filter(c => c.files.includes(file)).map(c => c.html))];
-  assert.deepEqual(loadedBy("js/student.js"), ["index.html"]);
-  assert.deepEqual(loadedBy("js/teacher.js"), ["teacher.html"]);
-  assert.deepEqual(loadedBy("js/tools/arcade.js"), ["index.html", "teacher.html"], "工具檔由 course-loader 動態載入，兩頁都有");
-  assert.deepEqual(loadedBy("js/courses/g7-research-w3.js"), ["index.html", "teacher.html"]);
+  assert.deepEqual(loadedBy("js/student.js"), ["index.html", "try-student.html"]);
+  assert.deepEqual(loadedBy("js/teacher.js"), ["teacher.html", "try.html"]);
+  assert.deepEqual(loadedBy("js/tools/arcade.js"), ["index.html", "teacher.html", "try-student.html", "try.html"], "工具檔由 course-loader 動態載入，學生頁、老師頁和試上的兩頁都有");
+  assert.deepEqual(loadedBy("js/courses/g7-research-w3.js"), ["index.html", "teacher.html", "try-student.html", "try.html"]);
+  assert.deepEqual(loadedBy("js/try.js"), ["try-student.html", "try.html"], "試上的程式只有試上的兩頁會載");
   assert.ok(info.contexts.some(c => c.html === "index.html" && !c.files.includes("js/demo.js")), "示範模式不一定有");
   // 沒有任何一頁載入的檔多半是忘了掛上去；js/demo-private.js 只在老師電腦，有就算、沒有就略過
   assert.deepEqual(info.siteFiles().filter(file => !loadedBy(file).length), []);

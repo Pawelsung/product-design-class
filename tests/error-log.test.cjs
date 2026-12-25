@@ -129,6 +129,39 @@ test('控制台與投影分得出來，不記座號', () => {
   assert.equal(s.E.list()[0].view, 'screen');
 });
 
+test('備課試上的兩張網頁：分得出控制台、投影、學生頁，另外標出是試上；正式的頁沒有這個標記', () => {
+  const views = [
+    ['/try.html', '', 'console', true], ['/try.html', '?s=abc', 'console', true], ['/try.html', '?s=abc&mode=screen', 'screen', true],
+    ['/class/try.html', '', 'console', true], ['/try-student.html', '?c=0123&seat=3', 'student', true],
+    ['/teacher.html', '', 'console', undefined], ['/teacher.html', '?mode=screen', 'screen', undefined],
+    ['/index.html', '', 'student', undefined], ['/', '', 'student', undefined], ['/retry.html', '', 'student', undefined]
+  ];
+  for (const [pathname, search, view, isTry] of views) {
+    const m = make({ location: { pathname, search } });
+    m.E.add('error', { message: 'a' });
+    const e = m.E.list()[0];
+    assert.equal(e.view, view, pathname + search);
+    assert.equal(e.try, isTry, pathname + search);
+    assert.equal('try' in e, !!isTry, pathname + search);
+    assert.equal(/｜備課試上/.test(m.E.text()), !!isTry, pathname + search);
+  }
+});
+
+test('試上的控制台記課堂頁面，不記座號；同一則錯誤在試上和真的上課各記一筆，不合併', () => {
+  const m = make({ location: { pathname: '/try.html', search: '' } });
+  vm.runInContext('const T = { session: { lesson: 1, state: { page: "1-3" } } };', m.ctx);
+  // 同一台裝置剛才在正式頁也記過一樣的錯誤
+  m.store.set(KEY, JSON.stringify([{ t: 1800000000000, kind: 'error', msg: 'a', view: 'console', n: 1 }]));
+  m.E.add('error', { message: 'a' });
+  m.E.add('error', { message: 'a' });
+  const [real, tried] = m.E.list();
+  assert.equal(m.E.list().length, 2);
+  assert.equal(real.n, 1);
+  assert.equal(tried.n, 2);
+  assert.equal(tried.page, '1-3');
+  assert.ok(!('seat' in tried));
+});
+
 test('不存敏感欄位：只留白名單欄位，像金鑰或憑證的字串會遮掉', () => {
   const m = make();
   m.E.add('server', {

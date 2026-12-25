@@ -7,6 +7,8 @@ db/grants.sql
 db/restore.sql
 db/README.md
 db/sketch*.sql
+db/homework.sql
+db/makeup*.sql
 backend/
 tests/lesson-*.sql
 

@@ -206,7 +206,8 @@ const GUARDED = {
   "js/demo.js": {
     T: "DEMO_TOOLS.panel 只有 js/teacher.js 會呼叫；另一處在 [data-demo] 按鈕的點擊處理裡，那些按鈕只出現在老師控制台的示範工具",
     curP: "同上，[data-demo=sim] 按鈕只在老師控制台",
-    refresh: "同上，[data-demo] 按鈕只在老師控制台"
+    refresh: "同上，[data-demo] 按鈕只在老師控制台",
+    recOn: "只在 DEMO_TOOLS.panel 裡用（只有 js/teacher.js 會呼叫），而且先判斷 typeof recOn === \"function\""
   },
   "js/error-log.js": {
     S: "包在 try { … } catch 裡，而且先判斷 w.view === \"student\"；讀不到就不記課堂資訊",

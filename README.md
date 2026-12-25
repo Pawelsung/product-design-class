@@ -21,7 +21,7 @@
 - 新增一門課：
   1. 在 `js/courses/` 加一個課程目錄檔（例如 `g8-xxx.js`），裡面 `COURSES.push({...})` 登記課程和節次；整門課共用的資料也放這裡。
   2. 每一節（或每一週）的頁面各寫一個檔，檔名結尾是 `-l1.js`、`-l2.js`…或 `-w1.js`…。這些檔不寫進網頁，進到那一堂課才由 `js/course-loader.js` 下載。
-  3. 課程目錄檔要在 `index.html`、`teacher.html` 載入，也要加進 `tools/build-course-index.cjs` 開頭那一行的檔案清單。
+  3. 課程目錄檔要在 `index.html`、`teacher.html` 和試上的 `try-student.html`、`try.html` 載入（順序一樣），也要加進 `tools/build-course-index.cjs` 開頭那一行的檔案清單。
   4. 執行 `node tools/build-course-index.cjs`，重新產生 `js/course-index.js`（每一節要下載哪些教材檔和工具檔）。忘了跑，`tests/course-loader.test.cjs` 會擋下。
 
 ### 雙語小工具（工具外掛）
@@ -56,6 +56,19 @@ Spin to Win 的互動頁是「工具外掛」：每個新頁面類型一個檔�
 | 學生 | `index.html?c=課堂代碼` | 投影第一頁有 QR code，學生掃了只要輸入座號 |
 | 老師手機 | `teacher.html` | 用老師 PIN 登入，開課、換頁、開始／結束作答、公布 |
 | 投影 | `teacher.html?s=課堂編號&mode=screen` | 在教室電腦打開老師網址，登入後到「登入」分頁按「在這台開投影畫面」 |
+| 備課試上（老師） | `try.html` | 先在 `teacher.html` 登入過，再用同一個瀏覽器打開。見下面「備課試上」 |
+| 備課試上（學生） | `try-student.html?c=代碼&seat=座號` | 從試上控制台點座號打開，不用自己打網址 |
+
+### 備課試上
+
+在正式網站上把整節課走一遍：控制台、投影、學生平板都看得到，學生進不來，也不列入學習紀錄。
+
+- 資料只存在這台電腦的這個瀏覽器，所以控制台、投影、學生畫面要開在**同一台電腦、同一個瀏覽器**的不同分頁。手機遙控教室投影不行。
+- 班級名單從正式名單複製（只有座號與分組，名稱後面加「（試上）」），課堂代碼是 `0` 開頭。提詞與答案要老師登入有效才讀得到。
+- 不寫正式資料庫：老師頁只讀課堂清單、班級名單、老師限定資料三樣，學生頁一次都不連。試上改的提詞、便條不會存回去。
+- 用完按「結束試上」（在「上課」分頁最下面的「試上工具」）。按過「公布」或「模擬全班作答」的頁，部分答案會存在這台電腦，**公用電腦一定要按**；忘了按，7 天後下次有人打開試上時才會清掉。
+- 程式是 `js/try.js` 加 `js/demo.js`。`index.html`、`teacher.html` 多載一支程式時，`try-student.html`、`try.html` 要一起加（`tests/try-pages.test.cjs` 會擋）。
+- 老師頁「我的班級」上面的「備課試上」按鈕由 `js/common.js` 的 `TRY_ENTRY` 控制，老師看過畫面同意後才打開。
 
 ## 檔案
 
@@ -141,7 +154,7 @@ PDF 在瀏覽器本機產生：A4 直式、每頁 2×3 張、有組別標籤與�
 - 能源課的照片換了或加了之後執行 `node tools/build-img-sizes.cjs`，把寬高寫進各節教材檔最前面（學生平板的 `<img>` 會帶寬高，圖載進來時下面的內容不會被擠開）。
 - 以上兩支和 `node tools/build-course-index.cjs` 一樣，忘了跑測試會擋下（`tests/loading.test.cjs`）。
 - 學生頁的手寫畫板（`js/sketch.js`、`js/sketch-api.js`、`js/tools/sketch.js`、`css/sketch.css`）不寫在 `index.html` 裡，登入上課後才由 `js/course-loader.js` 的 `CourseLoader.ensureSketch()` 載入；老師頁照舊一開始就載畫板工具。
-- 修改 JS／CSS 後執行 `bash tools/bump-version.sh`，一次更新 `index.html`、`teacher.html`、`karel/notes.html` 的資源版本（要管哪幾張網頁寫在 `tools/pages.sh`），並確認 GitHub Pages 實際部署完成。
+- 修改 JS／CSS 後執行 `bash tools/bump-version.sh`，一次更新 `index.html`、`teacher.html`、`try.html`、`try-student.html`、`karel/notes.html` 的資源版本（要管哪幾張網頁寫在 `tools/pages.sh`），並確認 GitHub Pages 實際部署完成。
 - `node --test tests/*.cjs`：一次跑完全部測試（GitHub 上也是跑這一行）。另外還有：
   - `student-drafts`：學生平板換座號、換組、換課堂、老師重設後，看不到上一個人的草稿、成績和錄音；斷線不清掉作答。
   - `classroom-concurrency`：30 台平板同時送出，斷線重試不會重複或漏掉。
@@ -154,6 +167,8 @@ PDF 在瀏覽器本機產生：A4 直式、每頁 2×3 張、有組別標籤與�
   - `sw-register`：收到「有新版本」時，投影、學生頁、老師控制台各自怎麼反應。
   - `karel-lab`：Karel Lab 被老師收件或換頁關掉時的說明、背景預先下載 Python 環境。
   - `course-loader`：`js/course-index.js` 和教材檔對得上。
+  - `makeup-rules`、`makeup-pass`、`makeup-student`、`makeup-teacher`、`makeup-demo`：補課與課後回看（開關在 `js/makeup.js`，正式網站預設關，本機示範模式自動開）。開關關著時畫面和請求都和原本一樣；同一個連結開在兩個地方時不互相蓋掉；老師開放、截止、每人的 QR code。
+  - `try-core`、`try-pages`、`try-entry`：備課試上不寫正式資料庫、不動到正式頁存的東西、結束後清乾淨；少載到程式就停住；入口開關。
 - 程式檢查（lint）：第一次先 `npm install`（只裝檢查用的 ESLint，裝在 `node_modules/`，不會上傳；網站本身不需要安裝任何東西），之後 `npm run lint`。只抓真的錯誤：用到沒宣告的名稱、重複的物件欄位、永遠跑不到的程式、`typeof` 打錯字等等，不管排版。`error` 要修到 0 才能合併（GitHub 上也會跑）；`warning` 只是提醒有變數沒用到。規則和「別支檔案的全域變數怎麼認」寫在 `eslint.config.js` 開頭。`npm test` 等同 `node --test tests/*.cjs`。
 - 忘了更新版本號的防呆：`bash tools/check-version.sh` 會在「改了 `css/`、`js/` 卻沒換 `?v=`」時擋下。清單外的網頁寫了日期版本號也會擋下。每份 clone 執行一次 `git config core.hooksPath .githooks`，之後每次 commit 都會自動檢查；GitHub 上的 PR 與 push 到 main 也會跑同樣的檢查和全部測試（`.github/workflows/check-version.yml`）。
 
