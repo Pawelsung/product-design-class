@@ -391,6 +391,12 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
       return `<div class="t-sec"><h3>答案與作答</h3><p class="small muted">只有控制台看得到。已送出 ${rows.length} 人${p.items.some(it => it.ans != null) ? "，打勾的是正確答案" : ""}。</p>${items}</div>` + pdfCtl(p);
     },
     teacherClick(p, el, api) { commonTeacherClick(p, el, api); },
+    /* 計分：答對的題數／有答案的題數。整頁都沒有答案（純投票）就不計分 */
+    score(p, { data }) {
+      const n = p.items.filter(it => it.ans != null).length;
+      return n && data.a ? { got: p.items.filter((it, i) => it.ans != null && data.a[i] === it.ans).length, max: n } : null;
+    },
+    detail: sumHTML,
     summary(p, d) { const a = (d && d.a) || {}; return p.items.map((it, i) => a[i] != null ? it.options[a[i]] : "").join("｜"); },
     demo(p) { const a = {}; p.items.forEach((it, i) => { a[i] = it.ans != null && Math.random() < 0.7 ? it.ans : Math.floor(Math.random() * it.options.length); }); return { a, done: true }; }
   });
@@ -503,6 +509,7 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
       if (op === "share") { const sh = {}; api.gids().forEach(g => { sh[g] = grpData(api, p.peer.from, g) || {}; }); await api.patchState(s => { api.pg(s, p.id).share = sh; }); api.toast("已發下各組作答"); }
       else if (op === "ok" || op === "no") { const g = el.dataset.g, inp = document.getElementById(`rsv-${p.id}-${g}`), note = inp ? cut(inp.value, 120) : ""; await api.patchState(s => { const x = api.pg(s, p.id); x.verdict = x.verdict || {}; x.verdict[g] = { ok: op === "ok", note, t: Clock.now() }; }); }
     },
+    detail: sumHTML,
     summary(p, d) { return d ? txt(sumHTML(p, d)) : ""; },
     demo(p, { g, state }) {
       const d = {}, sh = p.peer ? ((state && state.pages && state.pages[p.id]) || {}).share : null;
@@ -583,6 +590,7 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
     progress(p, api) { const per = p.per || 5; return `<div class="t-list">${api.gids().map(g => { const d = grpData(api, p.id, g) || {}, st = statsOf(d); return `<div class="small">第 ${g} 組　${st.map(s => `${esc(cut(s.name, 6))} ${s.all}/${per}`).join("・") || "還沒開始"}${(d.trials || []).some(t => t.n) ? "　📝 有備註" : ""}</div>`; }).join("")}</div>`; },
     controls(p) { return pdfCtl(p); },
     teacherClick(p, el, api) { commonTeacherClick(p, el, api); },
+    detail: sumHTML,
     summary(p, d) { if (!d || !d.conds) return ""; const ex = (d.trials || []).some(t => t.x); return statsOf(d, ex).map(s => `${s.name}：${(d.trials || []).filter(t => t.c === d.conds.indexOf(s.name)).map(t => t.v + (t.x ? "(不採用)" : "")).join(" ")}／平均 ${r0(s.mean)}`).join("；"); },
     demo(p, { g }) {
       const conds = ["0 個迴紋針", "1 個迴紋針", "2 個迴紋針", "3 個迴紋針"], base = [350, 410, 380, 300], trials = [];
@@ -628,6 +636,7 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
     screenMount: fitScreen,
     controls(p) { return pdfCtl(p); },
     teacherClick(p, el, api) { commonTeacherClick(p, el, api); },
+    detail: sumHTML,
     summary(p, d) { return d && d.type ? `${d.type === "line" ? "折線圖" : "長條圖"}｜${d.title || ""}｜橫軸 ${d.x || ""}｜縱軸 ${d.y || ""}｜檢查 ${(d.checks || []).filter(Boolean).length}/5｜理由：${d.why || ""}` : ""; },
     demo(p, { g }) { return { type: "line", why: "迴紋針數量有大小順序", title: "迴紋針數量對紙飛機飛行距離的影響", x: "迴紋針數量（個）", y: "平均飛行距離（公分）", checks: [true, true, true, true, false], snap: { conds: ["0 個", "1 個", "2 個", "3 個"], means: [352 + g * 3, 408, 377, 301], ns: [5, 5, 5, 5], unit: "公分" } }; }
   });
@@ -694,6 +703,7 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
       if (op === "now") { const g = String(el.dataset.g), cur = {}; (p.from || []).forEach(id => { cur[id] = grpData(api, id, g) || null; }); await api.patchState(s => { const x = api.pg(s, p.id); if (x.now && String(x.now) !== g) x.done = [...new Set([...(x.done || []), String(x.now)])]; x.now = g; x.cur = cur; x.showFb = false; }); }
       else if (op === "fb" && x0.now) { if (typeof refresh === "function") await refresh(); /* 先抓最新的回饋 */ const g = String(x0.now), list = api.people(p.id).filter(r => !r.hidden).map(r => ((r.sent || r.data) || {})[g]).filter(o => o && has(o.good)).map(o => ({ good: o.good, ask: o.ask, r: o.r })); await api.patchState(s => { const x = api.pg(s, p.id); x.fbs = x.fbs || {}; x.fbs[g] = list; x.showFb = !x.showFb; }); }
     },
+    detail: sumHTML,
     summary(p, d) { return d ? Object.entries(d).map(([g, o]) => `第${g}組 優:${o.good || ""} 問:${o.ask || ""}${o.r ? " 分:" + o.r.join("/") : ""}`).join("；") : ""; },
     demo(p, { state }) { const now = state && state.pages && state.pages[p.id] && state.pages[p.id].now || 1; return { [now]: { good: "圖的標題很清楚", ask: "第三次為什麼特別低？", r: [3, 4, 3] } }; }
   });

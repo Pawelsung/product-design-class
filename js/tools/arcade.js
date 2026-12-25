@@ -234,6 +234,8 @@
       const n = Math.min(p.perRound || p.items.length, p.items.length), score = Math.max(2, n - Math.floor(Math.random() * 5));
       return { best: { score, ms: score >= n ? 25000 + Math.floor(Math.random() * 35000) : 60000 }, tries: 1 + Math.floor(Math.random() * 4) };
     },
+    /* 計分：單人最佳成績／一局的題數。只打過對戰、沒有單人成績的不計分 */
+    score(p, { data }) { return data.best ? { got: data.best.score, max: Math.min(p.perRound || p.items.length, p.items.length) } : null; },
     summary(p, d) {
       const n = Math.min(p.perRound || p.items.length, p.items.length);
       return [d.best ? `最佳 ${d.best.score}/${n}（${(d.best.ms / 1000).toFixed(1)} 秒）・玩了 ${d.tries || 0} 次` : "", d.duel ? `對戰 ${d.duel.done}/${d.duel.n || n}${typeof d.duel.ms === "number" ? `（${(d.duel.ms / 1000).toFixed(1)} 秒）` : ""}` : ""].filter(Boolean).join("・");

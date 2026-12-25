@@ -84,6 +84,8 @@
       done.forEach((id, i) => { at[id] = t0 + (i + 1) * (90000 + Math.floor(Math.random() * 60000)); });
       return { done, at };
     },
+    /* 計分：完成的步數／教材的步數（全組同分） */
+    score(p, { data }) { return Array.isArray(data.done) ? { got: p.steps.filter(s => data.done.includes(s.id)).length, max: p.steps.length } : null; },
     summary(p, d) {
       const done = doneOf(d), n = p.steps.length;
       if (!done.length) return "";

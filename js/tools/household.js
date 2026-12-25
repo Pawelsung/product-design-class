@@ -168,6 +168,11 @@
       (p.items || []).forEach(it => { const ok = Math.random() < (it.id === "fridge" || it.id === "dryer" ? .45 : .8); answers[it.id] = { input: it.input, output: it.output.en, ok, tries: ok ? 0 : 1 + Math.floor(Math.random() * 2) }; });
       return { answers };
     },
+    /* 計分：一次就對的台數／教材的台數 */
+    score(p, { data }) {
+      const a = data.answers || {}, items = p.items || [], done = items.filter(it => a[it.id]);
+      return done.length ? { got: done.filter(it => a[it.id].ok).length, max: items.length, note: done.length < items.length ? `只完成 ${done.length} 台` : "", partial: done.length < items.length } : null;
+    },
     summary(p, d) {
       const a = d.answers || {}, items = p.items || [], done = items.filter(it => a[it.id]);
       if (!done.length) return "";

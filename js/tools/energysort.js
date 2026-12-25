@@ -27,6 +27,12 @@
 
   registerTool("energysort", {
     answerable: true,
+    /* 計分：主關最佳成績／主關張數。張數從教材算，挑戰關只寫進備註 */
+    score(p, { data }) {
+      if (!data.best) return null;
+      const extra = p.cards.filter(c => c.challenge).length;
+      return { got: data.best.score, max: p.cards.length - extra, note: extra && data.challenge?.score != null ? `挑戰關 ${data.challenge.score}/${extra}` : "" };
+    },
     student(p, api) {
       const mine = api.val(p) || {}, open = api.isOpen(p);
       let g = G[p.id];

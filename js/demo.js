@@ -266,6 +266,8 @@
       const G = groupSeats(s.groups || {});
       return `<details class="box demo-box" id="d-demo" open><summary>示範工具（只在本機預覽）</summary><div class="stack" style="margin-top:8px">
         <div class="row"><button class="btn" data-demo="login">全班平板登入</button><button class="btn gold" data-demo="sim" ${answerable(p) ? "" : "disabled"}>模擬全班作答這一頁</button><button class="btn ghost sm" data-demo="away">模擬 3 人離開</button><button class="btn ghost sm" data-demo="wipe">清空示範資料</button></div>
+        <div class="row"><button class="btn ghost sm" data-demo="past" ${pastLessons(s.lesson).length ? "" : "disabled"}>補齊這門課前面幾節</button><button class="btn ghost sm" data-demo="classes">加兩個班上同一節</button></div>
+        <p class="small muted">這兩顆用來看「資料」分頁的合併與跨班結果：補出來的課堂都已結束、日期較早，作答是隨機的範例，不影響現在這一堂。</p>
         <p class="small muted">「模擬全班作答」會替每個人或每組填一份範例答案並送出，投影就看得到結果。要自己操作學生畫面，點下面的座號開一台平板（新分頁）。</p>
         <div class="demo-seats">${Object.entries(G).map(([g, S]) => `<span><b>第 ${g} 組</b>${S.map(n => `<a href="${base}?c=${s.code}&seat=${n}" target="_blank" rel="noopener">${n}</a>`).join("")}</span>`).join("")}</div></div></details>`;
     }
@@ -274,6 +276,7 @@
     const t = e.target.closest("[data-demo]"); if (!t) return;
     const a = t.dataset.demo;
     if (a === "wipe") { if (!confirm("清空所有示範資料（課堂、作答），回到剛開始的樣子？")) return; localStorage.removeItem(KEY); location.href = location.pathname; return; }
+    if (a === "past" || a === "classes") { await addOldSessions(a); return; }
     const sid = T.sid, p = a === "sim" ? curP() : null;
     const msg = await transact(db => {
       const s = db.sessions.find(x => x.id === sid); if (!s) return;
@@ -362,6 +365,76 @@
     });
     return n;
   }
+  /* ---------- 補課堂：同一班的前面幾節、別班的同一節（給學習紀錄、課程成績表、跨班對照看畫面用） ----------
+     補出來的一律「已結束」而且日期比現在這一堂早：不然班級的固定網址（lesson_find）會改接到舊課，班級卡的「上次」也會跟著錯。 */
+  const MIN = 60000, DAY = 24 * 60 * MIN, CLASS_MIN = 45;
+  // 同一門課、同一個版本，排在這一節之前的節次
+  function pastLessons(n) { const c = courseOfLesson(n); return c ? c.lessons.slice(0, c.lessons.indexOf(+n)).filter(m => lessonV2(m) === lessonV2(n)) : []; }
+  // 同一班：先比班級代號，舊課堂沒有代號就比名稱（和 js/records.js 的 recSameClass 同一套）
+  const plainName = s => (s.class_label || "").replace(/\s/g, "");
+  const sameClass = (a, b) => a.state.classKey ? a.state.classKey === b.state.classKey : plainName(a) === plainName(b);
+  /* 要補哪幾堂；已經有的不重複。每一筆：lesson、label、at（開課時間）、full（完整分組）、roster、absent、classKey、profileId、focus（要放的離開紀錄） */
+  function oldSessionPlans(db, s, kind) {
+    const st = s.state, start = ms(s.created_at);
+    let plans;
+    if (kind === "past") {
+      // 完整分組含今天缺席的人；上課中重新分過組、原本那一組已經不在的，放到第一組
+      const ids = groupIds(s.groups), full = Object.assign({}, st.baseGroups, s.groups);
+      Object.keys(full).forEach(seat => { if (!ids.includes(+full[seat])) full[seat] = ids[0]; });
+      const list = pastLessons(s.lesson);
+      plans = list.map((n, i) => ({ lesson: n, label: s.class_label, at: start - (list.length - i) * 7 * DAY, full, absent: [], classKey: st.classKey, profileId: st.profileId, focus: [] }));
+    } else {
+      const grade = (courseOfLesson(s.lesson) || {}).grade || 9, base = seed().classes[0];
+      plans = [2, 3].map(no => ({ lesson: s.lesson, label: `示範班（${GRADE_ZH[grade].slice(0, 2)} ${no} 班）`, at: start - (no - 1) * DAY, full: base.groups,
+        absent: no === 3 ? [4, 17] : [], classKey: "DEMO" + grade + no, focus: DEMO_AWAY[no] }));
+    }
+    return plans.filter(o => !db.sessions.some(x => !x.archived && x.lesson === o.lesson && sameClass({ class_label: o.label, state: { classKey: o.classKey } }, x)));
+  }
+  /* 兩個示範班的離開紀錄：[第幾台平板, 方式, 上課第幾分鐘, 離開幾秒（null＝到下課都沒回來）, 那一頁可以離開] */
+  const DEMO_AWAY = {
+    2: [[1, "hidden", 12, 40], [5, "blur", 20, 95], [1, "hidden", 30, 25]],
+    3: [[2, "hidden", 8, 130], [7, "gemini", 15, 60], [9, "hidden", 18, 20, true], [12, "blur", 25, 45], [2, "hidden", 41, null]]
+  };
+  function addOldSession(db, o) {
+    const roster = Object.keys(o.full).map(Number).sort((a, b) => a - b), here = roster.filter(n => !o.absent.includes(n));
+    const groups = Object.fromEntries(here.map(n => [n, +o.full[n]])), roles = buildRoles(groups, o.lesson), pages = LESSONS[o.lesson].pages;
+    const s = { id: uid(), code: code(db), lesson: o.lesson, class_label: o.label, seats: here.length, groups, reps: roles.reps, ai_ops: roles.ai, rev: 1, active: false, created_at: new Date(o.at).toISOString(),
+      state: { draftId: uid(), page: pages[pages.length - 1].id, pages: {}, classStart: o.at, classKey: o.classKey, profileId: o.profileId, roster, absent: o.absent.slice(), baseGroups: Object.assign({}, o.full) } };
+    db.sessions.push(s);
+    const end = o.at + CLASS_MIN * MIN, devs = here.map(seat => ({ session_id: s.id, device: "sim-" + seat + "-" + uid().slice(0, 6), seat, status: "active", created_ms: o.at, seen_ms: end }));
+    db.devices.push(...devs);
+    // 競賽計分板不收學生作答（answerable 是 false），成績由工具的 demo() 寫進課堂狀態，所以另外算進來
+    const list = pages.filter(p => answerable(p) || p.type === "contest");
+    list.forEach((p, i) => {
+      const at = o.at + Math.round((3 + i * (CLASS_MIN - 5) / list.length) * MIN), x = s.state.pages[p.id] = { open: false, ended: true, openedAt: at };
+      // 互評頁要先「發下各組作答」才有東西可以評
+      if (p.peer) x.share = Object.fromEntries(groupIds(groups).map(g => [g, (row(db, s.id, p.peer.from, "g" + g, false) || {}).sent || {}]));
+      simulate(db, s, p);
+      // simulate 記的是現在的時間，搬回那一堂上到這一頁的時候
+      const shift = at + MIN - now();
+      db.responses.forEach(r => { if (r.session_id === s.id && r.page === p.id) { r.updated_ms += shift; if (r.sent_ms) r.sent_ms += shift; } });
+    });
+    db.focus = (db.focus || []).concat(o.focus.map(([i, kind, min, secs, free]) => {
+      const d = devs[i % devs.length], since = o.at + min * MIN;
+      return { session_id: s.id, device: d.device, seat: d.seat, page: list.length ? list[0].id : s.state.page, kind, free: !!free, since_ms: since, end_ms: secs === null ? null : since + secs * 1000 };
+    }));
+  }
+  let adding = false;
+  async function addOldSessions(kind) {
+    if (adding) return;
+    adding = true;
+    try {
+      const sid = T.sid, find = db => db.sessions.find(x => x.id === sid), db0 = load(), cur = find(db0); if (!cur) return;
+      // 教材要先載好才能模擬作答；transact 裡面不能等，所以在外面載。少一節就整批不建
+      for (const n of new Set(oldSessionPlans(db0, cur, kind).map(o => o.lesson))) if (!await CourseLoader.ensure(n)) { toast(`${lessonName(n)}的教材載不到，沒有補課堂，請再試一次`); return; }
+      const n = await transact(db => { const s = find(db); if (!s) return 0; const plans = oldSessionPlans(db, s, kind); plans.forEach(o => addOldSession(db, o)); return plans.length; });
+      if (!n) { toast(kind === "past" ? "前面幾節都已經有課堂了" : "這兩個班都已經有這一節的課堂了"); return; }
+      // 重新開一次控制台，「資料」分頁才會重抓課堂清單；訊息留到開好再顯示
+      sessionStorage.setItem("pdc-demo-msg", kind === "past" ? `已補上前面 ${n} 節（都已結束）` : `已加上 ${n} 個班的這一節（都已結束）`);
+      location.reload();
+    } catch (e) { console.warn(e); toast("沒有補成功，可能是這台電腦的示範資料滿了，請按「清空示範資料」再試"); }
+    finally { adding = false; }
+  }
   /* 給 tools/ui-check.js（全課程畫面檢查）用：一次讓某堂課全班登入、每一頁都模擬作答 */
   window.DEMO_SIM = {
     fill(sid) {
@@ -394,5 +467,6 @@
     const b = document.createElement("div"); b.className = "demo-badge";
     b.innerHTML = `示範模式・資料只存在這台電腦，不會上線`;
     document.body.appendChild(b);
+    const msg = sessionStorage.getItem("pdc-demo-msg"); if (msg) { sessionStorage.removeItem("pdc-demo-msg"); toast(msg); }
   });
 })();

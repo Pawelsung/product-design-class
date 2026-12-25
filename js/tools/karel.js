@@ -16,7 +16,8 @@
   // 編輯中的程式（傳進來的是草稿那一包）
   const draftOf=(v,id)=>{const s=slot(v,id);return typeof s?.draft==="string"?s.draft:typeof s?.code==="string"?s.code:undefined};
   // 結果是「通過數 / 地圖數 通過」；兩個數字一樣才算全部通過
-  const passed=result=>{const m=/^(\d+) \/ (\d+) 通過/.exec(String(result||""));return !!m&&m[1]===m[2]&&+m[2]>0};
+  const counts=result=>/^(\d+) \/ (\d+) 通過/.exec(String(result||""));
+  const passed=result=>{const m=counts(result);return !!m&&m[1]===m[2]&&+m[2]>0};
   // 前一題已繳交而且全部通過，這一題才開
   const unlocked=(p,sent,id)=>{const list=ids(p),i=list.indexOf(id);return i===0||(i>0&&passed(sentOf(sent,list[i-1])?.result))};
   // 重新組一包：row 是平台上的那一列（已繳交的看 row.sent），cur 是目前的草稿，change 是這次動到的那一題。
@@ -256,6 +257,11 @@
     summary(p,data){
       const base=String(data?.result||"未測試"), list=ids(p);
       return list.length<2?base:list.map(id=>NAME[id]+" "+(id==="base"?base:sentOf(data,id)?.result||"未繳交")).join("｜");
+    },
+    // 計分：基本題通過的地圖數（學生自測）。挑戰題只寫進備註；認不得的結果不計分。
+    score(p,{data}){
+      const m=counts(sentOf(data,"base")?.result), more=ids(p).slice(1);
+      return m&&{got:+m[1],max:+m[2],note:more.length?"挑戰通過 "+more.filter(id=>passed(sentOf(data,id)?.result)).length+"/"+more.length:""};
     },
     // 模擬全班作答。有挑戰題的頁面讓每個座號做到不同的地方，控制台的通過名單才看得出樣子。
     demo(p,o){
