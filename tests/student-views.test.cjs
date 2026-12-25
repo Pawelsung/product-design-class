@@ -710,6 +710,32 @@ test("挑語音：Google 語音優先，其次是比較自然的系統語音；�
   assert.equal(pick([albert, uk, google]), "Google US English"); // 同樣是 Google，語言完全相同的優先
   assert.equal(pick([albert, sam, zh]), "Samantha");
   assert.equal(pick([zh]), undefined);
-  // 目前的行為：整台只有玩具聲音時還是會用它（註解寫「永遠不選」，實際上只是排最後）
+  // 玩具聲音只是排最後：整台只有玩具聲音時還是會用它（有聲音總比沒聲音好）
   assert.equal(pick([albert, zh]), "Albert");
+});
+
+/* ---------- 里程碑 6 補測試時找到、後來修掉的三個文字問題 ---------- */
+
+test("小組題：還沒指定代表時，組員的提示寫「代表」，不會出現「代表 號」", async () => {
+  const room = classroom({ lesson: 1, page: "1-8", pageState: { open: true }, seats: 6, reps: {} });
+  const member = await openStudent({ room, seat: 3 });
+  assert.match(member.text(), /你是組員：畫面同步顯示 代表的作答，選項都看得到。把你的想法說給 代表聽，幫忙一起完成，由 代表送出。/);
+  assert.doesNotMatch(member.text(), /代表 號/);
+});
+
+test("判斷 AI 計畫：代表剛打開、一格都還沒選時，狀態列不寫「草稿（已自動儲存）」", async () => {
+  const room = classroom({ lesson: 1, page: "1-7", pageState: { open: true }, seats: 6, reps: { "1-7": { 1: 1 } } });
+  const rep = await openStudent({ room, seat: 1 });
+  assert.equal(rep.text("[data-status]"), "");
+  assert.doesNotMatch(rep.text(), /草稿/);
+});
+
+test("Q 牆：寫了但沒送出的提問另外列，並說明不會出現在 Q 牆上；送出的才算「送出的提問」", async () => {
+  const room = classroom({ lesson: 11, page: "1-6q", pageState: {}, seats: 6 });
+  room.answer("p1", "1-3w", { w3: "先小量試", q1: "只寫了草稿的問題" }, { sent: false });
+  const draft = await openStudent({ room, seat: 1 });
+  assert.match(draft.text(), /你在 1-3w 沒有送出提問。/);
+  assert.doesNotMatch(draft.text(), /你在 1-3w 送出的提問/);
+  assert.match(draft.text(), /你在 1-3w 寫了但沒送出的提問 沒送出的不會出現在 Q 牆上。/);
+  assert.deepEqual(draft.$$(".card .soft").map(el => el.textContent), ["只寫了草稿的問題"]);
 });
