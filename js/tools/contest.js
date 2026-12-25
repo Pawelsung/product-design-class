@@ -86,14 +86,14 @@
       const scores = x.scores || {}, G = api.gids();
       if (sel == null || !G.includes(sel)) sel = G[0];
       const s = scores[sel] || {}, gr = grades(p, s), v = speedOf(s);
-      const btns = (op, list, cur) => list.map(([val, label]) => `<button class="btn ${String(cur) === String(val) ? "primary" : ""}" data-act="tool" data-op="${op}" data-v="${val}">${label}</button>`).join("");
-      const tabs = G.map(g => { const t = total(p, scores[g]); return `<button class="btn sm ${g === sel ? "primary" : ""}" data-act="tool" data-op="sel" data-v="${g}">第 ${g} 組${scores[g] ? `・${t}` : ""}</button>`; }).join("");
+      const btns = (op, list, cur) => list.map(([val, label]) => `<button class="btn ${String(cur) === String(val) ? "primary" : ""}" data-act="tool" data-op="${op}" data-v="${val}" aria-pressed="${String(cur) === String(val)}">${label}</button>`).join("");
+      const tabs = G.map(g => { const t = total(p, scores[g]); return `<button class="btn sm ${g === sel ? "primary" : ""}" data-act="tool" data-op="sel" data-v="${g}" aria-pressed="${g === sel}">第 ${g} 組${scores[g] ? `・${t}` : ""}</button>`; }).join("");
       return `<div class="t-sec ct-ctl"><h3>登錄成績：第 ${sel} 組（總分 ${total(p, s)} / 20）</h3>
-        <div class="row ct-tabs">${tabs}</div>
-        <div class="ct-f"><b>受風距離</b>${gradeChip(gr.wind)}<div class="row">${btns("wind", [[120, "120 cm"], [90, "90 cm"], [60, "60 cm"], [30, "30 cm"], [0, "不轉"]], s.wind)}</div></div>
+        <div class="row ct-tabs" role="group" aria-label="登錄哪一組">${tabs}</div>
+        <div class="ct-f"><b>受風距離</b>${gradeChip(gr.wind)}<div class="row" role="group" aria-label="受風距離">${btns("wind", [[120, "120 cm"], [90, "90 cm"], [60, "60 cm"], [30, "30 cm"], [0, "不轉"]], s.wind)}</div></div>
         <div class="ct-f"><b>行進速度</b>${gradeChip(gr.speed, v != null ? v + " cm/s" : "")}<div class="row"><label>距離 <input id="ct-dist" type="number" min="0" step="1" inputmode="decimal" value="${s.dist != null ? s.dist : ""}" style="width:90px"> cm</label><label>時間 <input id="ct-time" type="number" min="0" step="0.1" inputmode="decimal" value="${s.time != null ? s.time : ""}" style="width:90px"> 秒</label><button class="btn primary" data-act="tool" data-op="run">儲存距離與秒數</button></div></div>
-        <div class="ct-f"><b>車體結構</b>${gradeChip(gr.body)}<div class="row">${btns("body", LETTERS.map(L => [L, L]), s.body)}</div></div>
-        <div class="ct-f"><b>風扇設計</b>${gradeChip(gr.fan)}<div class="row">${btns("fan", LETTERS.map(L => [L, L]), s.fan)}</div></div>
+        <div class="ct-f"><b>車體結構</b>${gradeChip(gr.body)}<div class="row" role="group" aria-label="車體結構等第">${btns("body", LETTERS.map(L => [L, L]), s.body)}</div></div>
+        <div class="ct-f"><b>風扇設計</b>${gradeChip(gr.fan)}<div class="row" role="group" aria-label="風扇設計等第">${btns("fan", LETTERS.map(L => [L, L]), s.fan)}</div></div>
         <div class="row"><button class="btn ghost sm" data-act="tool" data-op="clear">清除第 ${sel} 組成績</button>${typeof window !== "undefined" && window.DEMO_TOOLS ? `<button class="btn gold sm" data-act="tool" data-op="demo">填入示範成績（全部組）</button>` : ""}</div>
         <p class="small muted">速度＝距離 ÷ 秒數，自動換算等第（10 以上 A、8–10 B、6–8 C、4–6 D、4 以下 E）。學生平板看得到自己組的成績，其他組只看到名次。</p></div>`;
     },

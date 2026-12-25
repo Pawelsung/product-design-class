@@ -72,7 +72,7 @@
 
   function recBox(p) {
     const l = loc(p);
-    return `<div class="stm-rec">${l.recording ? `<button class="btn stop" data-act="tool" data-op="recstop">⏹ ${TT.bi("Stop", "停止錄音")}</button><span class="stm-dot">● 錄音中</span>` : `<button class="btn" data-act="tool" data-op="rec">🎤 ${TT.bi("Record", "錄一段練習")}</button>`}${l.recUrl && !l.recording ? `<audio controls src="${esc(l.recUrl)}"></audio>` : ""}</div>`;
+    return `<div class="stm-rec">${l.recording ? `<button class="btn stop" data-act="tool" data-op="recstop">⏹ ${TT.bi("Stop", "停止錄音")}</button><span class="stm-dot">● 錄音中</span>` : `<button class="btn" data-act="tool" data-op="rec">🎤 ${TT.bi("Record", "錄一段練習")}</button>`}${l.recUrl && !l.recording ? `<audio controls aria-label="我的錄音" src="${esc(l.recUrl)}"></audio>` : ""}</div>`;
   }
 
   registerTool("showtime", {
@@ -93,14 +93,15 @@
       const autoNote = [auto.blades && `扇葉 ${auto.blades} 片`, auto.material && `材料 ${auto.material}`, auto.dist && `${auto.dist} cm`, auto.time && `${auto.time} 秒`].filter(Boolean);
       const cards = LINES.map(line => {
         const isOn = on.includes(line.k), c = compose(d, auto, line.k);
+        const blanks = line.parts.map((part, i) => typeof part === "string" || part.t === "pick" ? -1 : i).filter(i => i >= 0);
         const body = line.parts.map((part, i) => {
           if (typeof part === "string") return `<span>${esc(part)}</span>`;
           const b = blankVal(d, auto, line.k, i, part);
-          if (part.t === "pick") return `<span class="stm-picks">${part.opts.map(([en, zh]) => `<button data-act="tool" data-op="pick" data-k="${line.k}" data-i="${i}" data-v="${esc(en)}" aria-pressed="${b.v === en}" ${isOn ? dis : "disabled"}>${TT.bi(en, zh)}</button>`).join("")}</span>`;
-          return `<input class="stm-in ${b.auto ? "auto" : ""}" id="stm-${line.k}-${i}" data-k="${line.k}" data-i="${i}" type="text" maxlength="24" size="${Math.max(part.w || 7, b.v.length + 1)}" placeholder="${esc(part.ph || "")}" value="${esc(b.v)}" ${isOn ? dis : "disabled"} aria-label="空格">${b.auto ? `<span class="stm-auto" title="自動帶入">✓</span>` : ""}`;
+          if (part.t === "pick") return `<span class="stm-picks" role="group" aria-label="選一個填進這一句">${part.opts.map(([en, zh]) => `<button data-act="tool" data-op="pick" data-k="${line.k}" data-i="${i}" data-v="${esc(en)}" aria-pressed="${b.v === en}" ${isOn ? dis : "disabled"}>${TT.bi(en, zh)}</button>`).join("")}</span>`;
+          return `<input class="stm-in ${b.auto ? "auto" : ""}" id="stm-${line.k}-${i}" data-k="${line.k}" data-i="${i}" type="text" maxlength="24" size="${Math.max(part.w || 7, b.v.length + 1)}" placeholder="${esc(part.ph || "")}" value="${esc(b.v)}" ${isOn ? dis : "disabled"} aria-label="${esc(line.zh)}第 ${blanks.indexOf(i) + 1} 個空格">${b.auto ? `<span class="stm-auto" title="自動帶入">✓</span>` : ""}`;
         }).join("");
         return `<div class="stm-card ${isOn ? "on" : ""} ${isOn && !c.ok ? "todo" : ""}">
-          <button class="stm-tog" data-act="tool" data-op="tog" data-k="${line.k}" aria-pressed="${isOn}" ${dis}>${isOn ? "✓" : "+"}</button>
+          <button class="stm-tog" data-act="tool" data-op="tog" data-k="${line.k}" aria-pressed="${isOn}" aria-label="放進講稿：${esc(line.zh)}" ${dis}>${isOn ? "✓" : "+"}</button>
           <div class="stm-txt"><div class="stm-en">${body}</div><div class="stm-zh">${esc(line.zh)}${line.core ? `<span class="stm-core">核心</span>` : ""}</div></div>
           <button class="btn sm" data-act="tool" data-op="say" data-k="${line.k}" aria-label="播放這一句">🔊</button></div>`;
       }).join("");
@@ -183,8 +184,8 @@
     },
     dock(p, x, api) {
       const f = x.focus ? +x.focus : null;
-      return [api.gids().map(g => { const r = api.group(p.id, g); return `<button data-act="tool" data-op="focus" data-v="${g}" aria-pressed="${f === g}">${g} 組${r && r.sent ? " ✓" : ""}</button>`; }).join("") + `<button data-act="tool" data-op="focus" data-v="">總覽</button>`]
-        .concat(f ? `<button data-act="tool" data-op="prev">上一句</button><button class="main" data-act="tool" data-op="next">下一句（第 ${(x.line || 0) + 1} 句）</button>` : []);
+      return [{ name: "投影顯示哪一組的講稿", html: api.gids().map(g => { const r = api.group(p.id, g); return `<button data-act="tool" data-op="focus" data-v="${g}" aria-pressed="${f === g}">${g} 組${r && r.sent ? " ✓" : ""}</button>`; }).join("") + `<button data-act="tool" data-op="focus" data-v="">總覽</button>` }]
+        .concat(f ? { name: "提詞換句", html: `<button data-act="tool" data-op="prev">上一句</button><button class="main" data-act="tool" data-op="next">下一句（第 ${(x.line || 0) + 1} 句）</button>` } : []);
     },
     async teacherClick(p, el, api) {
       const op = el.dataset.op;

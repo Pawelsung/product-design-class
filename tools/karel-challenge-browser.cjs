@@ -1,11 +1,12 @@
 // Karel 挑戰題的瀏覽器測試（示範模式，資料只在這個瀏覽器裡）：分頁、上鎖、每題各自的草稿與繳交。
-// 用法和 tools/karel-browser.cjs 一樣：在專案資料夾執行 node tools/karel-challenge-browser.cjs
+// 用法：先 npm ci，還要有本機的 Chrome，執行 node tools/karel-challenge-browser.cjs
 // 這裡不放任何一題的解法：「基本題通過」是直接把示範資料庫裡已繳交的結果改成通過，模擬平台上存的那一筆。
 // 前半是第 1 節（第一批）；後半是第 2–4 節（第二批）：題名和地圖、好幾張地圖各自判定、過了前一題才打開。
-const {chromium}=require('../../Karel-Lab/node_modules/playwright')
+const {launch}=require('./helpers/playwright.cjs')
 const assert=require('node:assert/strict')
+const ROOT=require('node:path').resolve(__dirname,'..')
 ;(async()=>{
- const browser=await chromium.launch({channel:'chrome'})
+ const browser=await launch()
  const base='http://127.0.0.1:4192/'
  const errors=[]
  // 每一段各用一個全新的瀏覽器環境（示範資料存在 localStorage，互不影響）；網頁直接讀專案資料夾裡的檔案
@@ -14,7 +15,7 @@ const assert=require('node:assert/strict')
   await ctx.route('**/*',route=>{
    const url=new URL(route.request().url())
    if(url.origin+'/'!==base)return route.abort()
-   const path='.'+decodeURIComponent(url.pathname)
+   const path=ROOT+decodeURIComponent(url.pathname)
    if(!require('fs').existsSync(path))return route.fulfill({status:404,body:''})
    return route.fulfill({path})
   })

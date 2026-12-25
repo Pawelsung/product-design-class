@@ -1,0 +1,84 @@
+# 用真的 Chrome 檢查：上課流程走一遍，和全課程的畫面檢查。只用示範資料，不連正式資料庫，不需要任何密碼。
+# 和「檢查版本號」分開：這裡要裝套件、開瀏覽器，比較慢，壞了也不影響那邊的測試。
+# tools/karel-browser.cjs 不在這裡跑：它要讀只放在老師電腦上的解答檔。
+name: 瀏覽器檢查
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+# 同一個分支有新的就取消舊的
+concurrency:
+  group: browser-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  flows:
+    name: 上課流程（離線、作答、Karel 挑戰題）
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # 沒有 Chrome 就在這裡停，錯誤才看得懂
+      - run: google-chrome --version
+      - run: node tools/course-browser.cjs
+      - run: node tools/classroom-browser.cjs
+      - run: node tools/karel-challenge-browser.cjs
+
+  # PR 只抽查每種課程各一節，幾分鐘就有結果
+  ui-quick:
+    name: 畫面檢查（每種課程抽一節）
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: google-chrome --version
+      # 網頁裡用到、網路字型沒有的字，要有中文字型可以退。網路字型整個抓不到時，工具會另外說明（結束碼 2），不算畫面有新問題
+      - run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+      - name: 畫面檢查
+        # shell: bash 會開 pipefail，接了 tee 之後失敗照樣算失敗
+        shell: bash
+        run: node tools/ui-check-run.cjs --jobs 4 --known tools/ui-check-known.json --lessons 1,12,804,7061,8105 | tee ui-check.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-check-quick
+          path: ui-check.tsv
+          retention-days: 14
+
+  # 合併到 main 之後（或在 Actions 頁手動執行）才全部跑
+  ui-full:
+    name: 畫面檢查（全部課程）
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: google-chrome --version
+      - run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+      - name: 畫面檢查
+        shell: bash
+        run: node tools/ui-check-run.cjs --jobs 4 --known tools/ui-check-known.json --update-known | tee ui-check.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-check-full
+          path: ui-check.tsv
+          retention-days: 14

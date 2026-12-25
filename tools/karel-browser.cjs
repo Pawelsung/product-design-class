@@ -1,14 +1,26 @@
-const {chromium}=require('../../Karel-Lab/node_modules/playwright')
+// Karel 實作課的瀏覽器測試（示範模式）：學生寫程式、繳交，老師檢閱、投影，課後講義。
+// 用法：先 npm ci，還要有本機的 Chrome，執行 node tools/karel-browser.cjs
+// 解答不放在公開的 repo：從老師電腦上不上傳的檔案讀（只含第 3 節基本題解法的 .py 檔）。
+// 預設在 Karel-Lab 旁邊的 Karel-Planning/solutions/沿路補點.py，也可以用環境變數 KAREL_L3_SOLUTION 指到別的檔。
+// 沒有解答檔（別台電腦）就整支略過、不算失敗；所以這支不放進 GitHub 的檢查，放了也驗不到東西。
+const {launch}=require('./helpers/playwright.cjs')
 const assert=require('node:assert/strict')
+const ROOT=require('node:path').resolve(__dirname,'..')
+const solution=process.env.KAREL_L3_SOLUTION||require('node:path').resolve(ROOT,'../Karel-Planning/solutions/沿路補點.py')
+if(!require('node:fs').existsSync(solution)){
+ if(process.env.KAREL_L3_SOLUTION)throw new Error('KAREL_L3_SOLUTION 指到的檔案不存在：'+solution)
+ console.log('沒有第 3 節解答檔，略過實作流程（沒有檢查任何東西）')
+ process.exit(0)
+}
 ;(async()=>{
- const browser=await chromium.launch({channel:'chrome'})
+ const browser=await launch()
  const base='http://127.0.0.1:4192/'
  const ctx=await browser.newContext({serviceWorkers:'block'})
  const errors=[]
  await ctx.route('**/*',route=>{
   const url=new URL(route.request().url())
   if(url.origin+'/'!==base)return route.abort()
-  const path='.'+decodeURIComponent(url.pathname)
+  const path=ROOT+decodeURIComponent(url.pathname)
   if(!require('fs').existsSync(path))return route.fulfill({status:404,body:''})
   return route.fulfill({path})
  })
@@ -35,10 +47,6 @@ const assert=require('node:assert/strict')
  const f=s.frameLocator('.kl-dialog iframe')
  await f.locator('#message').filter({hasText:'準備就緒'}).waitFor()
  assert.equal(await f.locator('#title').innerText(),'沿路補點')
- // 解答不放在公開的 repo：從老師電腦上不上傳的檔案讀（只含第 3 節基本題解法的 .py 檔）。
- // 預設在 Karel-Lab 旁邊的 Karel-Planning/solutions/沿路補點.py，也可以用環境變數 KAREL_L3_SOLUTION 指到別的檔。
- const solution=process.env.KAREL_L3_SOLUTION||require('path').resolve(__dirname,'../../Karel-Planning/solutions/沿路補點.py')
- if(!require('fs').existsSync(solution))throw new Error('找不到第 3 節的參考解答：'+solution+'（這個檔只放老師電腦，不上傳）')
  const code=require('fs').readFileSync(solution,'utf8')
  await f.locator('.CodeMirror').evaluate((n,c)=>n.CodeMirror.setValue(c),code)
  await s.waitForFunction(()=>JSON.parse(localStorage.getItem('pdc-demo-db')).responses.some(r=>r.data.code))

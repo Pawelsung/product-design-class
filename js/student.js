@@ -983,7 +983,7 @@ function body(p) {
 const SAPI = {
   get S() { return S; }, solo: !!AFTER, val, setVal, save, queueDraft, render, isOpen, ps, statusBox, iAmRep, repSeat, mySeats, toast, server
 };
-function img(name) { return name ? `<img class="st-img" src="${IMAGES[name]}" alt="">` : ""; }
+function img(name) { return name ? `<img class="st-img" src="${IMAGES[name]}" alt="${esc(imageAlt(name))}">` : ""; }
 
 /* 有圖的作答頁：寬螢幕時圖在左、題目和作答在右，第一屏就看得到按鈕；窄螢幕維持上下排 */
 function split(media, side) { return media ? `<div class="st-split"><div class="st-media">${media}</div><div class="st-side">${side}</div></div>` : side; }
@@ -997,7 +997,7 @@ function voteView(p) {
   if (p.intro3) h += `<div class="stack">${p.intro3.slice(0, ps(p).step || 0).map(([a, b]) => `<div class="soft"><b>${esc(a)}</b>　${esc(b)}</div>`).join("")}</div>`;
   if (p.question) h += `<h2 style="font-size:1.15rem">${esc(p.question)}</h2>`;
   const s = ps(p), ans = s.published && s.answer;
-  h += `<div class="big-choices">${p.options.map(o => `<button data-act="vote" data-v="${esc(o)}" aria-pressed="${v.choice === o}" ${ans && o === ans ? `class="right"` : ""} ${dis(ed)}>${ans && o === ans ? "✓ " : ""}${esc(o)}</button>`).join("")}</div>`;
+  h += `<div class="big-choices" role="group" aria-label="${esc(p.question || p.title)}">${p.options.map(o => `<button data-act="vote" data-v="${esc(o)}" aria-pressed="${v.choice === o}" ${ans && o === ans ? `class="right"` : ""} ${dis(ed)}>${ans && o === ans ? "✓ " : ""}${esc(o)}</button>`).join("")}</div>`;
   h += statusBox(p);
   // 有標準答案的題目（1-6）：老師按公布後才顯示答案和說明
   if (ans) h += `<div class="banner ${v.choice === ans ? "ok" : "bad"}">答案：${esc(ans)}　${v.choice ? (v.choice === ans ? "你答對了！" : `你選的是「${esc(v.choice)}」`) : "你這題沒有作答"}</div>${s.why ? `<div class="soft">${esc(s.why)}</div>` : ""}`;
@@ -1063,9 +1063,9 @@ function sortView(p) {
   else if (last) h += `<div class="banner ${last.orderOk && last.descOk ? "ok" : "bad"}">順序：${last.orderOk ? "對" : "錯"}｜說明：${last.descOk ? "對" : "錯"}${left > 0 ? `，還剩 ${left} 次機會` : "，兩次機會用完了，等老師公布答案"}</div>`;
   if (!ed && !won && left > 0) h += descRef(codes, v.desc, "六張說明卡（組員也看得到，幫代表一起想）");
   h += `<div class="small muted">${ed ? "點名稱卡放進下一格；點已放好的卡可以拿回來。" : "下面是代表目前排的樣子，會自動同步。"}</div>`;
-  h += `<div class="sort-pool">${pool.length ? pool.map(n => `<button class="namecard" data-act="pick" data-n="${n}" ${dis(ed)}>${n}</button>`).join("") : `<span class="muted small">名稱卡都放好了</span>`}</div>`;
+  h += `<div class="sort-pool" role="group" aria-label="還沒放的名稱卡">${pool.length ? pool.map(n => `<button class="namecard" data-act="pick" data-n="${n}" ${dis(ed)}>${n}</button>`).join("") : `<span class="muted small">名稱卡都放好了</span>`}</div>`;
   h += `<div class="sort-slots">${v.order.map((n, i) => `<div class="sort-slot"><span class="n">${i + 1}</span><div class="box">
-    <button class="nm ${n ? "filled" : ""}" data-act="unpick" data-i="${i}" ${dis(ed && n)}>${n ? esc(n) : `第 ${i + 1} 個階段`}</button>
+    <button class="nm ${n ? "filled" : ""}" data-act="unpick" data-i="${i}" ${n ? `aria-label="第 ${i + 1} 格：${esc(n)}"` : ""} ${dis(ed && n)}>${n ? esc(n) : `第 ${i + 1} 個階段`}</button>
     ${ed ? `<select id="sd-${i}" data-bind="sortdesc" data-i="${i}" aria-label="第 ${i + 1} 格的說明"><option value="">選說明…</option>${codes.map(c => `<option value="${c}" ${v.desc[i] === c ? "selected" : ""}>${c}　${esc(DESC_CARDS[c])}</option>`).join("")}</select>` : roField(v.desc[i] ? `${v.desc[i]}　${DESC_CARDS[v.desc[i]]}` : "", "還沒選說明")}
   </div></div>`).join("")}</div>`;
   if (S.sortRequest?.busy) return `<fieldset disabled style="border:0;margin:0;padding:0;min-width:0">${h}</fieldset><p role="status">送出中…</p>`;
@@ -1091,10 +1091,10 @@ function judgeView(p) {
     const r = v.rows[i] || {}, a = ans && ans[i];
     const result = a ? `<div class="jans ${hit(r, a) ? "right" : "wrong"}"><b>${hit(r, a) ? "✓ 答對" : "✗ 再想想"}</b>　答案：${esc(label(a))}${hit(r, a) ? "" : `｜你們：${esc(label(r))}`}<div class="small">${esc(a.why || "")}</div></div>` : "";
     return `<div class="jrow ${mineRows.includes(i) ? "mine" : ""}"><div><span class="stage">${i + 1}．${stage}</span>　${esc(text)}${mineRows.includes(i) ? `<span class="chip claim">你認領</span>` : ""}</div>${result}
-      <div class="seg3">${[["對", "放對", "v-ok"], ["錯", "放錯", "v-bad"], ["籠統", "太籠統", "v-vague"]].map(([k, l, c]) => `<button class="${c}" data-act="jv" data-i="${i}" data-v="${k}" aria-pressed="${r.v === k}" ${dis(ed)}>${l}</button>`).join("")}</div>
-      ${ed ? `<select id="jb-${i}" data-bind="jbasis" data-i="${i}" aria-label="依據"><option value="">依據：選一條課本定義…</option>${DESC_ORDER.map(c => `<option value="${c}" ${r.basis === c ? "selected" : ""}>${c}　${esc(DESC_CARDS[c])}</option>`).join("")}</select>` : roField(r.basis ? `依據 ${r.basis}　${DESC_CARDS[r.basis]}` : "", "依據：還沒選")}
-      ${r.v === "錯" ? (ed ? `<select id="jt-${i}" data-bind="jto" data-i="${i}" aria-label="應該在哪個階段"><option value="">應該放在哪個階段？</option>${STAGES.map(s => `<option ${r.to === s ? "selected" : ""}>${s}</option>`).join("")}</select>` : roField(r.to ? `應該放在：${r.to}` : "", "應該放在哪個階段：還沒選")) : ""}
-      ${r.v === "籠統" ? `<input type="text" id="jr-${i}" data-bind="jrew" data-i="${i}" placeholder="改寫成具體的一句，例如寫出尺寸、材料" value="${esc(r.rewrite || "")}" ${dis(ed)}>` : ""}
+      <div class="seg3" role="group" aria-label="第 ${i + 1} 列的判斷">${[["對", "放對", "v-ok"], ["錯", "放錯", "v-bad"], ["籠統", "太籠統", "v-vague"]].map(([k, l, c]) => `<button class="${c}" data-act="jv" data-i="${i}" data-v="${k}" aria-pressed="${r.v === k}" ${dis(ed)}>${l}</button>`).join("")}</div>
+      ${ed ? `<select id="jb-${i}" data-bind="jbasis" data-i="${i}" aria-label="第 ${i + 1} 列的依據"><option value="">依據：選一條課本定義…</option>${DESC_ORDER.map(c => `<option value="${c}" ${r.basis === c ? "selected" : ""}>${c}　${esc(DESC_CARDS[c])}</option>`).join("")}</select>` : roField(r.basis ? `依據 ${r.basis}　${DESC_CARDS[r.basis]}` : "", "依據：還沒選")}
+      ${r.v === "錯" ? (ed ? `<select id="jt-${i}" data-bind="jto" data-i="${i}" aria-label="第 ${i + 1} 列應該在哪個階段"><option value="">應該放在哪個階段？</option>${STAGES.map(s => `<option ${r.to === s ? "selected" : ""}>${s}</option>`).join("")}</select>` : roField(r.to ? `應該放在：${r.to}` : "", "應該放在哪個階段：還沒選")) : ""}
+      ${r.v === "籠統" ? `<input type="text" id="jr-${i}" aria-label="第 ${i + 1} 列改寫成具體的一句" data-bind="jrew" data-i="${i}" placeholder="改寫成具體的一句，例如寫出尺寸、材料" value="${esc(r.rewrite || "")}" ${dis(ed)}>` : ""}
     </div>`;
   }).join("");
   const complete = v.rows.length === p.rows.length && v.rows.every(r => r.v && r.basis && (r.v !== "錯" || r.to) && (r.v !== "籠統" || (r.rewrite || "").trim()));
@@ -1116,21 +1116,21 @@ function formView(p) {
   p.fields.forEach(f => {
     if (f.kind === "product") {
       const pr = v.product || {};
-      h += `<div><label class="lab">${esc(lab(f))}</label><div class="pillset">${[...PRODUCTS, "其他"].map(x => `<button data-act="prod" data-v="${esc(x)}" aria-pressed="${pr.choice === x}" ${dis(ed)}>${esc(x)}</button>`).join("")}</div>
-        ${pr.choice === "其他" ? `<input type="text" id="f-other" data-bind="f" data-k="product.other" placeholder="自己輸入產品" value="${esc(pr.other || "")}" ${dis(ed)} style="margin-top:8px">` : ""}</div>`;
+      h += `<div><label class="lab" id="f-${f.key}-lab">${esc(lab(f))}</label><div class="pillset" role="group" aria-labelledby="f-${f.key}-lab">${[...PRODUCTS, "其他"].map(x => `<button data-act="prod" data-v="${esc(x)}" aria-pressed="${pr.choice === x}" ${dis(ed)}>${esc(x)}</button>`).join("")}</div>
+        ${pr.choice === "其他" ? `<input type="text" id="f-other" aria-label="自己輸入產品" data-bind="f" data-k="product.other" placeholder="自己輸入產品" value="${esc(pr.other || "")}" ${dis(ed)} style="margin-top:8px">` : ""}</div>`;
     } else if (f.kind === "text") {
       h += `<div><label class="lab" for="f-${f.key}">${esc(lab(f))}</label><input type="text" id="f-${f.key}" data-bind="f" data-k="${f.key}" placeholder="${esc(f.placeholder || "")}" value="${esc(v[f.key] || "")}" ${dis(ed)}></div>`;
     } else if (f.kind === "stages") {
       const a = v[f.key] || [];
-      h += `<div><label class="lab">${esc(lab(f))}</label><p class="small muted" style="margin:0 0 6px">${f.note ? esc(f.note) + " " : ""}後面幾節還會再修改。</p><div class="stack">${STAGES.map((s, i) => { const hint = f.hints && f.hints[i]; return `<div class="stagebox ${mineSt.includes(i) ? "mine" : ""}"><label for="f-st${i}"><b>${i + 1}　${s}</b>${hint ? `<span>${esc(hint[0])}</span>` : ""}</label><input type="text" id="f-st${i}" data-bind="f" data-k="${f.key}.${i}" placeholder="${esc(hint ? hint[1] : "")}" value="${esc(a[i] || "")}" ${dis(ed)}></div>`; }).join("")}</div></div>`;
+      h += `<div><label class="lab" id="f-${f.key}-lab">${esc(lab(f))}</label><p class="small muted" style="margin:0 0 6px">${f.note ? esc(f.note) + " " : ""}後面幾節還會再修改。</p><div class="stack" role="group" aria-labelledby="f-${f.key}-lab">${STAGES.map((s, i) => { const hint = f.hints && f.hints[i]; return `<div class="stagebox ${mineSt.includes(i) ? "mine" : ""}"><label for="f-st${i}"><b>${i + 1}　${s}</b>${hint ? `<span>${esc(hint[0])}</span>` : ""}</label><input type="text" id="f-st${i}" data-bind="f" data-k="${f.key}.${i}" placeholder="${esc(hint ? hint[1] : "")}" value="${esc(a[i] || "")}" ${dis(ed)}></div>`; }).join("")}</div></div>`;
     } else if (f.kind === "list3src") {
       const a = v[f.key] || [], src = v.needSrc || [];
       const own = S.grp.find(r => r.page === "2-7"), list = (own && (own.sent || own.data) && (own.sent || own.data).needs) || [];
-      h += `<div><label class="lab">${esc(lab(f))}</label><div class="stack">${[0, 1, 2].map(i => `<div class="needsrc"><input type="text" id="f-l${i}" data-bind="f" data-k="${f.key}.${i}" placeholder="需求 ${i + 1}" value="${esc(a[i] || "")}" ${dis(ed)}>
+      h += `<div><label class="lab" id="f-${f.key}-lab">${esc(lab(f))}</label><div class="stack" role="group" aria-labelledby="f-${f.key}-lab">${[0, 1, 2].map(i => `<div class="needsrc"><input type="text" id="f-l${i}" aria-label="需求 ${i + 1}" data-bind="f" data-k="${f.key}.${i}" placeholder="需求 ${i + 1}" value="${esc(a[i] || "")}" ${dis(ed)}>
         ${ed ? `<select id="f-s${i}" data-bind="fsrc" data-i="${i}" aria-label="需求 ${i + 1} 的來源"><option value="">來源：清單第幾條？</option>${list.map((n, k) => `<option value="${k + 1}" ${String(src[i]) === String(k + 1) ? "selected" : ""}>清單第 ${k + 1} 條：${esc(n.who || "")}・${esc(n.need || "")}</option>`).join("")}<option value="other" ${src[i] === "other" ? "selected" : ""}>不在清單上（要再查證）</option></select>` : roField(src[i] ? (src[i] === "other" ? "來源：不在清單上（要再查證）" : `來源：清單第 ${src[i]} 條`) : "", "來源：還沒選")}</div>`).join("")}</div>${list.length ? "" : `<p class="small muted">找不到你們組 2-7 的需求清單，來源可以先選「不在清單上」。</p>`}</div>`;
     } else if (f.kind === "list3") {
       const a = v[f.key] || [];
-      h += `<div><label class="lab">${esc(lab(f))}</label><div class="stack">${[0, 1, 2].map(i => `<input type="text" id="f-l${i}" data-bind="f" data-k="${f.key}.${i}" placeholder="需求 ${i + 1}" value="${esc(a[i] || "")}" ${dis(ed)}>`).join("")}</div></div>`;
+      h += `<div><label class="lab" id="f-${f.key}-lab">${esc(lab(f))}</label><div class="stack" role="group" aria-labelledby="f-${f.key}-lab">${[0, 1, 2].map(i => `<input type="text" id="f-l${i}" aria-label="需求 ${i + 1}" data-bind="f" data-k="${f.key}.${i}" placeholder="需求 ${i + 1}" value="${esc(a[i] || "")}" ${dis(ed)}>`).join("")}</div></div>`;
     }
   });
   const ok = p.id === "1-8" ? v.product && v.product.choice && (v.product.choice !== "其他" || (v.product.other || "").trim()) && (v.pain || "").trim()
@@ -1179,7 +1179,7 @@ function gloveView(p) {
     h += `<div class="card stack"><h2 style="font-size:1.1rem">第${r === 1 ? "一" : "二"}輪觀察</h2>`;
     GLOVE_ACTIONS.forEach((a, i) => {
       const cs = rv["c" + i] || [];
-      h += `<div class="${p.assign && mine.includes(i) ? "glove-mine" : ""}"><div class="small" style="font-weight:700">${i + 1}. ${esc(a)}${p.assign && mine.includes(i) ? `<span class="chip claim">你負責</span>` : ""}</div><div class="pillset" style="margin-top:4px">${GLOVE_CHOICES.map(c => `<button data-act="glove" data-r="${r}" data-i="${i}" data-v="${c}" aria-pressed="${rv["a" + i] === c}" ${dis(ed)}>${c}</button>`).join("")}</div>
+      h += `<div class="${p.assign && mine.includes(i) ? "glove-mine" : ""}"><div class="small" style="font-weight:700">${i + 1}. ${esc(a)}${p.assign && mine.includes(i) ? `<span class="chip claim">你負責</span>` : ""}</div><div class="pillset" style="margin-top:4px" role="group" aria-label="第${r === 1 ? "一" : "二"}輪，動作 ${i + 1} 的結果">${GLOVE_CHOICES.map(c => `<button data-act="glove" data-r="${r}" data-i="${i}" data-v="${c}" aria-pressed="${rv["a" + i] === c}" ${dis(ed)}>${c}</button>`).join("")}</div>
         ${rv["a" + i] === "卡住了" ? `<div class="small muted" style="margin-top:6px">卡在哪裡？可以多選</div><div class="pillset" style="margin-top:4px" role="group" aria-label="動作 ${i + 1} 卡住的原因">${GLOVE_REASONS[i].map(c => `<button data-act="glovec" data-r="${r}" data-i="${i}" data-v="${esc(c)}" aria-pressed="${cs.includes(c)}" ${dis(ed)}>${esc(c)}</button>`).join("")}</div>` : ""}</div>`;
     });
     h += `</div>`;
@@ -1201,7 +1201,7 @@ function voiceView(p) {
     const rs = repSeat(p.slot);
     if (!rs) return `<div class="banner wait"><b>等老師設定你們這組的產品</b>　設定好就可以開始寫。</div>`;
     if (rs !== S.seat) return `<div class="banner info"><b>等 ${rs} 號替全組選產品</b>　先跟組員確認第 1 節選的是哪一個；${rs} 號選好後，全組一起開始寫。</div>`;
-    return `<section class="card stack"><div class="banner rep"><b>由你替全組選產品</b>　先問組員：第 1 節我們選的是哪一個？大家確認了再按。選好後全組都會寫這個產品，不能自己改。</div><div class="pillset">${PRODUCTS.map(name => `<button data-act="groupproduct" data-v="${esc(name)}" ${dis(isOpen(p))}>${esc(name)}</button>`).join("")}</div>${isOpen(p) ? "" : `<p class="small muted">老師按「開始」後才能選。</p>`}</section>`;
+    return `<section class="card stack"><div class="banner rep"><b>由你替全組選產品</b>　先問組員：第 1 節我們選的是哪一個？大家確認了再按。選好後全組都會寫這個產品，不能自己改。</div><div class="pillset" role="group" aria-label="全組的產品">${PRODUCTS.map(name => `<button data-act="groupproduct" data-v="${esc(name)}" ${dis(isOpen(p))}>${esc(name)}</button>`).join("")}</div>${isOpen(p) ? "" : `<p class="small muted">老師按「開始」後才能選。</p>`}</section>`;
   }
   h += `<div class="banner info"><b>這張心聲卡寫的是：${esc(prod)}</b></div>`;
   h += `<p>請寫自己的經驗，不要照抄例子。每題一句即可；投影不顯示座號。</p>`;
@@ -1233,7 +1233,7 @@ function cardsView(p) {
       h += `<details class="box"><summary>真的用不上？換一張（每組限一次）</summary><div class="stack" style="margin-top:8px">
         <select id="sw-card" aria-label="要換掉的角色卡" data-bind="swap" data-k="card"><option value="">要換掉哪一張？</option>${cards.map(c => `<option value="${c}" ${String(sw.card) === String(c) ? "selected" : ""}>${esc(roleCard(c).name)}</option>`).join("")}</select>
         <select id="sw-reason" aria-label="換卡原因" data-bind="swap" data-k="reason"><option value="">換卡原因</option>${["這個情境不會用到這個產品", "其他"].map(r => `<option ${sw.reason === r ? "selected" : ""}>${r}</option>`).join("")}</select>
-        ${sw.reason === "其他" ? `<input type="text" id="sw-other" data-bind="swap" data-k="other" placeholder="其他原因" value="${esc(sw.other)}">` : ""}
+        ${sw.reason === "其他" ? `<input type="text" id="sw-other" aria-label="其他換卡原因" data-bind="swap" data-k="other" placeholder="其他原因" value="${esc(sw.other)}">` : ""}
         <button class="btn" data-act="swap" ${dis(sw.card && sw.reason && (sw.reason !== "其他" || sw.other.trim()))}>換一張</button></div></details>`;
     }
   }
@@ -1257,7 +1257,7 @@ function cardsView(p) {
       <input type="text" id="n-${i}-when" aria-label="需求 ${i + 1}，在什麼情況下" data-bind="need" data-i="${i}" data-k="when" placeholder="在什麼情況下：例如 下午在座位上" value="${esc(n.when || "")}" ${dis(ed)}>
       <input type="text" id="n-${i}-need" aria-label="需求 ${i + 1}，需要什麼" data-bind="need" data-i="${i}" data-k="need" placeholder="需要什麼：寫需要，不要只寫功能名稱" value="${esc(n.need || "")}" ${dis(ed)}>
       <div class="small muted">來源（可複選）</div>
-      <div class="srcset">
+      <div class="srcset" role="group" aria-label="需求 ${i + 1} 的來源，可以複選">
         ${S.voices.map((_, k) => `<label><input type="checkbox" data-act="src" data-i="${i}" data-t="voice" data-v="${k + 1}" ${(src.voice || []).includes(k + 1) ? "checked" : ""} ${dis(ed)}>心聲卡 ${k + 1}</label>`).join("")}
         ${cards.map(c => `<label><input type="checkbox" data-act="src" data-i="${i}" data-t="role" data-v="${c}" ${(src.role || []).includes(c) ? "checked" : ""} ${dis(ed)}>${esc(roleCard(c).name)}</label>`).join("")}
         <label><input type="checkbox" data-act="src" data-i="${i}" data-t="glove" ${src.glove ? "checked" : ""} ${dis(ed)}>手套挑戰</label>
@@ -1291,7 +1291,7 @@ function aiView(p) {
       <div class="row"><button class="btn" data-act="copy" data-text="${esc(prompt)}" ${dis(!!prod)}>複製問法</button><a class="btn primary" href="${esc(gurl || "https://gemini.google.com/app")}" target="_blank" rel="noopener" style="text-decoration:none">${gurl ? "開啟老師指定的 Gemini" : "開啟 Gemini"}（新分頁）</a></div>
       <p class="small muted">在 Gemini 貼上問法 → 複製回答 → 按上方分頁切回這裡，貼進下面。不要在 Gemini 輸入姓名、座號、照片。</p>
       <label class="lab" for="ai-raw">AI 回答區</label><textarea id="ai-raw" data-bind="airaw" style="min-height:140px" placeholder="把 Gemini 的回答貼在這裡" ${dis(isEditor(p, "ai"))}>${esc(ai.raw || "")}</textarea>
-      ${lines.length ? `<div class="small muted">網站拆成 ${lines.length} 條。刪掉不是需求的行（例如開頭說明、總結句）：</div>${lines.map((l, i) => `<div class="ailine"><span>${esc(l)}</span><button class="btn ghost sm" data-act="aidel" data-i="${i}" ${dis(isEditor(p, "ai"))}>刪掉</button></div>`).join("")}` : ""}
+      ${lines.length ? `<div class="small muted">網站拆成 ${lines.length} 條。刪掉不是需求的行（例如開頭說明、總結句）：</div>${lines.map((l, i) => `<div class="ailine"><span>${esc(l)}</span><button class="btn ghost sm" data-act="aidel" data-i="${i}" aria-label="刪掉第 ${i + 1} 條" ${dis(isEditor(p, "ai"))}>刪掉</button></div>`).join("")}` : ""}
       <div class="sticky-act"><button class="btn go block" data-act="hand" ${dis(isEditor(p, "ai") && lines.length)}>交給全組判斷</button></div>
       ${statusBox(p, "ai")}</div>`;
   } else if (!sai.handed) {
@@ -1311,9 +1311,9 @@ function aiView(p) {
     h += lines.map((l, i) => {
       const r = j[l] || {};
       return `<div class="jrow"><div>${i + 1}．${esc(l)}</div>
-        <div class="row small"><span style="min-width:8em">我們有想到嗎</span><div class="pillset">${["有", "沒有"].map(x => `<button data-act="aij" data-l="${esc(l)}" data-k="t" data-v="${x}" aria-pressed="${r.t === x}" ${dis(ed)}>${x}</button>`).join("")}</div></div>
+        <div class="row small"><span style="min-width:8em">我們有想到嗎</span><div class="pillset" role="group" aria-label="第 ${i + 1} 條，我們有想到嗎">${["有", "沒有"].map(x => `<button data-act="aij" data-l="${esc(l)}" data-k="t" data-v="${x}" aria-pressed="${r.t === x}" ${dis(ed)}>${x}</button>`).join("")}</div></div>
         <div class="row small"><span style="min-width:8em">有根據嗎</span></div>
-        <div class="color3">${Object.entries(COLORS).map(([k, c]) => `<button class="c-${k}" data-act="aij" data-l="${esc(l)}" data-k="c" data-v="${k}" aria-pressed="${r.c === k}" ${dis(ed)}>${c.label}　${c.name}</button>`).join("")}</div></div>`;
+        <div class="color3" role="group" aria-label="第 ${i + 1} 條，有根據嗎">${Object.entries(COLORS).map(([k, c]) => `<button class="c-${k}" data-act="aij" data-l="${esc(l)}" data-k="c" data-v="${k}" aria-pressed="${r.c === k}" ${dis(ed)}>${c.label}　${c.name}</button>`).join("")}</div></div>`;
     }).join("");
     const complete = lines.length && lines.every(l => j[l] && j[l].t && j[l].c);
     h += `<div class="row"><button class="btn go" data-act="sendpart" data-part="judge" ${dis(ed && complete)}>送出判斷</button>${statusBox(p, "judge")}</div>`;
@@ -1329,7 +1329,7 @@ function triView(p) {
   h += `<div class="soft" style="font-size:1.1rem"><b>待判斷的句子：</b>「${esc(p.quote)}」</div>`;
   h += `<div class="banner wait small"><b>證據：</b>${esc(p.evidence.text)}（看投影）</div>`;
   h += colorsLegend();
-  h += `<div class="color3">${Object.entries(COLORS).map(([k, c]) => `<button class="c-${k}" data-act="tri" data-v="${k}" aria-pressed="${v.c === k}" ${dis(ed)}>${c.label}　${c.name}</button>`).join("")}</div>`;
+  h += `<div class="color3" role="group" aria-label="選一個顏色">${Object.entries(COLORS).map(([k, c]) => `<button class="c-${k}" data-act="tri" data-v="${k}" aria-pressed="${v.c === k}" ${dis(ed)}>${c.label}　${c.name}</button>`).join("")}</div>`;
   h += `<label class="lab" for="tri-why">依據（一句）</label><textarea id="tri-why" data-bind="triwhy" ${dis(ed)}>${esc(v.why || "")}</textarea>`;
   h += `<div class="row"><button class="btn go" data-act="send" ${dis(ed && v.c && (v.why || "").trim())}>送出</button>${statusBox(p)}</div>`;
   return h;
@@ -1341,8 +1341,8 @@ function pickView(p) {
   const lines = ai.lines || [];
   let h = memberNote(p);
   if (!lines.length) return h + `<div class="banner wait">你們組在 2-8 還沒有 AI 的條列。</div>`;
-  h += `<div class="stack">${lines.map((l, i) => `<label class="soft row" style="cursor:pointer"><input type="radio" name="pick" data-act="pickl" data-v="${esc(l)}" ${v.line === l ? "checked" : ""} ${dis(ed)}> <span style="flex:1">${esc(l)}</span></label>`).join("")}</div>`;
-  h += `<div class="color3">${Object.entries(COLORS).map(([k, c]) => `<button class="c-${k}" data-act="pickc" data-v="${k}" aria-pressed="${v.c === k}" ${dis(ed)}>${c.label}　${c.name}</button>`).join("")}</div>`;
+  h += `<div class="stack" role="radiogroup" aria-label="${esc(p.title)}">${lines.map((l, i) => `<label class="soft row" style="cursor:pointer"><input type="radio" name="pick" data-act="pickl" data-v="${esc(l)}" ${v.line === l ? "checked" : ""} ${dis(ed)}> <span style="flex:1">${esc(l)}</span></label>`).join("")}</div>`;
+  h += `<div class="color3" role="group" aria-label="選一個顏色">${Object.entries(COLORS).map(([k, c]) => `<button class="c-${k}" data-act="pickc" data-v="${k}" aria-pressed="${v.c === k}" ${dis(ed)}>${c.label}　${c.name}</button>`).join("")}</div>`;
   h += `<label class="lab" for="pick-why">依據</label><textarea id="pick-why" data-bind="pickwhy" ${dis(ed)}>${esc(v.why || "")}</textarea>`;
   h += `<div class="row"><button class="btn go" data-act="send" ${dis(ed && v.line && v.c && (v.why || "").trim())}>送到投影</button>${statusBox(p)}</div>`;
   return h;
@@ -1361,7 +1361,7 @@ function rolesView(p) {
 /* WSQ 自學單 */
 function gameCards(p) {
   const f = S.flip[p.id] || [];
-  return `<section class="gcards"><h2>做一款遊戲的六張卡<span class="small muted">　點卡片翻面，看它對應課本的哪個階段</span></h2><div class="gcard-grid">${p.cards.map(([a, b], i) => `<button class="gcard ${f.includes(i) ? "flipped" : ""}" data-act="flip" data-i="${i}" aria-pressed="${f.includes(i)}"><span class="gc-n">${i + 1}</span><span class="gc-a">${esc(a)}</span><span class="gc-b">${f.includes(i) ? esc(b) : "點我翻面"}</span></button>`).join("")}</div><p class="small muted">只是比喻：遊戲上線後還能一直更新，實體產品量產後就很難改。最後要回到課本定義。</p></section>`;
+  return `<section class="gcards"><h2>做一款遊戲的六張卡<span class="small muted">　點卡片翻面，看它對應課本的哪個階段</span></h2><div class="gcard-grid" role="group" aria-label="做一款遊戲的六張卡">${p.cards.map(([a, b], i) => `<button class="gcard ${f.includes(i) ? "flipped" : ""}" data-act="flip" data-i="${i}" aria-pressed="${f.includes(i)}"><span class="gc-n">${i + 1}</span><span class="gc-a">${esc(a)}</span><span class="gc-b">${f.includes(i) ? esc(b) : "點我翻面"}</span></button>`).join("")}</div><p class="small muted">只是比喻：遊戲上線後還能一直更新，實體產品量產後就很難改。最後要回到課本定義。</p></section>`;
 }
 function wsqFilled(it, x) {
   if (it.kind === "order6") return Array.isArray(x) && x.length === 6 && x.every(Boolean);
@@ -1374,16 +1374,16 @@ function wsqItem(p, it, v, ed) {
   const lab = `<label class="lab" for="${id}">${esc(it.label)}${it.optionalItem ? `<span class="chip">可不寫</span>` : ""}${it.qwall ? `<span class="chip qw">Q 牆</span>` : ""}</label>`;
   if (it.kind === "text") return `<div>${lab}<input type="text" id="${id}" data-bind="wsq" data-k="${it.key}" placeholder="${esc(it.placeholder || "")}" value="${esc(x || "")}" ${dis(ed)}></div>`;
   if (it.kind === "area") return `<div>${lab}<textarea id="${id}" data-bind="wsq" data-k="${it.key}" placeholder="${esc(it.placeholder || "")}" ${dis(ed)}>${esc(x || "")}</textarea></div>`;
-  if (it.kind === "choice") return `<div>${lab.replace(`for="${id}"`, "")}<div class="pillset">${it.options.map(o => `<button data-act="wsqc" data-k="${it.key}" data-v="${esc(o)}" aria-pressed="${x === o}" ${dis(ed)}>${esc(o)}</button>`).join("")}</div></div>`;
+  if (it.kind === "choice") return `<div>${lab.replace(`for="${id}"`, `id="${id}-lab"`)}<div class="pillset" role="group" aria-labelledby="${id}-lab">${it.options.map(o => `<button data-act="wsqc" data-k="${it.key}" data-v="${esc(o)}" aria-pressed="${x === o}" ${dis(ed)}>${esc(o)}</button>`).join("")}</div></div>`;
   if (it.kind === "order6") {
     const a = Array.isArray(x) ? x : [null, null, null, null, null, null];
     const pool = seededShuffle(STAGES, CODE + ":w" + S.seat + it.key).filter(n => !a.includes(n));
-    return `<div>${lab.replace(`for="${id}"`, "")}<div class="sort-pool">${pool.length ? pool.map(n => `<button class="namecard" data-act="wsqo" data-k="${it.key}" data-n="${n}" ${dis(ed)}>${n}</button>`).join("") : `<span class="muted small">都放好了，點格子可以拿回來</span>`}</div>
-      <div class="order6">${a.map((n, i) => `<button class="nm ${n ? "filled" : ""}" data-act="wsqou" data-k="${it.key}" data-i="${i}" ${dis(ed && n)}><i>${i + 1}</i>${n || "？"}</button>`).join("<span>→</span>")}</div></div>`;
+    return `<div role="group" aria-labelledby="${id}-lab">${lab.replace(`for="${id}"`, `id="${id}-lab"`)}<div class="sort-pool">${pool.length ? pool.map(n => `<button class="namecard" data-act="wsqo" data-k="${it.key}" data-n="${n}" ${dis(ed)}>${n}</button>`).join("") : `<span class="muted small">都放好了，點格子可以拿回來</span>`}</div>
+      <div class="order6">${a.map((n, i) => `<button class="nm ${n ? "filled" : ""}" data-act="wsqou" data-k="${it.key}" data-i="${i}" aria-label="第 ${i + 1} 格：${n || "還沒放"}" ${dis(ed && n)}><i>${i + 1}</i>${n || "？"}</button>`).join("<span>→</span>")}</div></div>`;
   }
   if (it.kind === "stagepair") {
     const o = x || {};
-    return `<div class="stagepair"><select id="${id}" data-bind="wsqsp" data-k="${it.key}" data-f="stage" aria-label="${esc(it.label)}：選階段" ${dis(ed)}><option value="">選一個階段…</option>${STAGES.map(s => `<option ${o.stage === s ? "selected" : ""}>${s}</option>`).join("")}</select><input type="text" id="${id}-t" data-bind="wsqsp" data-k="${it.key}" data-f="text" placeholder="這個階段要做什麼（用自己的話）" value="${esc(o.text || "")}" ${dis(ed)}></div>`;
+    return `<div class="stagepair"><select id="${id}" data-bind="wsqsp" data-k="${it.key}" data-f="stage" aria-label="${esc(it.label)}：選階段" ${dis(ed)}><option value="">選一個階段…</option>${STAGES.map(s => `<option ${o.stage === s ? "selected" : ""}>${s}</option>`).join("")}</select><input type="text" id="${id}-t" aria-label="${esc(it.label)}：這個階段要做什麼" data-bind="wsqsp" data-k="${it.key}" data-f="text" placeholder="這個階段要做什麼（用自己的話）" value="${esc(o.text || "")}" ${dis(ed)}></div>`;
   }
   return "";
 }
@@ -1416,8 +1416,8 @@ function presortView(p) {
   const order = Array.isArray(v.order) ? v.order : [null, null, null, null, null, null];
   const pool = seededShuffle(STAGES, CODE + ":p" + S.seat).filter(n => !order.includes(n));
   let h = `<p>${esc(p.help)}</p>`;
-  h += `<div class="sort-pool">${pool.length ? pool.map(n => `<button class="namecard" data-act="pick" data-n="${n}" ${dis(ed)}>${n}</button>`).join("") : `<span class="muted small">名稱卡都放好了</span>`}</div>`;
-  h += `<div class="sort-slots">${order.map((n, i) => `<div class="sort-slot"><span class="n">${i + 1}</span><div class="box"><button class="nm ${n ? "filled" : ""}" data-act="unpick" data-i="${i}" ${dis(ed && n)}>${n || `第 ${i + 1} 個階段`}</button></div></div>`).join("")}</div>`;
+  h += `<div class="sort-pool" role="group" aria-label="還沒放的名稱卡">${pool.length ? pool.map(n => `<button class="namecard" data-act="pick" data-n="${n}" ${dis(ed)}>${n}</button>`).join("") : `<span class="muted small">名稱卡都放好了</span>`}</div>`;
+  h += `<div class="sort-slots">${order.map((n, i) => `<div class="sort-slot"><span class="n">${i + 1}</span><div class="box"><button class="nm ${n ? "filled" : ""}" data-act="unpick" data-i="${i}" ${n ? `aria-label="第 ${i + 1} 格：${esc(n)}"` : ""} ${dis(ed && n)}>${n || `第 ${i + 1} 個階段`}</button></div></div>`).join("")}</div>`;
   h += `<div class="row"><button class="btn go" data-act="send" ${dis(ed && order.every(Boolean))}>送出我排的順序</button>${statusBox(p)}</div>`;
   h += `<p class="small muted">送出後不會告訴你對錯。拿平板跟組員比，排得不一樣的位置，說得出課本依據才能改。</p>`;
   return h;
@@ -1448,11 +1448,11 @@ function needcheckView(p) {
   const pk = val(p, "pick"), ck = val(p, "check") || {}, c = ck.c || [];
   let h = memberNote(p);
   if (!to) return h + `<div class="banner wait">這堂課只有一組，沒有隔壁組可以互診。</div>`;
-  h += `<div class="card stack"><h2 style="font-size:1.1rem">① 選一條我們最有把握的需求（給第 ${from} 組檢查）</h2>`;
+  h += `<div class="card stack" role="group" aria-labelledby="nc-pick-lab"><h2 id="nc-pick-lab" style="font-size:1.1rem">① 選一條我們最有把握的需求（給第 ${from} 組檢查）</h2>`;
   h += needs.length ? needs.map((n, i) => `<label class="soft row" style="cursor:pointer"><input type="radio" name="ncp" data-act="ncpick" data-i="${i}" ${pk === i ? "checked" : ""} ${dis(ed)}> <span style="flex:1">${esc(n.who || "")}・${esc(n.when || "")}：${esc(n.need || "")}</span></label>`).join("")
     : `<p class="small muted">你們組在 2-7 還沒有需求清單。</p>`;
   h += `<div class="row"><button class="btn go" data-act="sendpart" data-part="pick" ${dis(ed && typeof pk === "number")}>送到投影</button>${statusBox(p, "pick")}</div></div>`;
-  h += `<div class="card stack"><h2 style="font-size:1.1rem">② 檢查第 ${to} 組的需求句（看投影上第 ${to} 組那一條）</h2>${p.checks.map((t, i) => `<label class="row"><input type="checkbox" data-act="ncchk" data-i="${i}" ${c[i] ? "checked" : ""} ${dis(ed)}> ${esc(t)}</label>`).join("")}
+  h += `<div class="card stack" role="group" aria-labelledby="nc-check-lab"><h2 id="nc-check-lab" style="font-size:1.1rem">② 檢查第 ${to} 組的需求句（看投影上第 ${to} 組那一條）</h2>${p.checks.map((t, i) => `<label class="row"><input type="checkbox" data-act="ncchk" data-i="${i}" ${c[i] ? "checked" : ""} ${dis(ed)}> ${esc(t)}</label>`).join("")}
     <label class="lab" for="nc-sug">${esc(p.suggest)}</label><input type="text" id="nc-sug" data-bind="ncsug" placeholder="例如：「什麼情況」可以寫得更具體" value="${esc(ck.suggest || "")}" ${dis(ed)}>
     <div class="row"><button class="btn go" data-act="sendpart" data-part="check" ${dis(ed && (ck.suggest || "").trim())}>送出檢查</button>${statusBox(p, "check")}</div></div>`;
   if (ps(p).published) h += `<div class="banner ok">老師公布了：看投影上隔壁組給你們的勾和建議。</div>`;
@@ -1465,8 +1465,8 @@ function surveyView(p) {
   let h = `<div class="banner info">每人自己填，只有老師看得到，沒有對錯。</div>`;
   h += p.items.map(it => {
     const x = v[it.key];
-    if (it.kind === "radio") return `<div><div class="lab">${esc(it.label)}</div><div class="stack">${it.options.map(o => `<button class="opt" data-act="svr" data-k="${it.key}" data-v="${esc(o)}" aria-pressed="${x === o}" ${dis(ed)}>${esc(o)}</button>`).join("")}</div></div>`;
-    if (it.kind === "check") { const a = x || []; return `<div><div class="lab">${esc(it.label)}</div><div class="stack">${it.options.map((o, i) => `<label class="soft row" style="cursor:pointer"><input type="checkbox" data-act="svc" data-k="${it.key}" data-i="${i}" ${a.includes(o) ? "checked" : ""} ${dis(ed)}> <span style="flex:1">${esc(o)}</span></label>`).join("")}</div></div>`; }
+    if (it.kind === "radio") return `<div><div class="lab" id="sv-${it.key}-lab">${esc(it.label)}</div><div class="stack" role="group" aria-labelledby="sv-${it.key}-lab">${it.options.map(o => `<button class="opt" data-act="svr" data-k="${it.key}" data-v="${esc(o)}" aria-pressed="${x === o}" ${dis(ed)}>${esc(o)}</button>`).join("")}</div></div>`;
+    if (it.kind === "check") { const a = x || []; return `<div><div class="lab" id="sv-${it.key}-lab">${esc(it.label)}</div><div class="stack" role="group" aria-labelledby="sv-${it.key}-lab">${it.options.map((o, i) => `<label class="soft row" style="cursor:pointer"><input type="checkbox" data-act="svc" data-k="${it.key}" data-i="${i}" ${a.includes(o) ? "checked" : ""} ${dis(ed)}> <span style="flex:1">${esc(o)}</span></label>`).join("")}</div></div>`; }
     return `<div><label class="lab" for="sv-${it.key}">${esc(it.label)}</label><textarea id="sv-${it.key}" data-bind="svt" data-k="${it.key}" placeholder="${esc(it.placeholder || "")}" ${dis(ed)}>${esc(x || "")}</textarea></div>`;
   }).join("");
   const ok = p.items.every(it => it.kind === "check" ? (v[it.key] || []).length : String(v[it.key] || "").trim());
@@ -1494,7 +1494,7 @@ function seatView() {
       <button class="btn primary" data-act="join" ${dis(allowed.includes(+S.seatInput))}>登入</button>
     </div>
     ${S.msg ? `<div class="banner bad" role="alert">${esc(S.msg)}</div>` : ""}
-    <div class="roster-grid">${allowed.map(n=>`<button data-act="chooseseat" data-v="${n}" aria-pressed="${+S.seatInput===n}">${n}</button>`).join("")}</div>
+    <div class="roster-grid" role="group" aria-label="點選座號">${allowed.map(n=>`<button data-act="chooseseat" data-v="${n}" aria-pressed="${+S.seatInput===n}">${n}</button>`).join("")}</div>
     <p class="small muted">找不到座號？請老師確認今天的出席名單。</p>
     <button class="btn ghost sm" data-act="changecode">換一個課堂代碼</button></div></div>`;
 }

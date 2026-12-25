@@ -21,7 +21,7 @@
     student(p, api) {
       const v = api.val(p) || {}, done = doneOf(v), n = p.steps.length, k = Math.min(done.length, n);
       const ed = api.isOpen(p) && api.iAmRep(p.slot), rep = api.repSeat(p.slot);
-      const dots = `<div class="as-dots" aria-label="進度 ${k} / ${n}">${p.steps.map((s, i) => `<i class="${i < k ? "on" : i === k ? "now" : ""}"></i>`).join("")}</div>`;
+      const dots = `<div class="as-dots" role="img" aria-label="進度 ${k} / ${n}">${p.steps.map((s, i) => `<i class="${i < k ? "on" : i === k ? "now" : ""}"></i>`).join("")}</div>`;
       const ro = ed ? "" : `<p class="small muted as-ro">${api.isOpen(p) ? `由 ${rep || "代表"} 號按完成，畫面會自動跟著換。` : ""}</p>`;
       if (k >= n) {
         const ex = fillSay(p.say);

@@ -11,7 +11,8 @@
      screen(p, x, api)      // → 投影畫面 HTML（x＝這一頁的狀態 state.pages[id]）
      screenMount(p, x, api) // 投影每次重畫後呼叫
      controls(p, x, api)    // → 老師控制台額外的按鈕區 HTML
-     dock(p, x, api)        // → 上課時一直按的按鈕（底部主按鈕上面那一列）：一列的 HTML，或幾列的陣列
+     dock(p, x, api)        // → 上課時一直按的按鈕（底部主按鈕上面那一列）：一列的 HTML，或幾列的陣列。
+                            //   一列有好幾個選項時改給 { name: "放大哪一組", html }，name 是讀螢幕的軟體念的這一列名稱
      teacherClick(p, el, api)   // 老師（控制台或投影）點了 data-act="tool" 的元素
      tally(p, api)          // → { all, done, empty }：誰該交、誰交了（不給就看有沒有送出；empty 是 all 為空時的說明）
      progress(p, api)       // → 控制台「作答進度」HTML（不給就用預設）
@@ -147,14 +148,16 @@ if (typeof document !== "undefined") document.addEventListener("click", e => {
 
 /* ---------- 投影片頁（type: "slides"）：照原簡報的圖播放，老師按「下一張」 ----------
    p.slides = [投影片頁碼...]；p.video = { url, label }（選填，投影右上角出現播放影片的按鈕）；p.say = 這頁的英文句子（選填，學生平板可以點來聽） */
+/* 圖片本身是整張簡報，只說得出是哪一頁的第幾張 */
+function slideAlt(p, n) { return `${p.title ? p.title + "：" : ""}投影片第 ${p.slides.indexOf(n) + 1} 張`; }
 registerTool("slides", {
   student(p, api) {
     const now = p.slides[Math.min(p.slides.length - 1, api.ps(p).step || 0)];
-    return `${(api.solo ? p.slides : [now]).map(n => `<img class="sl-img" src="${TT.slide(n)}" alt="投影片 ${n}">`).join("")}${p.say ? `<div class="sl-say">${p.say.map(s => `<div class="sl-line">${TT.speakBtn(s.en, "")}<span>${TT.bi(s.en, s.zh)}</span></div>`).join("")}</div>` : ""}<p class="small muted">${api.solo ? "這是上課講過的內容。" : "跟著投影看，老師會換下一張。"}</p>`;
+    return `${(api.solo ? p.slides : [now]).map(n => `<img class="sl-img" src="${TT.slide(n)}" alt="${esc(slideAlt(p, n))}">`).join("")}${p.say ? `<div class="sl-say">${p.say.map(s => `<div class="sl-line">${TT.speakBtn(s.en, "")}<span>${TT.bi(s.en, s.zh)}</span></div>`).join("")}</div>` : ""}<p class="small muted">${api.solo ? "這是上課講過的內容。" : "跟著投影看，老師會換下一張。"}</p>`;
   },
   screen(p, x) {
     const i = Math.min(p.slides.length - 1, x.step || 0), n = p.slides[i];
-    return `<div class="sl-wrap"><img class="sl-big" src="${TT.slide(n)}" alt="投影片 ${n}">${p.video ? `<a class="sl-video" href="${esc(p.video.url)}" target="_blank" rel="noopener">▶ ${esc(p.video.label || "播放影片")}</a>` : ""}</div>`;
+    return `<div class="sl-wrap"><img class="sl-big" src="${TT.slide(n)}" alt="${esc(slideAlt(p, n))}">${p.video ? `<a class="sl-video" href="${esc(p.video.url)}" target="_blank" rel="noopener">▶ ${esc(p.video.label || "播放影片")}</a>` : ""}</div>`;
   },
   screenMount(p, x) {
     // 先載入下一張，換頁不會等
@@ -162,7 +165,7 @@ registerTool("slides", {
   },
   controls(p, x) {
     const i = Math.min(p.slides.length - 1, x.step || 0);
-    return `<div class="t-sec"><h3>投影片 ${i + 1} / ${p.slides.length}</h3><div class="sl-thumbs">${p.slides.map((n, k) => `<button data-act="step" data-v="${k}" aria-pressed="${k === i}"><img src="${TT.slide(n)}" alt="第 ${k + 1} 張" loading="lazy"></button>`).join("")}</div>${p.video ? `<p class="small"><a href="${esc(p.video.url)}" target="_blank" rel="noopener">▶ ${esc(p.video.label || "播放影片")}（在這台開）</a></p>` : ""}</div>`;
+    return `<div class="t-sec"><h3>投影片 ${i + 1} / ${p.slides.length}</h3><div class="sl-thumbs" role="group" aria-label="投影片">${p.slides.map((n, k) => `<button data-act="step" data-v="${k}" aria-pressed="${k === i}"><img src="${TT.slide(n)}" alt="第 ${k + 1} 張" loading="lazy"></button>`).join("")}</div>${p.video ? `<p class="small"><a href="${esc(p.video.url)}" target="_blank" rel="noopener">▶ ${esc(p.video.label || "播放影片")}（在這台開）</a></p>` : ""}</div>`;
   },
   css: `
 .sl-img { width: 100%; border-radius: 12px; border: 1px solid var(--line); background: #fff; display: block; }

@@ -56,7 +56,7 @@
     publish: true,
     student(p, api) {
       const pairs = p.pairs || [], rate = rateOf(p), mine = api.val(p) || {}, guesses = mine.guesses || [], open = api.isOpen(p), g = gs(p);
-      const tabs = `<div class="eb-tabs"><button data-act="tool" data-op="tab" data-v="guess" aria-pressed="${g.tab === "guess"}">① ${TT.bi("Guess", "猜猜看")}</button><button data-act="tool" data-op="tab" data-v="mine" aria-pressed="${g.tab === "mine"}">② ${TT.bi("My home", "算我家")}</button></div>`;
+      const tabs = `<div class="eb-tabs" role="group" aria-label="猜猜看或算我家"><button data-act="tool" data-op="tab" data-v="guess" aria-pressed="${g.tab === "guess"}">① ${TT.bi("Guess", "猜猜看")}</button><button data-act="tool" data-op="tab" data-v="mine" aria-pressed="${g.tab === "mine"}">② ${TT.bi("My home", "算我家")}</button></div>`;
       const rule = `<div class="eb-rule">🔋 1 顆電池 = <b>1 度</b>（1 kWh）= 1000 W × 1 小時・每度 <b>${fmt(rate)} 元</b></div>`;
       if (g.tab === "mine") {
         const m = mine.mine || {};
@@ -70,7 +70,7 @@
       }
       // ① 猜
       let i = g.i; if (i == null || i >= pairs.length) { i = pairs.findIndex((_, k) => !guesses.some(x => x.i === k)); if (i < 0) i = pairs.length; }
-      const dots = `<div class="eb-dots">${pairs.map((_, k) => { const x = guesses.find(y => y.i === k); return `<button data-act="tool" data-op="q" data-i="${k}" aria-pressed="${k === i}" class="${x ? (x.ok ? "ok" : "bad") : ""}">${x ? (x.ok ? "✓" : "✗") : k + 1}</button>`; }).join("")}<button data-act="tool" data-op="q" data-i="${pairs.length}" aria-pressed="${i >= pairs.length}">★</button></div>`;
+      const dots = `<div class="eb-dots" role="group" aria-label="跳到第幾題">${pairs.map((_, k) => { const x = guesses.find(y => y.i === k); return `<button data-act="tool" data-op="q" data-i="${k}" aria-pressed="${k === i}" class="${x ? (x.ok ? "ok" : "bad") : ""}" aria-label="第 ${k + 1} 題${x ? (x.ok ? "，猜對了" : "，沒猜對") : ""}">${x ? (x.ok ? "✓" : "✗") : k + 1}</button>`; }).join("")}<button data-act="tool" data-op="q" data-i="${pairs.length}" aria-pressed="${i >= pairs.length}" aria-label="看結果">★</button></div>`;
       if (i >= pairs.length) {
         const ok = guesses.filter(x => x.ok).length;
         return `${tabs}${dots}<div class="eb-end"><h2>猜對 ${ok} / ${pairs.length}！</h2><p>${TT.bi("Now check your own appliance at home.", "接下來算算看你家的電器要多少電費")}</p>

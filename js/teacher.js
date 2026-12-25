@@ -616,7 +616,7 @@ function askTwice(t) {
 /* 登入與課堂清單 */
 function loginView() {
   return `<div class="t-wrap" style="padding-top:40px"><h1>老師登入</h1><p class="muted">${SITE_NAME}｜${SITE_NAME_EN}</p>
-    <input type="password" inputmode="numeric" id="pin" data-bind="pin" placeholder="老師 PIN" autocomplete="current-password">
+    <input type="password" inputmode="numeric" id="pin" data-bind="pin" aria-label="老師 PIN" placeholder="老師 PIN" autocomplete="current-password">
     <label class="row small"><input type="checkbox" data-bind="sharedpc" ${T.sharedPc ? "checked" : ""}> 這是教室公用電腦（關掉瀏覽器就自動登出）</label>
     ${T.msg ? `<div class="banner bad">${esc(T.msg)}</div>` : ""}
     <button class="btn primary block" data-act="login">登入</button></div>`;
@@ -659,7 +659,7 @@ function rosterText(map) { return Object.values(groupSeats(map)).map(a => a.join
 
 /* ---------- 控制台 ---------- */
 function tabs() {
-  return `<div class="t-tabs">${[["class", "上課"], ["groups", "分組"], ["login", "登入"], ["data", "資料"]].map(([k, l]) => `<button data-act="tab" data-v="${k}" aria-pressed="${T.tab === k}">${l}</button>`).join("")}</div>`;
+  return `<div class="t-tabs" role="group" aria-label="控制台分頁">${[["class", "上課"], ["groups", "分組"], ["login", "登入"], ["data", "資料"]].map(([k, l]) => `<button data-act="tab" data-v="${k}" aria-pressed="${T.tab === k}">${l}</button>`).join("")}</div>`;
 }
 function consoleView() {
   if (!T.session) return `<div class="t-wrap"><p class="muted" role="status">${T.net ? "連線中…" : "網路中斷，重新連線中…"}</p></div>`;
@@ -853,7 +853,7 @@ function sheetView(p, x, { main, spare, prevP, nextP, stats, vote, publish }) {
     title = "倒數計時";
     const win = /(\d+)\s*[–-]\s*(\d+)\s*分/.exec(p.time || ""), sug = win ? (+win[2] - +win[1]) * 60 : 0;
     body = `<div class="row"><b data-timer></b><button class="btn" data-act="extend" data-v="30">加 30 秒</button><button class="btn" data-act="extend" data-v="60">加 1 分</button></div>
-      <h3>重新設定</h3><div class="pillset">${[...new Set([sug, 30, 45, 60, 120, 180, 300, 360, 480].filter(Boolean))].map(v => `<button data-act="timer" data-v="${v}">${v < 60 ? v + " 秒" : v / 60 + " 分"}${v === sug ? "（本頁預估）" : ""}</button>`).join("")}<button data-act="timer" data-v="0">清除</button></div>`;
+      <h3>重新設定</h3><div class="pillset" role="group" aria-label="重新設定倒數時間">${[...new Set([sug, 30, 45, 60, 120, 180, 300, 360, 480].filter(Boolean))].map(v => `<button data-act="timer" data-v="${v}">${v < 60 ? v + " 秒" : v / 60 + " 分"}${v === sug ? "（本頁預估）" : ""}</button>`).join("")}<button data-act="timer" data-v="0">清除</button></div>`;
   } else if (T.sheet === "progress" || T.sheet === "end") {
     const ending = T.sheet === "end", tool = toolOf(p);
     title = ending ? (vote ? "確定結束投票？" : "確定結束作答？") : "班級進度";
@@ -897,27 +897,28 @@ function gloveOpsTable(x, or) {
     <div class="t-list">${Object.keys(G).map(Number).sort((a, b) => a - b).map(g => { const cur = gloveOpShown(x, or, g, G[g]);
       return `<div class="it"><span><b>第 ${g} 組</b></span><span class="row" style="gap:6px">${on.includes(cur) ? "" : `<span class="chip warn">未登入</span>`}<select data-bind="gloveop" data-g="${g}" data-r="${or}" style="width:auto" aria-label="第 ${g} 組第${or === 1 ? "一" : "二"}輪操作者">${G[g].map(s => `<option value="${s}" ${cur === s ? "selected" : ""}>${s} 號${on.includes(s) ? "" : "（未登入）"}</option>`).join("")}</select></span></div>`; }).join("")}</div></div>`;
 }
-/* 底部主按鈕上面那一列：這一頁上課時會一直按的（揭曉、換圖、分段、放大某一組、上一步） */
+/* 底部主按鈕上面那一列：這一頁上課時會一直按的（揭曉、換圖、分段、放大某一組、上一步）。
+   rows 每一筆是 [這一列的名稱, 按鈕的 HTML]：名稱只給讀螢幕的軟體念，不會出現在畫面上 */
 function dockRow(p, x) {
   const b = (act, v, label, o = {}) => `<button data-act="${act}" data-v="${v}"${o.on === undefined ? "" : ` aria-pressed="${!!o.on}"`}${o.main ? ' class="main"' : ""}${o.off ? " disabled" : ""}${o.aria ? ` aria-label="${o.aria}"` : ""}>${label}</button>`;
-  const rows = [], sp = stepInfo(p, x), tool = toolOf(p);
-  if (p.kinTask) return `<div class="nb-acts">${b("step", (x.step || 0) - 1, "上一步", { off: !(x.step > 0) })}</div>`;
-  if (p.panels) rows.push(p.panels.map((l, i) => b("panel", i, esc(l), { on: (x.panel || 0) === i })).join(""));
-  if (p.revealImg) rows.push(b("reveal2", "", x.reveal2 ? "換回原本的圖" : "顯示" + esc(p.revealCaption)));
+  const rows = [], sp = stepInfo(p, x), tool = toolOf(p), row = ([name, html]) => `<div class="nb-acts" role="group" aria-label="${esc(name)}">${html}</div>`;
+  if (p.kinTask) return row(["案例的步驟", b("step", (x.step || 0) - 1, "上一步", { off: !(x.step > 0) })]);
+  if (p.panels) rows.push(["看圖的哪一格", p.panels.map((l, i) => b("panel", i, esc(l), { on: (x.panel || 0) === i })).join("")]);
+  if (p.revealImg) rows.push(["換圖", b("reveal2", "", x.reveal2 ? "換回原本的圖" : "顯示" + esc(p.revealCaption))]);
   if (sp) {
     let r = "";
     if (answerable(p) && sp.n < sp.total) r += b("step", sp.n + 1, `${sp.label}（${sp.n}/${sp.total}）`, { main: true });
     if (sp.n < sp.total && !p.slides && !(tool && tool.steps)) r += b("step", sp.total, "全部揭曉");
     if (sp.n) r += b("step", 0, tool && tool.steps ? "回到開頭" : "全部收回");
     if (tool && tool.steps) r = b("step", sp.n - 1, "上一步", { off: !sp.n }) + r;
-    if (r) rows.push(r);
+    if (r) rows.push(["投影的步驟", r]);
   }
-  if (p.type === "cards") rows.push(b("seg", 1, "第一段：抽角色卡", { on: (x.seg || 1) === 1 }) + b("seg", 2, "第二段：整理需求", { on: x.seg === 2 }));
-  if (p.type === "pickone" || p.type === "form") rows.push(`<span>放大</span>` + gids().map(g => b("focus", g, g + " 組", { on: x.focus === g, aria: `放大第 ${g} 組到投影，再按一次收回` })).join(""));
-  if (tool && tool.dock) { const r = tool.dock(p, x, TAPI); if (r) rows.push(...[].concat(r)); }
+  if (p.type === "cards") rows.push(["活動進行到第幾段", b("seg", 1, "第一段：抽角色卡", { on: (x.seg || 1) === 1 }) + b("seg", 2, "第二段：整理需求", { on: x.seg === 2 })]);
+  if (p.type === "pickone" || p.type === "form") rows.push(["放大哪一組到投影", `<span>放大</span>` + gids().map(g => b("focus", g, g + " 組", { on: x.focus === g, aria: `放大第 ${g} 組到投影，再按一次收回` })).join("")]);
+  if (tool && tool.dock) { const r = tool.dock(p, x, TAPI); if (r) rows.push(...[].concat(r).map(o => o.html ? [o.name, o.html] : ["這一頁的操作", o])); }
   // 投影有分頁時才出現（投影發現放不下會回報 paged，見 reportPaged）
-  if (x.paged) { const hold = !!(x.pager && x.pager.hold); rows.push(b("pager", -1, "‹ 往前翻", { aria: "投影往前翻一頁" }) + b("pager", hold ? "auto" : "hold", hold ? "繼續自動翻頁" : "暫停翻頁", { on: hold }) + b("pager", 1, "往後翻 ›", { aria: "投影往後翻一頁" })); }
-  return rows.map(r => `<div class="nb-acts">${r}</div>`).join("");
+  if (x.paged) { const hold = !!(x.pager && x.pager.hold); rows.push(["投影翻頁", b("pager", -1, "‹ 往前翻", { aria: "投影往前翻一頁" }) + b("pager", hold ? "auto" : "hold", hold ? "繼續自動翻頁" : "暫停翻頁", { on: hold }) + b("pager", 1, "往後翻 ›", { aria: "投影往後翻一頁" })]); }
+  return rows.map(row).join("");
 }
 function controls(p, x) {
   let h = "";
@@ -967,9 +968,9 @@ function canPick(p) { return p.type !== "login" && !!lessonV2(T.session.lesson);
 function pickBox(p, x) {
   const k = st().pick, on = k && k.page === p.id;
   let h = on ? `<h3>抽到：第 ${k.g} 組 ${k.seat} 號${k.help ? "（求救中）" : ""}</h3>` : "";
-  h += `<div class="pillset">${gids().map(g => `<button data-act="pick" data-g="${g}">第 ${g} 組</button>`).join("")}<button data-act="pick" data-g="0">全班</button></div>`;
-  if (p.type === "tricolor" && x.published) h += `<div class="pillset">${Object.entries(COLORS).map(([c, o]) => `<button class="c-${c}" data-act="pick" data-c="${c}">從選${o.label}的人抽</button>`).join("")}</div>`;
-  if (p.type === "sort" && x.published) h += `<div class="pillset"><button data-act="pick" data-f="wrong">從排錯過的組抽</button><button data-act="pick" data-f="right">從一次就對的組抽</button></div>`;
+  h += `<div class="pillset" role="group" aria-label="從哪一組抽">${gids().map(g => `<button data-act="pick" data-g="${g}">第 ${g} 組</button>`).join("")}<button data-act="pick" data-g="0">全班</button></div>`;
+  if (p.type === "tricolor" && x.published) h += `<div class="pillset" role="group" aria-label="從選哪個顏色的人抽">${Object.entries(COLORS).map(([c, o]) => `<button class="c-${c}" data-act="pick" data-c="${c}">從選${o.label}的人抽</button>`).join("")}</div>`;
+  if (p.type === "sort" && x.published) h += `<div class="pillset" role="group" aria-label="依排序結果抽"><button data-act="pick" data-f="wrong">從排錯過的組抽</button><button data-act="pick" data-f="right">從一次就對的組抽</button></div>`;
   if (on) h += `<div class="row"><button class="btn ${k.help ? "" : "gold"}" data-act="pickhelp" ${dis(!k.help)}>求救：組員補充 30 秒</button><button class="btn ghost" data-act="pickclear">從投影收起</button></div>`;
   h += `<p class="small muted">優先從已登入的座號抽，連續抽不會抽到同一位。組員不能代答，被抽到的人可以喊一次「求救」。</p>`;
   return h;
@@ -1061,7 +1062,7 @@ function aiControls() {
     const held = st().hold && st().hold[g];
     return `<div class="it" style="flex-flow:column nowrap;align-items:stretch">
       <div class="row"><b>第 ${g} 組</b><span class="small muted">AI 操作員</span><select data-bind="aiop" data-g="${g}" style="width:auto" aria-label="第 ${g} 組 AI 操作員">${(groupSeats(groupsMap())[g] || []).map(s => `<option value="${s}" ${aiOf(g) === s ? "selected" : ""}>${s} 號${on.includes(s) ? "" : "（未登入）"}</option>`).join("")}</select><span class="spacer"></span>${ai.handed ? `<span class="chip ok">已交給全組</span>` : ai.raw || (ai.lines || []).length ? `<span class="chip warn">貼上中</span>` : `<span class="chip">還沒貼</span>`}${r && r.sent ? `<span class="chip ok">已送出判斷</span>` : ""}</div>
-      <div class="row"><select data-bind="bkprod" data-g="${g}" style="flex:1;min-width:0">${Object.keys(bk).map(k => `<option ${k === prod ? "selected" : ""}>${esc(k)}</option>`).join("")}</select><button class="btn sm" data-act="backup" data-g="${g}">貼上備用回答</button></div>
+      <div class="row"><select data-bind="bkprod" data-g="${g}" style="flex:1;min-width:0" aria-label="第 ${g} 組備用回答的產品">${Object.keys(bk).map(k => `<option ${k === prod ? "selected" : ""}>${esc(k)}</option>`).join("")}</select><button class="btn sm" data-act="backup" data-g="${g}">貼上備用回答</button></div>
       <div class="row"><button class="btn sm ghost" data-act="aireopen" data-g="${g}" ${dis(ai.handed)}>重新開放 AI 回答區</button><button class="btn sm ${held ? "gold" : "ghost"}" data-act="hold" data-g="${g}">${held ? "取消暫留" : "讓這組暫留在這一頁"}</button></div></div>`;
   }).join("")}</div></div>`;
 }
@@ -1069,7 +1070,7 @@ function repsBox(p) {
   const slots = p.type === "cards" ? [p.slot, p.slot2] : [p.slot];
   return `<details class="box" id="d-reps-${p.id}"><summary>送出代表（可以改）</summary>${slots.map(slot => `<div class="t-list">${slots.length > 1 ? `<div class="small muted" style="padding-top:6px">${slot === p.slot ? "第一段（唸卡、抽卡）" : "第二段（整理需求）"}</div>` : ""}${gids().map(g => {
     const S = groupSeats(groupsMap())[g];
-    return `<div class="it"><span>第 ${g} 組</span><select data-bind="rep" data-slot="${slot}" data-g="${g}" style="width:auto">${repOf(slot, g) ? "" : `<option value="" selected disabled>未指定</option>`}${S.map(s => `<option value="${s}" ${repOf(slot, g) === s ? "selected" : ""}>${s} 號${aiOf(g) === s ? "（AI 操作員）" : ""}</option>`).join("")}</select></div>`;
+    return `<div class="it"><span>第 ${g} 組</span><select data-bind="rep" data-slot="${slot}" data-g="${g}" style="width:auto" aria-label="第 ${g} 組${slots.length < 2 ? "" : slot === p.slot ? "第一段" : "第二段"}送出代表">${repOf(slot, g) ? "" : `<option value="" selected disabled>未指定</option>`}${S.map(s => `<option value="${s}" ${repOf(slot, g) === s ? "selected" : ""}>${s} 號${aiOf(g) === s ? "（AI 操作員）" : ""}</option>`).join("")}</select></div>`;
   }).join("")}</div>`).join("")}</details>`;
 }
 function progress(p) {
@@ -1208,13 +1209,13 @@ function groupsTab() {
     <p class="small muted">只改這堂課；固定的班級分組請回「我的班級」設定。</p></div>`;
   // 二、各組產品（第 2 節）
   if (lessonCh(T.session.lesson) === 2) {
-    h += `<div class="t-sec"><h3>各組產品（心聲卡、AI 問法會自動帶入）</h3>${Object.keys(G).map(g => `<div class="row"><span style="width:4.5em">第 ${g} 組</span><input type="text" id="prod-${g}" data-bind="prod" data-g="${g}" value="${esc(productOf(g))}" style="flex:1;min-width:0"></div>`).join("")}<button class="btn primary" data-act="saveprod">儲存產品</button></div>`;
+    h += `<div class="t-sec"><h3>各組產品（心聲卡、AI 問法會自動帶入）</h3>${Object.keys(G).map(g => `<div class="row"><span style="width:4.5em">第 ${g} 組</span><input type="text" id="prod-${g}" data-bind="prod" data-g="${g}" aria-label="第 ${g} 組產品" value="${esc(productOf(g))}" style="flex:1;min-width:0"></div>`).join("")}<button class="btn primary" data-act="saveprod">儲存產品</button></div>`;
   }
   // 三、一學期設定一次的，收起來
   if (L().usesAI) {
     const cur = geminiLink(st());
     let last = ""; try { last = localStorage.getItem("lesson-gemini-url") || ""; } catch (e) {}
-    h += `<details class="box" id="d-gemini"><summary>2-8 的 Gemini 連結（目前：${cur ? "已設定" : "一般 Gemini"}）</summary><div class="stack" style="margin-top:8px"><p class="small muted">貼上 Google Classroom 作業裡的 Gemini（或 Gem）網址，學生按「開啟 Gemini」就會開這個；空白則開一般的 Gemini。</p><input type="url" id="gemini-url" placeholder="https://gemini.google.com/… 或 https://classroom.google.com/…" value="${esc(cur || last)}"><button class="btn primary" data-act="savegemini">儲存連結</button></div></details>`;
+    h += `<details class="box" id="d-gemini"><summary>2-8 的 Gemini 連結（目前：${cur ? "已設定" : "一般 Gemini"}）</summary><div class="stack" style="margin-top:8px"><p class="small muted">貼上 Google Classroom 作業裡的 Gemini（或 Gem）網址，學生按「開啟 Gemini」就會開這個；空白則開一般的 Gemini。</p><input type="url" id="gemini-url" aria-label="2-8 的 Gemini 連結" placeholder="https://gemini.google.com/… 或 https://classroom.google.com/…" value="${esc(cur || last)}"><button class="btn primary" data-act="savegemini">儲存連結</button></div></details>`;
   }
   return h;
 }
@@ -1233,7 +1234,7 @@ function loginTab() {
       <p class="small">結束這堂課：學生不能再登入，作答資料保留。</p><button class="btn stop" data-act="close">${confirmLabel("close", "", "結束這堂課（學生不能再登入）")}</button></div></details></div>`;
   h += `<div class="t-sec t-lesson"><h3>老師帳號</h3>
     ${tokensBox()}
-    <details class="box" id="d-pin" ${T.weakPin ? "open" : ""}><summary>更改老師 PIN</summary>${T.weakPin ? `<div class="banner wait" style="margin-top:8px">目前的 PIN 不到 8 碼，比較好猜，請改成 8 碼以上。</div>` : ""}<div class="row" style="margin-top:8px"><input type="password" id="newpin" inputmode="numeric" placeholder="新 PIN（至少 8 碼）" style="flex:1;min-width:0"><button class="btn" data-act="setpin">更改</button></div><p class="small muted">不能是同一個數字或連號（例如 12345678）。改了之後，這台以外的老師裝置都會登出，要用新 PIN 重新登入。</p></details></div>`;
+    <details class="box" id="d-pin" ${T.weakPin ? "open" : ""}><summary>更改老師 PIN</summary>${T.weakPin ? `<div class="banner wait" style="margin-top:8px">目前的 PIN 不到 8 碼，比較好猜，請改成 8 碼以上。</div>` : ""}<div class="row" style="margin-top:8px"><input type="password" id="newpin" inputmode="numeric" aria-label="新 PIN（至少 8 碼）" placeholder="新 PIN（至少 8 碼）" style="flex:1;min-width:0"><button class="btn" data-act="setpin">更改</button></div><p class="small muted">不能是同一個數字或連號（例如 12345678）。改了之後，這台以外的老師裝置都會登出，要用新 PIN 重新登入。</p></details></div>`;
   return h;
 }
 function tokensBox() {
@@ -1490,7 +1491,7 @@ function screenBody(p, x) {
         const label = parts.length > 1 ? `<b>${esc(parts.shift()).replace(" 改造", "<br>改造")}</b>` : "";
         const question = esc(p.question).replace(/，/g, "，<br>").replace(/「([^」]+)」/, "「<mark>$1</mark>」");
         const context = `<div class="sc-context">${label}<div>${esc(parts.join("："))}</div></div>`;
-        return `<section class="sc-case${x.published ? " published" : ""}"><img src="${IMAGES[p.img]}" alt="${esc(p.title)}">
+        return `<section class="sc-case${x.published ? " published" : ""}"><img src="${IMAGES[p.img]}" alt="${esc(imageAlt(p.img))}">
           <div><div class="sc-question">${question}</div>${votes}</div>${x.published ? answer : context}</section>`;
       }
       const result = x.published ? votes + answer : `<div class="sc-opts">${p.options.length <= 2 ? p.options.map(o => `<span>${esc(o)}</span>`).join("") : ""}</div>${votes}`;
@@ -1505,13 +1506,13 @@ function screenBody(p, x) {
       }
       const showReveal = p.revealImg && x.reveal2;
       const mainImg = showReveal ? p.revealImg : p.img;
-      return `<div class="sc-imgwrap">${p.panels ? panelImage(p, x) : mainImg ? `<img src="${IMAGES[mainImg]}" alt="">` : ""}<div class="side">${p.caption ? `<div class="sc-big">${esc(showReveal ? p.revealCaption : p.caption)}</div>` : ""}${p.intro && !x.published ? `<div class="sc-hint">${esc(p.intro)}</div>` : ""}${p.question ? `<div class="sc-big">${esc(p.question)}</div>` : ""}${result}</div></div>`;
+      return `<div class="sc-imgwrap">${p.panels ? panelImage(p, x) : mainImg ? `<img src="${IMAGES[mainImg]}" alt="${esc(imageAlt(mainImg))}">` : ""}<div class="side">${p.caption ? `<div class="sc-big">${esc(showReveal ? p.revealCaption : p.caption)}</div>` : ""}${p.intro && !x.published ? `<div class="sc-hint">${esc(p.intro)}</div>` : ""}${p.question ? `<div class="sc-big">${esc(p.question)}</div>` : ""}${result}</div></div>`;
     }
     case "wall": {
       const notes = personResponses(T.responses, p.id).filter(r => r.sent && !r.hidden && (r.sent.text || "").trim()).sort((a, b) => a.sent_ms - b.sent_ms);
       let h = "";
       const revealing = !!(p.lines && x.step);
-      if (p.img && !revealing) h += `<img src="${IMAGES[p.img]}" alt="120 毫升迷你保溫瓶示意圖，非新聞商品照片" style="height:20vh;object-fit:contain">`;
+      if (p.img && !revealing) h += `<img src="${IMAGES[p.img]}" alt="${esc(imageAlt(p.img))}" style="height:20vh;object-fit:contain">`;
       if (p.source && !revealing) h += `<div class="sc-src">出處：${esc(p.source)}</div>`;
       if (p.sub) h += `<div class="sc-hint"><b>${esc(p.sub)}</b>　已貼上 ${notes.length} 張</div>`;
       if (p.lines && x.step) return h + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:calc(2 * var(--u));flex:1;min-height:0"><div class="sc-notes" data-pager>${notes.slice(-12).map(r => `<div class="sc-note">${esc(r.sent.text)}</div>`).join("")}</div><div class="sc-col"><div class="sc-big">${esc(p.revealTitle)}</div><ul class="sc-lines" data-pager="tail" style="padding:0">${p.lines.slice(0, x.step).map((l, i) => `<li>${i + 1}. ${esc(l)}</li>`).join("")}</ul></div></div>`;
@@ -1525,9 +1526,9 @@ function screenBody(p, x) {
       if (p.panels) return `<div class="sc-imgwrap">${panelImage(p, x)}</div>`;
       if (p.lines && !p.img) h += `<ul class="sc-lines" data-pager="tail">${p.lines.slice(0, x.step || 0).map(l => `<li>${esc(l)}</li>`).join("")}</ul>`;
       if (p.defs) h += `<div class="sc-defs">${STAGES.map((s, i) => `<div class="sc-def"><b><i>${i + 1}</i>${s}</b><span>${esc(DESC_CARDS[DESC_ORDER[i]])}</span></div>`).join("")}</div>`;
-      if (p.img && p.lines) return `<div class="sc-imgwrap"><img src="${IMAGES[p.img]}" alt="" style="max-width:45%"><ul class="sc-lines" data-pager="tail" style="flex:1;padding:0">${p.lines.slice(0, x.step || 0).map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>`;
-      if (p.img && p.pair) { const s = x.step || 0, n = p.imgFirst ? s - 1 : s; return `<div class="sc-imgwrap"><img src="${IMAGES[p.imgFirst && !s ? p.imgFirst : p.img]}" alt="" style="max-width:50%"><div class="side" style="flex:1">${p.ask ? `<div class="sc-quote" style="margin-bottom:calc(1 * var(--u))">${esc(p.ask)}</div>` : ""}<div class="sc-pair" style="grid-template-columns:1fr">${p.pair.map(([a, b], i) => i < n ? `<div><b>${esc(a)}</b>${esc(b)}</div>` : `<div class="muted"><b>${esc(a)}</b>？</div>`).join("")}</div></div></div>`; }
-      if (p.img) h += `<div class="sc-imgwrap" style="justify-content:center"><img src="${IMAGES[p.img]}" alt=""></div>`;
+      if (p.img && p.lines) return `<div class="sc-imgwrap"><img src="${IMAGES[p.img]}" alt="${esc(imageAlt(p.img))}" style="max-width:45%"><ul class="sc-lines" data-pager="tail" style="flex:1;padding:0">${p.lines.slice(0, x.step || 0).map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>`;
+      if (p.img && p.pair) { const s = x.step || 0, n = p.imgFirst ? s - 1 : s, pic = p.imgFirst && !s ? p.imgFirst : p.img; return `<div class="sc-imgwrap"><img src="${IMAGES[pic]}" alt="${esc(imageAlt(pic))}" style="max-width:50%"><div class="side" style="flex:1">${p.ask ? `<div class="sc-quote" style="margin-bottom:calc(1 * var(--u))">${esc(p.ask)}</div>` : ""}<div class="sc-pair" style="grid-template-columns:1fr">${p.pair.map(([a, b], i) => i < n ? `<div><b>${esc(a)}</b>${esc(b)}</div>` : `<div class="muted"><b>${esc(a)}</b>？</div>`).join("")}</div></div></div>`; }
+      if (p.img) h += `<div class="sc-imgwrap" style="justify-content:center"><img src="${IMAGES[p.img]}" alt="${esc(imageAlt(p.img))}"></div>`;
       return h;
     }
     case "sort": return sortScreen(x, p);
@@ -1677,7 +1678,7 @@ function gloveScreen(x) {
     // 公布時左欄改放卡住的原因：數字之外，看得出卡套要往哪裡改
     const g = gloveStats(T.responses, groupsMap());
     h += `<div class="sc-big">卡在哪裡？（點這個原因的組數）</div><div class="sc-legend"><span><i style="background:var(--green-2)"></i>第一輪</span><span><i style="background:var(--gold)"></i>第二輪</span></div><div class="glove-why" data-pager>${GLOVE_LABELS.map((l, i) => { const rows = gloveReasonRows(g, i);
-      return `<div class="gw"><b>${i + 1}. ${esc(l)}</b>${rows.length ? rows.map(r => `<span>${esc(r.c)}<em class="r1" aria-label="第一輪 ${r.n1} 組">${r.n1}</em><em class="r2" aria-label="第二輪 ${r.n2} 組">${r.n2}</em></span>`).join("") : `<span class="muted">沒有人選原因</span>`}</div>`; }).join("")}</div>`;
+      return `<div class="gw"><b>${i + 1}. ${esc(l)}</b>${rows.length ? rows.map(r => `<span>${esc(r.c)}<em class="r1" role="img" aria-label="第一輪 ${r.n1} 組">${r.n1}</em><em class="r2" role="img" aria-label="第二輪 ${r.n2} 組">${r.n2}</em></span>`).join("") : `<span class="muted">沒有人選原因</span>`}</div>`; }).join("")}</div>`;
   } else {
     h += `<ul class="sc-lines" data-pager="tail" style="padding:0">${GLOVE_ACTIONS.map((a, i) => `<li>${i + 1}. ${esc(a)}</li>`).join("")}</ul>`;
     if (x.phase === "reset") h += `<div class="sc-hint">${esc(GLOVE_RESET)}。讓兩輪從相同狀態開始。</div>`;

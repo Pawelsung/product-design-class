@@ -14,7 +14,7 @@
   /* 活動說明：課程給 rulesHTML（網頁版四格圖＋規則）就用它；否則退回原簡報圖 */
   const rulesBox = (p, big) => p.rulesHTML
     ? `<div class="es-rules es-rules-html${big ? " big" : ""}">${p.rulesHTML}</div>`
-    : `<img class="es-rules" src="${TT.slide(p.rulesSlide)}" alt="分類表">`;
+    : `<img class="es-rules" src="${TT.slide(p.rulesSlide)}" alt="能源分類的活動說明與分類表">`;
 
   function board(p, g) {
     const chips = k => g.placed.filter(id => cell(card(p, id)) === k).map(id => { const c = card(p, id); return `<span class="es-chip">${c.icon} ${esc(c.en)}</span>`; }).join("");

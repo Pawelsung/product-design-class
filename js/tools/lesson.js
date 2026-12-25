@@ -31,6 +31,7 @@
   const spk = (o, cls) => o && o.en ? `<button class="ls-spk ${cls || ""}" data-act="toolsay" data-text="${esc(o.en)}" aria-label="播放：${esc(o.en)}" title="播放英文">🔊</button>` : "";
   const ytThumb = id => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
   const ytWatch = c => `https://www.youtube.com/watch?v=${encodeURIComponent(c.yt)}${c.start ? `&t=${c.start}s` : ""}`;
+  const ytAlt = c => `影片：${c.label || (c.head && (c.head.zh || c.head.en)) || "YouTube"}`;
   const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
   const seg = c => c.start || c.end ? `${mmss(c.start || 0)}${c.end ? `–${mmss(c.end)}` : " 起"}` : "全片";
 
@@ -82,8 +83,8 @@
         body = `<div class="ls-quiz">${c.items.map((it, i) => { const shown = i + 1 <= r; return `<div class="q ${shown ? "done" + (i + 1 === r ? " fresh" : "") : ""}"><div class="ic">${it.icon || ""}</div><div class="nm">${bi(it)}</div><div class="ans">${shown ? `<b class="tag t${(c.options || []).indexOf(it.ans)}">${esc(it.ans)}</b>${it.say ? `<span class="say">${esc(it.say.en)}${spk(it.say)}</span>` : ""}` : `<span class="opts">${(c.options || []).map(o => esc(o)).join(" <i>or</i> ")} ?</span>`}</div></div>`; }).join("")}</div>`; break;
       case "youtube":
         body = `<div class="ls-yt">${c.noembed || !isScreen
-          ? `<a class="ls-yt-thumb" href="${esc(ytWatch(c))}" target="_blank" rel="noopener"><img src="${esc(ytThumb(c.yt))}" alt=""><span class="play">▶</span>${c.noembed ? `<span class="why">這支影片的上傳者不允許嵌入，按這裡在 YouTube 開啟</span>` : ""}</a>`
-          : `<div class="ls-yt-slot" data-yt="${esc(c.yt)}"><img src="${esc(ytThumb(c.yt))}" alt=""></div>`}
+          ? `<a class="ls-yt-thumb" href="${esc(ytWatch(c))}" target="_blank" rel="noopener"><img src="${esc(ytThumb(c.yt))}" alt="${esc(ytAlt(c))}"><span class="play">▶</span>${c.noembed ? `<span class="why">這支影片的上傳者不允許嵌入，按這裡在 YouTube 開啟</span>` : ""}</a>`
+          : `<div class="ls-yt-slot" data-yt="${esc(c.yt)}"><img src="${esc(ytThumb(c.yt))}" alt="${esc(ytAlt(c))}"></div>`}
           ${(c.ask || []).length ? `<div class="ls-ask">${c.music ? `<div class="note">♪</div>` : ""}${c.ask.map(a => `<p>${bi(a)}${spk(a)}</p>`).join("")}</div>` : ""}</div>`; break;
       case "photo":
         body = `<div class="ls-photo"><figure><img src="${esc(c.src)}" alt="${esc((c.caption && c.caption.zh) || "")}">${c.caption ? `<figcaption>${bi(c.caption)}</figcaption>` : ""}</figure>${c.steps || c.table ? `<div class="side">${c.steps ? `<ol class="ls-steps">${c.steps.map(s => `<li>${bi(s)}${spk(s)}</li>`).join("")}</ol>` : ""}${c.table ? table(c.table) : ""}</div>` : ""}</div>`; break;
@@ -131,7 +132,7 @@
   function ytFallback(c) {
     const a = document.createElement("a");
     a.className = "ls-yt-fail"; a.href = ytWatch(c); a.target = "_blank"; a.rel = "noopener";
-    a.innerHTML = `<img src="${esc(ytThumb(c.yt))}" alt=""><span class="play">▶</span><span class="why">這支影片不能在網站裡播放，按這裡在 YouTube 開啟${c.start ? `（從 ${mmss(c.start)} 開始）` : ""}</span>`;
+    a.innerHTML = `<img src="${esc(ytThumb(c.yt))}" alt="${esc(ytAlt(c))}"><span class="play">▶</span><span class="why">這支影片不能在網站裡播放，按這裡在 YouTube 開啟${c.start ? `（從 ${mmss(c.start)} 開始）` : ""}</span>`;
     return a;
   }
   function ytMount(c) {
@@ -181,8 +182,8 @@
       case "flow": h += `<div class="ls-s-flow">${c.items.filter((it, i) => !c.reveal || i + 1 <= r).map(it => `<span>${it.icon || ""} ${bi(it)}</span>`).join("<i>→</i>")}</div>`; break;
       case "quiz": h += c.items.map((it, i) => `<div class="ls-s-q"><span class="ic">${it.icon || ""}</span>${bi(it)}<b>${i + 1 <= r ? esc(it.ans) : "?"}</b></div>${i + 1 <= r && it.say ? line(it.say) : ""}`).join(""); break;
       case "youtube": h += `<p class="ls-s-watch">📺 ${TT.bi("Watch the video on the screen.", "看投影上的影片")}</p>${(c.ask || []).map(a => line(a)).join("")}`; break;
-      case "photo": h += `<img class="ls-s-img" src="${esc(c.src)}"${imgSize(c.src)} loading="lazy" decoding="async" alt="">${(c.steps || []).map(s => line(s)).join("")}${c.table ? table(c.table) : ""}`; break;
-      case "gallery": h += c.items.map(it => `<figure class="ls-s-fig"><img class="ls-s-img" src="${esc(it.src)}"${imgSize(it.src)} loading="lazy" decoding="async" alt="">${it.en || it.zh ? `<figcaption>${bi(it)}</figcaption>` : ""}</figure>`).join(""); break;
+      case "photo": h += `<img class="ls-s-img" src="${esc(c.src)}"${imgSize(c.src)} loading="lazy" decoding="async" alt="${esc((c.caption && c.caption.zh) || "")}">${(c.steps || []).map(s => line(s)).join("")}${c.table ? table(c.table) : ""}`; break;
+      case "gallery": h += c.items.map(it => `<figure class="ls-s-fig"><img class="ls-s-img" src="${esc(it.src)}"${imgSize(it.src)} loading="lazy" decoding="async" alt="${esc(it.zh || "")}">${it.en || it.zh ? `<figcaption>${bi(it)}</figcaption>` : ""}</figure>`).join(""); break;
       case "table": h += table(c); break;
       case "html": h += c.student ? c.student : `<p class="small muted">看投影上的圖。</p>`; break;
     }
@@ -226,13 +227,13 @@
     },
     dock(p, x) {
       const a = flat(p), c = p.cards[a[Math.min(a.length - 1, x.step || 0)][0]];
-      return c.kind === "youtube" && !c.noembed ? `<span>影片</span><button data-act="tool" data-op="yt" data-cmd="play">▶ 播放</button><button data-act="tool" data-op="yt" data-cmd="pause">⏸ 暫停</button><button data-act="tool" data-op="yt" data-cmd="restart">⟲ 從頭</button>` : "";
+      return c.kind === "youtube" && !c.noembed ? { name: "控制影片", html: `<span>影片</span><button data-act="tool" data-op="yt" data-cmd="play">▶ 播放</button><button data-act="tool" data-op="yt" data-cmd="pause">⏸ 暫停</button><button data-act="tool" data-op="yt" data-cmd="restart">⟲ 從頭</button>` } : "";
     },
     controls(p, x, api) {
       const a = flat(p), n = Math.min(a.length - 1, x.step || 0), [ci] = a[n], c = p.cards[ci];
       const first = k => a.findIndex(s => s[0] === k);
       let h = `<div class="t-sec"><h3>講解卡 ${ci + 1} / ${p.cards.length}</h3>
-        <div class="ls-t-cards">${p.cards.map((k, i) => `<button data-act="step" data-v="${first(i)}" aria-pressed="${i === ci}"><span class="n">${i + 1}</span>${esc(cardTitle(k))}</button>`).join("")}</div>`;
+        <div class="ls-t-cards" role="group" aria-label="講解卡">${p.cards.map((k, i) => `<button data-act="step" data-v="${first(i)}" aria-pressed="${i === ci}"><span class="n">${i + 1}</span>${esc(cardTitle(k))}</button>`).join("")}</div>`;
       if (c.note) h += `<p class="ls-t-note">💡 ${esc(c.note)}</p>`;
       if (c.kind === "youtube") {
         h += c.noembed

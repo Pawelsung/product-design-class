@@ -149,7 +149,12 @@ PDF 在瀏覽器本機產生：A4 直式、每頁 2×3 張、有組別標籤與�
 - `node tests/class-live.test.cjs`：固定學生網址接到哪一堂（自動接、有人在用不搶、強制改接、結束後退回），以及控制台提醒和投影 QR code。
 - `node tests/focus.test.cjs`：離開提醒的資料庫規則（不到 5 秒不算、登出的平板不算）、老師紅框／標頭／斷線、投影三種顯示、每頁開關、課後紀錄與 CSV，以及學生端什麼時候算離開（切分頁、側邊欄、嵌入影片、確認視窗、Gemini、可以離開的頁、整堂關閉）。
 - 資料庫：`db/class_profiles.sql` 為此次已套用的變更來源。資料表不直接開放讀寫，RPC 使用既有老師 token 與版本號避免覆蓋。
-- 全課程畫面檢查：`node tools/ui-check-run.cjs`（只在本機示範模式用，需要 Playwright 和本機 Chrome，不碰正式資料庫）。每一堂課、每一頁、每個狀態都用 30 人 8 組的示範資料畫一次，檢查文字重疊、超出畫面、被切字、投影字小於 18pt、按鈕太小。投影量 1920×1080、1366×768、1024×768，老師手機量 390×844，學生平板量 1366×768。改了版面或加新課之後跑一次；用法和參數寫在 `tools/ui-check-run.cjs`、`tools/ui-check.js` 開頭。
+- 需要瀏覽器的檢查先跑一次 `npm ci`（裝 `playwright-core`，不會另外下載瀏覽器，用本機的 Chrome），都只用示範資料，不碰正式資料庫。
+- 全課程畫面檢查：`npm run ui-check`（等同 `node tools/ui-check-run.cjs --known tools/ui-check-known.json`）。每一堂課、每一頁、每個狀態都用 30 人 8 組的示範資料畫一次，檢查文字重疊、超出畫面、被切字、投影字小於 18pt、按鈕太小。投影量 1920×1080、1366×768、1024×768，老師手機量 390×844，學生平板量 1366×768。改了版面或加新課之後跑一次；用法和參數寫在 `tools/ui-check-run.cjs`、`tools/ui-check.js` 開頭。
+  - `tools/ui-check-known.json` 是已經知道、還沒修的問題（目前都是 Karel 投影上的小按鈕，放大會動到投影外觀，要先問老師）。清單上的照印但不算失敗，新出現的才算。修好之後會提醒從清單刪掉；`--update-known` 印出建議的新清單，不會自己寫檔。程式錯誤、跑不完、缺樣式、畫不出來這四種不能列進去。「小字」要寫 `min`（現在的大小），之後變得更小就算新出現。
+  - 網路字型載不到時，用備用字型量出來的版面不準：那一堂會重跑一次，還是沒有就另外列出來、結束碼 2，最後一行寫「字型的網站連不上，不是畫面改壞了」。晚一點重跑就好。
+- 真瀏覽器走一遍流程：`npm run browser`，依序跑 `tools/course-browser.cjs`（斷線也開得起來、匯出 CSV）、`tools/classroom-browser.cjs`（作答、斷線留草稿、排序、抽卡，三種尺寸）、`tools/karel-challenge-browser.cjs`（Karel 挑戰題）。
+- GitHub 上（`.github/workflows/browser-check.yml`）：PR 跑上面三支流程，加上每種課程抽一節的畫面檢查；合併到 main 之後才跑全部課程，也可以在 Actions 頁手動執行。結果檔留 14 天。GitHub 機器的字型和老師電腦不同，題目可能有出入。
 - 學生頁載的樣式 `css/style-student.css` 是從 `css/style.css` 產生的（少了投影與老師控制台專用的規則，檔案約四成大）：改了 `css/style.css` 之後執行 `node tools/build-student-css.cjs`。老師頁照舊載整份 `css/style.css`。哪些 class 算「投影、控制台專用」寫在那支工具開頭；學生頁如果用到被拿掉的 class，畫面檢查會回報「缺樣式」。
 - 能源課的照片換了或加了之後執行 `node tools/build-img-sizes.cjs`，把寬高寫進各節教材檔最前面（學生平板的 `<img>` 會帶寬高，圖載進來時下面的內容不會被擠開）。
 - 以上兩支和 `node tools/build-course-index.cjs` 一樣，忘了跑測試會擋下（`tests/loading.test.cjs`）。
@@ -169,7 +174,7 @@ PDF 在瀏覽器本機產生：A4 直式、每頁 2×3 張、有組別標籤與�
   - `course-loader`：`js/course-index.js` 和教材檔對得上。
   - `makeup-rules`、`makeup-pass`、`makeup-student`、`makeup-teacher`、`makeup-demo`：補課與課後回看（開關在 `js/makeup.js`，正式網站預設關，本機示範模式自動開）。開關關著時畫面和請求都和原本一樣；同一個連結開在兩個地方時不互相蓋掉；老師開放、截止、每人的 QR code。
   - `try-core`、`try-pages`、`try-entry`：備課試上不寫正式資料庫、不動到正式頁存的東西、結束後清乾淨；少載到程式就停住；入口開關。
-- 程式檢查（lint）：第一次先 `npm install`（只裝檢查用的 ESLint，裝在 `node_modules/`，不會上傳；網站本身不需要安裝任何東西），之後 `npm run lint`。只抓真的錯誤：用到沒宣告的名稱、重複的物件欄位、永遠跑不到的程式、`typeof` 打錯字等等，不管排版。`error` 要修到 0 才能合併（GitHub 上也會跑）；`warning` 只是提醒有變數沒用到。規則和「別支檔案的全域變數怎麼認」寫在 `eslint.config.js` 開頭。`npm test` 等同 `node --test tests/*.cjs`。
+- 程式檢查（lint）：第一次先 `npm ci`（只裝檢查用的套件，裝在 `node_modules/`，不會上傳；網站本身不需要安裝任何東西），之後 `npm run lint`。只抓真的錯誤：用到沒宣告的名稱、重複的物件欄位、永遠跑不到的程式、`typeof` 打錯字等等，不管排版。`error` 要修到 0 才能合併（GitHub 上也會跑）；`warning` 只是提醒有變數沒用到。規則和「別支檔案的全域變數怎麼認」寫在 `eslint.config.js` 開頭。`npm test` 等同 `node --test tests/*.cjs`。
 - 忘了更新版本號的防呆：`bash tools/check-version.sh` 會在「改了 `css/`、`js/` 卻沒換 `?v=`」時擋下。清單外的網頁寫了日期版本號也會擋下。每份 clone 執行一次 `git config core.hooksPath .githooks`，之後每次 commit 都會自動檢查；GitHub 上的 PR 與 push 到 main 也會跑同樣的檢查和全部測試（`.github/workflows/check-version.yml`）。
 
 ## 老師登入與公用電腦
@@ -269,7 +274,7 @@ PDF 在瀏覽器本機產生：A4 直式、每頁 2×3 張、有組別標籤與�
 - 學生按「開啟 Karel Lab」寫程式、單步、換地圖、全部測試、繳交；草稿和繳交走課堂原有的個人作答流程。老師在控制台檢閱每個座號的程式，可以匿名投影其中一份。
 - 成績是學生瀏覽器自測的結果，請搭配人工檢閱。
 - `karel/` 由 `tools/build-karel.cjs` 從老師電腦上的 Karel-Lab 專案產生（`karel/class.css`、`karel/notes.*` 是平台專用，需保留）。教師解答與備課資料不在這個 repo。
-- 瀏覽器測試：`node tools/karel-browser.cjs`（需要 Karel-Lab 專案裡的 Playwright 和本機 Chrome，只讀本機檔案，不碰正式資料庫）。
+- 瀏覽器測試（先 `npm ci`，用本機的 Chrome，只讀本機檔案，不碰正式資料庫）：`node tools/karel-challenge-browser.cjs` 測挑戰題，GitHub 上也會跑。`node tools/karel-browser.cjs` 測寫程式、繳交到老師投影的整段流程，要讀第 3 節的解答檔（只放老師電腦，預設找專案旁邊的 `Karel-Planning/solutions/沿路補點.py`，或用 `KAREL_L3_SOLUTION` 指定）；沒有那個檔就略過，不算通過。
 
 ## 規劃書與完成狀態
 

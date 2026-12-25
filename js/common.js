@@ -346,10 +346,15 @@ function fillProduct(text, product) { return String(text).replace(/〔產品〕/
 // 學生打的字若以 = + - @ 開頭，Excel 會當成公式執行，前面加 ' 讓它保持文字
 function csvEscape(v) { let s = v === null || v === undefined ? "" : typeof v === "string" ? v : JSON.stringify(v); if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
 
+// 圖片代號的替代文字（js/content.js 的 IMAGE_ALTS）。分格圖要給 side（0 左、1 右），只回那一格的；沒給就是整張都看得到。
+function imageAlt(name, side) {
+  const a = IMAGE_ALTS[name];
+  return (Array.isArray(a) ? (side === undefined ? a.join("") : a[side]) : a) || "";
+}
 // 只在視窗內呈現迷因的其中一欄，同時提供該欄的替代文字。
 function panelImage(p, state) {
   const side = state.panel === 1 ? 1 : 0;
-  return `<figure class="meme-panel"><div class="meme-crop side-${side}"><img src="${IMAGES[p.img]}" alt="${esc(p.panels[side])}"></div><figcaption>${esc(p.panels[side])}（${side + 1}/2）</figcaption></figure>`;
+  return `<figure class="meme-panel"><div class="meme-crop side-${side}"><img src="${IMAGES[p.img]}" alt="${esc(imageAlt(p.img, side) || p.panels[side])}"></div><figcaption>${esc(p.panels[side])}（${side + 1}/2）</figcaption></figure>`;
 }
 function gloveCanPublish(x) { return x.round === 2 && x.phase === "r2" && x.ended && !x.open; }
 

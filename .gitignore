@@ -11,6 +11,8 @@ db/homework.sql
 db/makeup*.sql
 backend/
 tests/lesson-*.sql
+# 從資料庫檔整理出來的函式清單：老師同意公開之前不放上來
+tests/contracts/rpc-contract.json
 
 # lint 用的套件（npm install 產生），不進版本庫
 node_modules/

@@ -226,7 +226,7 @@
       const lost = !api.isOpen(p) && (api.ps(p).ended || api.ps(p).published) && o.dirty && (!grp || api.iAmRep(p.slot))
         ? `<div class="banner bad skt-lost">老師已經收件，你後來改的手寫沒有交出去。畫的內容還留在這台裝置上。</div>` : "";
       return `${p.prompt ? `<p class="skt-prompt">${esc(p.prompt)}</p>` : ""}${note}${lost}
-        <div class="skt-field"><label class="lab" for="skt-text">用文字回答（可以不寫）</label>${o.ed
+        <div class="skt-field"><label class="lab"${o.ed ? ` for="skt-text"` : ""}>用文字回答（可以不寫）</label>${o.ed
           ? `<textarea id="skt-text" maxlength="${max}" placeholder="可以只寫字、只手寫、只交照片，或都交">${esc(o.v.text || "")}</textarea>`
           : `<div class="ro-field ${o.v.text ? "" : "empty"}">${esc(o.v.text || "沒有寫文字。")}</div>`}</div>
         <div class="sk-slot skt-slot"><span class="lab">手寫或照片（可以不交）</span>${slotHTML(p, api, o)}</div>

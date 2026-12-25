@@ -8,7 +8,7 @@ node --test tests/helpers-env.test.cjs       # 只跑一個檔
 node --test --test-name-pattern="工具頁" tests/*.cjs   # 只跑名稱符合的
 ```
 
-不用安裝任何套件。測試檔放在 `tests/<名稱>.test.cjs`；`tests/helpers/` 是共用的程式，不會被當成測試跑。
+不用安裝任何套件（少數檢查 lint 設定的測試要先 `npm ci`，沒裝會自己跳過；GitHub 上跑測試的那個工作沒有裝，新測試不能直接 `require` 套件）。測試檔放在 `tests/<名稱>.test.cjs`；`tests/helpers/` 是共用的程式，不會被當成測試跑。
 
 ## 共用環境 `tests/helpers/env.cjs`
 
@@ -61,6 +61,8 @@ test("能源分類：玩完一局會送出成績，投影看得到", async () =>
 - **沒設定回應的 `rpc` 會丟「未預期的 RPC」**。用 `classroom()` 時常見的都接好了；要模擬失敗用 `env.rpc.once("lesson_save", { ok: false, error: "CLOSED" })` 或 `NETWORK`。
 - **`console.error` 會讓測試失敗**：網站只在接住不該發生的例外時才印。
 - **亂數**：工具會洗牌，要固定順序傳 `random: 0.5`（`openStudent({ room, seat, random: 0.5 })`）。
+- **`classroom()` 的回應欄位照正式的來**：學生輪詢拿不到課堂 `id`、作答也沒有 `owner`、`hidden`、`updated_ms`；老師的作答沒有 `by`。
+  學生頁靠狀態裡的 `draftId` 認課堂（沒有就不在平板留草稿），測試沒寫時會自動補；要測沒有的舊課堂寫 `state: { draftId: undefined }`。
 - `classroom()` 是簡化的伺服器：不檢查「已收件」「不是代表」這類權限，要測被拒絕的情況請自己用 `rpc.once` 回錯誤。
 - **行內 `<script>` 不會執行**，也沒有 `window.stop`、`navigator.locks`、`indexedDB`。要測的話自己用 `before(env)` 放替身，
   寫法看 `tests/try-core.test.cjs` 的 `fakeLocks()`、`fakeIndexedDB()` 和 `tests/try-pages.test.cjs` 的 `openBroken()`。
@@ -69,6 +71,17 @@ test("能源分類：玩完一局會送出成績，投影看得到", async () =>
 - **試上頁的 `env.rpc` 記的是「真的連到正式資料庫」的呼叫**，走假資料庫的不會出現在裡面。`storage` 事件不會自動傳到別的分頁，
   要用 `env.fire(env.window, "storage", { key, newValue })`。
 - 簡易 DOM 沒有版面、不會套 CSS；遇到不支援的選擇器會直接說。真的要看畫面請用 `tools/ui-check-run.cjs`。
+
+## 真的開瀏覽器的檢查
+
+不在 `node --test` 裡。先 `npm ci`，用電腦上的 Chrome：
+
+```bash
+npm run browser      # 流程：離線、作答與斷線、Karel 挑戰題
+npm run ui-check     # 全課程畫面檢查，對照 tools/ui-check-known.json，只有新出現的問題算失敗
+```
+
+新的瀏覽器工具請用 `tools/helpers/playwright.cjs` 的 `launch()` 開瀏覽器，不要自己 `require` Playwright。GitHub 上跑什麼寫在 `.github/workflows/browser-check.yml`。
 
 ## 新測試怎麼寫
 

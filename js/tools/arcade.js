@@ -49,7 +49,7 @@
     const it = p.items[g.order[g.i]], open = api.isOpen(p), dis = !open || g.locked ? "disabled" : "";
     const top = g.duel
       ? `<span>第 ${g.i + 1} / ${g.order.length} 題</span><span id="arc-time" class="arc-time">⏱</span><span>一次就對 ${g.ok}</span>`
-      : `<span class="arc-lives" aria-label="剩 ${g.lives} 條命">${"❤️".repeat(g.lives)}${"🤍".repeat(Math.max(0, (p.lives || 3) - g.lives))}</span><span id="arc-time" class="arc-time">⏱</span><span>${g.score} / ${g.order.length}</span>`;
+      : `<span class="arc-lives" role="img" aria-label="剩 ${g.lives} 條命">${"❤️".repeat(g.lives)}${"🤍".repeat(Math.max(0, (p.lives || 3) - g.lives))}</span><span id="arc-time" class="arc-time">⏱</span><span>${g.score} / ${g.order.length}</span>`;
     const bar = g.duel ? "" : `<div class="arc-tbar"><i id="arc-tbar"></i></div>`;
     const node = (o, cls) => o ? `<div class="arc-node ${cls || ""}">${TT.bi(o.en, o.zh)}</div>` : `<div class="arc-node empty ${cls || ""}">?</div>`;
     const chain = `<div class="arc-chain"><div class="arc-node src"><span class="ic">${it.src.icon}</span>${TT.bi(it.src.en, it.src.zh)}</div><span class="arr">→</span>${node(g.chosen, g.stage === "conv" ? "now" : "")}<span class="arr">→</span>${node(null, g.stage === "out" ? "now" : "")}</div>`;

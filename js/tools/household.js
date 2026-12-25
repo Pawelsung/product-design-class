@@ -34,7 +34,7 @@
   const hasRules = p => !!(p.rulesHTML || p.rulesSlide);
   const rulesBox = (p, big) => p.rulesHTML
     ? `<div class="hh-rules hh-rules-html${big ? " big" : ""}">${p.rulesHTML}</div>`
-    : p.rulesSlide ? `<img class="hh-rules${big ? " big" : ""}" src="${TT.slide(p.rulesSlide)}" alt="活動說明">` : "";
+    : p.rulesSlide ? `<img class="hh-rules${big ? " big" : ""}" src="${TT.slide(p.rulesSlide)}" alt="${esc(p.title ? p.title + "：" : "")}活動說明">` : "";
   const gs = p => H[p.id] || (H[p.id] = { cur: 0, s: {} });
   const st = (p, id) => { const g = gs(p); return g.s[id] || (g.s[id] = { input: null, output: null, tries: 0, msg: null }); };
 
@@ -43,7 +43,7 @@
     return `<div class="hh-rec">
       ${on ? `<button class="btn hh-stop" data-act="tool" data-op="recstop" data-k="${esc(key)}">⏹ ${TT.bi("Stop", "停止錄音")}</button><span class="hh-dot">● 錄音中 Recording…</span>`
         : `<button class="btn" data-act="tool" data-op="rec" data-k="${esc(key)}" ${open && !recKey ? "" : "disabled"}>🎤 ${TT.bi(url ? "Record again" : "Record", url ? "再錄一次" : "錄自己念")}</button>`}
-      ${url && !on ? `<audio class="hh-audio" controls src="${esc(url)}"></audio>` : ""}
+      ${url && !on ? `<audio class="hh-audio" controls aria-label="我的錄音" src="${esc(url)}"></audio>` : ""}
     </div>`;
   }
   function stats(p, api) {
@@ -70,7 +70,7 @@
       const s = st(p, it.id), saved = ans[it.id];
       const inputOk = saved || s.input === it.input, done = !!saved || s.output === it.output.en;
       const nDone = items.filter(x => ans[x.id]).length;
-      const strip = `<div class="hh-strip">${items.map((x, i) => `<button data-act="tool" data-op="go" data-i="${i}" aria-pressed="${i === g.cur}" class="${ans[x.id] ? "ok" : ""}" aria-label="${esc(x.zh)}">${x.icon}${ans[x.id] ? `<i>✓</i>` : ""}</button>`).join("")}<span class="small muted">${nDone} / ${items.length}</span></div>`;
+      const strip = `<div class="hh-strip" role="group" aria-label="選一台家電">${items.map((x, i) => `<button data-act="tool" data-op="go" data-i="${i}" aria-pressed="${i === g.cur}" class="${ans[x.id] ? "ok" : ""}" aria-label="${esc(x.zh)}${ans[x.id] ? "，已完成" : ""}">${x.icon}${ans[x.id] ? `<i>✓</i>` : ""}</button>`).join("")}<span class="small muted">${nDone} / ${items.length}</span></div>`;
       const inObj = inputOk ? inputs.find(x => x.en === it.input) || { en: it.input, zh: "" } : null;
       const flow = `<div class="hh-flow"><span class="hh-box ${inputOk ? "in" : ""}">${inputOk ? `${inIcon(inObj.en)} ${TT.bi(inObj.en, inObj.zh)}` : "？"}</span><span class="hh-arr">➜</span><span class="hh-dev">${it.icon}</span><span class="hh-arr">➜</span><span class="hh-box ${done ? "out" : ""}">${done ? TT.bi(it.output.en, it.output.zh) : "？"}</span></div>`;
       let body = "";
@@ -154,10 +154,10 @@
     dock(p, x, api) {
       if (!hasRules(p)) return "";
       const on = api && api.people ? showRules(p, x, api) : !!x.rules;
-      return `<button data-act="tool" data-op="rules" data-v="1" aria-pressed="${on && !x.focus}">📋 活動說明</button><button data-act="tool" data-op="rules" data-v="0" aria-pressed="${!on && !x.focus}">📊 作答統計</button>`;
+      return { name: "投影顯示什麼", html: `<button data-act="tool" data-op="rules" data-v="1" aria-pressed="${on && !x.focus}">📋 活動說明</button><button data-act="tool" data-op="rules" data-v="0" aria-pressed="${!on && !x.focus}">📊 作答統計</button>` };
     },
     controls(p, x) {
-      return `<div class="t-sec"><h3>放大一台家電到投影（代表上台念；再按一次收回）</h3><div class="pillset">${(p.items || []).map(it => `<button data-act="tool" data-op="focus" data-id="${esc(it.id)}" aria-pressed="${x.focus === it.id}">${it.icon} ${esc(plainZh(it))}</button>`).join("")}</div></div>`;
+      return `<div class="t-sec"><h3>放大一台家電到投影（代表上台念；再按一次收回）</h3><div class="pillset" role="group" aria-label="放大哪一台家電到投影">${(p.items || []).map(it => `<button data-act="tool" data-op="focus" data-id="${esc(it.id)}" aria-pressed="${x.focus === it.id}">${it.icon} ${esc(plainZh(it))}</button>`).join("")}</div></div>`;
     },
     async teacherClick(p, el, api) {
       if (el.dataset.op === "focus") { const id = el.dataset.id || null; await api.patchState(s => { const x = api.pg(s, p.id); x.focus = id && x.focus !== id ? id : null; }); }

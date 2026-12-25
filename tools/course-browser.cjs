@@ -1,15 +1,16 @@
-// 根目錄執行 node tools/course-browser.cjs [舊版目錄]。只供應測試頁、程式和樣式，封鎖外部連線。
-const { chromium } = require("playwright");
+// 執行 node tools/course-browser.cjs [舊版目錄]（先 npm ci，還要有本機的 Chrome）。只供應測試頁、程式和樣式，封鎖外部連線。
+const { launch } = require("./helpers/playwright.cjs");
 const assert = require("node:assert/strict");
 const fs = require("node:fs"), http = require("node:http"), path = require("node:path");
 const { gzipSync } = require("node:zlib");
+const ROOT = path.resolve(__dirname, "..");
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://course.localhost");
   const old = url.pathname.startsWith("/old/");
   const file = url.pathname.replace(/^\/(old\/)?/, "");
   if (!/^(index\.html|teacher\.html|try\.html|try-student\.html|sw\.js|js\/[\w./-]+\.js|css\/[\w-]+\.css)$/.test(file) ||
       file.includes("..") || file.includes("private") || (old && !process.argv[2])) return res.writeHead(404).end();
-  const target = path.join(old && !file.endsWith(".css") ? process.argv[2] : ".", file);
+  const target = path.join(old && !file.endsWith(".css") ? process.argv[2] : ROOT, file);
   if (!fs.existsSync(target)) return res.writeHead(404).end();
   const type = file.endsWith(".js") ? "application/javascript" : file.endsWith(".css") ? "text/css" : "text/html";
   res.writeHead(200, { "Content-Type": type + ";charset=utf-8", "Content-Encoding": "gzip" });
@@ -18,7 +19,7 @@ const server = http.createServer((req, res) => {
 (async () => {
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const origin = "http://course.localhost:" + server.address().port;
-  const browser = await chromium.launch({ channel: "chrome", args: ["--host-resolver-rules=MAP course.localhost 127.0.0.1, MAP * ~NOTFOUND"] });
+  const browser = await launch({ args: ["--host-resolver-rules=MAP course.localhost 127.0.0.1, MAP * ~NOTFOUND"] });
   try {
     for (const entry of ["index.html", "teacher.html", "try.html", "try-student.html"]) {
       const ctx = await browser.newContext();

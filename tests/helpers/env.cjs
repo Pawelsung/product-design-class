@@ -79,6 +79,9 @@
      room.join(裝置, 座號) / room.row(頁, owner) / room.attach(env)
      await room.tick(毫秒)                            伺服器和所有接上的分頁一起往前走，各分頁到期的計時器照時間先後執行
      room.now()                                       伺服器現在的時間。只 tick 其中一個分頁時，伺服器跟著走在最前面的分頁，其他分頁會落後
+     回應的欄位照正式的來，不多給：學生的 lesson_poll 沒有課堂 id，作答也沒有 owner、hidden、updated_ms；老師的作答沒有 by。
+     學生頁靠狀態裡的 draftId（正式的課堂開課時就會寫入）認出是哪一堂課，才會把草稿留在平板；
+     測試沒寫 draftId 時，給學生的回應會自動補上課堂 id。要測沒有 draftId 的舊課堂，用 state: { draftId: undefined }。
    openStudent({ room, seat, join = true, ...createEnv 選項 })、openTeacher({ room, mode = "console", ...createEnv 選項 })
      開好分頁、接上課堂、等第一個畫面畫完，回傳 env（env.room 是那間課堂）。分頁的時間從課堂現在的時間開始（除非自己傳 now）。 */
 "use strict";
@@ -533,7 +536,10 @@ function classroom(o = {}) {
     state.pages = state.pages || {};
     if (pageState) state.pages[page] = pageState; else state.pages[page] = state.pages[page] || {};
   });
-  const pub = r => ({ page: r.page, owner: r.owner, data: r.data, sent: r.sent, sent_ms: r.sent_ms, attempts: r.attempts, hidden: r.hidden, updated_ms: r.updated_ms, by: r.updated_by });
+  /* 作答給老師和給學生的欄位不同；學生自己的（mine）和小組的（grp）也差一個 by（最後是誰改的） */
+  const forTeacher = r => ({ page: r.page, owner: r.owner, data: r.data, sent: r.sent, sent_ms: r.sent_ms, attempts: r.attempts, hidden: r.hidden, updated_ms: r.updated_ms });
+  const forStudent = r => ({ page: r.page, data: r.data, sent: r.sent, sent_ms: r.sent_ms, attempts: r.attempts });
+  const forGroup = r => Object.assign(forStudent(r), { by: r.updated_by });
   const student = a => {
     if (a.p_code !== session.code || !session.active) return { err: "NO_SESSION" };
     const d = room.devices.find(x => x.device === a.p_device);
@@ -547,12 +553,12 @@ function classroom(o = {}) {
       const c = student(a);
       if (c.err === "NO_SESSION") return { ok: false, error: "NO_SESSION" };
       const valid = Object.keys(session.groups).map(Number).sort((x, y) => x - y);
-      if (c.err) return { ok: true, now: now(), status: c.d ? c.d.status : "none", seat: c.d && c.d.seat, session: { id: session.id, lesson: session.lesson, label: session.class_label, seats: session.seats, validSeats: valid } };
+      if (c.err) return { ok: true, now: now(), status: c.d ? c.d.status : "none", seat: c.d && c.d.seat, session: { lesson: session.lesson, label: session.class_label, seats: session.seats, validSeats: valid } };
       c.d.seen_ms = now();
       return {
         ok: true, now: now(), status: "active", seat: c.seat, group: c.g,
-        session: { id: session.id, lesson: session.lesson, label: session.class_label, seats: session.seats, groups: session.groups, reps: session.reps, ai_ops: session.ai_ops, state: session.state, rev: session.rev },
-        mine: room.responses.filter(r => r.owner === "p" + c.seat).map(pub), grp: room.responses.filter(r => r.owner === "g" + c.g).map(pub), voices: []
+        session: { lesson: session.lesson, label: session.class_label, seats: session.seats, groups: session.groups, reps: session.reps, ai_ops: session.ai_ops, state: Object.assign({ draftId: session.id }, session.state), rev: session.rev },
+        mine: room.responses.filter(r => r.owner === "p" + c.seat).map(forStudent), grp: room.responses.filter(r => r.owner === "g" + c.g).map(forGroup), voices: []
       };
     },
     lesson_join(a) {
@@ -571,16 +577,16 @@ function classroom(o = {}) {
       return { ok: true, sent_ms: r.sent_ms };
     },
     lesson_focus: () => ({ ok: true }),
-    lesson_find: () => ({ ok: true, code: session.active ? session.code : null }),
+    lesson_find: () => session.active ? { ok: true, code: session.code, lesson: session.lesson, label: session.class_label } : { ok: true, code: null },
     lesson_teacher_login: () => ({ ok: true, token: room.token }),
-    lesson_teacher_sessions: teacher(() => [{ id: session.id, code: session.code, lesson: session.lesson, label: session.class_label, created_at: session.created_at, active: session.active, classKey: session.state.classKey }]),
+    lesson_teacher_sessions: teacher(() => [{ id: session.id, code: session.code, lesson: session.lesson, label: session.class_label, created_at: session.created_at, active: session.active, classKey: session.state.classKey, profileId: session.state.profileId }]),
     lesson_course_names: teacher(() => ({ ok: true, names: room.courseNames })),
     lesson_classes: teacher(() => []),
     lesson_teacher_tokens_list: teacher(() => ({ ok: true, items: [] })),
     lesson_teacher_poll: teacher(mine(a => ({
       ok: true, now: now(), session,
       devices: room.devices.map(d => ({ device: d.device, seat: d.seat, status: d.status, created_ms: d.created_ms, seen_ms: d.seen_ms })),
-      responses: room.responses.map(pub), private: a.p_with_private ? Object.assign({}, room.priv, { my_notes: room.notes }) : null
+      responses: room.responses.map(forTeacher), private: a.p_with_private ? Object.assign({}, room.priv, { my_notes: room.notes }) : null
     }))),
     lesson_teacher_update: teacher(mine(a => {
       if (a.p_rev != null && session.rev !== a.p_rev) return { ok: false, error: "CONFLICT" };
@@ -599,7 +605,12 @@ function classroom(o = {}) {
       r.updated_ms = now(); r.updated_by = 0;
       return { ok: true };
     })),
-    lesson_teacher_live: teacher(() => ({ ok: true, key: null, active: session.active })),
+    // 這間假課堂是這個班唯一的一堂：上課中本來就接在這一堂，不會改接（claimed），也不會有人在別堂
+    lesson_teacher_live: teacher(mine(() => {
+      const key = session.state.classKey, on = session.active;
+      if (!key) return { ok: true, key: null, active: on };
+      return { ok: true, key, active: on, claimed: false, mine: on, code: on ? session.code : null, lesson: on ? session.lesson : null, label: on ? session.class_label : null, busy: false, online: 0 };
+    })),
     lesson_teacher_focus: teacher(a => ({ ok: true, now: now(), class_end_ms: null, away: [], log: a.p_log ? [] : null })),
     lesson_teacher_set_notes: teacher(a => { if (a.p_lines) room.notes[a.p_page] = a.p_lines; else delete room.notes[a.p_page]; return { ok: true, notes: room.notes }; })
   };

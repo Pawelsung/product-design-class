@@ -237,7 +237,7 @@ const FocusTeacher = {
       <label class="row small focus-free"><input type="checkbox" data-act="focusfree" ${free ? "checked" : ""}> 這一頁可以離開（例如讓學生查資料）</label>
       <p class="small muted">${free ? "這一頁學生離開不會提醒，但照樣記錄。" : "學生離開超過 5 秒，最上面會出現紅色提示。按課程裡的「開啟 Gemini」或影片連結離開不算。"}</p>
       <div class="small">投影上顯示誰離開</div>
-      <div class="pillset">${FOCUS_SHOW.map(([k, l]) => `<button data-act="focusshow" data-v="${k}" aria-pressed="${c.show === k}">${l}</button>`).join("")}</div>
+      <div class="pillset" role="group" aria-label="投影上顯示誰離開">${FOCUS_SHOW.map(([k, l]) => `<button data-act="focusshow" data-v="${k}" aria-pressed="${c.show === k}">${l}</button>`).join("")}</div>
       <details id="d-focusoff"><summary class="small">整堂課關閉離開提醒</summary><div class="stack" style="margin-top:6px"><p class="small muted">關閉後學生畫面不再顯示專注模式，離開也不會記錄。</p><button class="btn ghost" data-act="focusoff" data-v="1">關閉這堂課的離開提醒</button></div></details></div>`;
   },
   /* 投影：放在最下面一列的中間，不擋上課內容 */

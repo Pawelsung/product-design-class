@@ -190,9 +190,9 @@
     },
     controls(p, x) {
       const d = Object.assign({ a: 12, b: 36, mode: "spur" }, x.demo || {});
-      const row = (w, label) => `<div class="row"><span style="min-width:5.5em">${label}</span><button class="btn sm" data-act="tool" data-op="d-${w}" data-v="-${STEP}" ${d[w] > MIN ? "" : "disabled"}>−</button><b class="mono" style="min-width:2em;text-align:center">${d[w]}</b><button class="btn sm" data-act="tool" data-op="d-${w}" data-v="${STEP}" ${d[w] < MAX ? "" : "disabled"}>＋</button></div>`;
+      const row = (w, label) => `<div class="row"><span style="min-width:5.5em">${label}</span><button class="btn sm" data-act="tool" data-op="d-${w}" data-v="-${STEP}" aria-label="${label} 減 ${STEP} 齒" ${d[w] > MIN ? "" : "disabled"}>−</button><b class="mono" style="min-width:2em;text-align:center">${d[w]}</b><button class="btn sm" data-act="tool" data-op="d-${w}" data-v="${STEP}" aria-label="${label} 加 ${STEP} 齒" ${d[w] < MAX ? "" : "disabled"}>＋</button></div>`;
       return `<div class="t-sec"><h3>投影示範齒輪　齒輪比 ${ratioOf(d.a, d.b)}</h3>${row("a", "主動輪 Driver")}${row("b", "被動輪 Driven")}
-        <div class="row"><button class="btn sm ${d.mode === "spur" ? "primary" : ""}" data-act="tool" data-op="d-mode" data-v="spur">平齒輪</button><button class="btn sm ${d.mode === "crown" ? "primary" : ""}" data-act="tool" data-op="d-mode" data-v="crown">冠齒輪（轉 90 度）</button>${TT.speakBtn(says(d.a, d.b).en, "念齒輪比")}</div></div>`;
+        <div class="row" role="group" aria-label="示範哪一種齒輪"><button class="btn sm ${d.mode === "spur" ? "primary" : ""}" data-act="tool" data-op="d-mode" data-v="spur" aria-pressed="${d.mode === "spur"}">平齒輪</button><button class="btn sm ${d.mode === "crown" ? "primary" : ""}" data-act="tool" data-op="d-mode" data-v="crown" aria-pressed="${d.mode === "crown"}">冠齒輪（轉 90 度）</button>${TT.speakBtn(says(d.a, d.b).en, "念齒輪比")}</div></div>`;
     },
     async teacherClick(p, el, api) {
       const op = el.dataset.op; if (!/^d-/.test(op)) return;

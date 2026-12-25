@@ -426,3 +426,46 @@ test("classroom 的 state.pages 和 page／pageState 合併：別頁的狀態留
   assert.equal(s.$('[data-op="start"]').disabled, false);
   assert.deepEqual(JSON.parse(s.run("JSON.stringify(S.session.state.pages)")), merged.session.state.pages);
 });
+
+/* ---------- 假的課堂伺服器：回應的欄位 ---------- */
+
+test("classroom 給學生和給老師的欄位不同：學生拿不到課堂 id、owner、hidden、updated_ms，老師的作答沒有 by", async () => {
+  const room = classroom({ lesson: 801, page: "e1-sort", seats: 6 });
+  const s = await openStudent({ room, seat: 3 }), t = await openTeacher({ room });
+  const save = { p_code: "1234", p_device: "device-3", p_page: "e1-sort", p_value: { a: 1 }, p_send: true };
+  room.handlers.lesson_save({ ...save, p_kind: "p" });
+  room.handlers.lesson_save({ ...save, p_kind: "g" });
+  const poll = room.handlers.lesson_poll({ p_code: "1234", p_device: "device-3" });
+  const fields = row => Object.keys(JSON.parse(JSON.stringify(row))).sort();
+  assert.deepEqual(poll.mine.map(fields), [["data", "page", "sent", "sent_ms"]]);
+  assert.deepEqual(poll.grp.map(fields), [["by", "data", "page", "sent", "sent_ms"]]);
+  assert.equal(poll.grp[0].by, 3);
+  assert.equal("id" in poll.session, false);
+  const desk = room.handlers.lesson_teacher_poll({ p_token: room.token, p_id: room.session.id });
+  assert.deepEqual(desk.responses.map(fields), Array(2).fill(["data", "owner", "page", "sent", "sent_ms", "updated_ms"]));
+  assert.equal(desk.session.id, "session-test");
+  // 還沒登入的平板也一樣沒有 id
+  assert.equal("id" in room.handlers.lesson_poll({ p_code: "1234", p_device: "別台" }).session, false);
+  await s.tick(1500); await t.tick(3000);
+  assert.equal(s.run("S.phase"), "active");
+});
+
+test("classroom 會補 draftId：學生頁靠它認課堂，草稿才留在平板；測試自己寫的優先，舊課堂可以沒有", async () => {
+  const opened = async state => (await openStudent({ lesson: 801, page: "e1-sort", seat: 3, state })).run("sessionId(S.session)");
+  assert.equal(await opened(), "session-test");
+  assert.equal(await opened({ draftId: "自己寫的" }), "自己寫的");
+  assert.ok(!await opened({ draftId: undefined }));
+});
+
+test("classroom 的班級網址：查得到現在哪一堂；結束後就沒有，控制台也知道沒有接著", () => {
+  const room = classroom({ lesson: 801, page: "e1-sort", state: { classKey: "K1", profileId: "p1" } }), h = room.handlers, who = { p_token: room.token, p_id: room.session.id };
+  assert.deepEqual(h.lesson_find({ p_key: "K1" }), { ok: true, code: "1234", lesson: 801, label: "測試班" });
+  assert.equal(h.lesson_teacher_sessions(who)[0].profileId, "p1");
+  const live = h.lesson_teacher_live({ ...who, p_mode: "read" });
+  assert.deepEqual([live.key, live.mine, live.code, live.lesson, live.busy], ["K1", true, "1234", 801, false]);
+  room.session.active = false;
+  assert.deepEqual(h.lesson_find({ p_key: "K1" }), { ok: true, code: null });
+  assert.deepEqual([h.lesson_teacher_live(who).mine, h.lesson_teacher_live(who).code], [false, null]);
+  assert.equal(h.lesson_teacher_live({ ...who, p_id: "別堂" }).error, "NO_SESSION");
+  assert.equal(classroom().handlers.lesson_teacher_live(who).key, null, "沒有選班級的課堂沒有固定網址");
+});

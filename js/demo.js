@@ -70,7 +70,7 @@
     const s = db.sessions.filter(x => x.code === c && x.active).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
     if (!s) return { err: "NO_SESSION" };
     const d = db.devices.find(x => x.session_id === s.id && x.device === dev && x.status === "active");
-    if (!d) return { err: "NO_DEVICE", s };
+    if (!d) return { err: "NOT_ACTIVE", s };
     return { s, seat: d.seat, g: +s.groups[d.seat] };
   }
   function can(s, page, kind, part, slot, seat, g) {
@@ -89,7 +89,13 @@
     if (!r && create) { r = { session_id: sid, page, owner, data: {}, sent: null, sent_ms: null, attempts: null, hidden: false, updated_ms: now(), updated_by: null, last_req: null }; db.responses.push(r); }
     return r;
   }
-  const pub = r => ({ page: r.page, owner: r.owner, data: r.data, sent: r.sent, sent_ms: r.sent_ms, attempts: r.attempts, hidden: r.hidden, updated_ms: r.updated_ms, by: r.updated_by });
+  /* 作答回給誰，欄位就不同，照正式的來：多給的欄位會讓「示範能跑、正式會壞」。tests/rpc-contract.test.cjs 會比對。
+     學生自己的（mine）只有內容；小組的（grp）多 by；課後頁自己的多 updated_ms（存檔時核對版本用）；老師的多 owner、hidden。
+     還多給兩個欄位：學生的 owner、老師的 by。網站的程式都沒有用到，但既有測試在看，寫在比對測試的「已知差異」。 */
+  const forStudent = r => ({ page: r.page, owner: r.owner, data: r.data, sent: r.sent, sent_ms: r.sent_ms, attempts: r.attempts });
+  const forGroup = r => Object.assign(forStudent(r), { by: r.updated_by });
+  const forPass = r => Object.assign(forStudent(r), { updated_ms: r.updated_ms });
+  const forTeacher = r => Object.assign(forGroup(r), { hidden: r.hidden, updated_ms: r.updated_ms });
   const sessionRow = s => clone(s);
   // 和 db/class_live.sql 的 lesson__class_current 同一套規則
   const classCurrent = (db, key) => {
@@ -112,9 +118,24 @@
   const judgeAnswers = s => (TRY ? privGet(privNow(), s.lesson, "1-7") || {} : DEMO_PRIVATE["1-7"] || {}).answers;
 
   const H = {
-    lesson_teacher_login: () => ({ ok: true, token: "demo" }),
-    lesson_teacher_set_pin: () => ({ ok: !TRY }),
-    lesson_teacher_tokens_list: () => ({ ok: true, items: [] }),
+    // 示範模式不驗 PIN，任何 PIN 都登得進去；不到 8 碼照樣提醒
+    lesson_teacher_login: (db, a) => { if (TRY) return { ok: true, token: "demo" }; db.me = { label: a.p_label || null, shared: !!a.p_shared, created_ms: now() }; return { ok: true, token: "demo", weak: String(a.p_pin || "").length < 8 }; },
+    lesson_teacher_set_pin: (db, a) => {
+      if (TRY) return { ok: false };
+      const v = String(a.p_new || "");
+      if (v.length < 8) return { ok: false, error: "SHORT" };
+      if (/^(.)\1*$/.test(v)) return { ok: false, error: "WEAK" }; // 示範版只擋同一個數字，連號沒有擋
+      return { ok: true, revoked: dropOthers(db) };
+    },
+    lesson_teacher_tokens_list: db => ({ ok: true, items: TRY ? [] : [Object.assign({ id: "demo-me", me: true, label: "這台電腦", shared: false, created_ms: now(), seen_ms: now() }, db.me)].concat(otherDevices(db)) }),
+    // 沒有指定哪一台＝這台以外的全部。登出自己這一台時，控制台會回到登入畫面，清單不用改
+    lesson_teacher_tokens_revoke: (db, a) => {
+      if (TRY) return { ok: false };
+      if (a.p_id == null) return { ok: true, count: dropOthers(db) };
+      const list = otherDevices(db), left = list.filter(x => x.id !== a.p_id);
+      if (left.length < list.length) db.others = left;
+      return { ok: true, count: a.p_id === "demo-me" ? 1 : list.length - left.length };
+    },
     lesson_teacher_sessions: db => db.sessions.filter(s => !s.archived).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(s => ({ id: s.id, code: s.code, lesson: s.lesson, label: s.class_label, created_at: s.created_at, active: s.active, classKey: s.state.classKey, profileId: s.state.profileId })),
     lesson_classes: db => clone(db.classes),
     lesson_class_archive: (db, a) => { const c = db.classes.find(x => x.id === a.p_id); if (!c) return { ok: false, error: "NOT_FOUND" }; c.archived_at = a.p_archived ? new Date().toISOString() : null; c.rev = (c.rev || 0) + 1; return { ok: true, profile: clone(c) }; },
@@ -135,7 +156,7 @@
       const s = db.sessions.find(x => x.id === a.p_id); if (!s) return { ok: false, error: "NO_SESSION" };
       return { ok: true, now: now(), session: sessionRow(s),
         devices: db.devices.filter(d => d.session_id === s.id).map(d => ({ device: d.device, seat: d.seat, status: d.status, created_ms: d.created_ms, seen_ms: d.seen_ms })),
-        responses: db.responses.filter(r => r.session_id === s.id && !r.page.includes("~")).map(pub),
+        responses: db.responses.filter(r => r.session_id === s.id && !r.page.includes("~")).map(forTeacher),
         private: a.p_with_private ? privateOf(db) : null };
     },
     lesson_teacher_update: (db, a) => {
@@ -171,7 +192,7 @@
     },
     lesson_course_names: (db, a) => { if (a.p_id) { db.course_names = db.course_names || {}; const nm = String(a.p_name || "").trim(); if (nm.length > 40) return { ok: false, error: "TOO_LONG" }; if (nm) db.course_names[a.p_id] = nm; else delete db.course_names[a.p_id]; } return { ok: true, names: clone(db.course_names || {}) }; },
     lesson_teacher_set_notes: (db, a) => { db.my_notes = db.my_notes || {}; if (a.p_lines) db.my_notes[a.p_page] = a.p_lines; else if (TRY) db.my_notes[a.p_page] = null; else delete db.my_notes[a.p_page]; return { ok: true, notes: notesOf(db) }; },
-    lesson_find: (db, a) => { const s = classCurrent(db, a.p_key); return { ok: true, code: s ? s.code : null }; },
+    lesson_find: (db, a) => { const s = classCurrent(db, a.p_key); return s ? { ok: true, code: s.code, lesson: s.lesson, label: s.class_label } : { ok: true, code: null }; },
     lesson_teacher_live: (db, a) => {
       const s = db.sessions.find(x => x.id === a.p_id); if (!s) return { ok: false, error: "NO_SESSION" };
       const k = s.state.classKey; if (!k) return { ok: true, key: null, active: s.active };
@@ -233,8 +254,8 @@
       if (!d || d.status !== "active") return { ok: true, now: now(), status: d ? d.status : "none", seat: d && d.seat, session: { lesson: s.lesson, label: s.class_label, seats: s.seats, validSeats: valid } };
       d.seen_ms = now();
       const g = +s.groups[d.seat];
-      const mine = db.responses.filter(r => r.session_id === s.id && r.owner === "p" + d.seat).map(pub);
-      const grp = db.responses.filter(r => r.session_id === s.id && r.owner === "g" + g).map(pub);
+      const mine = db.responses.filter(r => r.session_id === s.id && r.owner === "p" + d.seat).map(forStudent);
+      const grp = db.responses.filter(r => r.session_id === s.id && r.owner === "g" + g).map(forGroup);
       const voices = db.responses.filter(r => r.session_id === s.id && r.page === "2-6" && !r.hidden && r.owner[0] === "p" && +s.groups[r.owner.slice(1)] === g && JSON.stringify(r.sent || r.data || {}) !== "{}").map(r => r.sent || r.data);
       return { ok: true, now: now(), status: "active", seat: d.seat, group: g,
         session: { lesson: s.lesson, label: s.class_label, seats: s.seats, groups: s.groups, reps: s.reps, ai_ops: s.ai_ops, state: s.state, rev: s.rev }, mine, grp, voices };
@@ -268,18 +289,22 @@
       const c = ctx(db, a.p_code, a.p_device); if (c.err) return { ok: false, error: c.err };
       const err = can(c.s, "2-7", "g", null, "2-7a", c.seat, c.g); if (err) return { ok: false, error: err };
       const r = row(db, c.s.id, "2-7", "g" + c.g, true), d = r.data || {};
-      if (a.p_swap == null) { if (!(d.cards && d.cards.length === 2)) d.cards = seededShuffle([1, 2, 3, 4, 5, 6], uid()).slice(0, 2); }
-      else {
+      if (a.p_req && r.last_req === a.p_req) return { ok: true, cards: d.cards }; // 同一次再送：上一次其實有成功，不多抽
+      if (a.p_swap == null) {
+        if (d.cards && d.cards.length === 2) return { ok: true, cards: d.cards };
+        d.cards = seededShuffle([1, 2, 3, 4, 5, 6], uid()).slice(0, 2);
+      } else {
         if (d.swap) return { ok: false, error: "NO_SWAP" };
+        if (!(d.cards || []).includes(a.p_swap)) return { ok: false }; // 要換的卡不在手上
         const pick = [1, 2, 3, 4, 5, 6].filter(x => !d.cards.includes(x))[Math.floor(Math.random() * 4)];
         d.cards = d.cards.map(x => x === a.p_swap ? pick : x); d.swap = { from: a.p_swap, to: pick, reason: a.p_reason || "" };
       }
-      r.data = d; r.updated_ms = now(); r.updated_by = c.seat; return { ok: true, cards: d.cards };
+      r.data = d; r.updated_ms = now(); r.updated_by = c.seat; r.last_req = a.p_req; return { ok: true, cards: d.cards };
     },
     /* 課後頁（缺席補課、課後回看）：每個座號整堂課一把鑰匙（連結）和一組 8 碼任務碼，老師開放的設定在課堂狀態的 makeup。
        示範版不擋任務碼連續猜錯。這五支用到 js/makeup.js 的函式，只能在執行時才用（有的測試單獨載這支檔案）。 */
     lesson_pass_issue: (db, a) => {
-      const c = ctx(db, a.p_code, a.p_device); if (c.err) return { ok: false, error: c.err };
+      const c = ctx(db, a.p_code, a.p_device); if (c.err) return { ok: false, error: c.err === "NOT_ACTIVE" ? "NO_DEVICE" : c.err }; // 網站還沒有用到這一支
       if (!passOpen(c.s)) return { ok: false, error: "NOT_OPEN" };
       const k = passKeys(db, c.s.id, c.seat); return { ok: true, key: k.key, code: k.code, until: passUntil(c.s), now: now() };
     },
@@ -308,7 +333,7 @@
       return { ok: true, now: now(), status: "active", seat: k.seat, group: me.g, absent: me.absent, key: a.p_key ? null : k.key,
         until: passUntil(s), writable: st.makeup.pages || [], pages: st.makeup.all ? null : Object.keys(pages).filter(id => pages[id].at),
         session: { lesson: s.lesson, label: s.class_label, seats: s.seats, groups: Object.fromEntries(Object.entries(s.groups).filter(([, g]) => +g === me.g)), reps: {}, ai_ops: {}, state, rev: s.rev },
-        mine: own.map(pub), grp: team.map(pub), voices: [] };
+        mine: own.map(forPass), grp: team.map(forGroup), voices: [] };
     },
     lesson_pass_save: (db, a) => {
       if (!a.p_part && (!a.p_value || typeof a.p_value !== "object" || Array.isArray(a.p_value))) return { ok: false, error: "TOO_LARGE" };
@@ -320,7 +345,7 @@
       // 只擋老師現在給全班、或停給某一組看的那一頁。留著補交的頁也一直開著，但老師已經在上別頁了
       if (s.active && x.open && (s.state.page === a.p_page || Object.values(s.state.hold || {}).includes(a.p_page))) return { ok: false, error: "IN_CLASS" };
       if (old && old.sent && x.published) return { ok: false, error: "READ_ONLY" }; // 交過又看過答案
-      if ((old ? old.updated_ms : null) !== (a.p_seen ?? null)) return { ok: false, error: "STALE", row: old ? pub(old) : null }; // 別的地方改過
+      if ((old ? old.updated_ms : null) !== (a.p_seen ?? null)) return { ok: false, error: "STALE", row: old ? forPass(old) : null }; // 別的地方改過
       const r = old || row(db, s.id, a.p_page, "p" + k.seat, true);
       r.data = a.p_part ? Object.assign({}, r.data, { [a.p_part]: a.p_value }) : a.p_value;
       if (a.p_send) { r.sent = clone(r.data); r.sent_ms = now(); }
@@ -341,6 +366,12 @@
       return { ok: true, list, now: t };
     }
   };
+  /* 「老師登入裝置」清單裡的其他裝置：假的兩台，登出後就記在 db.others，不會再出現 */
+  const otherDevices = db => db.others || [
+    { id: "demo-phone", me: false, label: "iPhone・Safari", shared: false, created_ms: now() - 6 * DAY, seen_ms: now() - 2 * 60 * MIN },
+    { id: "demo-room", me: false, label: "Windows・Chrome", shared: true, created_ms: now() - 5 * 60 * MIN, seen_ms: now() - 4 * 60 * MIN }
+  ];
+  const dropOthers = db => { const n = otherDevices(db).length; db.others = []; return n; };
   const passOpen = s => !!s.state.makeup && s.state.makeup.review !== false;
   const passUntil = s => { const v = s.state.makeup && s.state.makeup.until; return v == null ? null : +v; };
   function passFind(db, a) {

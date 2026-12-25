@@ -651,8 +651,8 @@ test("投影片頁：照老師的步數換圖，檔名補成三位數；步數�
   const env = bare();
   env.run(`globalThis.__p = { slides: [3, 12, 105], say: [{ en: "Look at this.", zh: "看這裡" }] }`);
   const student = step => env.run(`TOOLS.slides.student(__p, { ps: () => (${JSON.stringify(step === undefined ? {} : { step })}) })`);
-  assert.match(student(undefined), /src="img\/energy\/s003\.webp" alt="投影片 3"/);
-  assert.match(student(1), /src="img\/energy\/s012\.webp" alt="投影片 12"/);
+  assert.match(student(undefined), /src="img\/energy\/s003\.webp" alt="投影片第 1 張"/);
+  assert.match(student(1), /src="img\/energy\/s012\.webp" alt="投影片第 2 張"/);
   assert.match(student(2), /src="img\/energy\/s105\.webp"/);
   assert.match(student(9), /src="img\/energy\/s105\.webp"/);
   assert.match(student(0), /data-act="toolsay" data-text="Look at this\."/);

@@ -1,14 +1,17 @@
 {
   "name": "product-design-class-checks",
   "private": true,
-  "description": "只給檢查用（lint 與測試）。網站本身是純靜態檔案，不需要安裝任何東西。",
+  "description": "只給檢查用（lint、測試與瀏覽器檢查）。網站本身是純靜態檔案，不需要安裝任何東西。",
   "scripts": {
     "lint": "eslint .",
-    "test": "node --test tests/*.cjs"
+    "test": "node --test tests/*.cjs",
+    "ui-check": "node tools/ui-check-run.cjs --known tools/ui-check-known.json",
+    "browser": "node tools/course-browser.cjs && node tools/classroom-browser.cjs && node tools/karel-challenge-browser.cjs"
   },
   "devDependencies": {
     "eslint": "^10.17.0",
     "espree": "^11.2.0",
-    "globals": "^17.15.1"
+    "globals": "^17.15.1",
+    "playwright-core": "^1.66.1"
   }
 }
