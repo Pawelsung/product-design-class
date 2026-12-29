@@ -139,3 +139,24 @@ body.screen .sc .gl-sc-ratio b { line-height: 1; }
 body.screen .sc .stm-sc-intro { gap: .3em; line-height: 1.2; }
 body.screen .sc .rs-bar { grid-template-columns: 53% 1fr; line-height: 1.12; }
 body.screen .sc .tt-rank-row { grid-template-columns: max(calc(2.4 * var(--u)), 1.2em) max(calc(7 * var(--u)), 3.6em) 1fr auto auto; }
+
+/* 「學生畫面」：頁尾（封面在日期旁）的按鈕，跳出空白的學生頁（js/student-view.js） */
+body.screen .sc-stview {
+  font: inherit; font-weight: 700; color: var(--green); background: transparent; cursor: pointer;
+  border: .08em solid currentColor; border-radius: .35em; padding: 0 .8em; white-space: nowrap;
+  line-height: 1.3; align-self: end; /* 不能比頁尾的字高：頁尾變高，上面的內容就會少一行 */
+}
+body.screen .sc-cover .sc-stview { font-size: var(--f18); margin-left: auto; margin-right: 1em; }
+body.screen .sc-stview:hover { background: var(--chip); }
+.stview {
+  width: 96vw; max-width: 96vw; height: 95vh; max-height: 95vh; padding: 0; overflow: hidden;
+  border: .15em solid #184533; border-radius: calc(.8 * var(--u)); background: #fcf7ed; color: #123d30; font-family: var(--font);
+}
+.stview[open] { display: flex; flex-direction: column; }
+.stview::backdrop { background: rgba(18, 45, 34, .55); }
+.stview header { display: flex; align-items: center; gap: 1em; padding: .4em .8em; font-size: calc(1.4 * var(--u)); border-bottom: .12em solid #184533; }
+.stview header b { font-size: 1.2em; }
+.stview header span { margin-right: auto; color: #486052; }
+.stview header button { font: inherit; font-weight: 700; color: #184533; background: #fff; border: .1em solid currentColor; border-radius: .35em; padding: .2em .9em; cursor: pointer; }
+.stview-stage { flex: 1; min-height: 0; overflow: hidden; }
+.stview-stage iframe { display: block; border: 0; transform-origin: 0 0; background: #fcf7ed; }

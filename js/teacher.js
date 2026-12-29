@@ -389,7 +389,7 @@ function toolLive() {
   const tp = curP(), tool = toolOf(tp);
   if (tool && tool.live) try { tool.live(tp, PS(tp.id), TAPI); } catch (err) { console.error(err); }
 }
-function render(force) { renderMain(force); toolLive(); }
+function render(force) { renderMain(force); toolLive(); if (typeof StudentView !== "undefined") StudentView.sync(); }
 function renderMain(force) {
   if (CM.dragging && !force) { renderLive(); return; }
   if (T.mode === "screen" && T.phase === "screen") {
@@ -1160,6 +1160,7 @@ function downloadCSV(pageId, { session, responses }) {
 }
 
 /* ---------- 投影 ---------- */
+const stViewBtn = () => typeof StudentView !== "undefined" ? StudentView.button() : ""; // js/student-view.js
 function screenView() {
   if (!T.session) return `<div class="sc"><p>${T.net ? "連線中…" : "網路中斷，重新連線中…"}</p></div>`;
   const p = curP(), x = PS(p.id);
@@ -1173,7 +1174,7 @@ function screenView() {
   h += `<div class="sc-body">${screenBody(p, x)}</div>`;
   const k = st().pick;
   if (k && k.page === p.id) h += `<div class="sc-pick ${k.help ? "help" : ""}"><span>隨機點將${k.color && COLORS[k.color] ? `・選${COLORS[k.color].label}的人` : ""}</span><b>第 ${k.g} 組　${k.seat} 號</b><small>${k.help ? "求救中：組員可以補充 30 秒" : "組員不能代答，可以喊一次「求救」"}</small></div>`;
-  h += `<div class="sc-foot"><span>${esc(L().title)}　${esc(L().book)}</span>${FocusTeacher.screen()}<span>${esc(T.session.class_label)}　${todayZh()}</span></div></div>`;
+  h += `<div class="sc-foot"><span>${esc(L().title)}　${esc(L().book)}</span>${FocusTeacher.screen()}${stViewBtn()}<span>${esc(T.session.class_label)}　${todayZh()}</span></div></div>`;
   h += `<div class="sc-overlay err" id="netbar" ${T.net ? "hidden" : ""}>網路中斷，重新連線中…</div>`;
   return h;
 }
@@ -1185,7 +1186,7 @@ function loginScreen(p) {
   try { const q = qrcode(0, "M"); q.addData(url); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); } catch (e) { qr = ""; }
   const Lx = L();
   return `<div class="sc sc-cover">
-    <div class="cv-row"><span class="cv-chip">${esc(Lx.chip)}</span><span class="cv-date">${todayZh()}</span></div>
+    <div class="cv-row"><span class="cv-chip">${esc(Lx.chip)}</span>${stViewBtn()}<span class="cv-date">${todayZh()}</span></div>
     <div class="cv-main">
       <div class="cv-left">
         <h1 class="cv-title">${titleBreak(p.title)}</h1>
