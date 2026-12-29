@@ -1,10 +1,10 @@
-/* 投影「學生畫面」裡的那一頁（老師端在 js/student-view.js）。
+/* 投影「學生畫面」、控制台「看他的畫面」裡的那一頁（老師端在 js/student-view.js）。
    只有被投影用 index.html?preview=1 嵌進去時才生效；直接打開這個網址就是一般的學生頁。
    這裡把「連線」和「存檔」整個換成記憶體裡的假資料：不登入、不送出、不占座號、不留草稿，關掉就沒了。
    要排在 student.js 前面、其他檔案（含 demo.js）後面載入。 */
 (() => {
   if (window.parent === window || !new URLSearchParams(location.search).has("preview")) return;
-  let data = null, seat = 0, rows = [], wake = null;
+  let data = null, watch = null, code = null, seat = 0, rows = [], wake = null;
   const ready = new Promise(r => { wake = r; });
   const clone = v => v == null ? v : JSON.parse(JSON.stringify(v));
   const onLogin = () => (pageById(data.lesson, data.state.page) || {}).type === "login" && !data.state.sketch;
@@ -53,7 +53,13 @@
       return { ok: true, cards: d.cards };
     }
   };
-  rpc = async (fn, args) => { await ready; const h = H[fn]; return h ? h(args || {}) : { ok: false, error: "SERVER" }; };
+  /* 看某一位學生：只回控制台給的那一份，其他一律不收 */
+  const W = {
+    lesson_find: () => ({ ok: true, code: watch.error === "NO_SESSION" ? null : code }),
+    lesson_poll: () => Object.assign({ now: Clock.now() }, clone(watch)),
+    lesson_focus: () => ({ ok: true })
+  };
+  rpc = async (fn, args) => { await ready; if (watch) return W[fn] ? W[fn]() : { ok: false, error: "CLOSED" }; const h = H[fn]; return h ? h(args || {}) : { ok: false, error: "SERVER" }; };
   rpcKeep = rpc;
   CLASSROOM_SYNC.stream = "";
 
@@ -66,16 +72,34 @@
   if (typeof SKAPI !== "undefined") {
     const pics = new Map();
     SKAPI.upload = async a => { const v = pics.size + 1; pics.set(a.page + "|" + v, a.images); return { ok: true, v }; };
-    SKAPI.image = async q => { const p = pics.get(q.page + "|" + q.v); if (!p) throw new Error("NOT_FOUND"); return URL.createObjectURL(p[q.size] || p.mid); };
+    const asks = new Map(); let n = 0;
+    addEventListener("message", e => {
+      if (e.source !== window.parent || e.origin !== location.origin || e.data?.type !== "pdc-student-view-image" || !asks.has(e.data.id)) return;
+      const [ok, no] = asks.get(e.data.id); asks.delete(e.data.id);
+      e.data.url ? ok(e.data.url) : no(new Error(e.data.error));
+    });
+    SKAPI.image = async q => { if (watch) return new Promise((ok, no) => { asks.set(++n, [ok, no]); window.parent.postMessage({ type: "pdc-student-view-image", id: n, page: q.page, kind: q.kind, v: q.v }, location.origin); }); const p = pics.get(q.page + "|" + q.v); if (!p) throw new Error("NOT_FOUND"); return URL.createObjectURL(p[q.size] || p.mid); };
     SKAPI.history = async () => ({ ok: true, versions: [] });
   }
   // 老師點到示範以外的地方不算離開
   FocusStudent.leave = () => {};
   const css = document.createElement("style"); css.textContent = "#sw-update{display:none!important}"; document.head.appendChild(css);
 
+  /* 看某一位學生時只能捲動、展開說明：擋在最前面，學生頁和工具都收不到 */
+  const scrolls = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", "Tab", "Escape"];
+  ["pointerdown", "mousedown", "touchstart", "click", "dblclick", "keydown", "beforeinput", "input", "change", "paste", "drop", "submit"].forEach(k => addEventListener(k, e => {
+    if (!watch || (k === "keydown" && scrolls.includes(e.key))) return;
+    const t = e.target;
+    if (t === document.documentElement || (t.closest && t.closest("summary"))) return;
+    e.stopImmediatePropagation();
+    if (k !== "touchstart" && k !== "pointerdown") e.preventDefault(); // 手機還要能用手指捲動
+  }, { capture: true, passive: false }));
+
   addEventListener("message", e => {
     if (e.source !== window.parent || e.origin !== location.origin || !e.data || e.data.type !== "pdc-student-view") return;
-    data = e.data.session; wake();
+    data = e.data.session; watch = e.data.watch || null; code = e.data.code;
+    if (watch && typeof S !== "undefined") S.local = {}; // 不留上一份，學生改了什麼就顯示什麼
+    wake();
     if (typeof poll === "function" && S.session) poll();
   });
   window.parent.postMessage({ type: "pdc-student-view-ready" }, location.origin);

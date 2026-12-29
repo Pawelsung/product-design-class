@@ -995,7 +995,7 @@ function attendanceBox() {
       return `<button data-act="attend" data-v="${n}" class="${k}${ask ? " ask" : ""}" aria-label="${n} 號，${k === "off" ? "缺席" : k === "on" ? "已登入" : "待登入"}${ask ? "，有平板等待允許" : ""}，${seatDevices(n).length ? "點一下開選單" : k === "off" ? "點一下改成出席" : "點一下改成缺席"}">${n}</button>`;
     }).join("")}</div>
     <p class="att-key small"><span><i class="on"></i>已登入</span><span><i class="wait"></i>待登入</span><span><i class="off"></i>缺席</span></p>
-    <p class="small muted">點灰色或虛線：切換缺席、出席。<br>點綠色：登出平板，或改成缺席。</p></section>${seatSheet()}`;
+    <p class="small muted">點灰色或虛線：切換缺席、出席。<br>點綠色：看他的畫面、登出平板，或改成缺席。</p></section>${seatSheet()}`;
 }
 const seatDevices = n => T.devices.filter(d => d.seat === n && d.status !== "revoked");
 // 點到有平板的座號：從下方滑出小選單
@@ -1005,6 +1005,7 @@ function seatSheet() {
   const dev = (d, v, cls, label) => `<button class="btn ${cls}" data-act="dev" data-d="${esc(d.device)}" data-v="${v}">${label}</button>`;
   let body = `<p>${here ? `第 ${groupsMap()[n]} 組` : "缺席"}・${on ? `已登入，最後連線 ${fmtClock(on.seen_ms)}` : "還沒登入"}</p>`;
   devs.filter(d => d.status === "pending").forEach(d => { body += `<p><b>有另一台平板要用這個座號登入。</b></p><div class="row">${dev(d, "allow", "go", "允許，換成這台")}${dev(d, "deny", "ghost", "不允許")}</div>`; });
+  if (devs.length && here) body += `<button class="btn block" data-student-view="${n}">看他的畫面</button><p class="small">看得到他在哪一頁、存了什麼，只能看。不要在投影上打開。</p>`;
   if (on) body += dev(on, "logout", "block", "登出平板") + `<p class="small">輸錯座號時用。登出後，學生可以重新輸入座號。</p>`;
   body += `<button class="btn block" data-act="setatt" data-v="${n}" data-on="${here ? "" : "1"}">${here ? "改成缺席" : "改成出席"}</button>${here ? `<p class="small">${on ? "會一起登出平板，" : ""}已經寫的作答會保留。</p>` : ""}`;
   return `<dialog class="nb-sheet" aria-labelledby="sheet-title"><div class="nb-sheet-head"><h2 id="sheet-title">${n} 號</h2><button data-act="dismiss" aria-label="關閉">${nbIcon("close")}</button></div><div class="nb-body">${body}</div></dialog>`;
