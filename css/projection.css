@@ -160,3 +160,7 @@ body.screen .sc-stview:hover { background: var(--chip); }
 .stview header button { font: inherit; font-weight: 700; color: #184533; background: #fff; border: .1em solid currentColor; border-radius: .35em; padding: .2em .9em; cursor: pointer; }
 .stview-stage { flex: 1; min-height: 0; overflow: hidden; }
 .stview-stage iframe { display: block; border: 0; transform-origin: 0 0; background: #fcf7ed; }
+/* 控制台的「看他的畫面」用同一個視窗，字級照控制台 */
+body:not(.screen) .stview { --u: 11px; }
+.stview header :is(b, button) { white-space: nowrap; }
+@media (max-width: 600px) { body:not(.screen) .stview { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; } }

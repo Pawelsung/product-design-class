@@ -57,3 +57,28 @@ test("不是投影嵌進去的就是一般學生頁；別的來源傳來的資�
   const r = await Promise.race([c.rpc("lesson_poll", {}), new Promise(r => setTimeout(() => r("等待"), 30))]);
   assert.equal(r, "等待");
 });
+
+/* 控制台的「看他的畫面」 */
+const SES = { active: true, lesson: 1, class_label: "班", seats: 3, rev: 4, code: "1234", groups: { 1: 1, 2: 1, 3: 2 }, reps: {}, ai_ops: {}, state: { page: "a" } };
+const R = (page, owner, t) => ({ page, owner, data: { t }, sent: null, sent_ms: null, attempts: null, hidden: false });
+test("看某一位學生：只有他自己和他那一組的作答", () => {
+  const V = teacherSide(), rows = [R("a", "p1", "一號"), R("a", "p2", "二號"), R("a", "p3", "三號"), R("a", "g1", "一組"), R("a", "g2", "二組")];
+  const w = V.watch(SES, rows, [{ seat: 1, status: "active" }], 1);
+  assert.equal(w.status, "active"); assert.equal(w.group, 1);
+  const s = JSON.stringify(w); assert.match(s, /一號/); assert.match(s, /一組/); assert.doesNotMatch(s, /二號|三號|二組|1234/);
+  assert.equal(V.watch(SES, rows, [], 1).status, "none");
+  assert.equal(V.watch(SES, rows, [{ seat: 1, status: "pending" }], 1).status, "pending");
+  assert.equal(V.watch(SES, rows, [{ seat: 1, status: "revoked" }], 1).status, "none");
+  assert.equal(V.watch(Object.assign({}, SES, { active: false }), rows, [], 1).error, "NO_SESSION");
+});
+test("看某一位學生：送出、登入、點按都不收；課堂關閉後找不到課", async () => {
+  const { c, on } = previewSide("?preview=1", true); c.Clock = { now: () => 9 };
+  const send = watch => on.message({ source: c.parent, origin: "https://x", data: { type: "pdc-student-view", code: "1234", watch } });
+  send({ ok: true, status: "active", mine: [] });
+  for (const f of ["lesson_save", "lesson_join", "lesson_draw_cards", "lesson_sort_submit"]) assert.equal((await c.rpc(f, { p_page: "a", p_value: {} })).error, "CLOSED");
+  assert.equal((await c.rpc("lesson_poll")).mine.length, 0); assert.equal((await c.rpc("lesson_find")).code, "1234"); assert.equal(c.net, 0);
+  const hit = []; const e = (type, key) => ({ type, key, target: {}, preventDefault: () => hit.push("擋"), stopImmediatePropagation: () => hit.push("停") });
+  on.click(e("click")); on.input(e("input")); assert.deepEqual(hit, ["停", "擋", "停", "擋"]);
+  on.keydown(e("keydown", "PageDown")); assert.equal(hit.length, 4);
+  send({ ok: false, error: "NO_SESSION" }); assert.equal((await c.rpc("lesson_find")).code, null);
+});
