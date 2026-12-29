@@ -11,6 +11,7 @@
 | 字體 | 學生頁、老師控制台、投影都用**宙黑體**（`ZevHeiTC-N Web`，Zev Hei TC）；載不到才退回思源黑體。控制台的大字提詞用思源宋體，課程封面標題用霞鶩文楷 | `css/*.css` 的 `--font`、`--nb-serif`、`--hand` |
 | 學生頁風格 | 暖白紙張、深綠墨水，和投影、控制台同一套：頂列是紙色加一條深綠橫線，題名下刷一筆淡黃，選到的選項是淡綠底加深綠框並寫「已選」（2026-12-18 老師同意） | `css/student-notebook.css`（只在 `index.html` 的 `html.st-paper` 底下生效） |
 | 投影風格 | 暖白無紋講義、深綠標題線、淡黃重點，投票顯示進度，收票後等老師公布 | `css/projection.css`、`js/teacher.js` |
+| 投影的「學生畫面」 | 封面在日期旁、其他頁在頁尾中間有一顆「學生畫面」，按下去跳出目前這一頁的空白學生頁：可以點、可以打字示範，不存檔、不帶任何人的作答，老師換頁會跟著換；還沒按開始也顯示成可以作答的樣子（2026-12-29 老師同意） | `js/student-view.js`、`js/student-preview.js`、`css/projection.css` 的 `.sc-stview`、`.stview` |
 | 控制台風格 | 暖白紙張、深綠墨水的筆記本 | `css/teacher-notebook*.css` |
 | 控制台分頁 | 最上面固定四個：上課、分組、登入、資料；往下捲也一直看得到 | `js/teacher.js` 的 `tabs()`、`css/teacher-notebook*.css` 的 `.t-tabs` |
 | 上課按鈕 | 上課時一直按的都在底部固定列（最上面一條是老師提詞的「下一句」），不收進選單或頁面中間。投影有分頁時多一排「往前翻／暫停翻頁／往後翻」（2026-12-22 老師同意） | `js/teacher.js` 的 `cueButton()`、`dockRow()`、各工具的 `dock()` |
