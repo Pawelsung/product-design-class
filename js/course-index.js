@@ -41,7 +41,7 @@ const COURSE_BUNDLES = {
   "courses/g8-energy-l6.js": {"scripts":["courses/g8-energy-l6.js","tools/lesson.js","tools/contest.js","tools/showtime.js"],"types":["lesson","contest","showtime"]},
   "g7-research": {"scripts":["courses/g7-research-w1.js","courses/g7-research-w2.js","courses/g7-research-w3.js","courses/g7-research-w4.js","courses/g7-research-w5.js","courses/g7-research-w6.js","courses/g7-research-w7.js","courses/g7-research-w8.js","tools/research.js"],"types":["rform","rslides","rquiz","rshow","rdata","rchart"]},
   "courses/g8-karel-l1.js": {"scripts":["courses/g8-karel-l1.js","tools/research.js","tools/karel.js"],"types":["rslides","rquiz","karel","rform"]},
-  "courses/g8-karel-l2.js": {"scripts":["courses/g8-karel-l2.js","tools/research.js","tools/karel.js"],"types":["rquiz","rslides","karel","rform"]},
+  "courses/g8-karel-l2.js": {"scripts":["courses/g8-karel-l2.js","tools/research.js","tools/karel.js"],"types":["rslides","rquiz","karel","rform"]},
   "courses/g8-karel-l3.js": {"scripts":["courses/g8-karel-l3.js","tools/research.js","tools/karel.js"],"types":["rslides","rquiz","karel","rform"]},
   "courses/g8-karel-l4.js": {"scripts":["courses/g8-karel-l4.js","tools/research.js","tools/karel.js"],"types":["rslides","rquiz","karel","rform"]},
   "courses/g8-karel-l5.js": {"scripts":["courses/g8-karel-l5.js","tools/research.js","tools/karel.js"],"types":["rslides","rquiz","karel","rform"]},

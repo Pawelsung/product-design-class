@@ -62,7 +62,7 @@ test("教學頁不放整題的解答：實作要用的函式只給名稱和前�
 
 test("第 3、4 節沿用原本的標題、節次和實作題目；頁面順序照補課規劃", () => {
   for (const [n, title, chip, sub, question] of [
-    [8103, "沿路補點", "條件與迴圈", "通過三種路況，讓每格剛好有一個點。", "前面是牆時，腳下的格子檢查過了嗎？"],
+    [8103, "沿路補點", "條件與迴圈", "通過三種路況，讓每格剛好有一個 Beeper。", "前面是牆時，腳下的格子檢查過了嗎？"],
     [8104, "跨欄挑戰", "感測與迴圈", "跨過所有障礙，抵達 (12, 1) 朝東。", "怎麼知道現在的高度夠跨過牆？"]]) {
     const L = LESSONS[n], k = L.pages.find(p => p.type === "karel");
     assert.equal(L.period, n - 8100); assert.equal(L.title, "第 " + L.period + " 節｜" + title);
@@ -73,7 +73,7 @@ test("第 3、4 節沿用原本的標題、節次和實作題目；頁面順序�
   }
   const ids = n => LESSONS[n].pages.map(p => p.id + ":" + p.type).join(" ");
   assert.equal(ids(8103), "kl3-0:login kl3-loop:rslides kl3-guess:rquiz kl3-bugs:rslides kl3-if:rslides kl3-check:rquiz kl3-1:karel kl3-wrap:rslides kl3-exit:rform");
-  assert.equal(ids(8104), "kl4-0:login kl4-map:rslides kl4-guess:rquiz kl4-sense:rslides kl4-split:rslides kl4-check:rquiz kl4-1:karel kl4-wrap:rslides kl4-exit:rform");
+  assert.equal(ids(8104), "kl4-0:login kl4-map:rslides kl4-sense:rslides kl4-guess:rquiz kl4-split:rslides kl4-check:rquiz kl4-1:karel kl4-wrap:rslides kl4-exit:rform");
 });
 
 test("第 3、4 節：先預測（老師公布）、學完小測（送出就知道）、實作至少 15 分鐘、封面插圖在第一張講解卡", () => {
@@ -110,7 +110,7 @@ test("第 3、4 節：先預測（老師公布）、學完小測（送出就知�
 
 test("第 3、4 節的頁面不放實作題和挑戰題的解法", () => {
   // 把教材檔裡所有會顯示的程式（講解卡的 code、小測的 code）抓出來檢查
-  const codes = n => LESSONS[n].pages.flatMap(p => [...(p.cards || []), ...(p.items || [])].map(x => x.code).filter(Boolean));
+  const codes = n => LESSONS[n].pages.flatMap(p => [...(p.cards || []), ...(p.items || [])].flatMap(x => [x.code, ...(x.codes || []).map(k => k.code)]).filter(Boolean));
   const l3 = codes(8103), l4 = codes(8104);
   assert.ok(l3.length >= 6 && l4.length >= 3, "講解和小測要有程式例子");
   for (const c of l3) {
@@ -324,5 +324,51 @@ test("第 3、4 節的頁面不放實作題和挑戰題的解法", () => {
       assert.ok(!/drive\.google|docs\.google/.test(src), "雲端硬碟連結不寫進教材檔");
       assert.ok(!/challenges\s*:/.test(src), "作業不加挑戰題");
     }
+  });
+}
+
+// ───────── 學生作答的每一個畫面，都要有回答得出來的資訊（2026-12-29 老師要求）─────────
+{
+  const C = vm.createContext({});
+  for (const f of ["content.js", "catalog.js", "courses/g8-karel.js", ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => "courses/g8-karel-l" + n + ".js"), "art.js"]) vm.runInContext(read(f), C, { filename: f });
+  const K = vm.runInContext("LESSONS", C), A = vm.runInContext("ART", C), draw = vm.runInContext("karelMap", C), ALL = [8101, 8102, 8103, 8104, 8105, 8106, 8107, 8108];
+  // 題目本身就說完了、不需要圖的只有這三題；新增題目沒有附圖，要嘛補圖，要嘛想清楚再加進來
+  const NO_MAP = ["哪一行會讓 Karel 左轉？", "下面三段函式註解，哪一段對別人最有幫助？", "這一題不能用變數和計數器。下面哪一行可以寫？"];
+
+  test("Karel 每一題小測都有圖；不用圖的題目要列在名單上", () => {
+    const bare = ALL.flatMap(n => K[n].pages.flatMap(p => (p.items || []).filter(it => !it.map && !it.art && !it.fig).map(it => it.q)));
+    assert.deepEqual(Array.from(bare).sort(), NO_MAP.slice().sort());
+  });
+
+  test("Karel 的格子圖畫得出來，Karel 和 Beeper 都在格子裡", () => {
+    const check = (m, where) => {
+      if (m.road) return assert.match(draw(m), /^<svg/);
+      for (const x of m.maps || [m]) for (const [a, b] of [x.k, x.g, ...(x.b || []), ...(x.q || []), ...(x.walls || []), ...(x.solid || [])].filter(Boolean))
+        assert.ok(a >= 1 && a <= x.w && b >= 1 && b <= x.h, where + "：(" + a + ", " + b + ") 不在格子裡");
+      const svg = draw(m);
+      assert.match(svg, /^<svg[^>]*aria-label="[^"]+"/, where); assert.ok(!/NaN|undefined/.test(svg), where);
+    };
+    for (const n of ALL) for (const p of K[n].pages) for (const x of [...(p.items || []), ...(p.cards || []), ...(p.fields || [])]) if (x.map) check(x.map, p.id);
+  });
+
+  test("Karel 實作頁有今天的地圖；出場券帶得到自己的程式，每個要寫的欄位都有提示", () => {
+    for (const n of ALL) {
+      const lab = K[n].pages.find(p => p.type === "karel"), exit = K[n].pages.find(p => p.type === "rform");
+      assert.equal(lab.art, n); assert.ok(A[lab.art]);
+      assert.equal(exit.mycode, lab.id);
+      for (const f of exit.fields) if (f.kind === "long") assert.ok(f.hint, exit.id + "「" + f.label + "」要有提示");
+    }
+  });
+
+  test("Karel 先教再考：題目用到的指令和問句，前面的頁面都出現過", () => {
+    const words = s => new Set(String(s).match(/\b(move|turn_left|pick_beeper|put_beeper|(?:front|left|right)_is_clear|on_beeper|facing_(?:north|south|east|west)|for|while|if|else|not|def)\b/g) || []);
+    const seen = new Set();
+    for (const n of ALL) for (const p of K[n].pages) {
+      if (p.type === "rslides") words(JSON.stringify(p.cards)).forEach(w => seen.add(w));
+      for (const it of p.items || []) for (const w of words([it.q, it.code, ...(it.codes || []).map(k => k.code)].join("\n"))) assert.ok(seen.has(w), p.id + " 的題目用到還沒教的 " + w + "：" + it.q);
+    }
+    // 巢狀 if 也要先教
+    const four = K[8104].pages, nested = /if [^\n]*:\n(?: {4}[^\n]*\n)* {4}if /;
+    assert.ok(four.findIndex(p => (p.cards || []).some(c => nested.test(c.code || ""))) < four.findIndex(p => (p.items || []).some(it => nested.test(it.code || ""))));
   });
 }
