@@ -492,7 +492,7 @@ setInterval(renderLive, 500);
 
 function view() {
   if (S.phase === "code") return codeView();
-  if (S.phase === "waitclass") return `<div class="st-main">${coverCard(null, "", `<div class="cv-ok">等老師開課<br><span>老師開始上課後會自動進入，不用重新掃描。班級代號 ${esc(KEY)}</span></div>`)}</div>`;
+  if (S.phase === "waitclass") return `<div class="st-main">${coverCard(null, "", `<div class="cv-ok">老師開始上課後會自動進入，不用重新掃描。<br><span>班級代號 ${esc(KEY)}</span></div>`)}</div>`;
   if (S.phase === "loading") return `<div class="st-main"><p class="muted">連線中…</p></div>`;
   if (S.phase === "seat") return seatView();
   if (S.phase === "pending") return `<div class="st-main">${coverCard(S.session && S.session.lesson, S.session && S.session.label)}<div class="login-box" style="margin-top:0"><h1>等老師確認</h1><p>${S.seat} 號已經在另一台裝置登入。老師按「允許」後，這台就能開始用，之前送出的作答都還在。</p><p class="muted small">如果你輸錯座號，請舉手請老師幫你登出這台。</p></div></div>`;
