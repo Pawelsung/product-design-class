@@ -184,10 +184,10 @@ const ART = {
   <text x="338" y="62" font-size="13" fill="#F3D57E">換一張圖，還對嗎？</text>
   <rect x="338" y="76" width="160" height="20" fill="none" stroke="#F5F2E8" stroke-width="1.8"/>
   <path d="M348 80L354 86L348 92L342 86z" fill="#F3D57E" stroke="#2E4A3D" stroke-width="1"/><path d="M388 80L394 86L388 92L382 86z" fill="#F3D57E" stroke="#2E4A3D" stroke-width="1"/><path d="M428 80L434 86L428 92L422 86z" fill="#F3D57E" stroke="#2E4A3D" stroke-width="1"/><path d="M468 80L474 86L468 92L462 86z" fill="#F3D57E" stroke="#2E4A3D" stroke-width="1"/>
-  <text x="506" y="91" font-size="13" fill="#B9CDBF">1×8</text>
+  <text x="506" y="91" font-size="13" fill="#B9CDBF">8×1</text>
   <rect x="338" y="110" width="16" height="80" fill="none" stroke="#F5F2E8" stroke-width="1.8"/>
-  <path d="M346 176.9L351.1 182L346 187.1L340.9 182z" fill="#F3D57E" stroke="#2E4A3D" stroke-width="1"/><path d="M346 144.9L351.1 150L346 155.1L340.9 150z" fill="#F3D57E" stroke="#2E4A3D" stroke-width="1"/><path d="M346 112.9L351.1 118L346 123.1L340.9 118z" fill="#F3D57E" stroke="#2E4A3D" stroke-width="1"/>
-  <text x="362" y="185" font-size="13" fill="#B9CDBF">8×1</text>
+  <path d="M346 180L351 185L346 190L341 185z" fill="#F3D57E" stroke="#2E4A3D" stroke-width="1"/><path d="M346 160L351 165L346 170L341 165z" fill="#F3D57E" stroke="#2E4A3D" stroke-width="1"/><path d="M346 140L351 145L346 150L341 145z" fill="#F3D57E" stroke="#2E4A3D" stroke-width="1"/><path d="M346 120L351 125L346 130L341 125z" fill="#F3D57E" stroke="#2E4A3D" stroke-width="1"/>
+  <text x="362" y="185" font-size="13" fill="#B9CDBF">1×8</text>
   <rect x="420" y="166" width="24" height="24" fill="none" stroke="#F5F2E8" stroke-width="1.8"/>
   <path d="M432 170.8L439.2 178L432 185.2L424.8 178z" fill="#F3D57E" stroke="#2E4A3D" stroke-width="1"/>
   <text x="452" y="185" font-size="13" fill="#B9CDBF">1×1</text>
@@ -357,4 +357,67 @@ ${body}</svg>`;
       t(390, 210, "上一段停下來的樣子，就是下一段開始的樣子", 12, M, "middle")
     ].join("\n"));
   }
+
+  /* 題目、講解卡、出場券用的格子圖。教材檔寫 map: {…}，這裡照著畫，不用自己畫 SVG：
+       w、h  幾欄幾列；k: [欄, 列, "E"] 是 Karel 和它面向哪裡；g: 同樣寫法，虛線的 Karel（要到的樣子）
+       b: [[欄, 列], …] Beeper；q: [[欄, 列], …] 畫「?」的格子；solid: 填滿、走不進去的格子
+       walls: [[欄, 列, "E"], …] 那一格東邊（N 是北邊）有一道牆；open: true 是空地，外圍不畫牆
+       path: [[欄, 列], …] 走過的路線（虛線箭頭）；tags: [[欄, 列, "字"], …] 寫在格子裡的字
+       cell 一格多大（預設 40）；num: false 不寫欄列的號碼；dir: false 不畫東西南北；t 圖上面的小標題
+       maps: [{…}, {…}] 幾張並排；road、gap、trees 是種樹題的路。圖只畫題目給的條件，不畫答案。
+     字高 16 單位＝1em，所以圖裡的字和旁邊的內文一樣大（投影不低於 18pt）。 */
+  const DIR = { E: "東", N: "北", W: "西", S: "南" };
+  let mapNo = 0;
+  const say = m => m.maps ? m.maps.map(say).join("；") : [m.t ? m.t + "：" : "", `${m.w} 欄 ${m.h} 列的格子`, m.open ? "，外圍沒有牆" : "",
+    m.k ? `，Karel 在 (${m.k[0]}, ${m.k[1]}) 面向${DIR[m.k[2]]}` : "", m.g ? `，要到 (${m.g[0]}, ${m.g[1]}) 面向${DIR[m.g[2]]}` : "",
+    (m.b || []).length ? `，Beeper 在 ${m.b.map(([x, y]) => `(${x}, ${y})`).join("、")}` : "",
+    (m.walls || []).length ? `，${m.walls.map(([x, y, d]) => `(${x}, ${y}) 的${DIR[d]}邊`).join("、")}有牆` : ""].join("");
+  function panel(m, id, x0, y0) {
+    const c = m.cell || 40, num = m.num !== false, L = x0 + (num && m.h > 1 ? 22 : 4), T = y0 + (m.t ? 26 : 4), R = L + m.w * c, B = T + m.h * c;
+    const cx = x => L + (x - .5) * c, cy = y => B - (y - .5) * c, s = c * .3, out = [];
+    if (m.t) out.push(t(L, y0 + 16, m.t, 16, Y));
+    (m.solid || []).forEach(([x, y]) => out.push(`<rect x="${cx(x) - c / 2}" y="${cy(y) - c / 2}" width="${c}" height="${c}" fill="${M}" opacity=".5"/>`));
+    let thin = "";
+    for (let x = 1; x < m.w; x++) thin += `M${L + x * c} ${T}V${B}`;
+    for (let y = 1; y < m.h; y++) thin += `M${L} ${B - y * c}H${R}`;
+    if (thin) out.push(`<path d="${thin}" stroke="${M}" stroke-width="1" opacity=".45"/>`);
+    out.push(m.open ? `<path d="M${L} ${T}H${R}V${B}H${L}Z" fill="none" stroke="${M}" stroke-width="1" stroke-dasharray="3 5" opacity=".7"/>` : wall(id, `M${L} ${T}H${R}V${B}H${L}Z`));
+    (m.walls || []).forEach(([x, y, d]) => out.push(wall(id, d === "E" ? `M${L + x * c} ${B - (y - 1) * c}V${B - y * c}` : `M${L + (x - 1) * c} ${B - y * c}H${L + x * c}`, 5)));
+    if (num) {
+      for (let x = 1; x <= m.w; x++) out.push(t(cx(x), B + 19, x, 16, M, "middle"));
+      if (m.h > 1) for (let y = 1; y <= m.h; y++) out.push(t(L - 13, cy(y) + 6, y, 16, M, "middle"));
+    }
+    if (m.path) out.push(path(id, "M" + m.path.map(([x, y]) => `${cx(x)} ${cy(y)}`).join("L")));
+    const at = (x, y) => m.k && m.k[0] === x && m.k[1] === y;
+    (m.b || []).forEach(([x, y]) => out.push(bp(cx(x), cy(y), at(x, y) ? c * .44 : c * .3)));
+    (m.q || []).forEach(([x, y]) => out.push(t(cx(x), cy(y) + 6, "?", 18, Y, "middle", ' font-weight="700"')));
+    (m.tags || []).forEach(([x, y, w]) => out.push(t(cx(x), cy(y) + 6, w, 16, W, "middle")));
+    if (m.g) out.push(karel(cx(m.g[0]), cy(m.g[1]), m.g[2], s, true));
+    if (m.k) out.push(karel(cx(m.k[0]), cy(m.k[1]), m.k[2], (m.b || []).some(([x, y]) => at(x, y)) ? c * .2 : s));
+    return { body: out.join(""), right: Math.max(R + 4, m.t ? L + String(m.t).length * 16 : 0), bottom: B + (num ? 24 : 4) };
+  }
+  // 種樹用的一條路：road 是全長（公尺）、gap 是樹和樹的距離；trees 有寫才畫樹，沒寫就只標出一段的長度
+  function roadSVG({ road, gap, trees }) {
+    const u = 18, L = 20, R = L + road * u, y = 74, vw = R + 24;
+    let h = `<path d="M${L} ${y}H${R}" stroke="${W}" stroke-width="3" stroke-linecap="round"/>`;
+    for (let i = 0; i <= road; i++) h += `<path d="M${L + i * u} ${y}v6" stroke="${M}" stroke-width="1.4"/>`;
+    for (let i = 0; i < (trees || 0); i++) { const x = L + i * gap * u; h += `<path d="M${x} ${y}V${y - 18}" stroke="${W}" stroke-width="3"/><circle cx="${x}" cy="${y - 28}" r="13" fill="${K}" stroke="${Y}" stroke-width="1.6"/>`; }
+    if (!trees) h += `<path d="M${L} ${y - 14}H${L + gap * u}M${L} ${y - 19}v10M${L + gap * u} ${y - 19}v10" fill="none" stroke="${Y}" stroke-width="1.6"/>` + t(L + gap * u / 2, y - 24, gap + " 公尺", 16, Y, "middle");
+    h += t(L, y + 24, "頭", 16, M, "middle") + t(R, y + 24, "尾", 16, M, "middle") + (trees ? "" : t((L + R) / 2, y + 24, "全長 " + road + " 公尺", 16, M, "middle"));
+    return `<svg style="--w:${(vw / 16).toFixed(2)}" viewBox="0 0 ${vw} 106" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="一條 ${road} 公尺的路，${trees ? `種了 ${trees} 棵樹，` : ""}每隔 ${gap} 公尺一棵">${h}</svg>`;
+  }
+  globalThis.karelMap = spec => {
+    if (spec.road) return roadSVG(spec);
+    const id = "kq" + (++mapNo), list = spec.maps || [spec], parts = [];
+    let x = 0, bottom = 0;
+    list.forEach((m, i) => { const p = panel(m, id, x, 0); parts.push(p.body); x = p.right + (i < list.length - 1 ? 26 : 0); bottom = Math.max(bottom, p.bottom); });
+    // 東西南北：上北下南、左西右東
+    if (spec.dir !== false && list.some(m => m.k || m.g)) {
+      const cx = x + 44, cy = Math.max(38, Math.min(bottom / 2, 60));
+      parts.push(`<path d="M${cx} ${cy + 12}V${cy - 12}M${cx - 12} ${cy}H${cx + 12}" stroke="${M}" stroke-width="1.4"/>`, t(cx, cy - 17, "北", 16, M, "middle"), t(cx, cy + 30, "南", 16, M, "middle"), t(cx + 25, cy + 6, "東", 16, M, "middle"), t(cx - 25, cy + 6, "西", 16, M, "middle"));
+      x = cx + 36; bottom = Math.max(bottom, cy + 36);
+    }
+    const vw = Math.ceil(x), vh = Math.ceil(bottom);
+    return `<svg style="--w:${(vw / 16).toFixed(2)}" viewBox="0 0 ${vw} ${vh}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${say(spec)}"><defs><filter id="${id}c" filterUnits="userSpaceOnUse" x="0" y="0" width="${vw}" height="${vh}"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="5"/><feDisplacementMap in="SourceGraphic" scale="1.4"/></filter><marker id="${id}y" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="${Y}"/></marker></defs>${parts.join("")}</svg>`;
+  };
 })();

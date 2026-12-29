@@ -79,7 +79,7 @@ def run(data, w, trace):
             if tb.tb_frame.f_code.co_filename=='Karel.py': line=tb.tb_lineno
             tb=tb.tb_next
         # crash：程式在執行中出錯，Karel 撞壞（畫面把它反白、眼睛變成 ×）
-        return dict(events=history,ok=False,message=(f'第 {line} 行 · ' if line else '')+str(e)[:180],line=line,crash=getattr(e,'kind','error'))
+        return dict(events=history,ok=False,message=(f'第 {line} 行 · ' if line else '')+str(e)[:180],line=line,crash=getattr(e,'kind','error'),last=[x,y,d,points])
     if t==8 and not check: return dict(events=history,ok=True,message='執行完畢 · 自由練習不計分。')
     end=None
     target={}
@@ -95,7 +95,7 @@ def run(data, w, trace):
     if t==5: target={key(i,j):1 for i in range(1,W+1,4) for j in range(1,6)};end=(W,1,0)
     if t==6: target={key(i,j):1 for i in range(1,W+1) for j in range(1,H+1) if (i+j)%2==0}
     if t==7:
-        if x not in ((W+1)//2,W//2+1) or y!=1: return dict(events=history,ok=False,message='請停在底列中央。')
+        if x not in ((W+1)//2,W//2+1) or y!=1: return dict(events=history,ok=False,message='請停在底列中央。',last=[x,y,d,points])
         target={key(x,y):1}
     msg=''
     for k in [*target,*points]:
@@ -107,7 +107,7 @@ def run(data, w, trace):
     if not msg and check and check.get('maxLines'):
         lines,packed=count_lines(data['code'])
         if lines>check['maxLines']: msg=f'目標都達成了，但程式有 {lines} 行。這一題最多 {check["maxLines"]} 行（不算註解和空行）。'+('一行寫好幾個指令的地方，每個指令各算一行。' if packed else '')
-    return dict(events=history,ok=not msg,message=msg or '通過！所有目標條件皆已達成。')
+    return dict(events=history,ok=not msg,message=msg or '通過！所有目標條件皆已達成。',last=[x,y,d,points])
 
 def evaluate(request):
     data=json.loads(request)

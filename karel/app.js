@@ -19,7 +19,8 @@ const key=()=>room+'_'+student+'_'+task+(part?'_'+part:'')
 const studio={title:'自由練習',file:'Playground',goal:'從右側選擇地圖，試著預測每個動作的結果。這裡不計分，切換地圖會保留目前的程式。',hint:'試試 DoubleBeepers，先走到有點的位置，再思考如何將數量加倍。',code:'def main():\n    while front_is_clear():\n        move()\n'}
 const label=()=>task===8?studio:part?lessons[task].extra.find(c=>c.id===part):lessons[task]
 const needs=c=>!c?0:[].concat(c).some(k=>k.maxLines)?2:1
-const msg=(text,cls='')=>{el('message').textContent=text;el('message').className=cls}
+// 有結果（通過或失敗）時捲到看得見：平板畫面矮，訊息會落在畫面底下
+const msg=(text,cls='')=>{el('message').textContent=text;el('message').className=cls;if(cls)el('message').scrollIntoView({block:'nearest'})}
 const button=(id,f)=>el(id).onclick=f
 function nav(){
  el('profile').textContent=state.teacher?'師':nick.slice(0,1)||'學'
@@ -45,7 +46,7 @@ function choose(i){
  el('title').textContent=l.title
  el('file').textContent=l.file+'.py'
  el('goal').textContent=l.goal
- el('chapter').textContent=['第 1 講','第 2 講','作業一'][i<2?0:i<4?1:2]+'　 /　任務 0'+(i+1)
+ el('chapter').textContent=(classroom?'第 '+(i+1)+' 節':['第 1 講','第 2 講','作業一'][i<2?0:i<4?1:2]+'　 /　任務 0'+(i+1))
  if(i===8)el("chapter").textContent="地圖實驗室　 /　37 張地圖"
  if(part)el('chapter').textContent+='　 /　'+names[part]
  // 過關條件跟著地圖走：整題一份就每張都帶同一份，寫成陣列就是一張地圖一份（同一份程式每張各自判定）
@@ -57,41 +58,48 @@ function choose(i){
 let raw
 function draw(){
  let {W,H,x,y,d,walls,points,dead,bump,hit}=w
- let svg='<svg role="img" aria-label="Karel 地圖" viewBox="-.55 -.13 '+(W+.75)+' '+(H+.75)+'"><rect width="'+W+'" height="'+H+'" rx=".06" fill="white" stroke="#8189a7" stroke-width=".045"/>'
+ // 座標的字：地圖越大、格子越小，字要跟著放大才看得清楚；超過 20 格的只寫 1、5、10…
+ const n=Math.max(W,H),fs=Math.max(.23,Math.min(n>20?1.3:.46,n*.038)),gap=fs*1.25+.26
+ let svg='<svg role="img" aria-label="Karel 地圖" viewBox="'+-gap+' -.13 '+(W+gap+.2)+' '+(H+gap+.2)+'"><rect width="'+W+'" height="'+H+'" rx=".06" fill="white" stroke="#8189a7" stroke-width=".045"/>'
  for(let j=1;j<W;j++)svg+='<path d="M'+j+' 0v'+H+'" stroke="#dfe2ed" stroke-width=".022"/>'
  for(let j=1;j<H;j++)svg+='<path d="M0 '+j+'h'+W+'" stroke="#dfe2ed" stroke-width=".022"/>'
  for(let j=1;j<=Math.max(W,H);j++){
- if(j<=W)svg+='<text x="'+(j-.5)+'" y="'+(H+.39)+'" font-size=".23" fill="#858da7" text-anchor="middle">'+j+'</text>'
- if(j<=H)svg+='<text x="-.28" y="'+(H-j+.58)+'" font-size=".23" text-anchor="middle" fill="#858da7">'+j+'</text>'
+ if(n>20&&j>1&&j%5)continue
+ if(j<=W)svg+='<text x="'+(j-.5)+'" y="'+(H+.16+fs)+'" font-size="'+fs+'" fill="#858da7" text-anchor="middle">'+j+'</text>'
+ if(j<=H)svg+='<text x="'+-gap/2+'" y="'+(H-j+.5+fs*.35)+'" font-size="'+fs+'" text-anchor="middle" fill="#858da7">'+j+'</text>'
  }
  for(let [a,b,k] of walls)svg+='<path d="M'+(a-k)+' '+(H-b)+(k?'h1':'v1')+'" stroke="#333851" stroke-linecap="round" stroke-width=".094"/>'
+ // Karel 腳下的 Beeper 畫在那一格的右下角、疊在 Karel 上面，才不會被身體擋住
+ let under=''
  for(let coord in points){
- const [a,b]=coord.split(',').map(Number)
- svg+='<g transform="translate('+(a-.5)+' '+(H-b+.5)+') scale('+(x===a&&y===b?.6:1)+')"><path d="M0 -.26L.25 0 0 .26 -.25 0Z" fill="#ffc451" stroke="#df881b" stroke-width=".04"/><text y=".07" font-weight="bold" font-size=".2" text-anchor="middle" fill="#764500">'+points[coord]+'</text></g>'
+ const [a,b]=coord.split(',').map(Number),here=x===a&&y===b
+ const one='<g transform="translate('+(a-.5+(here?.29:0))+' '+(H-b+.5+(here?.29:0))+') scale('+(here?.72:1)+')"><path d="M0 -.26L.25 0 0 .26 -.25 0Z" fill="#ffc451" stroke="#df881b" stroke-width=".04"/><text y=".07" font-weight="bold" font-size=".2" text-anchor="middle" fill="#764500">'+points[coord]+'</text></g>'
+ if(here)under=one;else svg+=one
  }
  // 撞到的那道牆畫成紅色
  if(hit)svg+='<path d="'+hit+'" stroke="#e5484d" stroke-linecap="round" stroke-width=".13"/>'
- // bump：撞上去那一下往前衝的距離；dead：撞壞了，身體反白、眼睛變成 ×
+ // bump：撞上去那一下往前衝的距離；dead：撞壞了，或跑完但沒達成目標（miss），身體反白、眼睛變成 ×
  const [dx,dy]=[[1,0],[0,1],[-1,0],[0,-1]][d],o=bump||0
  svg+='<g transform="translate('+(x-.5+dx*o)+' '+(H-y+.5-dy*o)+') rotate('+(-90*d)+')">'+(dead
   ?'<rect x="-.46" y="-.46" width=".92" height=".92" rx=".16" fill="#e5484d" opacity=".16"/><path d="M0 -.22V-.36" stroke="#333851" stroke-width=".045"/><circle cy="-.35" r=".058" fill="#fff" stroke="#333851" stroke-width=".025"/><rect x="-.34" y="-.22" width=".64" height=".51" rx=".15" fill="#fff" stroke="#333851" stroke-width=".035"/><rect x="-.24" y="-.125" width=".45" height=".26" rx=".09" fill="#fff" stroke="#333851" stroke-width=".025"/><path d="M-.145 -.045l.09 .09M-.055 -.045l-.09 .09M.039 -.045l.09 .09M.129 -.045l-.09 .09" stroke="#e5484d" stroke-width=".035" stroke-linecap="round"/><path d="M.345 -.114L.48 0 .345 .114Z" fill="#fff" stroke="#333851" stroke-width=".025"/>'
-  :'<rect x="-.46" y="-.46" width=".92" height=".92" rx=".16" fill="#7655ed" opacity=".09"/><path d="M0 -.22V-.36" stroke="#5035af" stroke-width=".045"/><circle cy="-.35" r=".058" fill="#8b64fb"/><rect x="-.34" y="-.22" width=".64" height=".51" rx=".15" fill="#7051e5" stroke="#4c37ac" stroke-width=".025"/><rect x="-.24" y="-.125" width=".45" height=".26" rx=".09" fill="#292352"/><g fill="#fff"><circle cx="-.10" r=".045"/><circle cx=".084" r=".045"/></g><path d="M.345 -.114L.48 0 .345 .114Z" fill="#4d33b3"/>')+'</g></svg>'
+  :'<rect x="-.46" y="-.46" width=".92" height=".92" rx=".16" fill="#7655ed" opacity=".09"/><path d="M0 -.22V-.36" stroke="#5035af" stroke-width=".045"/><circle cy="-.35" r=".058" fill="#8b64fb"/><rect x="-.34" y="-.22" width=".64" height=".51" rx=".15" fill="#7051e5" stroke="#4c37ac" stroke-width=".025"/><rect x="-.24" y="-.125" width=".45" height=".26" rx=".09" fill="#292352"/><g fill="#fff"><circle cx="-.10" r=".045"/><circle cx=".084" r=".045"/></g><path d="M.345 -.114L.48 0 .345 .114Z" fill="#4d33b3"/>')+'</g>'+under+'</svg>'
  el('world').innerHTML=svg
- el('coord').textContent='位置 ('+x+', '+y+')　·　朝'+['東','北','西','南'][d]+(dead?'　·　撞壞了':'')
+ el('coord').textContent='位置 ('+x+', '+y+')　·　朝'+['東','北','西','南'][d]+(dead?'　·　'+(dead==='miss'?'還沒完成':'撞壞了'):'')
  el('count').textContent=Object.values(points).reduce((a,b)=>a+b,0)+' 個'+(points[x+','+y]?'（腳下 '+points[x+','+y]+'）':'')
 }
 function mark(line){
  if(highlight)cm.removeLineClass(highlight,'background','current')
  if(line){highlight=cm.addLineClass(line-1,'background','current');cm.scrollIntoView({line:line-1,ch:0},35)}
 }
-// 程式執行中出錯：Karel 撞壞。撞牆的先往牆衝一下、牆變紅，再反白、眼睛變成 ×
+// 程式沒成功：Karel 反白、眼睛變成 ×。撞牆的先往牆衝一下、牆變紅；kind 是 miss 表示跑完了但目標沒達成
 function crash(kind){
  const {x,y,d,H}=w
- if(kind!=='wall'){w.dead=true;draw();return}
+ if(kind!=='wall'){w.dead=kind==='miss'?'miss':true;draw();return}
  w.hit=['M'+x+' '+(H-y)+'v1','M'+(x-1)+' '+(H-y)+'h1','M'+(x-1)+' '+(H-y)+'v1','M'+(x-1)+' '+(H-y+1)+'h1'][d]
  const now=w;w.bump=.32;draw()
  setTimeout(()=>{if(w!==now)return;w.bump=0;w.dead=true;draw()},170)
 }
+const cause=r=>r.crash||('line' in r?(/牆/.test(r.message)?'wall':'error'):'miss')
 function pause(){
  playing=false;clearTimeout(timer)
  el('run').innerHTML='<i data-i="play"></i>執行';icons()
@@ -128,7 +136,7 @@ function advance(){
  pause();if(done.line)mark(done.line)
  msg(done.message,done.ok?'good':'bad')
  // 舊版判定程式沒有 crash，看有沒有 line 這一欄（只有執行中出錯才會有）
- if(!done.ok&&(done.crash||'line' in done))crash(done.crash||(/牆/.test(done.message)?'wall':'error'))
+ if(!done.ok)crash(cause(done))
  if(task!==8&&done.ok&&worlds.length===1){storage[key()+'passed']='yes';nav()}
  done=null
  }else if(playing)timer=setTimeout(advance,+el('speed').value)
@@ -146,12 +154,17 @@ function execute(mode){
  worker.onmessage=e=>{
  if(e.data.ready)return
  waiting=false;clearTimeout(clock)
- if(e.data.error){if(!all)crash('error');return msg(e.data.error,'bad')}
+ if(e.data.error){crash('error');return msg(e.data.error,'bad')}
  const runs=e.data.runs
  if(all){
  const passed=runs.filter(r=>r.ok).length
  const result=passed+' / '+runs.length+' 通過'
  const fail=runs.find(r=>!r.ok)
+ // 換到沒通過的那一張地圖，畫出 Karel 最後的樣子（舊版判定程式沒有 last，就照原本只列結果）
+ if(fail&&fail.last){
+  const i=runs.indexOf(fail);el('map').value=i;base=worlds[i];reset()
+  const [x,y,d,points]=fail.last;Object.assign(w,{x,y,d,points});if(fail.line)mark(fail.line);crash(cause(fail))
+ }
  msg(result+(fail?'　'+fail.message:''),fail?'bad':'good')
  if(!fail){storage[key()+'passed']='yes';nav()}
  const next=items&&order()[order().indexOf(part||'base')+1]
@@ -185,8 +198,8 @@ button('close',closeModal)
 button('hint',()=>show(label().title+' · 提示','<p>'+label().hint+'</p><p>先用「單步」觀察方向，找出第一個和預測不同的動作。</p>'))
 button('studio',()=>choose(8))
 button('guide',()=>show('Karel 指令手冊',[
- ['move()','沿目前方向前進一格'],['turn_left()','逆時針轉 90 度'],['pick_beeper()','撿起一個點'],['put_beeper()','放下一個點，背包無限供應'],['on_beeper()','腳下有點嗎？'],['front_is_clear()','前面可以走嗎？'],['left_is_clear()','左邊可以走嗎？'],['right_is_clear()','右邊可以走嗎？'],['facing_east()','朝東嗎？可換 north、south、west']
-].map(([a,b])=>'<p><code>'+a+'</code>　'+b+'</p>').join('')+'<h3>定義新指令</h3><pre>def turn_right():\n    for i in range(3):\n        turn_left()</pre><h3>走到牆邊</h3><pre>def main():\n    while front_is_clear():\n        move()\n    if not on_beeper():\n        put_beeper()</pre>本課使用 Python 基礎語法。只需定義 main()，系統會自動呼叫。單步以機器人動作為單位。'))
+ ['move()','沿目前方向前進一格'],['turn_left()','逆時針轉 90 度'],['pick_beeper()','撿起一個 Beeper'],['put_beeper()','放下一個 Beeper，背包無限供應'],['on_beeper()','腳下有 Beeper 嗎？'],['front_is_clear()','前面可以走嗎？'],['left_is_clear()','左邊可以走嗎？'],['right_is_clear()','右邊可以走嗎？'],['facing_east()','朝東嗎？可換 north、south、west']
+].map(([a,b])=>'<p><code>'+a+'</code>　'+b+'</p>').join('')+'<h3>定義新指令</h3><pre>def turn_right():\n    turn_left()\n    turn_left()\n    turn_left()</pre><h3>走到牆邊</h3><pre>def main():\n    while front_is_clear():\n        move()\n    if not on_beeper():\n        put_beeper()</pre>題目裡說的「點」就是 Beeper。本課使用 Python 基礎語法。只需定義 main()，系統會自動呼叫。單步以機器人動作為單位。'))
 async function api(action='',extra={}){
  const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token:sessionStorage.token,room,student,nick,task,...extra})})
  if(!response.ok)throw Error('連線失敗或資料格式有誤，請重試。')

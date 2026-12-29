@@ -285,7 +285,7 @@ test("題目資料：每個挑戰題都有題名、題意、提示、過關條�
 });
 
 test("起始程式只有 def main()：題目資料裡不放任何一題的解法", () => {
-  const starter = "def main():\n    # 在這裡寫下你的指令\n    pass\n";
+  const starter = "def main():\n    # 把 pass 刪掉，在這裡寫下你的指令\n    pass\n";
   for (const l of course.lessons) for (const item of [l, ...(l.extra || [])]) assert.equal(item.code, starter, item.title);
   assert.ok(!/(move|turn_left|pick_beeper|put_beeper)\(\)\\n/.test(read("karel/course.js")), "course.js 不能有成段的指令");
 });

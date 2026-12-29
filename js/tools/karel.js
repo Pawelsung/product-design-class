@@ -50,6 +50,15 @@
     if(new TextEncoder().encode(JSON.stringify(value)).length>60000)return {id,error:(ids(p).length>1?"幾題的程式加起來太長":"程式太長")+"，尚未儲存"};
     return {id,value,result};
   }
+  /* 老師示範寫的程式存在這台電腦（這個瀏覽器），每一題各存一份：關掉再開、換一堂課都還在。
+     不放進課堂資料：學生的平板讀得到課堂資料，示範的答案會外流。存不進去（無痕視窗、空間滿）就照舊不存。 */
+  const DEMO_KEY="kl-demo";
+  const demoAll=()=>{try{const v=JSON.parse(localStorage.getItem(DEMO_KEY));return v&&typeof v==="object"?v:{}}catch{return {}}};
+  const demoCode=(p,id)=>{const c=demoAll()[p.id+":"+id];return typeof c==="string"?c:undefined};
+  function saveDemo(p,id,code){
+    if(!ids(p).includes(id)||typeof code!=="string"||code.length>30000)return false;
+    try{const v=demoAll();v[p.id+":"+id]=code;localStorage.setItem(DEMO_KEY,JSON.stringify(v));return true}catch{return false}
+  }
   // 平板會先用存在本機的舊版 Lab，背景才換新；進到有 Karel 的課堂就先問一次，學生按「開啟」時多半已經是新版。
   if(typeof fetch==="function"&&typeof location!=="undefined"&&/^https?:$/.test(location.protocol||""))
     for(const f of ["index.html","app.js","course.js","worker.js","engine.py","class.css"])fetch("karel/"+f).catch(()=>{});
@@ -79,7 +88,7 @@
     frame.src=notes?"karel/notes.html?task="+p.task:"karel/index.html";
     document.body.appendChild(box);
     box.showModal();
-    status.textContent=notes?"互動講義":demo?"教師示範，不送出":"課堂作答";
+    status.textContent=notes?"互動講義":demo?"教師示範，不送出。程式會存在這台電腦":"課堂作答";
   }
   window.addEventListener("message",async e=>{
     const a=active;
@@ -95,14 +104,21 @@
     if(kind==="ready"){
       a.frame.contentDocument.body.style.fontFamily=getComputedStyle(document.body).fontFamily;
       const list=ids(p), cur=demo?null:api.val(p), row=demo?null:api.server(p);
-      const init={kind:"init",demo,task:p.task,code:draftOf(cur,"base")};
+      const codeOf=id=>demo?demoCode(p,id):draftOf(cur,id);
+      const init={kind:"init",demo,task:p.task,code:codeOf("base")};
       // 有挑戰題的頁面才給 work：每一題的草稿和已繳交的結果，Lab 靠它決定哪幾題打開
-      if(list.length>1)init.work=Object.fromEntries(list.map(id=>{const s=sentOf(row?.sent,id);return [id,{code:draftOf(cur,id),sent:s?{code:s.code,result:String(s.result||"")}:null}]}));
+      if(list.length>1)init.work=Object.fromEntries(list.map(id=>{const s=sentOf(row?.sent,id);return [id,{code:codeOf(id),sent:s?{code:s.code,result:String(s.result||"")}:null}]}));
       e.source.postMessage(init,location.origin);
       return;
     }
     if(a.sending)return;
-    if(demo||!["draft","send"].includes(kind))return;
+    if(demo){
+      if(kind!=="draft")return;
+      const id=e.data.id==null?"base":e.data.id, ok=saveDemo(p,id,e.data.code);
+      e.source.postMessage({kind:"ack",id,ok,sent:false,message:ok?"已存在這台電腦":"這台電腦存不進去"},location.origin);
+      return;
+    }
+    if(!["draft","send"].includes(kind))return;
     const sent=kind==="send", got=receive(p,api.server(p),api.val(p),e.data,Date.now());
     if(!got)return;
     const {id,value}=got;
@@ -135,6 +151,8 @@
   const seat=r=>+r.owner.slice(1);
   // 某一個挑戰題全部通過的座號
   const cleared=(rows,id)=>rows.filter(r=>passed(sentOf(r.sent,id)?.result)).map(seat).sort((m,n)=>m-n);
+  // 今天的地圖：學生進 Lab 之前、實作時抬頭看投影，都看得到要做成什麼樣子
+  const mapArt=p=>p.art&&typeof ART!=="undefined"&&ART[p.art]?'<div class="rsl-fig kl-map">'+ART[p.art]+'</div>':"";
   const act=(op,title,extra="")=>'<button class="btn sm" data-act="tool" data-op="'+op+'" '+extra+'>'+title+'</button>';
   registerTool("karel",{
     answerable:true,
@@ -147,7 +165,7 @@
         state=(done.length?'<p>已繳交 · '+esc(done.map(id=>NAME[id]+" "+(sentOf(sent,id).result||"")).join("・"))+'</p>':"")+
           (!next?'<p>'+list.length+' 題都通過了！</p>':next!=="base"&&api.isOpen(p)?'<p>下一題是「'+NAME[next]+'」，進 Karel Lab 繼續挑戰。</p>':"");
       }
-      return '<section class="kl-page" data-kl-page="'+p.id+'"><p>'+esc(p.question)+'</p>'+
+      return '<section class="kl-page" data-kl-page="'+p.id+'">'+mapArt(p)+'<p>'+esc(p.question)+'</p>'+
         act("notes",sent?"講義與我的程式":"先讀互動講義")+"　"+
         (api.isOpen(p)?act("start","開啟 Karel Lab"):'<p>目前未開放作答</p>')+
         state+api.statusBox(p)+'</section>';
@@ -194,7 +212,7 @@
       const rows=submitted(p,api);
       const versions=rows.map(r=>Number(r.sent_ms)).join("-");
       return '<section class="kl-page" data-kl-page="'+p.id+'">'+
-        (x.klHash?'<div id="kl-preview" data-hash="'+esc(x.klHash)+'" data-versions="'+versions+'">核對作品版本中…</div>':'<p>'+esc(p.question)+'</p>')+
+        (x.klHash?'<div id="kl-preview" data-hash="'+esc(x.klHash)+'" data-versions="'+versions+'">核對作品版本中…</div>':mapArt(p)+'<p>'+esc(p.question)+'</p>')+
         '<p>已繳交 '+rows.length+' / '+api.seats().length+ids(p).slice(1).map(id=>'　'+NAME[id]+'通過 '+cleared(rows,id).length+' 人').join("")+'　'+act("notes","互動講義")+act("demo","開啟示範")+'</p></section>';
     },
     async screenMount(p,x,api){
@@ -223,7 +241,7 @@
       for(let i=1;i<step&&i<=n;i++)(d.extra||(d.extra={}))["c"+i]={code,result:"1 / 1 通過",at};
       return d;
     },
-    ids, sentOf, draftOf, unlocked, pack, receive,
-    css:'.kl-sum{line-height:2}.kl-part{margin:12px 0 4px}.kl-page pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:45vh;overflow:auto;text-align:left}.kl-dialog{width:98vw;max-width:98vw;height:96vh;max-height:96vh;border:0;padding:0;border-radius:14px;background:#faf9f4;color:inherit}.kl-dialog::backdrop{background:#10251daa}.kl-dialog>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 12px;height:52px}.kl-dialog iframe{display:block;border:0;width:100%;height:calc(100% - 52px)}.kl-dialog span{font-size:.85rem}'
+    ids, sentOf, draftOf, unlocked, pack, receive, demoCode, saveDemo,
+    css:'.kl-map{max-width:640px}.rs-mycode .rsl-code{max-height:40vh;overflow:auto}.kl-sum{line-height:2}.kl-part{margin:12px 0 4px}.kl-page pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:45vh;overflow:auto;text-align:left}.kl-dialog{width:98vw;max-width:98vw;height:96vh;max-height:96vh;border:0;padding:0;border-radius:14px;background:#faf9f4;color:inherit}.kl-dialog::backdrop{background:#10251daa}.kl-dialog>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 12px;height:52px}.kl-dialog iframe{display:block;border:0;width:100%;height:calc(100% - 52px)}.kl-dialog span{font-size:.85rem}'
   });
 })();

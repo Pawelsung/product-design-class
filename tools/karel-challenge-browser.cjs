@@ -43,7 +43,7 @@ const assert=require('node:assert/strict')
  assert.deepEqual(await tabs().allInnerTexts(),['基本題','挑戰一 ★','挑戰二 ★★'])
  assert.deepEqual(await tabs().evaluateAll(a=>a.map(b=>b.disabled)),[false,true,true])
  assert.match(await f.locator('#lockNote').innerText(),/先繳交並通過「基本題」/)
- assert.equal(await code(),'def main():\n    # 在這裡寫下你的指令\n    pass\n')
+ assert.equal(await code(),'def main():\n    # 把 pass 刪掉，在這裡寫下你的指令\n    pass\n')
  await tabs().nth(1).click({force:true})
  assert.equal(await f.locator('#title').innerText(),'登上階梯')
 
@@ -126,7 +126,7 @@ const assert=require('node:assert/strict')
   [8103,'kl3-1',3,['一路撿乾淨',['8 × 1','8 × 1'],true],['通通反過來',['8 × 1','8 × 1'],true]],
   [8104,'kl4-1',1,['繞場一圈',['3 × 3','5 × 6']],['有坑才補',['8 × 4','7 × 4'],true]]
  ]
- const starter='def main():\n    # 在這裡寫下你的指令\n    pass\n'
+ const starter='def main():\n    # 把 pass 刪掉，在這裡寫下你的指令\n    pass\n'
  for(const [lesson,pid,baseMaps,...parts] of batch){
   const ctx=await fresh(),t=await ctx.newPage(),s=await ctx.newPage()
   const f=s.frameLocator('.kl-dialog iframe')
