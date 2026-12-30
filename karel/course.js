@@ -9,7 +9,7 @@ const lessons=[
  ['尋找中點','MidpointKarel','底列中央只留一個 Beeper，Karel 停在該點。偶數寬可選兩個中點之一。請勿使用變數和 for，函式的括號裡也不要放東西。','從兩端各放一個標記，逐輪向內移動，想想何時會相遇。','MidpointKarel Midpoint1 Midpoint2 Midpoint8']
 ].map(([title,file,goal,hint,list,body])=>({title,file,goal,hint,maps:list.split(' '),code:'def main():\n    '+(body||'# 把 pass 刪掉，在這裡寫下你的指令\n    pass')+'\n'}))
 // 挑戰題：掛在某一節的基本題下面，從課堂平台開啟時才會出現分頁（基本題通過後依序打開）。
-// 代號固定是 c1、c2，和平台那一頁的 challenges 數目對應。check 是過關條件，引擎照它判定：
+// 代號依序是 c1、c2、c3、c4（最多四題），和平台那一頁的 challenges 數目對應。check 是過關條件，引擎照它判定：
 //   beepers 是「哪幾格要有幾個」（沒寫到的格子都要是 0 個）；end 是最後的 [欄, 列, 方向]，方向 0 東 1 北 2 西 3 南，
 //   只寫 [欄, 列] 就不管方向，整個不寫就不管停在哪裡；maxLines 是行數上限（不算註解和空行）。
 //   有好幾張地圖、每張的答案不一樣時，check 寫成陣列，順序和 maps 一樣，一張地圖一份。
@@ -32,7 +32,16 @@ extra(1,[
  {id:'c2',title:'每個坑放 99 個',file:'Potholes99',maps:['PotholeFilling'],
   goal:'回到基本題的地圖，但這次每個坑要放 99 個 Beeper，最後一樣停在 (7, 2)，面向東方。程式不能超過 30 行（不算註解和空行）。',
   hint:'put_beeper() 寫 99 行一定超過行數。同一件事要做很多次的時候，可以用什麼？先把「放 99 個」做成一個函式，補坑的時候再呼叫它。執行前把速度調成 10× 或「瞬間」，看結果比較快。',
-  check:{beepers:{'2,1':99,'4,1':99,'6,1':99},end:[7,2,0],maxLines:30}}
+  check:{beepers:{'2,1':99,'4,1':99,'6,1':99},end:[7,2,0],maxLines:30}},
+ // 2026-12-30 老師說前兩題太簡單，加兩題：一題要想清楚「重複的一段」從哪裡切，一題每一層都不一樣長、轉彎方向還會換
+ {id:'c3',title:'圍一圈',file:'Fence',maps:['CheckerboardKarel'],
+  goal:'一張 8 × 8 的空地圖。沿著最外面一圈放 Beeper，圍成一個方框：外圈 28 格每一格剛好一個，裡面都不放。最後回到起點 (1, 1)，面向東方。程式不能超過 12 行（不算註解和空行）。',
+  hint:'四個角落最容易出錯：一個角落同時屬於兩條邊，很容易放到兩個。先在紙上把 28 格分成四段，讓每一段的格數一樣、走法也一樣，而且沒有一格重複。分好以後，把一段寫成函式。',
+  check:{beepers:Object.fromEntries(Array.from({length:64},(_,n)=>[n%8+1,(n>>3)+1]).filter(([a,b])=>a===1||a===8||b===1||b===8).map(([a,b])=>[a+','+b,1])),end:[1,1,0],maxLines:12}},
+ {id:'c4',title:'疊金字塔',file:'Pyramid',maps:['Checkerboard7x7'],
+  goal:'一張 7 × 7 的空地圖。用 Beeper 疊一座四層的金字塔，每一格放一個。最下面的第 1 列放滿 7 個，往上每一列左右各少一格：第 2 列 5 個，第 3 列 3 個，第 4 列只放中間 1 個。最後停在塔頂 (4, 4)，面向哪裡都可以。程式不能超過 35 行（不算註解和空行）。',
+  hint:'一層往東放，下一層就可以往西放，不用每次走回左邊。放完一層要爬到上一層的第一格：往東走完要往哪邊轉？往西走完呢？這兩種爬法各寫一個函式，用註解寫清楚開始和結束時面向哪裡。每一層的最後一格放完，還需要往前走嗎？',
+  check:{beepers:Object.fromEntries([[1,1,7],[2,2,6],[3,3,5],[4,4,4]].flatMap(([y,a,b])=>Array.from({length:b-a+1},(_,n)=>[(a+n)+','+y,1]))),end:[4,4],maxLines:35}}
 ])
 extra(2,[
  {id:'c1',title:'一路撿乾淨',file:'CleanUp',maps:['1x8RandomBeepers','1x8RandomBeepers2'],
@@ -76,4 +85,22 @@ function parse(raw,name){
  walls=walls.filter(([a,b])=>a<=W&&b<=H)
  }
  return {W,H,walls,points,x,y,name}
+}
+/* 「看完成的樣子」用的目標：挑戰題照 check 畫；原本八題的過關條件寫在 engine.py，這裡寫成同一個意思，只拿來畫圖，不拿來判定。
+   回傳 {beepers, end}，沒有目標（自由練習）回傳 null。also 是另一個也算對的位置（找中點，寬度是偶數時）。 */
+function goalOf(task,world){
+ if(world.check)return world.check
+ const {W,H}=world,cells=[]
+ for(let b=1;b<=H;b++)for(let a=1;a<=W;a++)cells.push([a,b])
+ const put=f=>Object.fromEntries(cells.filter(([a,b])=>f(a,b)).map(([a,b])=>[a+','+b,1]))
+ return [
+  ()=>({beepers:{'4,2':1},end:[5,2,0]}),
+  ()=>({beepers:{'2,1':1,'4,1':1,'6,1':1},end:[7,2,0]}),
+  ()=>({beepers:put((a,b)=>b===1)}),
+  ()=>({beepers:{},end:[12,1,0]}),
+  ()=>({beepers:{'3,4':1},end:[3,4,0]}),
+  ()=>({beepers:put((a,b)=>b<=5&&a%4===1),end:[W,1,0]}),
+  ()=>({beepers:put((a,b)=>(a+b)%2===0)}),
+  ()=>({beepers:{[((W+1)>>1)+',1']:1},end:[(W+1)>>1,1],...(W%2?{}:{also:[W/2+1,1]})})
+ ][task]?.()||null
 }

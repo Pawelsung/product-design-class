@@ -19,6 +19,30 @@ class Crash(ValueError):
         super().__init__(message)
         self.kind=kind
 
+def explain(e):
+    # Python 的錯誤訊息是英文，換成學生看得懂的話。認不出來的就說這一行有錯，不把英文丟給學生
+    text=str(getattr(e,'msg','') or e)
+    if isinstance(e,SyntaxError):
+        for part,say in (
+            ("expected ':'",'這一行最後少了冒號 :'),
+            ('expected an indented block','冒號下面的指令要往右縮 4 格（按一次 Tab）。'),
+            ('unexpected indent','這一行前面多了空格，要和上一行對齊。'),
+            ('unindent does not match','這一行的縮排和上面對不齊。'),
+            ('inconsistent use of tabs','這一行的縮排混用了 Tab 和空格，刪掉重新縮排。'),
+            ('was never closed','有一個括號只開了頭，後面少了另一半。'),
+            ('unmatched','這一行多了一個括號。'),
+            ('invalid character','這一行有全形符號，括號和冒號要用英文輸入法打。'),
+            ('invalid non-printable','這一行有看不見的特殊字元，刪掉這一行重打。')):
+            if part in text: return say
+        return '這一行 Python 看不懂。檢查有沒有打錯字、少了括號或冒號。'
+    if isinstance(e,RecursionError): return '函式一直呼叫自己，停不下來。'
+    if isinstance(e,NameError): return f'找不到 {getattr(e,"name","") or "這個名字"}。看看有沒有拼錯，或是還沒有用 def 寫出這個函式。'
+    if isinstance(e,TypeError):
+        if 'not iterable' in text: return 'for 的 in 後面要寫 range(次數)，例如 range(3)。'
+        if 'argument' in text: return '括號裡放的東西數量不對。Karel 的指令括號裡都是空的。'
+        return '這一行的寫法不對，檢查括號和名字。'
+    return text[:180]
+
 def run(data, w, trace):
     t=data['task']
     # 題目自帶的判定條件（挑戰題用）：{'beepers': {'x,y': n}, 'end': [x, y, d], 'maxLines': n}，end 和 maxLines 可省略。
@@ -42,7 +66,7 @@ def run(data, w, trace):
             if calls>80000: raise ValueError('指令超過 80,000 次，請檢查停止條件。')
             k=key(x,y)
             if name=='move':
-                if blocked(d): raise Crash('Karel 撞牆了！前面是牆，走之前先用 front_is_clear() 問一下。','wall')
+                if blocked(d): raise Crash('Karel 撞牆了！前面是牆，'+('數一數這一段要走幾格，再看 Karel 面向哪裡。' if data['task']<2 else '走之前先用 front_is_clear() 問一下。'),'wall')
                 a,b=[(1,0),(0,1),(-1,0),(0,-1)][d]
                 x+=a
                 y+=b
@@ -65,9 +89,13 @@ def run(data, w, trace):
         tree=ast.parse(data['code'])
         tree.body=[s for s in tree.body if not(isinstance(s,ast.ImportFrom) and s.module in ('karel.stanfordkarel','stanfordkarel'))]
         allowed='Module FunctionDef arguments arg Expr Call Name Load Store If While For Break Continue Pass Return Constant UnaryOp Not BoolOp And Or Assign Compare Eq NotEq Lt Gt LtE GtE BinOp Add Sub USub'.split()
+        called={id(n.func) for n in ast.walk(tree) if isinstance(n,ast.Call)}
+        words={n for n in env if n[0]!='_' and n!='range'}|{n.name for n in tree.body if isinstance(n,ast.FunctionDef)}
         for node in ast.walk(tree):
             if type(node).__name__ not in allowed: raise ValueError(f'第 {getattr(node,"lineno",1)} 行：本課尚未開放 {type(node).__name__}。')
             if t==7 and not check and isinstance(node,(ast.Assign,ast.For,ast.arg)): raise ValueError('中點挑戰請用環境標記代替變數與計數器。')
+            # 少了括號的指令不會執行，也不會出錯，學生看不出來，所以直接說
+            if isinstance(node,ast.Name) and isinstance(node.ctx,ast.Load) and node.id in words and id(node) not in called: raise ValueError(f'第 {node.lineno} 行：{node.id} 後面少了括號，要寫成 {node.id}()。')
         exec(compile(tree,'Karel.py','exec'),env)
         if all(isinstance(s,(ast.FunctionDef,ast.Assign)) or (isinstance(s,ast.Expr) and isinstance(s.value,ast.Constant)) for s in tree.body):
             if 'main' not in env: raise ValueError('請定義 main()。')
@@ -79,7 +107,7 @@ def run(data, w, trace):
             if tb.tb_frame.f_code.co_filename=='Karel.py': line=tb.tb_lineno
             tb=tb.tb_next
         # crash：程式在執行中出錯，Karel 撞壞（畫面把它反白、眼睛變成 ×）
-        return dict(events=history,ok=False,message=(f'第 {line} 行 · ' if line else '')+str(e)[:180],line=line,crash=getattr(e,'kind','error'),last=[x,y,d,points])
+        return dict(events=history,ok=False,message=(f'第 {line} 行 · ' if line else '')+explain(e),line=line,crash=getattr(e,'kind','error'),last=[x,y,d,points])
     if t==8 and not check: return dict(events=history,ok=True,message='執行完畢 · 自由練習不計分。')
     end=None
     target={}
@@ -98,7 +126,8 @@ def run(data, w, trace):
         if x not in ((W+1)//2,W//2+1) or y!=1: return dict(events=history,ok=False,message='請停在底列中央。',last=[x,y,d,points])
         target={key(x,y):1}
     msg=''
-    for k in [*target,*points]:
+    # 多放的先說，再說少放的；都從最下面一列、最左邊開始，學生才找得到第一個錯的地方
+    for k in sorted({*target,*points},key=lambda k:(points.get(k,0)<=target.get(k,0),*map(int,reversed(k.split(','))))):
         if points.get(k,0)!=target.get(k,0):
             msg=f'座標 ({k}) 應有 {target.get(k,0)} 個 Beeper，目前有 {points.get(k,0)} 個。'
             break

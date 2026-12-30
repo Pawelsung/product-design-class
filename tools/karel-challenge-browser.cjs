@@ -120,14 +120,17 @@ const assert=require('node:assert/strict')
  await ctx.close()
 
  // ---------- 第二批：第 2–4 節 ----------
- // 每一節：[課程, 實作頁, 基本題幾張地圖, 挑戰一, 挑戰二]；挑戰題是 [題名, 每張地圖的大小, 起始程式在每張地圖得到的訊息是否不同]
+ // 每一節：[課程, 實作頁, 基本題幾張地圖, 挑戰一, 挑戰二…（第 2 節有四題）]；挑戰題是 [題名, 每張地圖的大小, 起始程式在每張地圖得到的訊息是否不同]
  const batch=[
-  [8102,'kl2-1',1,['坑變多了',['11 × 4']],['每個坑放 99 個',['7 × 4']]],
+  [8102,'kl2-1',1,['坑變多了',['11 × 4']],['每個坑放 99 個',['7 × 4']],['圍一圈',['8 × 8']],['疊金字塔',['7 × 7']]],
   [8103,'kl3-1',3,['一路撿乾淨',['8 × 1','8 × 1'],true],['通通反過來',['8 × 1','8 × 1'],true]],
   [8104,'kl4-1',1,['繞場一圈',['3 × 3','5 × 6']],['有坑才補',['8 × 4','7 × 4'],true]]
  ]
  const starter='def main():\n    # 把 pass 刪掉，在這裡寫下你的指令\n    pass\n'
+ const NAMES=['挑戰一','挑戰二','挑戰三','挑戰四'],TABS=NAMES.map((n,i)=>n+' '+'★'.repeat(i+1))
  for(const [lesson,pid,baseMaps,...parts] of batch){
+  // 打開到第 n 題（0 是基本題）時，後面的都還鎖著
+  const upTo=n=>[false,...parts.map((p,j)=>j+1>n)]
   const ctx=await fresh(),t=await ctx.newPage(),s=await ctx.newPage()
   const f=s.frameLocator('.kl-dialog iframe')
   const tabs=()=>f.locator('#tabs button')
@@ -154,12 +157,12 @@ const assert=require('node:assert/strict')
 
   // 一開始挑戰題都鎖著；交一份沒過的基本題，還是鎖著
   await open()
-  assert.deepEqual(await tabs().allInnerTexts(),['基本題','挑戰一 ★','挑戰二 ★★'])
-  assert.deepEqual(await locks(),[false,true,true])
+  assert.deepEqual(await tabs().allInnerTexts(),['基本題',...TABS.slice(0,parts.length)])
+  assert.deepEqual(await locks(),upTo(0))
   assert.equal(await code(),starter)
   await f.locator('#submit').click()
   await s.getByRole('status').filter({hasText:'已繳交 · 基本題 0 / '+baseMaps}).first().waitFor()
-  assert.deepEqual(await locks(),[false,true,true])
+  assert.deepEqual(await locks(),upTo(0))
   await close()
 
   let id='base',all=baseMaps+' / '+baseMaps+' 通過'
@@ -168,8 +171,8 @@ const assert=require('node:assert/strict')
    await pass(id,all)
    await open()
    id='c'+(i+1);all=sizes.length+' / '+sizes.length+' 通過'
-   assert.deepEqual(await locks(),[false,false,i<1])
-   assert.equal(await f.locator('#tabs .active').innerText(),['挑戰一 ★','挑戰二 ★★'][i])
+   assert.deepEqual(await locks(),upTo(i+1))
+   assert.equal(await f.locator('#tabs .active').innerText(),TABS[i])
    assert.equal(await f.locator('#title').innerText(),title)
    assert.equal(await code(),starter,'挑戰題一開始只有起始程式')
    assert.deepEqual((await f.locator('#map option').allInnerTexts()).map(x=>x.replace(/\s+/g,' ').trim()),sizes.map((z,j)=>'地圖 '+(j+1)+' '+z))
@@ -191,23 +194,22 @@ const assert=require('node:assert/strict')
    // 繳交（沒過）：前面幾題已繳交的結果不變，下一題不會打開
    const before=(await s.evaluate(pid=>JSON.parse(localStorage.getItem('pdc-demo-db')).responses.find(r=>r.page===pid).sent,pid))
    await f.locator('#submit').click()
-   await s.getByRole('status').filter({hasText:'已繳交 · '+['挑戰一','挑戰二'][i]+' 0 / '+sizes.length}).first().waitFor()
+   await s.getByRole('status').filter({hasText:'已繳交 · '+NAMES[i]+' 0 / '+sizes.length}).first().waitFor()
    const after=(await s.evaluate(pid=>JSON.parse(localStorage.getItem('pdc-demo-db')).responses.find(r=>r.page===pid).sent,pid))
    assert.deepEqual([after.code,after.result,after.at],[before.code,before.result,before.at])
-   if(i)assert.deepEqual(after.extra.c1,before.extra.c1)
-   assert.deepEqual(await locks(),[false,false,i<1])
+   for(const n of NAMES.keys())if(n<i)assert.deepEqual(after.extra['c'+(n+1)],before.extra['c'+(n+1)])
+   assert.deepEqual(await locks(),upTo(i+1))
    await close()
   }
-  // 最後一題也變成通過：學生頁寫三題都通過；控制台兩行挑戰題名單各有 1 號
+  // 最後一題也變成通過：學生頁寫全部題目都通過；控制台每一行挑戰題名單各有 1 號
   await pass(id,all)
-  await s.getByText('3 題都通過了！').waitFor()
+  await s.getByText((parts.length+1)+' 題都通過了！').waitFor()
   await t.goto(base+'teacher.html?s='+session.id)
   await t.locator('.kl-page .kl-sum').waitFor({state:'attached'})
   const sum=await t.locator('.kl-page .kl-sum').textContent()
   assert.match(sum,/全部通過 1 人 1 號/)
-  assert.match(sum,/挑戰一通過 1 人 1 號/)
-  assert.match(sum,/挑戰二通過 1 人 1 號/)
-  assert.match(await t.locator('.kl-page summary').first().textContent(),/1 號 · \d \/ \d 通過 · 挑戰一 ✓ · 挑戰二 ✓/)
+  for(const n of NAMES.slice(0,parts.length))assert.ok(sum.includes(n+'通過 1 人 1 號'),n)
+  assert.match(await t.locator('.kl-page summary').first().textContent(),new RegExp('1 號 · \\d / \\d 通過 · '+NAMES.slice(0,parts.length).map(n=>n+' ✓').join(' · ')))
   }catch(e){for(const p of [t,s])console.log((await p.locator('body').innerText()).slice(0,280));throw e}
   await ctx.close()
  }

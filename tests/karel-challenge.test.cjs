@@ -232,7 +232,7 @@ test("題目資料：每個實作頁的 challenges 和 Lab 那一節的挑戰題
   assert.deepEqual([...new Set(pages.map(p => p.task))].sort(), [0, 1, 2, 3, 4, 5, 6, 7], "八節都有實作頁");
   for (const p of pages) {
     const extra = course.lessons[p.task].extra || [];
-    assert.ok(extra.length <= 2, "平台的代號只有 c1、c2");
+    assert.ok(extra.length <= 4, "平台的代號只有 c1 到 c4");
     // 寫了 challenges 就一定要和 Lab 那一節的題數一樣：多寫，平台會收 Lab 沒有的題目；少寫，後面的題目永遠打不開
     if (p.challenges != null) assert.equal(p.challenges, extra.length, p.id + "（第 " + (p.task + 1) + " 節）的 challenges 要等於 karel/course.js 那一節的挑戰題數目");
     assert.equal(K.ids(p).length, 1 + (p.challenges || 0));
@@ -243,6 +243,7 @@ test("題目資料：每個實作頁的 challenges 和 Lab 那一節的挑戰題
     assert.equal(open.length, (l.extra || []).length ? 1 : 0, "第 " + (task + 1) + " 節「" + l.title + "」有 " + (l.extra || []).length + " 個挑戰題，平台要剛好有一個實作頁寫 challenges");
   });
   assert.equal(P1.challenges, 2);
+  assert.equal(pages.find(p => p.id === "kl2-1").challenges, 4, "第 2 節：老師說前兩題太簡單，另外加了兩題");
   assert.equal(P0.challenges, undefined);
   assert.ok(challenges.length >= 8, "第 1–4 節各兩題");
 });
@@ -317,6 +318,8 @@ test("判定：題目帶 check 就照它判（哪幾格有幾個、停在哪裡�
   const crashed = run(carry + "    move()\n", check);
   assert.match(crashed.message, /^第 6 行 · Karel 撞牆了/);
   assert.equal(crashed.crash, "wall", "撞牆：畫面要畫撞上去、牆變紅、Karel 反白打叉");
+  assert.ok(!/front_is_clear/.test(crashed.message), "第 1、2 節還沒教 front_is_clear()，提示不能叫學生用");
+  assert.match(judge({ task: 2, code: carry + "    move()\n", worlds: [hall], check })[0].message, /front_is_clear\(\)/);
   assert.ok(run("def main():\n    move()\n    pick_beeper()\n", { beepers: {} }).ok, "beepers 是空的：地圖上不能留 Beeper");
 });
 
@@ -329,7 +332,7 @@ test("判定：行數上限不算註解、空行和三引號說明；一行擠�
   assert.ok(run(doc, check).ok, "三引號說明不算");
   assert.match(run(doc + "    turn_left()\n", check).message, /程式有 6 行/);
   // 沒達成目標時先講目標，不講行數
-  assert.equal(run("def main():\n    move()\n", { ...check, maxLines: 1 }).message, "座標 (3,1) 應有 1 個 Beeper，目前有 0 個。");
+  assert.equal(run("def main():\n    move()\n", { ...check, maxLines: 1 }).message, "座標 (2,1) 應有 0 個 Beeper，目前有 1 個。");
   // 用分號把指令擠在同一行、或冒號後面不換行，都照指令數算，並且說明為什麼
   const packed = "def main():\n    move(); pick_beeper(); move(); put_beeper(); turn_left(); turn_left()\n";
   assert.equal(run(packed, check).message, "目標都達成了，但程式有 7 行。這一題最多 5 行（不算註解和空行）。一行寫好幾個指令的地方，每個指令各算一行。");
@@ -382,4 +385,56 @@ test("判定：沒帶 check 的照原本八題的條件，一點都沒變", { sk
   assert.equal(old(8, walk).message, "執行完畢 · 自由練習不計分。");
   assert.equal(old(7, "def main():\n    for i in range(2):\n        move()\n").message, "中點挑戰請用環境標記代替變數與計數器。");
   assert.ok(judge({ task: 7, code: "def main():\n    for i in range(2):\n        move()\n", worlds: [{ ...hall, points: {} }], check: { beepers: {}, end: [3, 1, 0] } })[0].ok, "帶 check 的題目不套用第 8 題的限制");
+});
+
+/* ---------- 看完成的樣子（2026-12-30）---------- */
+test("完成的樣子：每一題都畫得出目標，挑戰題就是過關條件，基本題和判定程式說的一樣", { skip: !python && "這台電腦沒有 python3" }, () => {
+  const goalOf = vm.runInContext("goalOf", course);
+  for (const [task, l] of course.lessons.entries()) for (const item of [l, ...(l.extra || [])]) item.maps.forEach((n, j) => {
+    const world = course.parse(worlds[n], n), check = item.check && (Array.isArray(item.check) ? item.check[j] : item.check);
+    const g = goalOf(task, check ? { ...world, check } : world), where = l.title + "／" + item.title + " 地圖 " + (j + 1);
+    if (check) return assert.equal(g, check, where);
+    for (const cell of Object.keys(g.beepers)) { const [a, b] = cell.split(",").map(Number); assert.ok(a >= 1 && a <= world.W && b >= 1 && b <= world.H, where + "：" + cell); }
+    // 什麼都沒寫的程式會被退回，退回的理由要和畫出來的目標說同一件事
+    const r = judge({ task, code: l.code, worlds: [world] })[0], m = /^座標 \((\d+),(\d+)\) 應有 (\d+) 個/.exec(r.message);
+    if (m) assert.equal(g.beepers[m[1] + "," + m[2]] || 0, +m[3], where + "：" + r.message);
+  });
+  assert.equal(goalOf(8, course.parse(worlds["3x3"], "3x3")), null, "自由練習沒有目標");
+});
+
+test("畫面：通過之後停在完成的樣子；看完成圖時不會動到程式", () => {
+  const app = read("karel/app.js");
+  assert.match(app, /else if\(!fail\)\{[\s\S]*?runs\[\+el\('map'\)\.value\]\?\.last/, "全部通過時畫出最後的樣子");
+  assert.match(app, /function execute\(mode\)\{\n if\(aiming\)aim\(false\)/, "執行前先離開完成圖");
+  assert.match(read("karel/index.html"), /id="aim"/);
+  assert.match(app, /pending=\{id:part\|\|'base',code,result,why:/, "交出去但沒通過時，原因要留在畫面上");
+});
+
+test("錯誤訊息：Python 的英文錯誤換成中文，說得出是哪一行、怎麼改", { skip: !python && "這台電腦沒有 python3" }, () => {
+  const say = code => { const r = run(code, { beepers: { "3,1": 1 } }); assert.equal(r.ok, false); assert.equal(r.crash, "error"); return r.message; };
+  assert.equal(say("def main()\n    move()\n"), "第 1 行 · 這一行最後少了冒號 :");
+  assert.match(say("def main():\nmove()\n"), /^第 2 行 · 冒號下面的指令要往右縮 4 格/);
+  assert.match(say("def main():\n    move()\n      move()\n"), /^第 3 行 · 這一行前面多了空格/);
+  assert.match(say("def main():\n    put_beepers()\n"), /^第 2 行 · 找不到 put_beepers。看看有沒有拼錯/);
+  assert.match(say("def main():\n    move（）\n"), /^第 2 行 · 這一行有全形符號/);
+  assert.match(say("def main():\n    for i in 3:\n        move()\n"), /range\(3\)/);
+  assert.match(say("def main():\n    move(2)\n"), /^第 2 行 · 括號裡放的東西數量不對/);
+  assert.match(say("def main():\n    move\n"), /move 後面少了括號，要寫成 move\(\)。$/);
+  assert.match(say("def main():\n    if front_is_clear:\n        move()\n"), /front_is_clear 後面少了括號/);
+  assert.match(say("def go():\n    move()\ndef main():\n    go\n"), /go 後面少了括號/);
+  for (const code of ["def main(:\n    move()\n", "def main():\n    move()\n   move()\n", "def main():\n    move(\n", "def main():\n    move())\n", "def main():\n    main()\n", "def main():\n    1()\n"])
+    assert.ok(!/[a-z]{3,}/.test(say(code).replace(/main|move|def|range|Karel|Beeper|Python/g, "")), "不能有英文訊息：" + say(code));
+});
+
+test("錯誤訊息：多放的先說；從最下面一列、最左邊開始", { skip: !python && "這台電腦沒有 python3" }, () => {
+  const w = { W: 4, H: 3, x: 1, y: 1, walls: [], points: { "4,3": 1, "2,2": 1 } }, check = { beepers: { "1,1": 1, "3,1": 1, "1,3": 1 } };
+  const first = (code, world) => judge({ task: 0, code, worlds: [world], check })[0].message;
+  assert.match(first("def main():\n    move()\n", w), /^座標 \(2,2\) 應有 0 個/);
+  assert.match(first("def main():\n    move()\n", { ...w, points: {} }), /^座標 \(1,1\) 應有 1 個/);
+});
+
+test("找中點：寬度是偶數時，完成圖要說另一格也可以", () => {
+  const goalOf = vm.runInContext("goalOf", course), world = n => course.parse(worlds[n], n);
+  assert.deepEqual([...goalOf(7, world("Midpoint8")).also], [5, 1]);
+  assert.equal(goalOf(7, world("MidpointKarel")).also, undefined);
 });

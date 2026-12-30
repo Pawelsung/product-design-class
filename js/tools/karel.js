@@ -1,6 +1,6 @@
 /* iframe 只負責編輯、執行與自測。登入、作答權限和儲存全部由課堂處理。
    一頁的作答是一包資料：{code, result, at, draft, extra: {c1: {code, result, at, draft}, c2: {…}}}
-   最外層是基本題（舊資料 {code, result} 就是它），extra 是挑戰題；那一頁寫了 challenges: 2 才有。每一題：
+   最外層是基本題（舊資料 {code, result} 就是它），extra 是挑戰題；那一頁寫了 challenges（幾題，最多 4）才有。每一題：
      code、result、at ＝已繳交的程式、自測結果、繳交時間（at 是毫秒）
      draft            ＝繳交之後又改、還沒再交的程式；和已繳交的一樣就不存
      還沒交過的題目只有 {code: 草稿, result: ""}，沒有 at
@@ -8,8 +8,8 @@
    誰交了、過了沒、能不能開下一題，一律只看已繳交的那一包（sentOf）。 */
 (() => {
   let active;
-  const NAME={base:"基本題",c1:"挑戰一",c2:"挑戰二"};
-  const ids=p=>["base","c1","c2"].slice(0,1+Math.max(0,Math.min(2,Math.floor(+p.challenges||0))));
+  const NAME={base:"基本題",c1:"挑戰一",c2:"挑戰二",c3:"挑戰三",c4:"挑戰四"};
+  const ids=p=>["base","c1","c2","c3","c4"].slice(0,1+Math.max(0,Math.min(4,Math.floor(+p.challenges||0))));
   const slot=(v,id)=>(id==="base"?v:v?.extra?.[id])||null;
   // 已繳交的版本（傳進來的要是已繳交的那一包）。舊資料只有基本題，沒有 at。
   const sentOf=(v,id)=>{const s=slot(v,id);return s&&typeof s.code==="string"&&(id==="base"||s.at!=null)?s:null};
