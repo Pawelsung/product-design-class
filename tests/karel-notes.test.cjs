@@ -134,10 +134,10 @@ test("每個問題用到的指令，前面都教過；要回答的地方都有�
 
 test("第 8 節的例子照規定寫：沒有變數、for，括號裡是空的", skip, () => {
   const last = examples.filter(x => x.i === 7);
-  judge(last.map(({ e }) => ({ task: 7, code: e.code, worlds: [world(e.map)] }))).forEach((r, n) => assert.doesNotMatch(r[0].message, /代替變數/, last[n].name));
+  judge(last.map(({ e }) => ({ task: 7, code: e.code, worlds: [world(e.map)] }))).forEach((r, n) => assert.doesNotMatch(r[0].message, /不能用變數/, last[n].name));
   // 講義說「不行」的寫法，判定程式真的會擋
   for (const code of ["def main():\n    n = 5", "def main():\n    for i in range(3):\n        turn_left()", "def walk(n):\n    move()\ndef main():\n    walk(1)"])
-    assert.match(judge([{ task: 7, code, worlds: [world(units[7].task.start)] }])[0][0].message, /代替變數/);
+    assert.match(judge([{ task: 7, code, worlds: [world(units[7].task.start)] }])[0][0].message, /不能用變數/);
 });
 
 test("用詞和版權：名詞統一，沒有破折號，題目說明不貼程式", () => {

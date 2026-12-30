@@ -152,7 +152,7 @@ test("第 3、4 節的頁面不放實作題和挑戰題的解法", () => {
       assert.equal(k.length, 1, n + " 只有一頁實作");
       assert.equal(k[0].id, "kl" + no + "-1"); assert.equal(k[0].task, task);
       assert.equal(k[0].title, title); assert.equal(k[0].sub, sub); assert.equal(k[0].question, question);
-      assert.equal(k[0].challenges, undefined, n + " 是作業，沒有挑戰題");
+      assert.equal(k[0].challenges, 1, n + " 是作業，後面接一個進階題（2026-12-30 老師選的）");
       assert.equal(new Set(pages.map(p => p.id)).size, pages.length, "頁面代號不能重複");
     }
   });
@@ -258,7 +258,7 @@ test("第 3、4 節的頁面不放實作題和挑戰題的解法", () => {
       assert.equal(k.length, 1, n + " 只有一頁實作");
       assert.equal(k[0].id, id + "-1"); assert.equal(k[0].task, task); assert.equal(k[0].title, title);
       assert.equal(k[0].sub, sub); assert.equal(k[0].question, question);
-      assert.equal(k[0].challenges, undefined, n + " 是作業，題目本身就有好幾張地圖，不另外加挑戰題");
+      assert.equal(k[0].challenges, n === 8108 ? 4 : 1, n + " 是作業，後面接進階題；第 8 節可以再交四種方法（2026-12-30 老師選的）");
       assert.equal(new Set(pages.map(p => p.id)).size, pages.length, "頁面代號不能重複");
     }
     const ids = n => K.LESSONS[n].pages.map(p => p.id + ":" + p.type).join(" ");
@@ -322,7 +322,6 @@ test("第 3、4 節的頁面不放實作題和挑戰題的解法", () => {
     const src7 = read("courses/g8-karel-l7.js"), src8 = read("courses/g8-karel-l8.js");
     for (const src of [src7, src8]) {
       assert.ok(!/drive\.google|docs\.google/.test(src), "雲端硬碟連結不寫進教材檔");
-      assert.ok(!/challenges\s*:/.test(src), "作業不加挑戰題");
     }
   });
 }

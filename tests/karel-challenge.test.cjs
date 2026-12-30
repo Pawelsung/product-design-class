@@ -31,8 +31,8 @@ function platform() {
   return { LESSONS, K: TOOLS.karel, posted, status, send: data => listeners[0]({ origin: "https://example.test", source: frame.contentWindow, data }) };
 }
 const env = platform(), { LESSONS, K } = env;
-// P1 是有兩個挑戰題的頁面（第 1 節）；P0 是沒有挑戰題的頁面（第 5 節）
-const P1 = LESSONS[8101].pages.find(p => p.id === "kl1-1"), P0 = LESSONS[8105].pages.find(p => p.type === "karel");
+// P1 是有兩個挑戰題的頁面（第 1 節）；P0 是沒有挑戰題的頁面（八節現在都有，拿第 5 節去掉 challenges 來測）
+const P1 = LESSONS[8101].pages.find(p => p.id === "kl1-1"), P0 = { ...LESSONS[8105].pages.find(p => p.type === "karel"), challenges: undefined };
 const copy = v => JSON.parse(JSON.stringify(v));
 // 某一題已繳交的三樣東西：程式、結果、繳交時間
 const handed = (sent, id) => { const s = K.sentOf(sent, id); return s && copy({ code: s.code, result: s.result, at: s.at }); };
@@ -244,7 +244,7 @@ test("題目資料：每個實作頁的 challenges 和 Lab 那一節的挑戰題
   });
   assert.equal(P1.challenges, 2);
   assert.equal(pages.find(p => p.id === "kl2-1").challenges, 4, "第 2 節：老師說前兩題太簡單，另外加了兩題");
-  assert.equal(P0.challenges, undefined);
+  assert.deepEqual([5, 6, 7, 8].map(n => pages.find(p => p.id === "kl" + n + "-1").challenges), [1, 1, 1, 4], "作業一：每題一個進階題，找中點可以再交四種方法");
   assert.ok(challenges.length >= 8, "第 1–4 節各兩題");
 });
 
@@ -270,7 +270,7 @@ test("題目資料：每個挑戰題都有題名、題意、提示、過關條�
       }
       if (k.end) assert.ok([2, 3].includes(k.end.length) && inside(k.end[0], k.end[1]) && (k.end.length < 3 || [0, 1, 2, 3].includes(k.end[2])), name + " 的終點");
       if (k.maxLines != null) assert.ok(Number.isInteger(k.maxLines) && k.maxLines > 0, name + " 的行數上限");
-      assert.deepEqual(Object.keys(k).filter(key => !["beepers", "end", "maxLines"].includes(key)), [], name + "：判定程式只認得 beepers、end、maxLines");
+      assert.deepEqual(Object.keys(k).filter(key => !["beepers", "end", "maxLines", "noVars"].includes(key)), [], name + "：判定程式只認得 beepers、end、maxLines、noVars");
     });
     // 行數上限要寫在題意裡，學生才知道
     const max = checksOf(c).map(k => k.maxLines).filter(Boolean);
@@ -342,7 +342,7 @@ test("判定：行數上限不算註解、空行和三引號說明；一行擠�
   assert.ok(run(loop.replace("for i in range(4): turn_left()", "for i in range(4):\n        turn_left()"), { ...check, maxLines: 7 }).ok);
   // 在指令前面塞一個空字串，那一行還是要算
   assert.match(run('def main():\n    "";move()\n    "";pick_beeper()\n    "";move()\n    "";put_beeper()\n    "";turn_left()\n', check).message, /程式有 6 行/);
-  assert.match(read("karel/engine.py"), /^CHECK=2/m, "worker.js 靠這個數字知道判定程式是哪一版");
+  assert.match(read("karel/engine.py"), /^CHECK=3/m, "worker.js 靠這個數字知道判定程式是哪一版");
   assert.match(read("karel/app.js"), /needs\(label\(\)\.check\)>canCheck/, "有行數上限的題目，平板還留著舊的判定程式時先不判");
 });
 
@@ -364,7 +364,7 @@ test("判定：好幾張地圖時每張各自判定，同一份程式要每張�
   assert.match(read("karel/app.js"), /check:Array\.isArray\(l\.check\)\?l\.check\[j\]:l\.check/, "Lab 要把每張地圖自己的條件一起送給判定程式");
   // 平板上還是舊版的畫面時，會把整包條件原封不動送來：不判定，請學生重開
   const stale = judge({ task: 0, code: carry, worlds: [hall, far], check: maps.map(m => m.check) });
-  assert.deepEqual(stale.map(r => [r.ok, r.message]), [[false, "Karel Lab 剛更新，請按「返回課堂」，再開一次 Karel Lab。"], [false, "Karel Lab 剛更新，請按「返回課堂」，再開一次 Karel Lab。"]]);
+  assert.deepEqual(stale.map(r => [r.ok, r.message]), [[false, "Karel Lab 剛更新，請關掉 Karel Lab，再開一次。"], [false, "Karel Lab 剛更新，請關掉 Karel Lab，再開一次。"]]);
 });
 
 test("每個挑戰題：什麼都沒寫的起始程式，每一張地圖都不能過", { skip: !python && "這台電腦沒有 python3" }, () => {
@@ -372,7 +372,7 @@ test("每個挑戰題：什麼都沒寫的起始程式，每一張地圖都不�
     const maps = c.maps.map((n, j) => ({ ...course.parse(worlds[n], n), check: checksOf(c)[j] }));
     const runs = judge({ task: c.task, code: c.code, worlds: maps });
     assert.deepEqual(runs.map(r => r.ok), maps.map(() => false), "第 " + (c.task + 1) + " 節 " + c.id + "「" + c.title + "」");
-    for (const r of runs) assert.match(r.message, /^(座標 \(\d+,\d+\) 應有 \d+ 個 Beeper，目前有 \d+ 個。|請停在 )/);
+    for (const r of runs) assert.match(r.message, /^(座標 \(\d+,\d+\) 應有 \d+ 個 Beeper，目前有 \d+ 個。|請停在 |Karel 沒有動。)/);
   }
 });
 
@@ -383,7 +383,7 @@ test("判定：沒帶 check 的照原本八題的條件，一點都沒變", { sk
   assert.equal(old(3, "def main():\n    move()\n").message, "請停在 (3, 1) 並面向東方。");
   assert.equal(old(0, walk).message, "座標 (4,2) 應有 1 個 Beeper，目前有 0 個。");
   assert.equal(old(8, walk).message, "執行完畢 · 自由練習不計分。");
-  assert.equal(old(7, "def main():\n    for i in range(2):\n        move()\n").message, "中點挑戰請用環境標記代替變數與計數器。");
+  assert.equal(old(7, "def main():\n    for i in range(2):\n        move()\n").message, "第 2 行用了 for。這一題不能用變數和 for，函式的括號裡也不能放東西。請用地上的 Beeper 當記號。");
   assert.ok(judge({ task: 7, code: "def main():\n    for i in range(2):\n        move()\n", worlds: [{ ...hall, points: {} }], check: { beepers: {}, end: [3, 1, 0] } })[0].ok, "帶 check 的題目不套用第 8 題的限制");
 });
 
@@ -422,6 +422,11 @@ test("錯誤訊息：Python 的英文錯誤換成中文，說得出是哪一行�
   assert.match(say("def main():\n    move\n"), /move 後面少了括號，要寫成 move\(\)。$/);
   assert.match(say("def main():\n    if front_is_clear:\n        move()\n"), /front_is_clear 後面少了括號/);
   assert.match(say("def go():\n    move()\ndef main():\n    go\n"), /go 後面少了括號/);
+  // 變數還沒有數字就拿來用：說得出是哪一個變數；拼錯的函式還是照原本的說法
+  assert.equal(say("def main():\n    n = n + 1\n"), "第 2 行 · n 還沒有數字。在同一個函式裡，用它之前先寫 n = 0。");
+  assert.match(say("def main():\n    if on_beeper():\n        k = 1\n    for i in range(k):\n        move()\n"), /^第 4 行 · k 還沒有數字/);
+  assert.match(say("def go():\n    n = 2\ndef main():\n    go()\n    for i in range(n):\n        move()\n"), /^第 5 行 · n 還沒有數字。在同一個函式裡/);
+  assert.match(say("def main():\n    while true:\n        move()\n"), /^第 2 行 · 找不到 true/);
   for (const code of ["def main(:\n    move()\n", "def main():\n    move()\n   move()\n", "def main():\n    move(\n", "def main():\n    move())\n", "def main():\n    main()\n", "def main():\n    1()\n"])
     assert.ok(!/[a-z]{3,}/.test(say(code).replace(/main|move|def|range|Karel|Beeper|Python/g, "")), "不能有英文訊息：" + say(code));
 });
@@ -437,4 +442,34 @@ test("找中點：寬度是偶數時，完成圖要說另一格也可以", () =>
   const goalOf = vm.runInContext("goalOf", course), world = n => course.parse(worlds[n], n);
   assert.deepEqual([...goalOf(7, world("Midpoint8")).also], [5, 1]);
   assert.equal(goalOf(7, world("MidpointKarel")).also, undefined);
+});
+
+/* ---------- 作業一：小步驟和進階題（2026-12-30）---------- */
+test("作業小步驟：每題都有，起始程式一步都不會打勾；進階題的不能用變數由判定程式擋", { skip: !python && "這台電腦沒有 python3" }, () => {
+  course.lessons.forEach((l, task) => {
+    assert.equal(!!l.steps, task >= 4, l.title + "：小步驟只有作業的四題有");
+    if (!l.steps) return;
+    assert.ok(l.steps.length >= 4 && l.steps.length <= 5, l.title);
+    for (const s of l.steps) assert.equal(s.done([]), false, l.title + "：還沒跑過不能打勾，也不能出錯：" + s.text);
+    const maps = l.maps.map(n => course.parse(worlds[n], n));
+    for (const code of [l.code, "def main():\n    move()\n", "def main():\n    turn_left()\n    turn_left()\n    move()\n"]) {
+      const r = judge({ task, code, worlds: maps });
+      for (const s of l.steps) assert.equal(!!s.done(r), false, l.title + "：沒做到不能打勾：" + s.text);
+    }
+  });
+  // 每一題的挑戰題都要多一個新想法，所以把基本題常見的寫法直接交上去不能過（2026-12-30 學生說太簡單）
+  const c5 = course.lessons[4].extra[0]; assert.ok(new Set(c5.maps.map(n => { const m = course.parse(worlds[n], n); return m.x + "," + m.y; })).size === 3, "三間房子的出發位置都不同，步數不能寫死");
+  const task = 7, c = course.lessons[7].extra[0], maps = c.maps.map((n, j) => ({ ...course.parse(worlds[n], n), check: c.check[j] }));
+  for (const code of ["def main():\n    n = 1\n", "def main():\n    for i in range(2):\n        move()\n", "def go(n):\n    move()\n\ndef main():\n    go(1)\n"])
+    assert.match(judge({ task, code, worlds: maps })[0].message, /不能用變數和 for/);
+});
+
+test("畫面：Karel Lab 的檔案帶同一個版本號，小步驟的位置和更新時機都在", () => {
+  const html = read("karel/index.html"), app = read("karel/app.js"), v = /app\.js(\?v=\d{8}-\d+)/.exec(html)[1];
+  for (const f of ["style.css", "class.css", "course.js", "app.js"]) assert.ok(html.includes("./" + f + v), f);
+  assert.ok(read("index.html").includes(v), "和課堂網頁同一個版本號");
+  assert.match(app, /new Worker\('\.\/worker\.js'\+version\)/);
+  assert.match(read("karel/worker.js"), /engine\.py'\+self\.location\.search/);
+  assert.match(html, /<ol id="steps"[^>]*hidden>/);
+  assert.equal((app.match(/track\(/g) || []).length, 3, "執行完、全部測試完都要記下結果");
 });

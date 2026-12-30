@@ -71,6 +71,9 @@ async function loadSessions() {
   await CM.load();
   if (token !== T.token) return;
   T.phase = "sessions"; render(true);
+  // 從課堂控制台按「開放與進度」過來（?w=班級代號）：直接打開那一班的作業
+  const c = tq.get("w") && !T.work && CM.classes.find(x => x.class_key === tq.get("w") && !x.archived_at);
+  if (c) WorkDesk.open(c);
 }
 /* 老師改過的課程名稱（課堂清單、控制台標頭、開課畫面都用）；讀不到就用 catalog.js 的原名 */
 function loadCourseNames() {
@@ -86,9 +89,9 @@ function leaveSession() {
   liveAt = 0; livePage = liveStart = undefined;
 }
 function logout() {
-  leaveSession();
+  leaveSession(); if (typeof WorkDesk !== "undefined") WorkDesk.S = null;
   TeacherToken.del();
-  Object.assign(T, { token: null, tokens: null, pin: "", phase: "login", sessions: [], form: null });
+  Object.assign(T, { token: null, tokens: null, pin: "", phase: "login", sessions: [], form: null, work: false });
   render(true);
 }
 /* 等伺服器回應的期間可能已經登出或換了一堂課，回應只能用在原本那一堂 */
@@ -492,6 +495,7 @@ function loginView() {
 function sessionsView() {
   let h = `<div class="t-head"><b>${SITE_NAME}</b><span class="spacer"></span><button class="btn ghost sm" data-act="logout">登出</button></div><div class="t-wrap">`;
   if (T.form) return h + CM.view(T.form) + `</div>`;
+  if (T.work && WorkDesk.S) return h + WorkDesk.view() + `</div>`;
   if (T.weakPin) h += `<div class="banner wait" style="margin-bottom:12px">目前的 PIN 不到 8 碼，比較好猜。請進任一堂課的「登入」分頁，在「更改老師 PIN」改成 8 碼以上。</div>`;
   h += CM.tiles();
   h += `<section class="t-sec"><h3>最近的課堂</h3><div class="t-list">${T.sessions.length ? T.sessions.map(s => `<div class="it"><span><b class="mono">${s.code}</b>　${esc(lessonFull(s.lesson))}　${esc(s.label)}<br><span class="small muted">${new Date(s.created_at).toLocaleString("zh-TW")}${s.active ? "" : "・已結束"}</span></span><span class="row">${nextFromList(s)}<a class="btn sm" href="?s=${s.id}">控制台</a><a class="btn sm ghost" href="?s=${s.id}&mode=screen" target="_blank" rel="opener">投影</a><button class="btn sm ghost" data-act="archive" data-id="${s.id}">移除</button></span></div>`).join("") : `<p class="muted small">還沒有課堂。</p>`}</div></section>`;
