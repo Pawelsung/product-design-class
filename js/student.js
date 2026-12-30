@@ -1527,26 +1527,23 @@ document.addEventListener("keydown", e => {
   e.preventDefault();
   document.querySelector(`[data-act="${action}"]`)?.click();
 });
-document.addEventListener("click", async e => {
-  const t = e.target.closest("[data-act]");
-  if (!t || t.disabled) return;
-  const a = t.dataset.act;
-  const login = generation;
+/* 按鈕 data-act="名稱" 對到動作表裡的同名函式。按下去依序查三張：不必上課中的 S_ENTRY、不讀草稿的 S_PAGE、會讀寫作答的 S_ANSWER。
+   參數都是按下當下的值；只認表裡自己的名稱，constructor 這類物件本來就有的不算。 */
+const hasAct = (table, name) => Object.prototype.hasOwnProperty.call(table, name);
+const S_ENTRY = {
   // 斷網時整頁重整可能連原本的畫面都沒了：改成重新連一次
-  if (a === "reload") { if (typeof navigator !== "undefined" && navigator.onLine === false) { loadingAt = 0; slowShown = false; poll(); render(true); return; } location.reload(); return; }
-  if (AFTER && (a === "code" || a === "changecode")) return; // 會動到上課用的代碼
-  if (a === "passretry") { S.phase = "loading"; render(true); poll(); return; }
-  if (a === "code") { switchClass(S.codeInput); poll(); return; }
-  if (a === "changecode") { KEY = ""; LS.del("lesson-class"); switchClass(""); return; }
-  if (a === "chooseseat") {
+  reload() { if (typeof navigator !== "undefined" && navigator.onLine === false) { loadingAt = 0; slowShown = false; poll(); render(true); return; } location.reload(); },
+  passretry() { S.phase = "loading"; render(true); poll(); },
+  code() { switchClass(S.codeInput); poll(); },
+  changecode() { KEY = ""; LS.del("lesson-class"); switchClass(""); },
+  chooseseat({ t }) {
     S.seatInput = t.dataset.v;
     S.msg = "";
     lastHTML = "";
     render(true);
     document.querySelector('[data-act="join"]')?.focus();
-    return;
-  }
-  if (a === "join") {
+  },
+  async join({ t, login }) {
     t.disabled = true;
     const r = await rpc("lesson_join", { p_code: CODE, p_seat: +S.seatInput, p_device: DEVICE });
     if (login !== generation) return;
@@ -1556,129 +1553,169 @@ document.addEventListener("click", async e => {
       S.msg = ""; poll();
     }
     else { lastHTML = ""; S.msg = joinError(r); render(true); }
-    return;
   }
+};
+const S_PAGE = {
+  linger({ t }) { S.linger = t.dataset.page; S.lastPage = S.linger; render(true); window.scrollTo(0, 0); },
+  // 課後頁翻頁：換頁走原本輪詢的路，打到一半的字照樣會存
+  async passgo({ t }) { AFTER.go(t.dataset.page); await poll(); },
+  passkeep({ p }) { settleClash(p, true); },
+  passtake({ p }) { settleClash(p, false); },
+  unlinger() { S.linger = null; S.lastPage = effPageId(); render(true); window.scrollTo(0, 0); },
+  async copy({ t }) {
+    const txt = t.dataset.text;
+    try { await navigator.clipboard.writeText(txt); toast("已複製問法"); }
+    catch (err) { toast(selectPrompt() ? "已經幫你選好文字。平板長按選起來的字再點「複製」；有鍵盤就按 Ctrl＋C。" : "沒有複製成功。請把上面的問法選起來：平板長按再點「複製」，有鍵盤就按 Ctrl＋C。"); }
+  },
+  async tool({ t, p }) { const tool = p.type === "login" ? loginTool() : toolOf(p); if (tool && tool.studentClick) await tool.studentClick(p, t, SAPI); }
+};
+// 手套挑戰的紀錄（glove）和卡住的原因（glovec）共用
+function gloveAnswer({ a, t, p, v }) {
+  // 本輪操作者填的紀錄自動記 op: true，老師和統計分得出是操作者自己說的
+  const r = +t.dataset.r, k = "r" + r, i = t.dataset.i, o = Object.assign({}, v[k]);
+  if (a === "glove") { o["a" + i] = t.dataset.v; if (t.dataset.v !== "卡住了") delete o["c" + i]; }
+  else { const cs = (o["c" + i] || []).filter(c => c !== t.dataset.v); if (cs.length === (o["c" + i] || []).length) cs.push(t.dataset.v); o["c" + i] = GLOVE_REASONS[+i].filter(c => cs.includes(c)); }
+  if (gloveOpOf(ps(p), mySeats(), r, S.group) === S.seat) o.op = true; else delete o.op;
+  v[k] = o; setVal(p, null, v); queueDraft(p); render(true);
+}
+const S_ANSWER = {
+  vote({ t, p }) { setVal(p, null, { choice: t.dataset.v }); save(p, null, true); },
+  send({ p }) { save(p, null, true); },
+  sendpart({ t, p }) {
+    // 需求清單只送寫了的那幾條，沒填的空格不要變成空白需求
+    if (t.dataset.part === "needs") { const ns = (val(p, "needs") || []).filter(n => (n.who || "").trim() && (n.need || "").trim()); if (ns.length) setVal(p, "needs", ns); }
+    save(p, t.dataset.part, true);
+  },
+  pick({ t, p, v }) { const i = v.order.indexOf(null); if (i >= 0) { v.order[i] = t.dataset.n; setVal(p, null, v); queueDraft(p); render(true); } },
+  unpick({ t, p, v }) { v.order[+t.dataset.i] = null; setVal(p, null, v); queueDraft(p); render(true); },
+  async sortsend({ p, v, key, login, stale }) {
+    // 排序只有兩次機會。先等已出發的草稿，避免它晚到而清掉伺服器的 last_req。
+    if (S.sortRequest?.busy) return;
+    const attempt = server(p)?.attempts?.length || 0;
+    const signature = JSON.stringify([key, attempt, v.order, v.desc]);
+    const req = S.sortRequest?.signature === signature ? S.sortRequest.id : uid();
+    const args = { p_code: CODE, p_device: DEVICE, p_order: v.order.slice(), p_desc: v.desc.slice(), p_req: req };
+    S.sortRequest = { signature, id: req, busy: true };
+    render(true);
+    const draft = pendingSaves.get(key);
+    if (draft) {
+      clearTimeout(draft.timer);
+      draft.timer = null;
+      if (draft.last) await draft.last;
+      else cancelSave(draft);
+    }
+    if (login !== generation) return;
+    if (stale() || !isEditor(p) || (server(p)?.attempts?.length || 0) !== attempt) {
+      S.sortRequest = null;
+      render(true);
+      return;
+    }
+    const r = await rpc("lesson_sort_submit", args);
+    if (login !== generation) return;
+    if (r?.ok && !stale()) await poll();
+    if (login !== generation) return;
+    S.sortRequest.busy = false;
+    render(true);
+    if (stale() || r?.ok) return;
+    toast(r?.error === "CLOSED" ? "老師已經結束作答。" : r?.error === "NO_TRIES" ? "兩次機會已經用完。" : "送出結果尚未確認，請再按一次。");
+    poll();
+  },
+  jv({ t, p, v }) { v.rows = v.rows || []; v.rows[+t.dataset.i] = Object.assign({}, v.rows[+t.dataset.i], { v: t.dataset.v }); setVal(p, null, v); queueDraft(p); render(true); },
+  prod({ t, p, v }) { v.product = Object.assign({}, v.product, { choice: t.dataset.v }); setVal(p, null, v); queueDraft(p); render(true); },
+  glove(x) { gloveAnswer(x); },
+  glovec(x) { gloveAnswer(x); },
+  async groupproduct({ t, p, stale }) {
+    if (!confirm(`確定全組都寫「${t.dataset.v}」嗎？選好後不能自己改。`)) return;
+    t.disabled = true;
+    const r = await rpc("lesson_save", { p_code: CODE, p_device: DEVICE, p_page: p.id, p_kind: "g", p_part: null, p_value: { groupProduct: t.dataset.v }, p_send: true, p_req: uid(), p_slot: p.slot });
+    if (stale()) return;
+    if (!r || !r.ok) { t.disabled = false; toast(r && r.error === "CLOSED" ? "老師還沒按開始。" : r && r.error === "NOT_REP" ? "產品要由代表選。" : "沒有選成功，請再按一次。"); }
+    poll();
+  },
+  unused({ t, p, v }) { v.unused = t.checked; setVal(p, null, v); queueDraft(p); render(true); },
+  async draw({ t, stale }) {
+    t.disabled = true;
+    const r = await rpc("lesson_draw_cards", { p_code: CODE, p_device: DEVICE, p_swap: null, p_reason: null, p_req: uid() });
+    if (stale()) return;
+    if (!r || !r.ok) { t.disabled = false; toast("抽卡失敗，請再按一次。"); }
+    poll();
+  },
+  async swap({ t, p, stale }) {
+    const sw = S.local[dkey(p, "swap")] || {};
+    t.disabled = true;
+    const r = await rpc("lesson_draw_cards", { p_code: CODE, p_device: DEVICE, p_swap: +sw.card, p_reason: sw.reason === "其他" ? "其他：" + sw.other : sw.reason, p_req: uid() });
+    if (stale()) return;
+    if (!r || !r.ok) { t.disabled = false; toast(r && r.error === "NO_SWAP" ? "已經換過一次了。" : "換卡失敗，請再按一次。"); }
+    poll();
+  },
+  addneed({ p }) { const n = (val(p, "needs") || []).slice(); n.push({}); setVal(p, "needs", n); queueDraft(p, "needs"); render(true); },
+  src({ t, p }) {
+    const n = (val(p, "needs") || []).slice(); const i = +t.dataset.i; const row = Object.assign({}, n[i]); const src = Object.assign({}, row.src);
+    if (t.dataset.t === "voice" || t.dataset.t === "role") {
+      const arr = (src[t.dataset.t] || []).slice(); const x = +t.dataset.v; const k = arr.indexOf(x);
+      if (t.checked && k < 0) arr.push(x); if (!t.checked && k >= 0) arr.splice(k, 1); src[t.dataset.t] = arr.sort((a, b) => a - b);
+    } else src[t.dataset.t] = t.checked;
+    row.src = src; n[i] = row; setVal(p, "needs", n); queueDraft(p, "needs");
+  },
+  aidel({ t, p }) { const ai = Object.assign({}, val(p, "ai")); const lines = (ai.lines || parseAILines(ai.raw)).slice(); lines.splice(+t.dataset.i, 1); ai.lines = lines; setVal(p, "ai", ai); queueDraft(p, "ai"); render(true); },
+  hand({ p }) { const ai = Object.assign({}, val(p, "ai")); ai.lines = ai.lines || parseAILines(ai.raw); ai.handed = true; setVal(p, "ai", ai); save(p, "ai", false); },
+  aij({ t, p }) { const j = Object.assign({}, val(p, "judge")); const l = t.dataset.l; j[l] = Object.assign({}, j[l], { [t.dataset.k]: t.dataset.v }); setVal(p, "judge", j); queueDraft(p, "judge"); render(true); },
+  tri({ t, p, v }) { v.c = t.dataset.v; setVal(p, null, v); queueDraft(p); render(true); },
+  pickl({ t, p, v }) { v.line = t.dataset.v; setVal(p, null, v); queueDraft(p); render(true); },
+  pickc({ t, p, v }) { v.c = t.dataset.v; setVal(p, null, v); queueDraft(p); render(true); },
+  /* 四學版 */
+  flip({ t, p }) { const f = (S.flip[p.id] || []).slice(), i = +t.dataset.i, k = f.indexOf(i); if (k >= 0) f.splice(k, 1); else f.push(i); S.flip[p.id] = f; render(true); },
+  wsqc({ t, p, v }) { v[t.dataset.k] = t.dataset.v; setVal(p, null, v); queueDraft(p); render(true); },
+  wsqo({ t, p, v }) { const a = Array.isArray(v[t.dataset.k]) ? v[t.dataset.k].slice() : [null, null, null, null, null, null]; const i = a.indexOf(null); if (i >= 0) { a[i] = t.dataset.n; v[t.dataset.k] = a; setVal(p, null, v); queueDraft(p); render(true); } },
+  wsqou({ t, p, v }) { const a = (v[t.dataset.k] || []).slice(); a[+t.dataset.i] = null; v[t.dataset.k] = a; setVal(p, null, v); queueDraft(p); render(true); },
+  star({ t, p, v }) { const a = (v.stars || p.items.map(() => 0)).slice(); a[+t.dataset.i] = +t.dataset.v; v.stars = a; setVal(p, null, v); queueDraft(p); render(true); },
+  ncpick({ t, p }) { setVal(p, "pick", +t.dataset.i); queueDraft(p, "pick"); render(true); },
+  ncchk({ t, p }) { const ck = Object.assign({}, val(p, "check")); const c = (ck.c || [false, false, false]).slice(); c[+t.dataset.i] = t.checked; ck.c = c; setVal(p, "check", ck); queueDraft(p, "check"); render(true); },
+  svr({ t, p, v }) { v[t.dataset.k] = t.dataset.v; setVal(p, null, v); queueDraft(p); render(true); },
+  svc({ t, p, v }) { const it = p.items.find(x => x.key === t.dataset.k), o = it.options[+t.dataset.i]; const a = (v[t.dataset.k] || []).filter(x => x !== o); if (t.checked) a.push(o); v[t.dataset.k] = it.options.filter(x => a.includes(x)); setVal(p, null, v); queueDraft(p); render(true); }
+};
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-act]");
+  if (!t || t.disabled) return;
+  const a = t.dataset.act;
+  const login = generation;
+  if (AFTER && (a === "code" || a === "changecode")) return; // 會動到上課用的代碼
+  if (hasAct(S_ENTRY, a)) { await S_ENTRY[a]({ t, login }); return; }
   if (S.phase !== "active") return;
   const p = curPage();
   const key = dkey(p);
   const stale = () => login !== generation || key !== dkey(p);
-  if (a === "linger") { S.linger = t.dataset.page; S.lastPage = S.linger; render(true); window.scrollTo(0, 0); return; }
-  // 課後頁翻頁：換頁走原本輪詢的路，打到一半的字照樣會存
-  if (a === "passgo") { AFTER.go(t.dataset.page); await poll(); return; }
-  if (a === "passkeep" || a === "passtake") { settleClash(p, a === "passkeep"); return; }
-  if (a === "unlinger") { S.linger = null; S.lastPage = effPageId(); render(true); window.scrollTo(0, 0); return; }
-  if (a === "copy") {
-    const txt = t.dataset.text;
-    try { await navigator.clipboard.writeText(txt); toast("已複製問法"); }
-    catch (err) { toast(selectPrompt() ? "已經幫你選好文字。平板長按選起來的字再點「複製」；有鍵盤就按 Ctrl＋C。" : "沒有複製成功。請把上面的問法選起來：平板長按再點「複製」，有鍵盤就按 Ctrl＋C。"); }
-    return;
-  }
-  if (a === "tool") { const tool = p.type === "login" ? loginTool() : toolOf(p); if (tool && tool.studentClick) await tool.studentClick(p, t, SAPI); return; }
+  if (hasAct(S_PAGE, a)) { await S_PAGE[a]({ t, p }); return; }
   const v = val(p);
-  fillDefaults(p, v);
-  switch (a) {
-    case "vote": setVal(p, null, { choice: t.dataset.v }); save(p, null, true); break;
-    case "send": save(p, null, true); break;
-    case "sendpart": {
-      // 需求清單只送寫了的那幾條，沒填的空格不要變成空白需求
-      if (t.dataset.part === "needs") { const ns = (val(p, "needs") || []).filter(n => (n.who || "").trim() && (n.need || "").trim()); if (ns.length) setVal(p, "needs", ns); }
-      save(p, t.dataset.part, true); break;
-    }
-    case "pick": { const i = v.order.indexOf(null); if (i >= 0) { v.order[i] = t.dataset.n; setVal(p, null, v); queueDraft(p); render(true); } break; }
-    case "unpick": v.order[+t.dataset.i] = null; setVal(p, null, v); queueDraft(p); render(true); break;
-    case "sortsend": {
-      // 排序只有兩次機會。先等已出發的草稿，避免它晚到而清掉伺服器的 last_req。
-      if (S.sortRequest?.busy) return;
-      const attempt = server(p)?.attempts?.length || 0;
-      const signature = JSON.stringify([key, attempt, v.order, v.desc]);
-      const req = S.sortRequest?.signature === signature ? S.sortRequest.id : uid();
-      const args = { p_code: CODE, p_device: DEVICE, p_order: v.order.slice(), p_desc: v.desc.slice(), p_req: req };
-      S.sortRequest = { signature, id: req, busy: true };
-      render(true);
-      const draft = pendingSaves.get(key);
-      if (draft) {
-        clearTimeout(draft.timer);
-        draft.timer = null;
-        if (draft.last) await draft.last;
-        else cancelSave(draft);
-      }
-      if (login !== generation) return;
-      if (stale() || !isEditor(p) || (server(p)?.attempts?.length || 0) !== attempt) {
-        S.sortRequest = null;
-        render(true);
-        return;
-      }
-      const r = await rpc("lesson_sort_submit", args);
-      if (login !== generation) return;
-      if (r?.ok && !stale()) await poll();
-      if (login !== generation) return;
-      S.sortRequest.busy = false;
-      render(true);
-      if (stale() || r?.ok) return;
-      toast(r?.error === "CLOSED" ? "老師已經結束作答。" : r?.error === "NO_TRIES" ? "兩次機會已經用完。" : "送出結果尚未確認，請再按一次。");
-      poll(); break;
-    }
-    case "jv": { v.rows = v.rows || []; v.rows[+t.dataset.i] = Object.assign({}, v.rows[+t.dataset.i], { v: t.dataset.v }); setVal(p, null, v); queueDraft(p); render(true); break; }
-    case "prod": v.product = Object.assign({}, v.product, { choice: t.dataset.v }); setVal(p, null, v); queueDraft(p); render(true); break;
-    case "glove": case "glovec": {
-      // 本輪操作者填的紀錄自動記 op: true，老師和統計分得出是操作者自己說的
-      const r = +t.dataset.r, k = "r" + r, i = t.dataset.i, o = Object.assign({}, v[k]);
-      if (a === "glove") { o["a" + i] = t.dataset.v; if (t.dataset.v !== "卡住了") delete o["c" + i]; }
-      else { const cs = (o["c" + i] || []).filter(c => c !== t.dataset.v); if (cs.length === (o["c" + i] || []).length) cs.push(t.dataset.v); o["c" + i] = GLOVE_REASONS[+i].filter(c => cs.includes(c)); }
-      if (gloveOpOf(ps(p), mySeats(), r, S.group) === S.seat) o.op = true; else delete o.op;
-      v[k] = o; setVal(p, null, v); queueDraft(p); render(true); break;
-    }
-    case "groupproduct": {
-      if (!confirm(`確定全組都寫「${t.dataset.v}」嗎？選好後不能自己改。`)) break;
-      t.disabled = true;
-      const r = await rpc("lesson_save", { p_code: CODE, p_device: DEVICE, p_page: p.id, p_kind: "g", p_part: null, p_value: { groupProduct: t.dataset.v }, p_send: true, p_req: uid(), p_slot: p.slot });
-      if (stale()) return;
-      if (!r || !r.ok) { t.disabled = false; toast(r && r.error === "CLOSED" ? "老師還沒按開始。" : r && r.error === "NOT_REP" ? "產品要由代表選。" : "沒有選成功，請再按一次。"); }
-      poll(); break;
-    }
-    case "unused": v.unused = t.checked; setVal(p, null, v); queueDraft(p); render(true); break;
-    case "draw": {
-      t.disabled = true;
-      const r = await rpc("lesson_draw_cards", { p_code: CODE, p_device: DEVICE, p_swap: null, p_reason: null, p_req: uid() });
-      if (stale()) return;
-      if (!r || !r.ok) { t.disabled = false; toast("抽卡失敗，請再按一次。"); }
-      poll(); break;
-    }
-    case "swap": {
-      const sw = S.local[dkey(p, "swap")] || {};
-      t.disabled = true;
-      const r = await rpc("lesson_draw_cards", { p_code: CODE, p_device: DEVICE, p_swap: +sw.card, p_reason: sw.reason === "其他" ? "其他：" + sw.other : sw.reason, p_req: uid() });
-      if (stale()) return;
-      if (!r || !r.ok) { t.disabled = false; toast(r && r.error === "NO_SWAP" ? "已經換過一次了。" : "換卡失敗，請再按一次。"); }
-      poll(); break;
-    }
-    case "addneed": { const n = (val(p, "needs") || []).slice(); n.push({}); setVal(p, "needs", n); queueDraft(p, "needs"); render(true); break; }
-    case "src": {
-      const n = (val(p, "needs") || []).slice(); const i = +t.dataset.i; const row = Object.assign({}, n[i]); const src = Object.assign({}, row.src);
-      if (t.dataset.t === "voice" || t.dataset.t === "role") {
-        const arr = (src[t.dataset.t] || []).slice(); const x = +t.dataset.v; const k = arr.indexOf(x);
-        if (t.checked && k < 0) arr.push(x); if (!t.checked && k >= 0) arr.splice(k, 1); src[t.dataset.t] = arr.sort((a, b) => a - b);
-      } else src[t.dataset.t] = t.checked;
-      row.src = src; n[i] = row; setVal(p, "needs", n); queueDraft(p, "needs"); break;
-    }
-    case "aidel": { const ai = Object.assign({}, val(p, "ai")); const lines = (ai.lines || parseAILines(ai.raw)).slice(); lines.splice(+t.dataset.i, 1); ai.lines = lines; setVal(p, "ai", ai); queueDraft(p, "ai"); render(true); break; }
-    case "hand": { const ai = Object.assign({}, val(p, "ai")); ai.lines = ai.lines || parseAILines(ai.raw); ai.handed = true; setVal(p, "ai", ai); save(p, "ai", false); break; }
-    case "aij": { const j = Object.assign({}, val(p, "judge")); const l = t.dataset.l; j[l] = Object.assign({}, j[l], { [t.dataset.k]: t.dataset.v }); setVal(p, "judge", j); queueDraft(p, "judge"); render(true); break; }
-    case "tri": v.c = t.dataset.v; setVal(p, null, v); queueDraft(p); render(true); break;
-    case "pickl": v.line = t.dataset.v; setVal(p, null, v); queueDraft(p); render(true); break;
-    case "pickc": v.c = t.dataset.v; setVal(p, null, v); queueDraft(p); render(true); break;
-    /* 四學版 */
-    case "flip": { const f = (S.flip[p.id] || []).slice(), i = +t.dataset.i, k = f.indexOf(i); if (k >= 0) f.splice(k, 1); else f.push(i); S.flip[p.id] = f; render(true); break; }
-    case "wsqc": v[t.dataset.k] = t.dataset.v; setVal(p, null, v); queueDraft(p); render(true); break;
-    case "wsqo": { const a = Array.isArray(v[t.dataset.k]) ? v[t.dataset.k].slice() : [null, null, null, null, null, null]; const i = a.indexOf(null); if (i >= 0) { a[i] = t.dataset.n; v[t.dataset.k] = a; setVal(p, null, v); queueDraft(p); render(true); } break; }
-    case "wsqou": { const a = (v[t.dataset.k] || []).slice(); a[+t.dataset.i] = null; v[t.dataset.k] = a; setVal(p, null, v); queueDraft(p); render(true); break; }
-    case "star": { const a = (v.stars || p.items.map(() => 0)).slice(); a[+t.dataset.i] = +t.dataset.v; v.stars = a; setVal(p, null, v); queueDraft(p); render(true); break; }
-    case "ncpick": setVal(p, "pick", +t.dataset.i); queueDraft(p, "pick"); render(true); break;
-    case "ncchk": { const ck = Object.assign({}, val(p, "check")); const c = (ck.c || [false, false, false]).slice(); c[+t.dataset.i] = t.checked; ck.c = c; setVal(p, "check", ck); queueDraft(p, "check"); render(true); break; }
-    case "svr": v[t.dataset.k] = t.dataset.v; setVal(p, null, v); queueDraft(p); render(true); break;
-    case "svc": { const it = p.items.find(x => x.key === t.dataset.k), o = it.options[+t.dataset.i]; const a = (v[t.dataset.k] || []).filter(x => x !== o); if (t.checked) a.push(o); v[t.dataset.k] = it.options.filter(x => a.includes(x)); setVal(p, null, v); queueDraft(p); render(true); break; }
-  }
+  fillDefaults(p, v);   // 這兩行會補預設值，不認得的動作也要走到
+  if (hasAct(S_ANSWER, a)) await S_ANSWER[a]({ a, t, p, v, key, login, stale });
 });
+/* 欄位 data-bind="名稱"。回傳 true 表示自己存好了；其他的改完 v，由監聽最後存成草稿。不能寫成 async：Promise 不等於 true，會多存一次 */
+const S_INPUT = {
+  wall({ t, v }) { v.text = t.value; },
+  sortdesc({ t, v }) { v.desc[+t.dataset.i] = t.value; },
+  jbasis({ t, v }) { v.rows[+t.dataset.i] = Object.assign({}, v.rows[+t.dataset.i], { basis: t.value }); },
+  jto({ t, v }) { v.rows[+t.dataset.i] = Object.assign({}, v.rows[+t.dataset.i], { to: t.value }); },
+  jrew({ t, v }) { v.rows[+t.dataset.i] = Object.assign({}, v.rows[+t.dataset.i], { rewrite: t.value }); },
+  f({ t, v }) {
+    const [k, sub] = t.dataset.k.split(".");
+    if (k === "product") v.product = Object.assign({}, v.product, { other: t.value });
+    else if (sub !== undefined) { const arr = (v[k] || []).slice(); arr[+sub] = t.value; v[k] = arr; }
+    else v[k] = t.value;
+  },
+  fb({ t, v }) { const a = (v.a || []).slice(); a[+t.dataset.i] = t.value; v.a = a; },
+  voice({ t, v }) { const a = (v.a || []).slice(); a[+t.dataset.i] = t.value; v.a = a; },
+  need({ t, p }) { const n = (val(p, "needs") || []).slice(); n[+t.dataset.i] = Object.assign({}, n[+t.dataset.i], { [t.dataset.k]: t.value }); setVal(p, "needs", n); queueDraft(p, "needs"); refreshButtons(); return true; },
+  airaw({ e, t, p }) { const ai = Object.assign({}, val(p, "ai")); ai.raw = t.value; ai.lines = parseAILines(t.value); setVal(p, "ai", ai); queueDraft(p, "ai"); if (!composing && /^insertFrom(Paste|Drop)/.test(e.inputType || "")) render(true); else { pendingRender = true; refreshButtons(); } return true; },
+  triwhy({ t, v }) { v.why = t.value; },
+  wsq({ t, v }) { v[t.dataset.k] = t.value; },
+  wsqsp({ t, v }) { v[t.dataset.k] = Object.assign({}, v[t.dataset.k], { [t.dataset.f]: t.value }); },
+  rsug({ t, v }) { v.suggest = t.value; },
+  svt({ t, v }) { v[t.dataset.k] = t.value; },
+  fsrc({ t, v }) { const a = (v.needSrc || []).slice(); a[+t.dataset.i] = t.value; v.needSrc = a; },
+  ncsug({ t, p }) { const ck = Object.assign({}, val(p, "check"), { suggest: t.value }); setVal(p, "check", ck); queueDraft(p, "check"); refreshButtons(); return true; },
+  pickwhy({ t, v }) { v.why = t.value; }
+};
 document.addEventListener("input", e => {
   const t = e.target, b = t.dataset.bind;
   if (!b) return;
@@ -1689,37 +1726,11 @@ document.addEventListener("input", e => {
   if (S.phase !== "active") return;
   const p = curPage();
   if (b === "swap") { const key = dkey(p, "swap"); const sw = Object.assign({ card: "", reason: "", other: "" }, S.local[key]); sw[t.dataset.k] = t.value; S.local[key] = sw; if (t.tagName === "SELECT") render(true); else refreshButtons(); return; }
-  let part = null;
   const v = val(p);
   fillDefaults(p, v);
-  switch (b) {
-    case "wall": v.text = t.value; break;
-    case "sortdesc": v.desc[+t.dataset.i] = t.value; break;
-    case "jbasis": v.rows[+t.dataset.i] = Object.assign({}, v.rows[+t.dataset.i], { basis: t.value }); break;
-    case "jto": v.rows[+t.dataset.i] = Object.assign({}, v.rows[+t.dataset.i], { to: t.value }); break;
-    case "jrew": v.rows[+t.dataset.i] = Object.assign({}, v.rows[+t.dataset.i], { rewrite: t.value }); break;
-    case "f": {
-      const [k, sub] = t.dataset.k.split(".");
-      if (k === "product") v.product = Object.assign({}, v.product, { other: t.value });
-      else if (sub !== undefined) { const arr = (v[k] || []).slice(); arr[+sub] = t.value; v[k] = arr; }
-      else v[k] = t.value;
-      break;
-    }
-    case "fb": { const a = (v.a || []).slice(); a[+t.dataset.i] = t.value; v.a = a; break; }
-    case "voice": { const a = (v.a || []).slice(); a[+t.dataset.i] = t.value; v.a = a; break; }
-    case "need": { part = "needs"; const n = (val(p, "needs") || []).slice(); n[+t.dataset.i] = Object.assign({}, n[+t.dataset.i], { [t.dataset.k]: t.value }); setVal(p, "needs", n); queueDraft(p, "needs"); refreshButtons(); return; }
-    case "airaw": { part = "ai"; const ai = Object.assign({}, val(p, "ai")); ai.raw = t.value; ai.lines = parseAILines(t.value); setVal(p, "ai", ai); queueDraft(p, "ai"); if (!composing && /^insertFrom(Paste|Drop)/.test(e.inputType || "")) render(true); else { pendingRender = true; refreshButtons(); } return; }
-    case "triwhy": v.why = t.value; break;
-    case "wsq": v[t.dataset.k] = t.value; break;
-    case "wsqsp": v[t.dataset.k] = Object.assign({}, v[t.dataset.k], { [t.dataset.f]: t.value }); break;
-    case "rsug": v.suggest = t.value; break;
-    case "svt": v[t.dataset.k] = t.value; break;
-    case "fsrc": { const a = (v.needSrc || []).slice(); a[+t.dataset.i] = t.value; v.needSrc = a; break; }
-    case "ncsug": { const ck = Object.assign({}, val(p, "check"), { suggest: t.value }); setVal(p, "check", ck); queueDraft(p, "check"); refreshButtons(); return; }
-    case "pickwhy": v.why = t.value; break;
-  }
-  setVal(p, part, v);
-  queueDraft(p, part);
+  if (hasAct(S_INPUT, b) && S_INPUT[b]({ e, t, p, v }) === true) return;
+  setVal(p, null, v);
+  queueDraft(p, null);
   if (t.tagName === "SELECT") render(true); else refreshButtons();
 });
 document.addEventListener("change", e => { if (e.target.tagName === "SELECT" && e.target.dataset.bind) { /* input 已處理 */ } });
