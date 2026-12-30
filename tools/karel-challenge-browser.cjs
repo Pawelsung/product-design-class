@@ -182,15 +182,19 @@ const assert=require('node:assert/strict')
    assert.deepEqual(await f.locator('#results button').allInnerTexts(),sizes.map((z,j)=>'× 地圖 '+(j+1)))
    // 單獨執行某一張：用的是那一張自己的過關條件
    await f.locator('#speed').selectOption('0')
+   // 要真的做一個指令，才看得出每張地圖的條件；什麼都沒做時，每張都只會說「Karel 沒有動」
+   const editor=f.locator('.CodeMirror')
+   await editor.evaluate(n=>n.CodeMirror.setValue('def main():\n    turn_left()\n'))
    const said=[]
    for(const j of sizes.keys()){
     await f.locator('#map').selectOption(String(j))
     await f.locator('#run').click()
     await f.locator('#message.bad').waitFor()
     said.push(await f.locator('#message').innerText())
-    assert.match(said[j],/^座標 \(\d+,\d+\) 應有 \d+ 個 Beeper，目前有 \d+ 個。$/)
+    assert.match(said[j],/^(座標 \(\d+,\d+\) 應有 \d+ 個 Beeper，目前有 \d+ 個。|請停在 .*)$/)
    }
    if(differ)assert.notEqual(said[0],said[1],title+'：兩張地圖的條件不一樣')
+   await editor.evaluate((n,c)=>n.CodeMirror.setValue(c),starter)
    // 繳交（沒過）：前面幾題已繳交的結果不變，下一題不會打開
    const before=(await s.evaluate(pid=>JSON.parse(localStorage.getItem('pdc-demo-db')).responses.find(r=>r.page===pid).sent,pid))
    await f.locator('#submit').click()
@@ -214,8 +218,8 @@ const assert=require('node:assert/strict')
   await ctx.close()
  }
 
- // 第 5–8 節沒有挑戰題：Lab 裡沒有分頁
- for(const n of [5,6,7,8]){
+ // 第 5–8 節（作業）：基本題有小步驟，挑戰題先鎖著
+ for(const [n,parts] of [[5,2],[6,2],[7,2],[8,5]]){
   const ctx=await fresh(),t=await ctx.newPage(),s=await ctx.newPage(),pid='kl'+n+'-1'
   await t.goto(base+'teacher.html?demo=1')
   const session=await t.evaluate(async([lesson,pid])=>{
@@ -225,7 +229,10 @@ const assert=require('node:assert/strict')
   await s.goto(base+'index.html?c='+session.code+'&seat=1')
   await s.locator('[data-op="start"]').click()
   await s.frameLocator('.kl-dialog iframe').locator('#message').filter({hasText:'準備就緒'}).waitFor()
-  assert.equal(await s.frameLocator('.kl-dialog iframe').locator('#tabs').count(),0,'第 '+n+' 節不該有分頁')
+  const lab=s.frameLocator('.kl-dialog iframe')
+  assert.equal(await lab.locator('#tabs [data-part]').count(),parts,'第 '+n+' 節的分頁數')
+  assert.equal(await lab.locator('#tabs [data-part]:disabled').count(),parts-1,'第 '+n+' 節的挑戰題要先鎖著')
+  assert.ok(await lab.locator('#steps li').count()>=4,'第 '+n+' 節要有小步驟')
   await ctx.close()
  }
  assert.deepEqual(errors,[])

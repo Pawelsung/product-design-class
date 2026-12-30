@@ -569,9 +569,11 @@ function descRef(codes, used, title) {
   return `<details class="box ref" open><summary>${esc(title)}</summary><div class="stack" style="margin-top:8px">${codes.map(c => { const at = used ? used.indexOf(c) : -1; return `<div class="soft small"><b>${c}</b>　${esc(DESC_CARDS[c])}${at >= 0 ? `<span class="chip">放在第 ${at + 1} 格</span>` : ""}</div>`; }).join("")}</div></details>`;
 }
 
+/* 登入頁也能放工具的東西：這門課的工具有「作業」（Karel），就把自己的作業連結放在登入成功的下面 */
+function loginTool() { return typeof TOOLS !== "undefined" && LESSONS[lessonNo()].pages.some(p => p.type === "karel") && TOOLS.karel && TOOLS.karel.homework ? TOOLS.karel : null; }
 function body(p) {
   switch (p.type) {
-    case "login": return coverCard(lessonNo(), S.session.label, `<div class="cv-ok">登入成功：你是第 ${S.group} 組 ${S.seat} 號<br><span>畫面會自動跟著老師換頁</span></div>`);
+    case "login": return coverCard(lessonNo(), S.session.label, `<div class="cv-ok">登入成功：你是第 ${S.group} 組 ${S.seat} 號<br><span>畫面會自動跟著老師換頁</span></div>`) + (loginTool() ? loginTool().homework(SAPI) : "");
     case "vote": return voteView(p);
     case "wall": return wallView(p);
     case "reveal": return revealView(p);
@@ -1161,7 +1163,7 @@ document.addEventListener("click", async e => {
     catch (err) { const el = document.getElementById("ai-prompt"); const rg = document.createRange(); rg.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(rg); toast("請按 Ctrl＋C 複製"); }
     return;
   }
-  if (a === "tool") { const tool = toolOf(p); if (tool && tool.studentClick) await tool.studentClick(p, t, SAPI); return; }
+  if (a === "tool") { const tool = p.type === "login" ? loginTool() : toolOf(p); if (tool && tool.studentClick) await tool.studentClick(p, t, SAPI); return; }
   const v = val(p);
   fillDefaults(p, v);
   switch (a) {

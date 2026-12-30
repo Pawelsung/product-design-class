@@ -95,4 +95,11 @@ body:not(.screen):not(:has(.notebook)) {
   & .t-wrap > .t-sec:first-child > h2 { margin-top:2px; }
   & a.btn { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
   & a.btn.block { display:flex; }
+
+  /* 我的班級 → Karel 作業 */
+  & .wd-item h3 .chip { vertical-align:2px; }
+  & .wd-item label { display:inline-flex; align-items:center; gap:8px; }
+  & .wd-item .btn[hidden] { display:none; }
+  & .wd-sum p { margin:0; line-height:2.1; }
+  & .wd-code { white-space:pre-wrap; overflow-wrap:anywhere; background:#fffdf5; border:1px solid var(--line); border-radius:10px; padding:12px; font:500 15px/1.7 var(--mono); }
 }
