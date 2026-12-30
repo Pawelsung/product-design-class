@@ -200,14 +200,14 @@ function visibleGlobals(file) {
    每一條都要寫清楚「為什麼不會在沒有它的那一頁執行到」。寫之前先確認真的有防護；
    沒有防護就是真的錯，要改程式，或列到最下面的「已知問題」。
    清單要短（測試限制 40 條以內）；用不到的條目測試會抓出來。 */
-const TEACHER_ONLY_HALF = "只在 FocusTeacher 那一半用；FocusTeacher 只有 js/teacher.js 會呼叫（學生頁用的是 FocusStudent）";
+const TEACHER_ONLY_HALF = "只在 FocusTeacher 那一半用；FocusTeacher 只有老師頁的 js/teacher.js 和 js/teacher-*.js 會呼叫（學生頁用的是 FocusStudent）";
 const SKETCH_STUDENT_ONLY = "只有學生端的函式會用到（student、studentMount、studentClick，以及只有 js/student.js 會呼叫的 clearToolLocal 收尾）；老師頁沒有載 js/sketch.js，也不會走到這些函式";
 const GUARDED = {
   "js/demo.js": {
-    T: "DEMO_TOOLS.panel 只有 js/teacher.js 會呼叫；另一處在 [data-demo] 按鈕的點擊處理裡，那些按鈕只出現在老師控制台的示範工具",
+    T: "DEMO_TOOLS.panel 只有 js/teacher-class.js 會呼叫；另一處在 [data-demo] 按鈕的點擊處理裡，那些按鈕只出現在老師控制台的示範工具",
     curP: "同上，[data-demo=sim] 按鈕只在老師控制台",
     refresh: "同上，[data-demo] 按鈕只在老師控制台",
-    recOn: "只在 DEMO_TOOLS.panel 裡用（只有 js/teacher.js 會呼叫），而且先判斷 typeof recOn === \"function\""
+    recOn: "只在 DEMO_TOOLS.panel 裡用（只有 js/teacher-class.js 會呼叫），而且先判斷 typeof recOn === \"function\""
   },
   "js/error-log.js": {
     S: "包在 try { … } catch 裡，而且先判斷 w.view === \"student\"；讀不到就不記課堂資訊",
@@ -227,7 +227,7 @@ const GUARDED = {
     SK: "先判斷 typeof SK !== \"undefined\"；畫板程式是登入後才載，載好以後才換成不存檔的版本",
     SKAPI: "同上，先判斷 typeof SKAPI !== \"undefined\""
   },
-  "js/teacher.js": {
+  "js/teacher-class.js": {
     DEMO_TOOLS: "先判斷 if (window.DEMO_TOOLS)；js/demo.js 只在本機預覽才載入"
   },
   "js/tools/karel.js": {
