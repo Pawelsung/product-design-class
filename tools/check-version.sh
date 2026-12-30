@@ -1,6 +1,6 @@
 #!/bin/bash
 # 檢查改了 css／js 之後有沒有更新網頁的 ?v= 版本號（忘了更新，學生平板會一直用舊檔）。
-# 要檢查的網頁列在 tools/pages.sh：index.html、teacher.html、try.html、try-student.html、karel/notes.html。
+# 要檢查的網頁列在 tools/pages.sh：index.html、teacher.html、try.html、try-student.html、hw.html、karel/index.html、karel/notes.html。
 # 用法：
 #   bash tools/check-version.sh            檢查這次要 commit 的變更（pre-commit 用）
 #   bash tools/check-version.sh origin/main 檢查目前分支相對 origin/main 的所有變更（PR 檢查用）
@@ -30,13 +30,12 @@ if [ -n "$stray" ]; then
   echo "  請把它加進 tools/pages.sh 的 pages，或把那一頁的 ?v= 拿掉（不帶 ?v= 的檔案會在背景自動更新）" >&2; exit 1
 fi
 
-# 3. 改了 css／js（js/vendor 有固定版本號，不算）卻沒換版本號。
-#    karel/ 自己的檔案在網頁裡沒帶 ?v=，會在背景自動更新，不必換版本號。
+# 3. 改了 css／js 或 karel 自己的檔案（Lab、講義），卻沒換版本號。第三方檔有固定版本號，不算；網頁本身不帶版本號，也不算。
 if [ $# -ge 1 ]; then
   if ! base=$(git merge-base "$1" HEAD 2>/dev/null); then echo "（找不到比較基準 $1，略過版本號檢查）" >&2; exit 0; fi
   diff=(git diff "$base" HEAD); before="$base:"; after="HEAD:"
 else diff=(git diff --cached); before="HEAD:"; after=":"; fi
-changed=$("${diff[@]}" --name-only -- css js | grep -Ev "$vendor_re" || true)
+changed=$("${diff[@]}" --name-only -- css js karel | grep -Ev "$vendor_re|\.html$" || true)
 [ -z "$changed" ] && exit 0
 # 比的是版本號本身有沒有換：只在網頁裡多寫一行舊版本號（例如加一支新程式）不算更新
 vers_at() {

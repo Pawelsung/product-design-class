@@ -112,6 +112,9 @@ async function loadSessions() {
   await CM.load();
   if (token !== T.token) return;
   T.phase = "sessions"; render(true);
+  // 從課堂控制台按「開放與進度」過來（?w=班級代號）：直接打開那一班的作業
+  const c = tq.get("w") && !T.work && CM.classes.find(x => x.class_key === tq.get("w") && !x.archived_at);
+  if (c) WorkDesk.open(c);
 }
 /* 老師改過的課程名稱（課堂清單、控制台標頭、開課畫面都用）；讀不到就用 catalog.js 的原名 */
 function loadCourseNames() {
@@ -127,9 +130,9 @@ function leaveSession() {
   liveAt = 0; livePage = liveStart = undefined;
 }
 function logout() {
-  leaveSession();
+  leaveSession(); if (typeof WorkDesk !== "undefined") WorkDesk.S = null;
   TeacherToken.del();
-  Object.assign(T, { token: null, tokens: null, pin: "", phase: "login", sessions: [], form: null });
+  Object.assign(T, { token: null, tokens: null, pin: "", phase: "login", sessions: [], form: null, work: false });
   render(true);
 }
 /* 等伺服器回應的期間可能已經登出或換了一堂課，回應只能用在原本那一堂 */
@@ -489,7 +492,7 @@ function toolLive() {
   const tp = curP(), tool = toolOf(tp);
   if (tool && tool.live) try { tool.live(tp, PS(tp.id), TAPI); } catch (err) { console.error(err); }
 }
-function render(force) { renderMain(force); toolLive(); }
+function render(force) { renderMain(force); toolLive(); if (typeof StudentView !== "undefined") StudentView.sync(); }
 function renderMain(force) {
   if (CM.dragging && !force) { renderLive(); return; }
   if (T.mode === "screen" && T.phase === "screen") {
@@ -624,6 +627,7 @@ function loginView() {
 function sessionsView() {
   let h = `<div class="t-head"><b>${SITE_NAME}</b><span class="spacer"></span><button class="btn ghost sm" data-act="logout">登出</button></div><div class="t-wrap">`;
   if (T.form) return h + CM.view(T.form) + `</div>`;
+  if (T.work && WorkDesk.S) return h + WorkDesk.view() + `</div>`;
   if (T.weakPin) h += `<div class="banner wait" style="margin-bottom:12px">目前的 PIN 不到 8 碼，比較好猜。請進任一堂課的「登入」分頁，在「更改老師 PIN」改成 8 碼以上。</div>`;
   h += CM.tiles();
   if (TRY_ENTRY && !window.TRY) h += tryEntry();
@@ -1133,7 +1137,7 @@ function attendanceBox() {
       return `<button data-act="attend" data-v="${n}" class="${k}${ask ? " ask" : ""}" aria-label="${n} 號，${k === "off" ? "缺席" : k === "on" ? "已登入" : "待登入"}${ask ? "，有平板等待允許" : ""}，${seatDevices(n).length ? "點一下開選單" : k === "off" ? "點一下改成出席" : "點一下改成缺席"}">${n}</button>`;
     }).join("")}</div>
     <p class="att-key small"><span><i class="on"></i>已登入</span><span><i class="wait"></i>待登入</span><span><i class="off"></i>缺席</span></p>
-    <p class="small muted">點灰色或虛線：切換缺席、出席。<br>點綠色：登出平板，或改成缺席。</p></section>${seatSheet()}`;
+    <p class="small muted">點灰色或虛線：切換缺席、出席。<br>點綠色：看他的畫面、登出平板，或改成缺席。</p></section>${seatSheet()}`;
 }
 const seatDevices = n => T.devices.filter(d => d.seat === n && d.status !== "revoked");
 // 點到有平板的座號：從下方滑出小選單
@@ -1143,6 +1147,7 @@ function seatSheet() {
   const dev = (d, v, cls, label) => `<button class="btn ${cls}" data-act="dev" data-d="${esc(d.device)}" data-v="${v}">${label}</button>`;
   let body = `<p>${here ? `第 ${groupsMap()[n]} 組` : "缺席"}・${on ? `已登入，最後連線 ${fmtClock(on.seen_ms)}` : "還沒登入"}</p>`;
   devs.filter(d => d.status === "pending").forEach(d => { body += `<p><b>有另一台平板要用這個座號登入。</b></p><div class="row">${dev(d, "allow", "go", "允許，換成這台")}${dev(d, "deny", "ghost", "不允許")}</div>`; });
+  if (devs.length && here) body += `<button class="btn block" data-student-view="${n}">看他的畫面</button><p class="small">看得到他在哪一頁、存了什麼，只能看。不要在投影上打開。</p>`;
   if (on) body += dev(on, "logout", "block", "登出平板") + `<p class="small">輸錯座號時用。登出後，學生可以重新輸入座號。</p>`;
   body += `<button class="btn block" data-act="setatt" data-v="${n}" data-on="${here ? "" : "1"}">${here ? "改成缺席" : "改成出席"}</button>${here ? `<p class="small">${on ? "會一起登出平板，" : ""}已經寫的作答會保留。</p>` : ""}`;
   return `<dialog class="nb-sheet" aria-labelledby="sheet-title"><div class="nb-sheet-head"><h2 id="sheet-title">${n} 號</h2><button data-act="dismiss" aria-label="關閉">${nbIcon("close")}</button></div><div class="nb-body">${body}</div></dialog>`;
@@ -1253,7 +1258,7 @@ function dataTab() {
   // 產品設計（和課程目錄裡沒有的舊課）照舊用 recPanel()；其他課程等開關打開才換成新的（開關在 js/records-data.js）
   const course = courseOfLesson(T.session.lesson), design = course?.id === "g9-design";
   const record = course && !design && recOn("course") ? RC.panel() : `<div class="t-sec"><h3>下課後：學習紀錄（第 1、2 節合併）</h3>${recPanel()}</div>`;
-  return `${makeupOn("pass") ? makeupBox() : ""}${record}${design && recOn("score") ? RC.scorePanel() : ""}
+  return `${typeof WorkDesk !== "undefined" ? WorkDesk.entry(T.session) : ""}${makeupOn("pass") ? makeupBox() : ""}${record}${design && recOn("score") ? RC.scorePanel() : ""}
     <div class="t-sec"><h3>下課後：離開紀錄</h3>${FocusTeacher.record()}</div>
     <div class="t-sec"><h3>下課後：下載作答資料（CSV，可用 Excel 開）</h3><div class="row"><button class="btn" data-act="csv" data-v="${p.id}" ${dis(!REC.exporting)}>這一頁（${p.id}）</button><button class="btn" data-act="csv" data-v="" ${dis(!REC.exporting)}>這一節全部</button></div>${REC.exporting === "csv" ? `<p class="small" role="status">讀取最新作答中…</p>` : ""}${REC.csvError ? `<p class="small" role="alert">${esc(REC.csvError)}</p>` : ""}</div>${recOn("compare") ? RCMP.panel() : ""}${makeupOn("late") ? lateBox() : ""}${overviewBox()}${sketchOn() ? SKWALL.drive.panel(TAPI) : ""}`;
 }
@@ -1432,6 +1437,7 @@ function backupBeforeReset(pageId) {
 }
 
 /* ---------- 投影 ---------- */
+const stViewBtn = () => typeof StudentView !== "undefined" ? StudentView.button() : ""; // js/student-view.js
 function screenView() {
   if (!T.session) return `<div class="sc"><p>${T.net ? "連線中…" : "網路中斷，重新連線中…"}</p></div>`;
   const p = curP(), x = PS(p.id);
@@ -1445,7 +1451,7 @@ function screenView() {
   h += `<div class="sc-body">${screenBody(p, x)}</div>`;
   const k = st().pick;
   if (k && k.page === p.id) h += `<div class="sc-pick ${k.help ? "help" : ""}"><span>隨機點將${k.color && COLORS[k.color] ? `・選${COLORS[k.color].label}的人` : ""}</span><b>第 ${k.g} 組　${k.seat} 號</b><small>${k.help ? "求救中：組員可以補充 30 秒" : "組員不能代答，可以喊一次「求救」"}</small></div>`;
-  h += `<div class="sc-foot"><span>${esc(L().title)}　${esc(L().book)}</span>${FocusTeacher.screen()}<span>${esc(T.session.class_label)}　${todayZh()}</span></div></div>`;
+  h += `<div class="sc-foot"><span>${esc(L().title)}　${esc(L().book)}</span>${FocusTeacher.screen()}${stViewBtn()}<span>${esc(T.session.class_label)}　${todayZh()}</span></div></div>`;
   h += `<div class="sc-overlay err" id="netbar" ${T.net ? "hidden" : ""}>網路中斷，重新連線中…</div>`;
   return h;
 }
@@ -1457,7 +1463,7 @@ function loginScreen(p) {
   try { const q = qrcode(0, "M"); q.addData(url); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); } catch (e) { qr = ""; }
   const Lx = L();
   return `<div class="sc sc-cover">
-    <div class="cv-row"><span class="cv-chip">${esc(Lx.chip)}</span><span class="cv-date">${todayZh()}</span></div>
+    <div class="cv-row"><span class="cv-chip">${esc(Lx.chip)}</span>${stViewBtn()}<span class="cv-date">${todayZh()}</span></div>
     <div class="cv-main">
       <div class="cv-left">
         <h1 class="cv-title">${titleBreak(p.title)}</h1>

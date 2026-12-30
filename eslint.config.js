@@ -124,11 +124,11 @@ const asGlobals = names => Object.fromEntries([...names].map(name => [name, "wri
 const readText = file => { try { return fs.readFileSync(path.join(ROOT, file), "utf8"); } catch { return ""; } };
 
 // ── 哪一頁載入哪些檔 ──
-// 專案根目錄的每個 .html：<script src="js/…"> 就是那一頁一開始載入的檔案（always）。
+// 專案根目錄的每個 .html：<script src="js/…"> 就是那一頁一開始載入的檔案（always）；作業頁（hw.html）另外載 karel/course.js。
 // 用 document.write 寫出來的那幾支（結尾是 <\/script>，示範模式，只在本機預覽載入）算「不一定有」（maybe）。
 function pageScripts(html) {
   const always = [], maybe = [];
-  for (const m of readText(html).matchAll(/<script\b[^>]*?\bsrc="(js\/[^"?]+\.js)(?:\?[^"]*)?"[^>]*>(<\\\/script>)?/g))
+  for (const m of readText(html).matchAll(/<script\b[^>]*?\bsrc="((?:js|karel)\/[^"?]+\.js)(?:\?[^"]*)?"[^>]*>(<\\\/script>)?/g))
     if (!m[1].startsWith("js/vendor/")) (m[2] ? maybe : always).push(m[1]);
   return { always, maybe };
 }
@@ -223,8 +223,16 @@ const GUARDED = {
   "js/sw-register.js": {
     S: "studentIdle() 先判斷 typeof S === \"undefined\" 就回傳 false，而且整段包在 try 裡"
   },
+  "js/student-preview.js": {
+    SK: "先判斷 typeof SK !== \"undefined\"；畫板程式是登入後才載，載好以後才換成不存檔的版本",
+    SKAPI: "同上，先判斷 typeof SKAPI !== \"undefined\""
+  },
   "js/teacher.js": {
     DEMO_TOOLS: "先判斷 if (window.DEMO_TOOLS)；js/demo.js 只在本機預覽才載入"
+  },
+  "js/tools/karel.js": {
+    CODE: "hwAsk() 先判斷 typeof DEVICE === \"undefined\" 就停；CODE 和 DEVICE 都在 js/student.js，只有學生頁有",
+    DEVICE: "同上，就是用它判斷是不是學生頁"
   },
   "js/tools/research.js": {
     runPagers: "先判斷 typeof runPagers === \"function\"（投影的翻頁，只有老師頁有）",

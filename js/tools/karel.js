@@ -1,6 +1,6 @@
 /* iframe 只負責編輯、執行與自測。登入、作答權限和儲存全部由課堂處理。
    一頁的作答是一包資料：{code, result, at, draft, extra: {c1: {code, result, at, draft}, c2: {…}}}
-   最外層是基本題（舊資料 {code, result} 就是它），extra 是挑戰題；那一頁寫了 challenges: 2 才有。每一題：
+   最外層是基本題（舊資料 {code, result} 就是它），extra 是挑戰題；那一頁寫了 challenges（幾題，最多 4）才有。每一題：
      code、result、at ＝已繳交的程式、自測結果、繳交時間（at 是毫秒）
      draft            ＝繳交之後又改、還沒再交的程式；和已繳交的一樣就不存
      還沒交過的題目只有 {code: 草稿, result: ""}，沒有 at
@@ -8,8 +8,8 @@
    誰交了、過了沒、能不能開下一題，一律只看已繳交的那一包（sentOf）。 */
 (() => {
   let active;
-  const NAME={base:"基本題",c1:"挑戰一",c2:"挑戰二"};
-  const ids=p=>["base","c1","c2"].slice(0,1+Math.max(0,Math.min(2,Math.floor(+p.challenges||0))));
+  const NAME={base:"基本題",c1:"挑戰一",c2:"挑戰二",c3:"挑戰三",c4:"挑戰四"};
+  const ids=p=>["base","c1","c2","c3","c4"].slice(0,1+Math.max(0,Math.min(4,Math.floor(+p.challenges||0))));
   const slot=(v,id)=>(id==="base"?v:v?.extra?.[id])||null;
   // 已繳交的版本（傳進來的要是已繳交的那一包）。舊資料只有基本題，沒有 at。
   const sentOf=(v,id)=>{const s=slot(v,id);return s&&typeof s.code==="string"&&(id==="base"||s.at!=null)?s:null};
@@ -51,15 +51,29 @@
     if(new TextEncoder().encode(JSON.stringify(value)).length>60000)return {id,error:(ids(p).length>1?"幾題的程式加起來太長":"程式太長")+"，尚未儲存"};
     return {id,value,result};
   }
+  /* 老師示範寫的程式存在這台電腦（這個瀏覽器），每一題各存一份：關掉再開、換一堂課都還在。
+     不放進課堂資料：學生的平板讀得到課堂資料，示範的答案會外流。存不進去（無痕視窗、空間滿）就照舊不存。 */
+  const DEMO_KEY="kl-demo";
+  const demoAll=()=>{try{const v=JSON.parse(localStorage.getItem(DEMO_KEY));return v&&typeof v==="object"?v:{}}catch{return {}}};
+  const demoCode=(p,id)=>{const c=demoAll()[p.id+":"+id];return typeof c==="string"?c:undefined};
+  function saveDemo(p,id,code){
+    if(!ids(p).includes(id)||typeof code!=="string"||code.length>30000)return false;
+    try{const v=demoAll();v[p.id+":"+id]=code;localStorage.setItem(DEMO_KEY,JSON.stringify(v));return true}catch{return false}
+  }
   // 平板會先用存在本機的舊版 Lab，背景才換新；進到有 Karel 的課堂就先問一次，學生按「開啟」時多半已經是新版。
   const WEB=typeof fetch==="function"&&typeof location!=="undefined"&&/^https?:$/.test(location.protocol||"");
-  if(WEB)for(const f of ["index.html","app.js","course.js","worker.js","engine.py","class.css"])fetch("karel/"+f).catch(()=>{});
+  if(WEB)fetch("karel/index.html").then(r=>r.text()).then(t=>{
+    // Lab 的檔案都帶版本號（?v=），從它自己的網頁讀，新舊檔案不會混在一起
+    const v=(t.match(/app\.js(\?v=[\d-]+)/)||[])[1]||"";
+    for(const f of ["app.js","course.js","class.css","style.css","worker.js","engine.py","worlds.json"])fetch("karel/"+f+v).catch(()=>{});
+  }).catch(()=>{});
   /* Lab 要用的大檔（Python 執行環境約 14 MB、程式編輯器）：學生還在登入、等開課、聽講解時先在背景抓進離線快取（sw.js），
      按「開啟 Karel Lab」時就不用全班同時現場下載。小的排前面，最大的排最後。
      - 等頁面閒下來才開始，一次只抓一個，不搶課堂自己的連線
      - 這台裝置的快取裡已經有的就跳過（sw.js 把 karel/pyodide、karel/codemirror 當成固定內容，存過不會再抓）
-     - 沒有離線快取（本機預覽、sw.js 還沒接手）或開了省流量就不抓；抓不到就停，等學生真的開 Lab 時再照原本的方式載入 */
-  const WARM=["style.css","worlds.json","codemirror/lib/codemirror.css","codemirror/mode/python/python.js","codemirror/lib/codemirror.js",
+     - 沒有離線快取（本機預覽、sw.js 還沒接手）或開了省流量就不抓；抓不到就停，等學生真的開 Lab 時再照原本的方式載入
+     - 只在課堂頁做。作業頁（hw.html）常是在家用手機開，可能只是看截止時間，不要先用掉他 14 MB 的行動網路 */
+  const WARM=["codemirror/lib/codemirror.css","codemirror/mode/python/python.js","codemirror/lib/codemirror.js",
     "pyodide/pyodide.js","pyodide/pyodide-lock.json","pyodide/pyodide.asm.js","pyodide/python_stdlib.zip","pyodide/pyodide.asm.wasm"];
   async function warm(){
     for(const f of WARM){
@@ -73,7 +87,7 @@
       }catch{return}
     }
   }
-  if(WEB&&typeof caches!=="undefined"&&typeof navigator!=="undefined"&&navigator.serviceWorker&&!navigator.connection?.saveData){
+  if(WEB&&!/\/hw(\.html)?$/.test(location.pathname||"")&&typeof caches!=="undefined"&&typeof navigator!=="undefined"&&navigator.serviceWorker&&!navigator.connection?.saveData){
     const sw=navigator.serviceWorker;
     const later=()=>typeof requestIdleCallback==="function"?requestIdleCallback(()=>{warm()},{timeout:10000}):setTimeout(warm,3000);
     if(sw.controller)later();else sw.addEventListener("controllerchange",later,{once:true});
@@ -121,7 +135,7 @@
     frame.src=notes?"karel/notes.html?task="+p.task:"karel/index.html";
     document.body.appendChild(box);
     box.showModal();
-    status.textContent=notes?"互動講義":demo?"教師示範，不送出":"課堂作答";
+    status.textContent=notes?"互動講義":demo?"教師示範，不送出。程式會存在這台電腦":"課堂作答";
   }
   window.addEventListener("message",async e=>{
     const a=active;
@@ -137,14 +151,21 @@
     if(kind==="ready"){
       a.frame.contentDocument.body.style.fontFamily=getComputedStyle(document.body).fontFamily;
       const list=ids(p), cur=demo?null:api.val(p), row=demo?null:api.server(p);
-      const init={kind:"init",demo,task:p.task,code:draftOf(cur,"base")};
+      const codeOf=id=>demo?demoCode(p,id):draftOf(cur,id);
+      const init={kind:"init",demo,task:p.task,code:codeOf("base")};
       // 有挑戰題的頁面才給 work：每一題的草稿和已繳交的結果，Lab 靠它決定哪幾題打開
-      if(list.length>1)init.work=Object.fromEntries(list.map(id=>{const s=sentOf(row?.sent,id);return [id,{code:draftOf(cur,id),sent:s?{code:s.code,result:String(s.result||"")}:null}]}));
+      if(list.length>1)init.work=Object.fromEntries(list.map(id=>{const s=sentOf(row?.sent,id);return [id,{code:codeOf(id),sent:s?{code:s.code,result:String(s.result||"")}:null}]}));
       e.source.postMessage(init,location.origin);
       return;
     }
     if(a.sending)return;
-    if(demo||!["draft","send"].includes(kind))return;
+    if(demo){
+      if(kind!=="draft")return;
+      const id=e.data.id==null?"base":e.data.id, ok=saveDemo(p,id,e.data.code);
+      e.source.postMessage({kind:"ack",id,ok,sent:false,message:ok?"已存在這台電腦":"這台電腦存不進去"},location.origin);
+      return;
+    }
+    if(!["draft","send"].includes(kind))return;
     const sent=kind==="send", got=receive(p,api.server(p),api.val(p),e.data,Date.now());
     if(!got)return;
     const {id,value}=got;
@@ -178,9 +199,51 @@
   const seat=r=>+r.owner.slice(1);
   // 某一個挑戰題全部通過的座號
   const cleared=(rows,id)=>rows.filter(r=>passed(sentOf(r.sent,id)?.result)).map(seat).sort((m,n)=>m-n);
+  // 今天的地圖：學生進 Lab 之前、實作時抬頭看投影，都看得到要做成什麼樣子
+  const mapArt=p=>p.art&&typeof ART!=="undefined"&&ART[p.art]?'<div class="rsl-fig kl-map">'+ART[p.art]+'</div>':"";
   const act=(op,title,extra="")=>'<button class="btn sm" data-act="tool" data-op="'+op+'" '+extra+'>'+title+'</button>';
+  /* 作業（一整份、一題一題開放）：上課時，平板替自己的座號拿回家用的連結和任務碼。老師一題都還沒開放就什麼都不顯示。
+     登入頁和第 5–8 節的實作頁都看得到。 */
+  const HW=toolLocal({at:0,r:null,show:false});
+  const hwUrl=key=>new URL("hw.html",location.href).href.split(/[?#]/)[0]+"#k="+encodeURIComponent(key);
+  const when=ms=>new Date(ms).toLocaleString("zh-TW",{month:"numeric",day:"numeric",weekday:"short",hour:"2-digit",minute:"2-digit",hour12:false});
+  function hwAsk(api){
+    // 拿不到（還沒開放、網路不穩）就隔一分鐘再問；拿到以後五分鐘更新一次進度
+    if(typeof DEVICE==="undefined"||HW.busy||Date.now()-HW.at<(HW.r?.ok?300000:60000))return;
+    HW.busy=true;HW.at=Date.now();
+    const seat=api.S.seat;
+    rpc("lesson_work_issue",{p_code:CODE,p_device:DEVICE,p_work:"karel-1"}).then(r=>{
+      HW.busy=false;
+      if(api.S.seat!==seat)return;   // 等回應時換人登入了，不能把前一位的連結給他
+      const had=HW.r?.ok;
+      if(r?.ok||["NOT_OPEN","NO_CLASS"].includes(r?.error))HW.r=r;
+      if(had||HW.r?.ok)api.render(true);
+    });
+  }
+  // QR Code 的程式只有老師頁預先載入，學生按了「回家接著寫」才下載
+  function qrLib(){
+    return typeof qrcode==="function"?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement("script");s.src="js/vendor/qrcode-1.4.4.min.js";s.onload=ok;s.onerror=()=>{s.remove();no()};document.head.appendChild(s)});
+  }
+  const hwQr=url=>{try{const q=qrcode(0,"M");q.addData(url);q.make();return q.createSvgTag({cellSize:6,margin:16,scalable:true})}catch(e){return ""}};
+  function homework(api){
+    hwAsk(api);
+    const h=HW.r;
+    if(!h?.ok)return "";
+    const open=h.items.filter(x=>x.gate==="open"), left=open.filter(x=>x.state!=="pass"), due=left.map(x=>x.until).filter(Boolean).sort((a,b)=>a-b)[0];
+    const say=!open.length?"現在沒有開放的題目。":!left.length?"開放的 "+open.length+" 題都通過了。":"開放 "+open.length+" 題，還有 "+left.length+" 題沒通過"+(due?"，最近的截止時間是 "+when(due):"")+"。";
+    if(!HW.show)return '<div class="card kl-hw"><h2>Karel 作業一</h2><p>'+esc(say)+'</p><p>'+act("hw-show","回家接著寫")+'</p></div>';
+    const qr=typeof qrcode==="function"?hwQr(hwUrl(h.key)):"";
+    return '<div class="card kl-hw">'+(qr?'<div class="kl-hw-qr" role="img" aria-label="你的作業 QR Code">'+qr+'</div>':"")+
+      '<div><h2>Karel 作業一・'+esc(h.seat)+' 號</h2><p>'+esc(say)+'</p><p>用手機掃 QR Code。用電腦的話，打開 <b>'+esc(new URL("hw.html",location.href).href.replace(/^https?:\/\//,"").split(/[?#]/)[0])+'</b>，輸入任務碼：</p>'+
+      '<p class="kl-hw-code">'+esc(String(h.code).replace(/^(.{4})/,"$1 "))+'</p><p class="muted">把任務碼抄在聯絡簿上。這是你自己的，不要給別人。</p><p>'+act("hw-copy","複製連結")+"　"+act("hw-hide","收起來")+'</p></div></div>';
+  }
+  async function hwClick(op,api){
+    if(op==="hw-copy"){try{await navigator.clipboard.writeText(hwUrl(HW.r.key));api.toast("已複製你的作業連結")}catch{api.toast("沒有複製成功，請掃 QR Code 或抄任務碼")}return}
+    if(op==="hw-show"){await qrLib().catch(()=>{});HW.show=true;api.render(true)}
+    if(op==="hw-hide"){HW.show=false;api.render(true)}
+  }
   registerTool("karel",{
-    answerable:true,
+    answerable:true, homework, hwClick,
     student(p,api){
       const sent=api.server(p)?.sent, list=ids(p);
       let state=sent?'<p>已繳交 · '+esc(sent.result||"")+'</p>':"";
@@ -190,12 +253,12 @@
         state=(done.length?'<p>已繳交 · '+esc(done.map(id=>NAME[id]+" "+(sentOf(sent,id).result||"")).join("・"))+'</p>':"")+
           (!next?'<p>'+list.length+' 題都通過了！</p>':next!=="base"&&api.isOpen(p)?'<p>下一題是「'+NAME[next]+'」，進 Karel Lab 繼續挑戰。</p>':"");
       }
-      return '<section class="kl-page" data-kl-page="'+p.id+'"><p>'+esc(p.question)+'</p>'+
+      return '<section class="kl-page" data-kl-page="'+p.id+'">'+mapArt(p)+'<p>'+esc(p.question)+'</p>'+
         act("notes",sent?"講義與我的程式":"先讀互動講義")+"　"+
         (api.isOpen(p)?act("start","開啟 Karel Lab"):'<p>目前未開放作答</p>')+
-        state+api.statusBox(p)+'</section>';
+        state+api.statusBox(p)+(p.task>=4?homework(api):"")+'</section>';
     },
-    studentClick(p,el,api){if(el.dataset.op==="notes")return launch(p,api,false,true);if(el.dataset.op==="start"&&api.isOpen(p))launch(p,api,false)},
+    studentClick(p,el,api){if(/^hw-/.test(el.dataset.op))return hwClick(el.dataset.op,api);if(el.dataset.op==="notes")return launch(p,api,false,true);if(el.dataset.op==="start"&&api.isOpen(p))launch(p,api,false)},
     dock(p,x){
       return act("notes","互動講義")+act("demo","示範程式")+(x.klHash?act("hide","收回投影"):"");
     },
@@ -207,7 +270,9 @@
       const more=r=>extra.map(id=>[id,sentOf(r.sent,id)]).filter(([,s])=>s);
       const pass=rows.filter(r=>passed(r.sent.result)).map(seat), fail=rows.filter(r=>!passed(r.sent.result)).map(seat);
       const done=new Set(rows.map(seat)), none=api.seats().map(Number).filter(n=>!done.has(n));
-      return '<div class="t-sec kl-page" data-kl-page="'+p.id+'"><strong>程式檢閱 · '+rows.length+' 份</strong>'+
+      const key=api.T?.session?.state?.classKey;
+      return (p.task>=4&&key?'<div class="t-sec"><p>這一題也是 Karel 作業一的第 '+(p.task-3)+' 題，學生在家可以接著寫同一份程式。</p><div class="row"><a class="btn sm" target="_blank" rel="noopener" href="teacher.html?w='+encodeURIComponent(key)+'">開放與截止時間</a></div></div>':"")+
+        '<div class="t-sec kl-page" data-kl-page="'+p.id+'"><strong>程式檢閱 · '+rows.length+' 份</strong>'+
         '<p class="kl-sum"><span class="chip ok">全部通過 '+pass.length+' 人</span> '+esc(list(pass))+'<br><span class="chip warn">還沒通過 '+fail.length+' 人</span> '+esc(list(fail))+'<br><span class="chip">還沒交 '+none.length+' 人</span> '+esc(list(none))+
         extra.map(id=>{const a=cleared(rows,id);return '<br><span class="chip ok">'+NAME[id]+'通過 '+a.length+' 人</span> '+esc(list(a))}).join("")+'</p>'+
         '<p>投影前請確認程式與註解沒有個人資訊。成績來自學生自測。</p>'+
@@ -237,7 +302,7 @@
       const rows=submitted(p,api);
       const versions=rows.map(r=>Number(r.sent_ms)).join("-");
       return '<section class="kl-page" data-kl-page="'+p.id+'">'+
-        (x.klHash?'<div id="kl-preview" data-hash="'+esc(x.klHash)+'" data-versions="'+versions+'">核對作品版本中…</div>':'<p>'+esc(p.question)+'</p>')+
+        (x.klHash?'<div id="kl-preview" data-hash="'+esc(x.klHash)+'" data-versions="'+versions+'">核對作品版本中…</div>':mapArt(p)+'<p>'+esc(p.question)+'</p>')+
         '<p>已繳交 '+rows.length+' / '+api.seats().length+ids(p).slice(1).map(id=>'　'+NAME[id]+'通過 '+cleared(rows,id).length+' 人').join("")+'　'+act("notes","互動講義")+act("demo","開啟示範")+'</p></section>';
     },
     async screenMount(p,x,api){
@@ -271,7 +336,7 @@
       for(let i=1;i<step&&i<=n;i++)(d.extra||(d.extra={}))["c"+i]={code,result:"1 / 1 通過",at};
       return d;
     },
-    ids, sentOf, draftOf, unlocked, pack, receive,
-    css:'.kl-sum{line-height:2}.kl-part{margin:12px 0 4px}.kl-page pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:45vh;overflow:auto;text-align:left}.kl-dialog{width:98vw;max-width:98vw;height:96vh;max-height:96vh;border:0;padding:0;border-radius:14px;background:#faf9f4;color:inherit}.kl-dialog::backdrop{background:#10251daa}.kl-dialog>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 12px;height:52px}.kl-dialog iframe{display:block;border:0;width:100%;height:calc(100% - 52px)}.kl-dialog span{font-size:.85rem}'
+    ids, sentOf, draftOf, unlocked, pack, receive, demoCode, saveDemo,
+    css:'.kl-hw{display:flex;gap:8px 20px;flex-wrap:wrap;align-items:center;margin-top:18px;text-align:left}.kl-hw>div:last-child{flex:1;min-width:240px}.kl-hw h2{margin:0;flex:1 0 100%}.kl-hw>p{margin:0}.kl-hw>p:nth-child(2){flex:1}.kl-hw-qr{width:190px;height:190px;flex:none;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--white)}.kl-hw-qr svg{width:100%;height:100%;display:block}.kl-hw-code{font-family:var(--mono);font-size:1.7rem;font-weight:700;letter-spacing:.12em;margin:6px 0}.kl-map{max-width:640px}.rs-mycode .rsl-code{max-height:40vh;overflow:auto}.kl-sum{line-height:2}.kl-part{margin:12px 0 4px}.kl-page pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:45vh;overflow:auto;text-align:left}.kl-dialog{width:98vw;max-width:98vw;height:96vh;max-height:96vh;border:0;padding:0;border-radius:14px;background:#faf9f4;color:inherit}.kl-dialog::backdrop{background:#10251daa}.kl-dialog>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 12px;height:52px}.kl-dialog iframe{display:block;border:0;width:100%;height:calc(100% - 52px)}.kl-dialog span{font-size:.85rem}'
   });
 })();

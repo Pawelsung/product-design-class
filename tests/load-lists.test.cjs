@@ -17,6 +17,8 @@ const ROOT = path.join(__dirname, "..");
 const exists = file => fs.existsSync(path.join(ROOT, file));
 const PAGES = fs.readdirSync(ROOT).filter(f => f.endsWith(".html")).sort();   // 專案根目錄的每一張網頁
 const STUDENT = ["index.html", "try-student.html"], TEACHER = ["teacher.html", "try.html"], CLASS_PAGES = [...STUDENT, ...TEACHER];
+const HOMEWORK = "hw.html";   // Karel 作業頁：回家用自己的連結開，不進課堂，只借用一部分共用檔
+const VERSIONED = [...CLASS_PAGES, HOMEWORK];   // 帶版本號、有離線快取、有本機示範模式的網頁
 const PRIVATE = "js/demo-private.js";   // 只在老師電腦，不進版本庫
 
 /* 網頁裡提到的每一支程式與樣式，照出現的順序（註解不算；document.write 寫出來的也算，demo: true） */
@@ -56,11 +58,11 @@ test("每一張網頁提到的本站程式與樣式都在，同一頁不重複�
   }
 });
 
-test("課堂的四張網頁：自己的程式與樣式每一支都帶版本號（漏一支，更新時新舊會混著用），第三方檔不帶", () => {
-  for (const page of CLASS_PAGES) for (const r of refs(page).filter(x => x.own))
+test("課堂的四張網頁和作業頁：自己的程式與樣式每一支都帶版本號（漏一支，更新時新舊會混著用），第三方檔不帶", () => {
+  for (const page of VERSIONED) for (const r of refs(page).filter(x => x.own))
     assert.equal(/\?v=\d{8}-\d+$/.test(r.url), !r.file.startsWith("js/vendor/"), `${page}：${r.url}`);
   // 其餘的網頁不在 tools/pages.sh 的清單裡，一支都不帶
-  for (const page of PAGES.filter(p => !CLASS_PAGES.includes(p))) for (const r of refs(page).filter(x => x.own)) assert.doesNotMatch(r.url, /\?v=/, `${page}：${r.url}`);
+  for (const page of PAGES.filter(p => !VERSIONED.includes(p))) for (const r of refs(page).filter(x => x.own)) assert.doesNotMatch(r.url, /\?v=/, `${page}：${r.url}`);
 });
 
 test("學生頁和老師頁共用的程式，載入的先後順序一樣；畫板預覽頁借用的也照同樣的順序", async () => {
@@ -74,9 +76,9 @@ test("學生頁和老師頁共用的程式，載入的先後順序一樣；畫�
   assert.deepEqual(common(preview, late), common(late, preview), "sketch-preview.html 和學生頁（登入後）");
 });
 
-test("離線快取的註冊（sw-register.js）排在四張課堂網頁的最後一支；預覽頁和 QR 頁不註冊", () => {
-  for (const page of CLASS_PAGES) assert.equal(pageScripts(page).at(-1), "js/sw-register.js", page);
-  for (const page of PAGES.filter(p => !CLASS_PAGES.includes(p))) assert.ok(!pageScripts(page).includes("js/sw-register.js"), page);
+test("離線快取的註冊（sw-register.js）排在四張課堂網頁和作業頁的最後一支；預覽頁和 QR 頁不註冊", () => {
+  for (const page of VERSIONED) assert.equal(pageScripts(page).at(-1), "js/sw-register.js", page);
+  for (const page of PAGES.filter(p => !VERSIONED.includes(p))) assert.ok(!pageScripts(page).includes("js/sw-register.js"), page);
 });
 
 test("示範模式：老師頁只比學生頁多了畫板假資料；試上頁載的是同一批，多一支 try.js", () => {
@@ -94,8 +96,8 @@ test("示範模式：老師頁只比學生頁多了畫板假資料；試上頁�
   }
 });
 
-test("示範模式只在本機載入：四張課堂網頁用 document.write 寫的那一行，條件都是同一個，正式網域進不去", () => {
-  const conds = CLASS_PAGES.map(page => {
+test("示範模式只在本機載入：四張課堂網頁和作業頁用 document.write 寫的那一行，條件都是同一個，正式網域進不去", () => {
+  const conds = VERSIONED.map(page => {
     const lines = read(page).split("\n").filter(l => l.includes("document.write("));
     assert.equal(lines.length, 1, page + " 應該只有一行");
     const m = /if \(\/(.+)\/\.test\(location\.hostname\)\) document\.write\(/.exec(lines[0]);
@@ -183,7 +185,7 @@ test("sw.js 的快取規則認得每一頁真的會載的檔：都會存；帶�
 test("宙黑體每一頁用同一個固定版本（sw.js 存過就不再問，版本不同會各存一份）", () => {
   const used = new Map();
   for (const page of PAGES) for (const r of refs(page)) if (/zev-hei-tc/.test(r.url)) used.set(page, r.url);
-  assert.deepEqual([...used.keys()], [...CLASS_PAGES, "sketch-preview.html"].sort());
+  assert.deepEqual([...used.keys()], [...VERSIONED, "sketch-preview.html"].sort());
   assert.equal(new Set(used.values()).size, 1, [...used].map(x => x.join("：")).join("\n"));
   const version = /@(\d+\.\d+\.\d+)\//.exec([...used.values()][0]);
   assert.ok(version, "網址要寫明版本號，不能用 latest");

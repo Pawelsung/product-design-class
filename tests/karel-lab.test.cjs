@@ -48,7 +48,8 @@ function page(o = {}) {
     notes: () => tool.studentClick(P, { dataset: { op: "notes" } }, api),
     demo: () => tool.teacherClick(P, { dataset: { op: "demo" } }, api),
     mutate: () => observers.filter(x => x.on).forEach(x => x.f()),
-    switchUser: () => locals.forEach(f => f())
+    // 照 js/tools.js 的 clearToolLocal()：函式就叫用，物件就清空
+    switchUser: () => locals.forEach(o => { if (typeof o === "function") o(); else Object.keys(o).forEach(k => delete o[k]); })
   };
 }
 // Lab 傳來一次草稿；synced＝課堂已經把這一份存到平台上
@@ -173,8 +174,10 @@ test("老師的示範視窗被關掉：不提示", async () => {
 /* ---------- 二、背景預抓 ---------- */
 
 const BASE = "https://school.test/class/";
-const SMALL = ["index.html", "app.js", "course.js", "worker.js", "engine.py", "class.css"].map(f => "karel/" + f);
-const WARM = ["style.css", "worlds.json", "codemirror/lib/codemirror.css", "codemirror/mode/python/python.js", "codemirror/lib/codemirror.js",
+const V = "?v=20260102-3";
+const OWN = ["app.js", "course.js", "class.css", "style.css", "worker.js", "engine.py", "worlds.json"];   // Lab 自己的小檔，都帶版本號
+const SMALL = ["index.html", ...OWN.map(f => f + V)].map(f => "karel/" + f);
+const WARM = ["codemirror/lib/codemirror.css", "codemirror/mode/python/python.js", "codemirror/lib/codemirror.js",
   "pyodide/pyodide.js", "pyodide/pyodide-lock.json", "pyodide/pyodide.asm.js", "pyodide/python_stdlib.zip", "pyodide/pyodide.asm.wasm"].map(f => BASE + "karel/" + f);
 
 // 載入 karel.js，記下它發了哪些請求。o：controller（sw.js 已經接手）、cached（快取裡已有的網址）、idle（有沒有 requestIdleCallback）、fail（哪個網址抓不到）
@@ -188,10 +191,11 @@ function loadPage(o = {}) {
     TextEncoder, console, URL, JSON,
     MutationObserver: class { observe() {} disconnect() {} },
     document: { getElementById: () => ({}), querySelector: () => ({}), createElement: () => ({ querySelector: () => ({}), remove() {}, showModal() {} }), body: { appendChild() {} } },
-    location: { origin: "https://school.test", protocol: o.protocol || "https:", href: BASE + "index.html?code=ABCD" },
+    location: { origin: "https://school.test", protocol: o.protocol || "https:", href: BASE + (o.page || "index.html") + "?code=ABCD", pathname: "/class/" + (o.page || "index.html") },
     window: { addEventListener() {} }, navigator: nav,
     fetch: url => {
       calls.push(String(url));
+      if (url === "karel/index.html") return Promise.resolve({ ok: true, text: async () => `<script defer src="./app.js${V}"></script>` });
       if (!/^https:/.test(url)) return Promise.reject(new Error("小檔的請求在這裡不重要"));
       if (o.fail && url.endsWith(o.fail)) return o.fail404 ? Promise.resolve({ ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) }) : Promise.reject(new TypeError("Failed to fetch"));
       flying++; maxFlying = Math.max(maxFlying, flying);
@@ -210,7 +214,7 @@ function loadPage(o = {}) {
   return { calls, warmCalls, idle, timers, swListeners, bodies, drain, sandbox, get maxFlying() { return maxFlying; } };
 }
 
-test("預抓：載入當下只問原本那六個小檔，大檔等頁面閒下來才開始", async () => {
+test("預抓：載入當下只問 Lab 的網頁和它的小檔（照網頁寫的版本號），大檔等頁面閒下來才開始", async () => {
   const w = loadPage();
   await settle();
   assert.deepStrictEqual(w.calls, SMALL, "載入當下的請求");
@@ -248,7 +252,7 @@ test("預抓：抓不到（斷網或回錯誤）就安靜停下，不往下抓�
   for (const fail404 of [false, true]) {
     const w = loadPage({ fail: "codemirror/lib/codemirror.css", fail404 });
     w.idle[0].f(); await w.drain();
-    assert.deepStrictEqual(w.warmCalls(), WARM.slice(0, 3), "停在抓不到的那一個");
+    assert.deepStrictEqual(w.warmCalls(), WARM.slice(0, 1), "停在抓不到的那一個");
   }
 });
 
@@ -262,8 +266,8 @@ test("預抓：sw.js 還沒接手這一頁時先等，接手後才開始；本�
   assert.deepStrictEqual(w.warmCalls(), WARM);
 });
 
-test("預抓：沒有離線快取、沒有 service worker、開了省流量、或用 file: 開，都不抓", async () => {
-  for (const o of [{ noCaches: true }, { noSW: true }, { saveData: true }, { protocol: "file:" }]) {
+test("預抓：沒有離線快取、沒有 service worker、開了省流量、用 file: 開、或是作業頁（在家用手機開），都不抓", async () => {
+  for (const o of [{ noCaches: true }, { noSW: true }, { saveData: true }, { protocol: "file:" }, { page: "hw.html" }]) {
     const w = loadPage(o);
     assert.strictEqual(w.idle.length + w.timers.length, 0, JSON.stringify(o) + " 不排預抓");
     await settle(); assert.deepStrictEqual(w.warmCalls(), []);
@@ -281,13 +285,16 @@ test("預抓到一半學生開了 Lab：停下來，不和 Lab 同時下載同�
 
 test("預抓的清單和 Lab 實際會載入的檔對得上，而且檔案都在", () => {
   const html = fs.readFileSync(root + "karel/index.html", "utf8");
-  const used = [...html.matchAll(/(?:href|src)="\.\/((?:codemirror|pyodide)[^"]+|style\.css)"/g)].map(m => m[1]);
-  assert.ok(used.length >= 4, "index.html 裡找得到編輯器的檔");
+  const used = [...html.matchAll(/(?:href|src)="\.\/((?:codemirror|pyodide)[^"]+)"/g)].map(m => m[1]);
+  assert.ok(used.length >= 3, "index.html 裡找得到編輯器的檔");
+  const own = [...html.matchAll(/(?:href|src)="\.\/([\w.-]+\.(?:js|css))\?v=/g)].map(m => m[1]);
+  assert.ok(own.length >= 4); for (const f of own) assert.ok(OWN.includes(f), "Lab 用到的 " + f + " 在小檔清單裡");
+  for (const f of OWN) assert.ok(fs.existsSync(root + "karel/" + f), "karel/" + f + " 存在");
   const list = WARM.map(u => u.slice((BASE + "karel/").length));
   for (const f of used) assert.ok(list.includes(f), "Lab 用到的 " + f + " 在預抓清單裡");
   for (const f of list) assert.ok(fs.existsSync(root + "karel/" + f), "karel/" + f + " 存在");
   assert.match(fs.readFileSync(root + "karel/worker.js", "utf8"), /importScripts\('\.\/pyodide\/pyodide\.js'\)/, "worker 從 karel/pyodide 載入 Python");
-  assert.match(fs.readFileSync(root + "karel/app.js", "utf8"), /fetch\('\.\/worlds\.json'\)/, "Lab 會讀 worlds.json");
+  assert.match(fs.readFileSync(root + "karel/app.js", "utf8"), /fetch\('\.\/worlds\.json'\+version\)/, "Lab 會讀 worlds.json");
   // 大檔要被 sw.js 當成固定內容，否則每次開 Lab 都會在背景重抓一次
   const sw = fs.readFileSync(root + "sw.js", "utf8");
   assert.match(sw, /PINNED_LOCAL = \/\\\/karel\\\/\(pyodide\|codemirror\)\\\/\//, "sw.js 把 karel/pyodide、karel/codemirror 當成固定內容");

@@ -25,7 +25,7 @@ function ownPages() {
 
 test("兩支腳本都讀同一份網頁清單", () => {
   for (const f of ["tools/bump-version.sh", "tools/check-version.sh"]) assert.match(read(f), /source tools\/pages\.sh/, f);
-  for (const p of ["index.html", "teacher.html", "try.html", "try-student.html", "karel/notes.html"]) assert.ok(listed.includes(p), p + " 要在清單裡");
+  for (const p of ["index.html", "teacher.html", "try.html", "try-student.html", "hw.html", "karel/index.html", "karel/notes.html"]) assert.ok(listed.includes(p), p + " 要在清單裡");
   for (const p of listed) assert.ok(fs.existsSync(path.join(root, p)), "清單裡的 " + p + " 不存在");
 });
 
@@ -67,7 +67,7 @@ function repo(t) {
   write(dir, "karel/notes.html", `<link rel="stylesheet" href="../css/style.css?${v}"><link rel="stylesheet" href="notes.css">`);
   // 清單裡其他的網頁（例如 try.html）也要有，不然 bump 會因為找不到檔案失敗；以後清單變長不用改這裡
   for (const p of listed) if (!fs.existsSync(path.join(dir, p))) write(dir, p, `<script src="js/common.js?${v}"></script>`);
-  write(dir, "karel/index.html", `<script src="./app.js"></script>`);
+  write(dir, "karel/index.html", `<script src="./app.js?${v}"></script>`);
   write(dir, "karel/app.js", "1");
   write(dir, "karel/codemirror/demo.html", `<script src="x.js?${v}"></script>`);
   write(dir, "css/style.css", "a{}");
@@ -139,15 +139,29 @@ test("check：只在網頁多寫一行舊版本號不算更新", t => {
   assert.equal(check(dir, "main").status, 1);
 });
 
-test("check：只改 karel 自己的檔案或 js/vendor 不必換版本號", t => {
+test("check：只改第三方檔（js/vendor、karel/codemirror）不必換版本號", t => {
   const dir = repo(t);
-  write(dir, "karel/app.js", "2");
   write(dir, "js/vendor/qr.min.js", "2");
-  commit(dir, "karel");
+  write(dir, "karel/codemirror/demo.html", "2");
+  commit(dir, "vendor");
   assert.equal(check(dir, "main").status, 0);
 });
 
-test("karel/index.html 的檔案不帶版本號（課堂頁會用同樣的網址先抓好）", () => {
-  // js/tools/karel.js 用不帶 ?v= 的網址預抓 karel/app.js 等檔；這一頁若只補一半 ?v=，預抓的就用不上
-  assert.equal((read("karel/index.html").match(VER) || []).length, 0);
+test("check：改了 Karel Lab 或講義的檔案也要換版本號（它們也帶 ?v=，沒換的話學生會一直用舊的）", t => {
+  const dir = repo(t);
+  write(dir, "karel/app.js", "2");
+  commit(dir, "karel");
+  const r = check(dir, "main");
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /karel\/app\.js/);
+  assert.equal(bump(dir).status, 0);
+  commit(dir, "bump");
+  assert.equal(check(dir, "main").status, 0);
+});
+
+test("karel/index.html：Lab 自己的檔案都帶版本號，第三方檔不帶", () => {
+  // js/tools/karel.js 從這一頁讀 ?v=，用同樣的網址先抓好；漏掉一支，那一支就會新舊混著用
+  const urls = [...read("karel/index.html").matchAll(/(?:src|href)="([^"]+\.(?:js|css)[^"]*)"/g)].map(m => m[1]).filter(u => !/^https?:/.test(u));
+  assert.ok(urls.length >= 5);
+  for (const u of urls) assert.equal(hasVer(u), !/(pyodide|codemirror|lucide-static)\//.test(u), u);
 });

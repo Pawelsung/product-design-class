@@ -859,7 +859,7 @@ function afterBody(p) {
 function view() {
   if (S.phase !== "loading") slowLoad(); // 離開「連線中」就歸零，下次重新計時
   if (S.phase === "code") return codeView();
-  if (S.phase === "waitclass") return `<div class="st-main">${coverCard(null, "", `<div class="cv-ok">等老師開課<br><span>老師開始上課後會自動進入，不用重新掃描。班級代號 ${esc(KEY)}</span></div>`)}</div>`;
+  if (S.phase === "waitclass") return `<div class="st-main">${coverCard(null, "", `<div class="cv-ok">老師開始上課後會自動進入，不用重新掃描。<br><span>班級代號 ${esc(KEY)}</span></div>`)}</div>`;
   if (S.phase === "loading") return loadingView();
   if (S.phase === "passfail") return afterFailView();
   if (S.phase === "seat") return seatView();
@@ -950,9 +950,11 @@ function descRef(codes, used, title) {
   return `<details class="box ref" open><summary>${esc(title)}</summary><div class="stack" style="margin-top:8px">${codes.map(c => { const at = used ? used.indexOf(c) : -1; return `<div class="soft small"><b>${c}</b>　${esc(DESC_CARDS[c])}${at >= 0 ? `<span class="chip">放在第 ${at + 1} 格</span>` : ""}</div>`; }).join("")}</div></details>`;
 }
 
+/* 登入頁也能放工具的東西：這門課的工具有「作業」（Karel），就把自己的作業連結放在登入成功的下面 */
+function loginTool() { return typeof TOOLS !== "undefined" && LESSONS[lessonNo()].pages.some(p => p.type === "karel") && TOOLS.karel && TOOLS.karel.homework ? TOOLS.karel : null; }
 function body(p) {
   switch (p.type) {
-    case "login": return coverCard(lessonNo(), S.session.label, `<div class="cv-ok">登入成功：你是第 ${S.group} 組 ${S.seat} 號<br><span>畫面會自動跟著老師換頁</span></div>`);
+    case "login": return coverCard(lessonNo(), S.session.label, `<div class="cv-ok">登入成功：你是第 ${S.group} 組 ${S.seat} 號<br><span>畫面會自動跟著老師換頁</span></div>`) + (loginTool() ? loginTool().homework(SAPI) : "");
     case "vote": return voteView(p);
     case "wall": return wallView(p);
     case "reveal": return revealView(p);
@@ -1571,7 +1573,7 @@ document.addEventListener("click", async e => {
     catch (err) { toast(selectPrompt() ? "已經幫你選好文字。平板長按選起來的字再點「複製」；有鍵盤就按 Ctrl＋C。" : "沒有複製成功。請把上面的問法選起來：平板長按再點「複製」，有鍵盤就按 Ctrl＋C。"); }
     return;
   }
-  if (a === "tool") { const tool = toolOf(p); if (tool && tool.studentClick) await tool.studentClick(p, t, SAPI); return; }
+  if (a === "tool") { const tool = p.type === "login" ? loginTool() : toolOf(p); if (tool && tool.studentClick) await tool.studentClick(p, t, SAPI); return; }
   const v = val(p);
   fillDefaults(p, v);
   switch (a) {

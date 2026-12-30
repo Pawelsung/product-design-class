@@ -150,7 +150,7 @@
       const s = { id: uid(), code: code(db), lesson: a.p_lesson, class_label: a.p_label || "", seats: a.p_seats, groups: a.p_groups, reps: a.p_reps || {}, ai_ops: a.p_ai || {}, state: a.p_state || {}, rev: 1, active: true, created_at: new Date().toISOString() };
       // 試上在同一台電腦切來切去，一定會一直跳「離開」，所以預設關；要看的時候可以在「離開提醒」打開
       if (TRY && !s.state.focus) s.state.focus = { off: true };
-      db.sessions.push(s); return { ok: true, id: s.id, code: s.code };
+      db.sessions.push(s); workSeed(db, s); return { ok: true, id: s.id, code: s.code };
     },
     lesson_teacher_poll: (db, a) => {
       const s = db.sessions.find(x => x.id === a.p_id); if (!s) return { ok: false, error: "NO_SESSION" };
@@ -364,6 +364,54 @@
           return [{ lesson: s.lesson, page: "*", until: passUntil(s), left, key: k.key, code: k.code }];
         });
       return { ok: true, list, now: t };
+    },
+    /* Karel 作業（一整份、一題一題開放）：示範版。正式的在資料庫，規則一樣 */
+    lesson_work_issue: (db, a) => {
+      const c = ctx(db, a.p_code, a.p_device); if (c.err) return { ok: false, error: c.err };
+      const w = workClass(db, c.s.state.classKey) && workOf(db, c.s.state.classKey, a.p_work);
+      if (!w) return { ok: false, error: "NO_CLASS" };
+      if (!Object.keys(w.items).length) return { ok: false, error: "NOT_OPEN" };
+      workSync(db); const k = workKey(db, w, c.seat);
+      return { ok: true, key: k.key, code: k.code, work: w.work, seat: c.seat, items: workItems(db, w, c.seat, false), now: now() };
+    },
+    lesson_work_open: (db, a) => {
+      const k = (db.workKeys || []).find(x => a.p_key ? x.key === a.p_key : a.p_code && x.code === String(a.p_code).replace(/[\s-]/g, "").toUpperCase());
+      const w = k && db.work.find(x => x.id === k.work), c = w && workClass(db, w.key); if (!c) return { ok: false, error: "NOT_FOUND" };
+      workSync(db);
+      return { ok: true, key: a.p_key ? null : k.key, work: w.work, label: c.label, seat: k.seat, items: workItems(db, w, k.seat, true), now: now() };
+    },
+    lesson_work_save: (db, a) => {
+      const k = (db.workKeys || []).find(x => x.key === a.p_key), w = k && db.work.find(x => x.id === k.work);
+      if (!w || !workClass(db, w.key)) return { ok: false, error: "NOT_FOUND" };
+      const gate = workGate(w.items[a.p_page]); if (gate !== "open") return { ok: false, error: gate.toUpperCase() };
+      const r = workRow(db, w, a.p_page, k.seat, true);
+      r.data = clone(a.p_value); if (a.p_send) { r.sent = clone(r.data); r.sent_ms = now(); } r.updated_ms = now();
+      // 這一班還開著的那一節也換成最新的
+      db.sessions.filter(s => s.active && !s.archived && s.state.classKey === w.key && s.lesson === 8100 + +a.p_page[2] && s.groups[k.seat]).forEach(s => {
+        const x = row(db, s.id, a.p_page, "p" + k.seat, true); Object.assign(x, { data: clone(r.data), sent: clone(r.sent), sent_ms: r.sent_ms, updated_ms: r.updated_ms, updated_by: k.seat });
+      });
+      return { ok: true, sent_ms: r.sent_ms };
+    },
+    lesson_teacher_work: (db, a) => {
+      const c = workClass(db, a.p_class_key), w = c && workOf(db, a.p_class_key, a.p_work); if (!c) return { ok: false, error: "NO_CLASS" };
+      workSync(db);
+      return { ok: true, now: now(), label: c.label, roster: clone(c.roster), items: WORK_PAGES.map(page => ({ page, gate: workGate(w.items[page]), open: !!(w.items[page] || {}).open, until: (w.items[page] || {}).until || null,
+        seats: (db.workRows || []).filter(r => r.work === w.id && r.page === page).sort((x, y) => x.seat - y.seat).map(r => ({ seat: r.seat, state: workState(r.sent), result: r.sent && r.sent.result, sent_ms: r.sent_ms, updated_ms: r.updated_ms,
+          edited: JSON.stringify(r.data) !== JSON.stringify(r.sent), extra: Object.fromEntries(Object.entries((r.sent && r.sent.extra) || {}).filter(([, v]) => v && v.at).map(([id, v]) => [id, v.result])) })) })) };
+    },
+    lesson_teacher_work_set: (db, a) => {
+      const w = workClass(db, a.p_class_key) && workOf(db, a.p_class_key, a.p_work); if (!w) return { ok: false, error: "NO_CLASS" };
+      if (!WORK_PAGES.includes(a.p_page) || a.p_until > now() + 200 * 864e5) return { ok: false, error: "BAD_INPUT" };
+      w.items[a.p_page] = { open: !!a.p_open, until: a.p_until || null }; return { ok: true, now: now(), gate: workGate(w.items[a.p_page]), until: a.p_until || null };
+    },
+    lesson_teacher_work_code: (db, a) => {
+      const w = workOf(db, a.p_class_key, a.p_work); workSync(db);
+      return { ok: true, rows: (db.workRows || []).filter(r => r.work === w.id && r.page === a.p_page).sort((x, y) => x.seat - y.seat).map(r => ({ seat: r.seat, data: r.data, sent: r.sent, sent_ms: r.sent_ms })) };
+    },
+    lesson_teacher_work_keys: (db, a) => {
+      const c = workClass(db, a.p_class_key), w = c && workOf(db, a.p_class_key, a.p_work); if (!c) return { ok: false, error: "NO_CLASS" };
+      if (a.p_renew != null) { if (!c.roster.includes(a.p_renew)) return { ok: false, error: "BAD_INPUT" }; db.workKeys = (db.workKeys || []).filter(k => !(k.work === w.id && k.seat === a.p_renew)); }
+      return { ok: true, label: c.label, list: c.roster.map(seat => { const k = workKey(db, w, seat); return { seat, key: k.key, code: k.code }; }) };
     }
   };
   /* 「老師登入裝置」清單裡的其他裝置：假的兩台，登出後就記在 db.others，不會再出現 */
@@ -390,6 +438,36 @@
       k = { key: make("0123456789abcdef", 24, "key"), code: c, session_id: sid, seat }; db.passes.push(k);
     }
     return k;
+  }
+  const WORK_PAGES = ["kl5-1", "kl6-1", "kl7-1", "kl8-1"];
+  const workClass = (db, key) => key ? db.classes.find(c => c.class_key === key && !c.archived_at) || null : null;
+  function workOf(db, key, work) { db.work = db.work || []; let w = db.work.find(x => x.key === key && x.work === work); if (!w) { w = { id: uid(), key, work, items: {} }; db.work.push(w); } return w; }
+  function workRow(db, w, page, seat, create) { db.workRows = db.workRows || []; let r = db.workRows.find(x => x.work === w.id && x.page === page && x.seat === seat); if (!r && create) { r = { work: w.id, page, seat, data: {}, sent: null, sent_ms: null, updated_ms: 0 }; db.workRows.push(r); } return r; }
+  function workKey(db, w, seat) {
+    db.workKeys = db.workKeys || []; let k = db.workKeys.find(x => x.work === w.id && x.seat === seat);
+    if (!k) { const abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; k = { work: w.id, seat, key: uid().replace(/-/g, "").slice(0, 24), code: Array.from({ length: 8 }, () => abc[Math.floor(Math.random() * abc.length)]).join("") }; db.workKeys.push(k); }
+    return k;
+  }
+  const workGate = it => !it ? "locked" : it.open && (!it.until || it.until > now()) ? "open" : "closed";
+  const workState = sent => !sent || typeof sent.code !== "string" ? "none" : /^([1-9]\d*) \/ \1 通過/.test(sent.result || "") ? "pass" : "fail";
+  function workItems(db, w, seat, full) {
+    return WORK_PAGES.map(page => {
+      const r = workRow(db, w, page, seat, false), gate = workGate(w.items[page]);
+      return Object.assign({ page, gate, until: (w.items[page] || {}).until || null, state: workState(r && r.sent), draft: !!r && JSON.stringify(r.data) !== JSON.stringify(r.sent) },
+        full && gate !== "locked" ? { data: r ? clone(r.data) : null, sent: r ? clone(r.sent) : null, sent_ms: r ? r.sent_ms : null } : {});
+    });
+  }
+  // 課堂寫的抄到作業（正式資料庫是存檔當下由觸發器抄）
+  function workSync(db) {
+    db.sessions.filter(s => workClass(db, s.state.classKey)).forEach(s => db.responses.filter(r => r.session_id === s.id && WORK_PAGES.includes(r.page) && /^p\d+$/.test(r.owner) && r.data && Object.keys(r.data).length).forEach(r => {
+      const x = workRow(db, workOf(db, s.state.classKey, "karel-1"), r.page, +r.owner.slice(1), true); if (r.updated_ms <= x.updated_ms) return;
+      Object.assign(x, { data: clone(r.data), sent: clone(r.sent) || x.sent, sent_ms: r.sent_ms || x.sent_ms, updated_ms: r.updated_ms });
+    }));
+  }
+  function workSeed(db, s) {
+    const page = "kl" + (s.lesson - 8100) + "-1"; if (!WORK_PAGES.includes(page) || !workClass(db, s.state.classKey)) return;
+    workSync(db); const w = workOf(db, s.state.classKey, "karel-1");
+    (db.workRows || []).filter(r => r.work === w.id && r.page === page && s.groups[r.seat]).forEach(r => Object.assign(row(db, s.id, page, "p" + r.seat, true), { data: clone(r.data), sent: clone(r.sent), sent_ms: r.sent_ms, updated_ms: r.updated_ms, updated_by: r.seat }));
   }
 
   rpc = async function (fn, args) {
@@ -622,8 +700,8 @@
 
   /* 老師限定資料（答案、追問提示）放在本機的 js/demo-private.js（不進 git、不上線）。
      沒有那個檔案時，示範一樣能跑，只是沒有答案和提示；排序賽的對錯用公開的階段順序判斷。 */
-  const PUBLIC_KEY = { order: STAGES.slice(), desc: DESC_ORDER.slice() };
-  const DEMO_PRIVATE = window.DEMO_PRIVATE || { "1-5": { key: PUBLIC_KEY }, notes: {} };
+  const PUBLIC_KEY = typeof STAGES === "undefined" ? null : { order: STAGES.slice(), desc: DESC_ORDER.slice() }; // 作業頁（hw.html）不載入課程內容
+  const DEMO_PRIVATE = window.DEMO_PRIVATE || (PUBLIC_KEY ? { "1-5": { key: PUBLIC_KEY }, notes: {} } : {});
   /* 正式資料庫裡新版有自己的一份（v2- 開頭）；示範時新舊版共用同一份內容 */
   ["1-6", "1-7", "2-8", "notes"].forEach(k => { if (DEMO_PRIVATE[k] !== undefined && DEMO_PRIVATE["v2-" + k] === undefined) DEMO_PRIVATE["v2-" + k] = DEMO_PRIVATE[k]; });
 

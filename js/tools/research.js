@@ -1,8 +1,9 @@
 /* 獨立研究課程的頁面工具（中文課，不念英文）。課程內容在 js/courses/g7-research*.js。
    rslides 講解頁：p.cards = [{ h, big, sub, lines: [..], reveal: true, table: { cols, rows }, note }]，老師按「下一步」一段一段揭曉。
-           code: "…" 顯示一段程式（保留縮排）；art: 課程編號 放那一節的封面插圖（js/art.js）；fig: "<svg…>" 放教材檔自己寫的圖。兩種都是黑板底。
+           code: "…" 顯示一段程式（保留縮排）；art: 課程編號 放那一節的封面插圖，或 "kw-…" 放講解用的示意圖（都在 js/art.js；有表格的卡，投影上的圖會縮小一點）；fig: "<svg…>" 放教材檔自己寫的圖。兩種都是黑板底。
    rquiz   自學頁／判斷頁／投票頁（個人）：p.read = [段落]、p.items = [{ q, code（可省，題目下方的程式）, options, ans（第幾個，從 0 起，可省）, why }]。
            p.instant：送出後馬上看到對錯（自學頁）；否則老師按「公布」才看到。資料 { a: { 題號: 選項 }, done }。
+   題目和出場券的欄位都可以附 map（格子圖）、art、fig、code、codes，見 askHTML。p.mycode: "kl1-1" 會先列出學生在那一頁寫的 Karel 程式。
    rform   表單頁（個人，或小組 scope "g"）：p.fields = [{ key, kind, label, ... }]
            kind：text、long、num、link、list（n 條）、table（cols、rows 列）、choice（options）、check（options，可複選）。opt: true 可不填。
            p.private 不上投影；p.read = [段落] 放在題目上方的閱讀文字；p.show = [頁面代號] 把本組在別頁（或前幾堂帶入）的作答顯示在上方；
@@ -249,6 +250,18 @@
     if (typeof document !== "undefined" && document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", () => fitScreen());
   }
 
+  /* ---------- 題目附的圖和程式（講解卡、題目、出場券共用） ----------
+     map: {…} 照 js/art.js 的 karelMap 畫格子圖；art 是 js/art.js 裡畫好的圖；fig 是教材檔自己寫的 SVG。
+     code 是一段程式；codes: [{ t: "寫法 A", code }, …] 幾段並排比較。 */
+  function figHTML(c, cls = "") {
+    if (c.map && typeof karelMap === "function") return `<div class="rsl-fig map">${karelMap(c.map)}</div>`;
+    const fig = c.fig || (c.art && typeof ART !== "undefined" && ART[c.art]);
+    return fig ? `<div class="rsl-fig${cls}">${fig}</div>` : "";
+  }
+  const codeHTML = c => (c.code ? `<pre class="rsl-code">${esc(c.code)}</pre>` : "") +
+    (c.codes ? `<div class="rs-codes">${c.codes.map(k => `<div><b>${esc(k.t)}</b><pre class="rsl-code">${esc(k.code)}</pre></div>`).join("")}</div>` : "");
+  const askHTML = c => figHTML(c) + codeHTML(c);
+
   /* ================= rslides 講解頁 ================= */
   const revs = c => c.reveal && c.lines ? c.lines.length : 0;
   const FL = new WeakMap();
@@ -258,8 +271,7 @@
     let h = c.h ? `<h2 class="rsl-h">${esc(c.h)}</h2>` : "";
     if (c.big) h += `<p class="rsl-big">${esc(c.big)}</p>`;
     if (c.sub) h += `<p class="rsl-sub">${esc(c.sub)}</p>`;
-    const fig = c.fig || (c.art && typeof ART !== "undefined" && ART[c.art]);
-    if (fig) h += `<div class="rsl-fig">${fig}</div>`;
+    h += figHTML(c, c.table ? " sm" : "");
     if (c.code) h += `<pre class="rsl-code${c.code.split("\n").length > 7 ? " long" : ""}">${esc(c.code)}</pre>`;
     if (c.lines) h += `<ul class="rsl-ul">${c.lines.map((l, i) => `<li class="${!c.reveal || i < r ? "on" : ""}">${esc(l)}</li>`).join("")}</ul>`;
     if (c.table) h += `<table class="rs-tb rsl-tb"><thead><tr>${c.table.cols.map(x => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${c.table.rows.map(row => `<tr>${row.map(x => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
@@ -283,6 +295,8 @@
 .rsl-ul li { visibility: hidden; } .rsl-ul li.on { visibility: visible; }
 .rsl-code { font-family: var(--mono); font-size: .95rem; line-height: 1.6; white-space: pre; overflow-x: auto; background: var(--white); border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 10px; padding: 10px 14px; margin: 6px 0; }
 .rsl-fig { background: var(--board); border-radius: 12px; padding: 10px; margin: 6px 0; } .rsl-fig svg { display: block; width: 100%; height: auto; }
+.rsl-fig.map { width: fit-content; max-width: 100%; box-sizing: border-box; } .rsl-fig.map svg { width: calc(var(--w) * 1em); max-width: 100%; }
+.rs-codes { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0; } .rs-codes .rsl-code { margin: 2px 0 0; }
 .rsl-sc { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: calc(1 * var(--u)); padding: 0 calc(3 * var(--u)); min-height: 0; position: relative; }
 .rsl-sc .rsl-h { font-size: calc(3.6 * var(--u)); margin: 0; }
 .rsl-sc .rsl-big { font-size: calc(4.4 * var(--u)); line-height: 1.35; margin: 0; }
@@ -291,6 +305,8 @@
 .rsl-sc .rsl-code { font-size: calc(2.4 * var(--u)); line-height: 1.5; padding: calc(1.2 * var(--u)) calc(1.8 * var(--u)); align-self: flex-start; min-width: 50%; margin: 0; }
 .rsl-sc .rsl-code.long { font-size: calc(1.8 * var(--u)); line-height: 1.4; padding: calc(.9 * var(--u)) calc(1.8 * var(--u)); }
 .rsl-sc .rsl-fig { align-self: flex-start; width: min(100%, calc(52 * var(--u))); padding: calc(.8 * var(--u)); margin: 0; }
+.rsl-sc .rsl-fig.map { width: fit-content; font-size: calc(2.8 * var(--u)); }
+.rsl-sc .rsl-fig.sm { width: min(100%, calc(40 * var(--u))); }
 .rsl-sc .rsl-tb { font-size: calc(2 * var(--u)); }
 .rsl-sc .rsl-tb th, .rsl-sc .rsl-tb td { padding: calc(.6 * var(--u)) calc(1 * var(--u)); }
 .rsl-dots { position: absolute; bottom: 0; left: calc(3 * var(--u)); display: flex; gap: calc(.5 * var(--u)); }
@@ -327,6 +343,7 @@
 body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em; }
 .rs-bars.two { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.2em; } body.screen .sc .rs-bars.two .rs-bar { grid-template-columns: minmax(0, 1fr); gap: .25em; align-content: start; } .rs-bars.two .rs-bar:nth-child(2) { border-top: 0; padding-top: 0; }
 .rs-bar .q > span { display: block; font-weight: 700; line-height: 1.35; } .rs-bar .q .rsl-code { font-size: 1em; line-height: 1.3; padding: .2em .6em; margin: .25em 0 0; min-width: 0; }
+.rs-bar .rsl-fig { margin: .25em 0 0; padding: .3em .4em; border-radius: .4em; } .rs-bar .rs-codes { margin: .25em 0 0; gap: .2em .6em; } .rs-bar .rs-codes .rsl-code { margin: 0; }
 .rs-bar .tr { display: flex; flex-wrap: wrap; gap: .25em; } .rs-bar .tr i { display: inline-flex; align-items: baseline; gap: .4em; color: #fff; font-style: normal; line-height: 1.35; background: #7A8C99; border-radius: .4em; padding: .1em .55em; } .rs-bar .tr i b { font-weight: 800; white-space: nowrap; border-left: 1px solid currentColor; padding-left: .4em; } .rs-bar .tr i.zero { background: var(--card); color: var(--muted); } .rs-bar .tr i.ok { background: var(--ok); color: #fff; }
 .rs-bar .why { margin: .25em 0 0; line-height: 1.35; color: var(--muted); }
 .rs-quiz .sc-hint, .rs-sc .sc-hint { font-size: 1em; }
@@ -353,7 +370,7 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
       const shown = (p.instant && sent) || api.ps(p).published;
       let h = p.lead ? `<div class="soft small" style="margin-bottom:10px">${esc(p.lead)}</div>` : "";
       if (p.read) h += `<div class="rs-read">${p.read.map(t => `<p>${esc(t)}</p>`).join("")}</div>`;
-      h += p.items.map((it, i) => `<div class="rs-q"><p id="${fid(p, "q", i)}" style="margin:0 0 6px"><b>${p.items.length > 1 ? i + 1 + ". " : ""}${esc(it.q)}</b></p>${it.code ? `<pre class="rsl-code">${esc(it.code)}</pre>` : ""}<div class="pillset" role="group" aria-labelledby="${fid(p, "q", i)}">${it.options.map((o, k) => `<button data-act="tool" data-op="ans" data-i="${i}" data-v="${k}" aria-pressed="${a[i] === k}" class="${shown && it.ans != null ? (k === it.ans ? "right" : a[i] === k ? "wrong" : "") : ""}" ${ed && !(p.instant && sent) ? "" : "disabled"}>${shown && it.ans === k ? "✓ " : ""}${esc(o)}</button>`).join("")}</div>${shown && it.why ? `<p class="small" style="margin:6px 0 0">${esc(it.why)}</p>` : ""}</div>`).join("");
+      h += p.items.map((it, i) => `<div class="rs-q"><p id="${fid(p, "q", i)}" style="margin:0 0 6px"><b>${p.items.length > 1 ? i + 1 + ". " : ""}${esc(it.q)}</b></p>${askHTML(it)}<div class="pillset" role="group" aria-labelledby="${fid(p, "q", i)}">${it.options.map((o, k) => `<button data-act="tool" data-op="ans" data-i="${i}" data-v="${k}" aria-pressed="${a[i] === k}" class="${shown && it.ans != null ? (k === it.ans ? "right" : a[i] === k ? "wrong" : "") : ""}" ${ed && !(p.instant && sent) ? "" : "disabled"}>${shown && it.ans === k ? "✓ " : ""}${esc(o)}</button>`).join("")}</div>${shown && it.why ? `<p class="small" style="margin:6px 0 0">${esc(it.why)}</p>` : ""}</div>`).join("");
       const all = p.items.every((it, i) => a[i] != null);
       if (!(p.instant && sent)) h += `<div class="row"><button class="btn primary" data-act="tool" data-op="send" ${ed && all ? "" : "disabled"}>送出</button>${api.statusBox(p)}</div>`;
       else { const n = p.items.filter(it => it.ans != null).length, ok = p.items.filter((it, i) => it.ans != null && a[i] === it.ans).length; h += `<div class="banner ${ok === n ? "ok" : "info"}">答對 ${ok}／${n} 題。${ok === n ? "" : "看一下錯的那一題下面的說明，等一下老師會講。"}${p.extra ? "　先做完的人：" + esc(p.extra) : ""}</div>`; }
@@ -372,7 +389,7 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
       const bars = p.items.map((it, i) => {
         const cnt = it.options.map((o, k) => rows.filter(r => ((r.sent || {}).a || {})[i] === k).length);
         const key = x.published && it.ans != null;
-        return `<div class="rs-bar"><div class="q"><span>${p.items.length > 1 ? i + 1 + ". " : ""}${esc(it.q)}</span>${it.code ? `<pre class="rsl-code">${esc(it.code)}</pre>` : ""}</div><div class="a"><div class="tr">${it.options.map((o, k) => `<i class="${key && it.ans === k ? "ok" : cnt[k] ? "" : "zero"}">${key && it.ans === k ? "✓ " : ""}${esc(o)}<b>${cnt[k]} 人</b></i>`).join("")}</div>${key && it.why ? `<p class="why">${esc(it.why)}</p>` : ""}</div></div>`;
+        return `<div class="rs-bar"><div class="q"><span>${p.items.length > 1 ? i + 1 + ". " : ""}${esc(it.q)}</span>${askHTML(it)}</div><div class="a"><div class="tr">${it.options.map((o, k) => `<i class="${key && it.ans === k ? "ok" : cnt[k] ? "" : "zero"}">${key && it.ans === k ? "✓ " : ""}${esc(o)}<b>${cnt[k]} 人</b></i>`).join("")}</div>${key && it.why ? `<p class="why">${esc(it.why)}</p>` : ""}</div></div>`;
       }).join("");
       return `<div class="rs-sc rs-quiz"><div class="sc-hint">${p.instant ? "自學頁：各自讀、各自答，不用等別人。" : "每個人自己選。"}已送出 ${N} 人${x.published ? "・綠色是答案" : ""}</div><div class="rs-bars" data-pager>${bars}</div></div>`;
     },
@@ -389,7 +406,7 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
           const who = rows.filter(r => ((r.sent || {}).a || {})[i] === k).map(seat).sort((m, n) => m - n);
           return `<li class="${it.ans === k ? "key" : ""}"><span>${it.ans === k ? "✓ " : ""}${esc(o)}</span><span class="who">${who.length ? `${who.length} 人：${who.join("、")} 號` : "0 人"}</span></li>`;
         }).join("");
-        return `<div class="rs-key"><p><b>${p.items.length > 1 ? i + 1 + ". " : ""}${esc(it.q)}</b></p>${it.code ? `<pre class="rsl-code">${esc(it.code)}</pre>` : ""}<ul>${opts}</ul>${it.why ? `<p class="small muted">${esc(it.why)}</p>` : ""}</div>`;
+        return `<div class="rs-key"><p><b>${p.items.length > 1 ? i + 1 + ". " : ""}${esc(it.q)}</b></p>${codeHTML(it)}<ul>${opts}</ul>${it.why ? `<p class="small muted">${esc(it.why)}</p>` : ""}</div>`;
       }).join("");
       return `<div class="t-sec"><h3>答案與作答</h3><p class="small muted">只有控制台看得到。已送出 ${rows.length} 人${p.items.some(it => it.ans != null) ? "，打勾的是正確答案" : ""}。</p>${items}</div>` + pdfCtl(p);
     },
@@ -410,7 +427,7 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
     const at = `data-rk="${esc(key)}" ${ed ? "" : "disabled"}`, ph = `placeholder="${esc(f.placeholder || "")}"`;
     // 只有一個欄位的，標籤用 for 指過去；好幾格、一排按鈕的，標籤當整組的名稱
     const one = !["list", "table", "choice", "check"].includes(f.kind), lab = fid(p, key) + "-lab", group = `role="group" aria-labelledby="${lab}"`;
-    let h = `<div class="rs-f"><label class="lab" ${one ? `for="${fid(p, key)}"` : `id="${lab}"`}>${esc(f.label)}${f.opt ? `<span class="small muted">（可不填）</span>` : ""}</label>${f.hint ? `<span class="rs-hint">${esc(f.hint)}</span>` : ""}`;
+    let h = `<div class="rs-f"><label class="lab" ${one ? `for="${fid(p, key)}"` : `id="${lab}"`}>${esc(f.label)}${f.opt ? `<span class="small muted">（可不填）</span>` : ""}</label>${f.hint ? `<span class="rs-hint">${esc(f.hint)}</span>` : ""}${askHTML(f)}`;
     if (f.kind === "long") h += `<textarea id="${fid(p, key)}" rows="${f.rows || 3}" maxlength="${f.max || 300}" ${ph} ${at}>${esc(v || "")}</textarea>`;
     else if (f.kind === "num") h += `<input id="${fid(p, key)}" type="number" inputmode="decimal" step="any" ${ph} ${at} data-num="1" value="${v != null ? esc(v) : ""}" style="max-width:180px">`;
     else if (f.kind === "list") h += Array.from({ length: f.n || 3 }, (_, i) => `<input id="${fid(p, key, i)}" type="text" maxlength="${f.max || 80}" placeholder="${esc((f.placeholders || [])[i] || `${i + 1}.`)}" ${at} data-ri="${i}" value="${esc((v || [])[i] || "")}" aria-label="${esc(f.label)} 第 ${i + 1} 格">`).join("");
@@ -431,11 +448,17 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
   function ctxHTML(p, api) {
     return gotHTML(p, api) + (p.show || []).map(id => { const pd = pageDef(id), s = sumHTML(pd, myData(api, id)); return s ? `<div class="rs-ctx"><h4>${p.scope === "g" || (pd && pd.scope === "g") ? "我們" : "我"}在「${esc(pd.title)}」寫的</h4>${s}</div>` : ""; }).join("");
   }
+  // 出場券問到自己的程式時（p.mycode 是那一節實作頁的代號），把學生自己寫的放在題目上面，不用回想
+  function mycodeHTML(p, api) {
+    if (!p.mycode || !TOOLS.karel) return "";
+    const r = (api.S.mine || []).find(x => x.page === p.mycode), code = r && TOOLS.karel.draftOf(r.data || r.sent, "base");
+    return `<div class="rs-ctx rs-mycode"><h4>我今天寫的程式</h4>${has(code) ? `<pre class="rsl-code">${esc(code)}</pre>` : `<p class="small muted">你還沒有開始寫程式。照你的想法回答就可以。</p>`}</div>`;
+  }
   registerTool("rform", {
     answerable: true,
     student(p, api) {
       const v = api.val(p) || {}, ed = edOf(p, api), x = api.ps(p);
-      let h = roNote(p, api) + (p.lead ? `<div class="soft small" style="margin-bottom:10px">${esc(p.lead)}</div>` : "") + (p.read ? `<div class="rs-read">${p.read.map(t => `<p>${esc(t)}</p>`).join("")}</div>` : "") + ctxHTML(p, api);
+      let h = roNote(p, api) + (p.lead ? `<div class="soft small" style="margin-bottom:10px">${esc(p.lead)}</div>` : "") + (p.read ? `<div class="rs-read">${p.read.map(t => `<p>${esc(t)}</p>`).join("")}</div>` : "") + ctxHTML(p, api) + mycodeHTML(p, api);
       const vd = p.verdict && (x.verdict || {})[api.S.group];
       if (vd) h += `<div class="banner ${vd.ok ? "ok" : "wait"}">老師檢核（${fmtClock(vd.t)}）：${vd.ok ? "通過，可以開始。" : "請再檢查。"}${vd.note ? "　" + esc(vd.note) : ""}</div>`;
       if (p.peer) {

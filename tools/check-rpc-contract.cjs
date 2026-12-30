@@ -104,14 +104,17 @@ function argKeys(expr, before) {
   }
   return { keys: [], whole: false };
 }
-/* 一支檔案裡的呼叫：[{ fn, keys, whole, line }]。只認「括號後面接著函式名」的寫法，單純比較名稱的不算 */
+/* 一支檔案裡的呼叫：[{ fn, keys, whole, line }]。只認「括號後面接著函式名」的寫法，單純比較名稱的不算。
+   檔案自己包一層、固定幾個參數的（js/work-desk.js 的 call(fn, more)：rpc(fn, Object.assign({ p_token… }, more))），那幾個參數一起算 */
 function callsIn(src) {
-  const out = [];
+  const out = [], wrap = /\bcall\((\w+), \w+\) \{[^}]*?\brpc\(\1, Object\.assign\(\s*(?=\{)/.exec(src);
+  const fixed = wrap ? literalKeys(src.slice(wrap.index + wrap[0].length)).keys : [];
   for (const m of src.matchAll(new RegExp(`\\(\\s*(["'])(${NAME})\\1\\s*([,)])`, "g"))) {
     const line = src.slice(0, m.index).split("\n").length;
-    if (m[3] === ")") { out.push({ fn: m[2], keys: [], whole: true, line }); continue; }
-    const args = split(src.slice(m.index + 1, closeOf(src, m.index) - 1), ",");
-    out.push({ fn: m[2], line, ...argKeys(args[1] || "{}", src.slice(0, m.index)) });
+    const more = /\.call$/.test(src.slice(0, m.index)) ? fixed : [];
+    if (m[3] === ")") { out.push({ fn: m[2], keys: [...more], whole: true, line }); continue; }
+    const args = split(src.slice(m.index + 1, closeOf(src, m.index) - 1), ","), a = argKeys(args[1] || "{}", src.slice(0, m.index));
+    out.push({ fn: m[2], line, keys: [...more, ...a.keys], whole: a.whole });
   }
   return out;
 }
@@ -246,6 +249,19 @@ async function walkServer(ask, session, only) {
   const classes = await go("lesson_classes", { p_token: T.p_token });
   if (classes[0]) {
     await go("lesson_class_save", { p_token: T.p_token, p_profile: classes[0], p_rev: classes[0].rev });
+    // Karel 作業跟著班級：先開放一題，平板領連結，回家打開、存、繳交，老師再看
+    const W = { p_token: T.p_token, p_class_key: classes[0].class_key, p_work: "karel-1" };
+    await go("lesson_teacher_work_set", { ...W, p_page: "kl5-1", p_open: true, p_until: session.until });
+    await ask("lesson_teacher_update", { ...T, p_rev: null, p_state: { ...STATE, classKey: W.p_class_key } });
+    const mine = await go("lesson_work_issue", { ...D, p_work: W.p_work });
+    await go("lesson_work_open", { p_key: null, p_code: mine.code, p_client: "contract-client-1" });
+    const sent = { code: "x", result: "1 / 1 通過", at: 1, extra: { c1: { code: "y", result: "0 / 1 通過", at: 1 } } };
+    await go("lesson_work_save", { p_key: mine.key, p_page: "kl5-1", p_value: sent, p_send: true, p_req: "r6" });
+    await go("lesson_work_open", { p_key: mine.key, p_code: null, p_client: "contract-client-1" });
+    await go("lesson_teacher_work", W);
+    await go("lesson_teacher_work_code", { ...W, p_page: "kl5-1" });
+    await go("lesson_teacher_work_keys", { ...W, p_renew: null });
+    await ask("lesson_teacher_update", { ...T, p_rev: null, p_state: STATE });
     await go("lesson_class_archive", { p_token: T.p_token, p_id: classes[0].id, p_archived: true });
   }
   const { rev } = (await ask("lesson_teacher_poll", { ...T, p_with_private: false })).session;
@@ -304,7 +320,14 @@ async function siteParams() {
   const kid2 = classroom({ lesson: 2, seats: 6, page: "2-7", reps: { "2-7a": { 1: 1 } } }), s2 = await openStudent({ room: kid2, seat: 1 });
   s2.rpc.on("lesson_draw_cards", { ok: true, cards: [1, 2] });
   await s2.act("draw");
-  [kid, desk, s2].forEach(note);
+  // 控制台的 Karel 作業：四支函式的參數是 WorkDesk.call() 組的
+  const page = "kl5-1", work = await openTeacher({ search: "?w=K1", before(e) {
+    e.rpc.on("lesson_classes", [{ id: "c1", class_key: "K1", label: "對照班", roster: [1], rev: 1 }]).on("lesson_teacher_sessions", [])
+      .on("lesson_teacher_work", { ok: true, now: e.now(), label: "對照班", roster: [1], items: [{ page, gate: "locked", open: false, until: null, seats: [{ seat: 1, state: "none" }] }] })
+      .on("lesson_teacher_work_set", { ok: true, now: e.now(), gate: "open", until: null }).on("lesson_teacher_work_code", { ok: true, rows: [] }).on("lesson_teacher_work_keys", { ok: false, error: "NO_CLASS" });
+  } });
+  for (const wd of ["go", "code", "print"]) await work.click(`[data-wd="${wd}"]`);
+  [kid, desk, s2, work].forEach(note);
   return out;
 }
 

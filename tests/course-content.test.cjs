@@ -301,7 +301,7 @@ const SPEC = {
     v.str(p, "question");
     v.num(p, "task", "", { min: 0, max: env.karelTasks.length - 1, int: true });
     const extra = (env.karelTasks[p.task] || {}).extra || [];
-    if (p.challenges !== undefined) { v.num(p, "challenges", "", { min: 0, max: 2, int: true }); if (p.challenges > extra.length) v.bad("challenges", `這一關在 karel/course.js 只有 ${extra.length} 題挑戰題，寫了 ${p.challenges}`); }
+    if (p.challenges !== undefined) { v.num(p, "challenges", "", { min: 0, max: 4, int: true }); if (p.challenges > extra.length) v.bad("challenges", `這一關在 karel/course.js 只有 ${extra.length} 題挑戰題，寫了 ${p.challenges}`); }
   },
   sketch(v, p) { v.str(p, "prompt"); v.optNum(p, "max", "", { min: 1, int: true }); }
 };

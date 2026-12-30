@@ -1,0 +1,25 @@
+/* 學生作業頁（hw.html）：上面是學生頁的頂列，下面是四題清單，或說明＋Karel Lab。字體和顏色都用全站設定。 */
+.hw-list { display: grid; gap: 14px; }
+.hw-item { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; padding: 18px; }
+.hw-item > .num { font: 700 1.2rem/2rem var(--mono); width: 2rem; height: 2rem; text-align: center; border: 1.5px solid var(--ink); border-radius: 6px; }
+.hw-item h2 { font-size: 1.25rem; line-height: 2rem; }
+.hw-item h2 .chip { margin-left: 8px; font-weight: 700; vertical-align: 2px; }
+.hw-item > :not(.num, h2) { grid-column: 2; margin: 0; }
+.hw-item .row { margin-top: 8px; }
+html.st-paper .hw-item.locked { background: transparent; color: var(--muted); }
+.hw-item.locked > .num { border-color: var(--line); }
+.hw-code { text-transform: uppercase; }
+/* 做作業的畫面：頂列固定，說明和 Karel Lab 佔滿剩下的高度 */
+body.hw-work { display: flex; flex-direction: column; height: 100dvh; margin: 0; }
+body.hw-work #app { display: contents; }
+body.hw-work .banner { border-radius: 0; margin: 0; }
+.hw-frame { flex: 1; width: 100%; min-height: 0; border: 0; display: block; }
+.hw-frame[hidden] { display: none; }
+.hw-tabs { display: flex; gap: 6px; }
+.hw-tabs button { border: 1px solid var(--line); background: var(--white); color: var(--ink); border-radius: 9px; min-height: 44px; padding: 6px 14px; font-weight: 700; }
+.hw-tabs button[aria-pressed="true"] { background: var(--chip); border-color: var(--green); }
+#hw-status { margin-left: auto; }
+@media (max-width: 520px) {
+  .hw-item { padding: 14px; gap: 4px 10px; }
+  body.hw-work .st-top { gap: 6px 8px; padding-top: 6px; padding-bottom: 6px; }
+}

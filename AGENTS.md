@@ -11,11 +11,20 @@
 | 字體 | 學生頁、老師控制台、投影都用**宙黑體**（`ZevHeiTC-N Web`，Zev Hei TC）；載不到才退回思源黑體。控制台的大字提詞用思源宋體，課程封面標題用霞鶩文楷 | `css/*.css` 的 `--font`、`--nb-serif`、`--hand` |
 | 學生頁風格 | 暖白紙張、深綠墨水，和投影、控制台同一套：頂列是紙色加一條深綠橫線，題名下刷一筆淡黃，選到的選項是淡綠底加深綠框並寫「已選」（2026-12-18 老師同意） | `css/student-notebook.css`（只在 `index.html` 的 `html.st-paper` 底下生效） |
 | 投影風格 | 暖白無紋講義、深綠標題線、淡黃重點，投票顯示進度，收票後等老師公布 | `css/projection.css`、`js/teacher.js` |
+| 投影的「學生畫面」 | 封面在日期旁、其他頁在頁尾中間有一顆「學生畫面」，按下去跳出目前這一頁的空白學生頁：可以點、可以打字示範，不存檔、不帶任何人的作答，老師換頁會跟著換；還沒按開始也顯示成可以作答的樣子（2026-12-29 老師同意） | `js/student-view.js`、`js/student-preview.js`、`css/projection.css` 的 `.sc-stview`、`.stview` |
+| 控制台的「看他的畫面」 | 「登入」分頁點座號的選單最上面，顯示那位學生的頁面、已存的作答和平板有沒有連線；只能看、不能改，投影上不提供（2026-12-29 老師同意） | `js/teacher.js` 的 `seatSheet()`、`js/student-view.js` 的 `watch()`、`js/student-preview.js` |
 | 控制台風格 | 暖白紙張、深綠墨水的筆記本 | `css/teacher-notebook*.css` |
 | 控制台分頁 | 最上面固定四個：上課、分組、登入、資料；往下捲也一直看得到 | `js/teacher.js` 的 `tabs()`、`css/teacher-notebook*.css` 的 `.t-tabs` |
 | 上課按鈕 | 上課時一直按的都在底部固定列（最上面一條是老師提詞的「下一句」），不收進選單或頁面中間。投影有分頁時多一排「往前翻／暫停翻頁／往後翻」（2026-12-22 老師同意） | `js/teacher.js` 的 `cueButton()`、`dockRow()`、各工具的 `dock()` |
 | 畫板與作品牆 | 底部固定列的狀態那一行（倒數、點將旁邊）有一顆「畫板」，任何一頁都能臨時開；收件中「上課」分頁顯示作品牆，公布、撤下、匿名在底部固定列；結束後回到原本那一頁。「資料」分頁最下面是 Google 雲端硬碟連結區（2026-12-18 老師同意） | `js/teacher.js` 的 `adhocP()`、`js/sketch-wall.js`、`css/sketch-wall.css` |
 | 接著上下一節 | 走到這一節最後一頁、主按鈕變成「看課後資料」時，底部固定列在主按鈕上面多一顆白底的「接著上第 N 節」，按下去先跳確認畫面；這門課沒有下一節就不出現（2026-12-22 老師同意） | `js/teacher.js` 的 `nextPeriodRow()`、`nextPeriodSheet()`，規劃在 `docs/next-period-plan.md` |
+| Karel 題目的圖 | 題目、講解卡、出場券附黑板底的格子圖：白線是牆、黃色菱形是 Beeper、虛線的 Karel 是要到的樣子（或開始的樣子）；圖只畫題目給的條件，不畫答案（2026-12-29 老師同意） | `js/art.js` 的 `karelMap()`、`js/tools/research.js` 的 `askHTML()` |
+| Karel Lab 的模擬世界 | 程式沒成功（撞牆、出錯、沒達成目標）時 Karel 反白、眼睛變 ×，撞到的牆變紅；腳下的 Beeper 畫在格子右下角；大地圖的座標字放大；左上角寫「第幾節」（2026-12-29 老師同意）；地圖右上角有一顆「看完成的樣子」，按下去畫出這一題完成時的地圖，再按回到現在的地圖；通過以後停在完成的樣子（2026-12-30 老師同意） | `karel/app.js` 的 `draw()`、`crash()`、`choose()`、`aim()`，目標在 `karel/course.js` 的 `goalOf()` |
+| Karel 互動講義 | 八節同一個架構：觀念、常見的錯、動手試、自測、題目說明（開始和結束的圖、規定、一步一步試、交之前檢查）、回顧；不放任何一題的解答（2026-12-30 老師同意） | `karel/notes.js`、`karel/notes.css` |
+| Karel 作業（學生的作業頁） | 回家掃 QR Code 或輸入任務碼打開，四題一張清單：還沒開放、還沒寫、寫了還沒交、通過，各題自己的截止時間；點進去分「題目說明」和「寫程式」兩頁，和課堂寫的是同一份程式（2026-12-30 老師同意） | `hw.html`、`js/hw.js`、`css/homework.css` |
+| Karel 作業（平板上的作業卡） | 登入頁和實作頁有「Karel 作業一・N 號」：開放幾題、還有幾題沒通過、最近的截止時間；按了才顯示自己的 QR Code 和任務碼。老師一題都還沒開放時不出現（2026-12-30 老師同意） | `js/tools/karel.js` 的 `homework()`、`js/student.js` 的 `loginTool()` |
+| Karel 作業（老師） | 從 Karel 課的控制台進去：第 1–8 節任何一堂的「資料」分頁最上面有「Karel 作業一」，另開分頁；「我的班級」不放按鈕，沒上 Karel 的班看不到。一題一個開關、各自截止，列出誰通過、誰還沒，可以看程式、印作業卡（一張 A4 十張），下課後也能進去（2026-12-30 老師同意） | `js/work-desk.js` 的 `entry()`、`js/teacher.js` 的 `dataTab()`、`css/teacher-notebook-pages.css` 的 `.wd-*` |
+| Karel Lab 的作業題 | 第 5–8 節標「作業一第 N 題」，題目下面有會自己打勾的小步驟；第 5–7 節各一個挑戰題、第 8 節四個，基本題通過才打開；手機上的按鈕至少 44px 高（2026-12-30 老師同意） | `karel/course.js` 的 `steps`、`extra`，`karel/app.js`、`karel/class.css` |
 | 座號顏色 | 綠＝已登入、灰＝待登入、虛線透明＝缺席 | `css/teacher-notebook.css` 的 `.att` |
 
 - **不能少功能**：重新排版可以討論，但原有功能一個都不能不見。

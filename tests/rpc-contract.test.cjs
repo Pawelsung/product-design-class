@@ -99,6 +99,8 @@ test("只有示範模式有的函式：成功時的欄位照這張表", async ()
     lesson_teacher_reset: "ok", lesson_teacher_close: "ok", lesson_teacher_archive: "ok", lesson_teacher_device: "ok",
     lesson_teacher_set_pin: "ok revoked", lesson_teacher_tokens_revoke: "ok count",
     lesson_sort_submit: "ok orderOk descOk left", lesson_draw_cards: "ok cards",
+    lesson_work_issue: "ok key code work seat items now", lesson_work_open: "ok key work label seat items now", lesson_work_save: "ok sent_ms",
+    lesson_teacher_work: "ok now label roster items", lesson_teacher_work_set: "ok now gate until", lesson_teacher_work_code: "ok rows", lesson_teacher_work_keys: "ok label list",
     lesson_teacher_pass_issue: "ok now list", lesson_pass_issue: "ok key code until now", lesson_pass_pending: "ok list now",
     lesson_pass_open: "ok now status seat group absent key until writable pages session mine grp voices", lesson_pass_save: "ok dup sent_ms updated_ms until" // dup 只有再送一次時才有
   };
@@ -109,6 +111,14 @@ test("只有示範模式有的函式：成功時的欄位照這張表", async ()
   assert.deepEqual(names(all.get("lesson_pass_open").keys.session), words("lesson label seats groups reps ai_ops state rev"));
   assert.deepEqual(names(all.get("lesson_teacher_tokens_list").keys.items.of), words("id me label shared created_ms seen_ms"));
   assert.deepEqual(names(all.get("lesson_teacher_login")), words("ok token weak"));
+  // Karel 作業
+  const work = (fn, list) => names(all.get(fn).keys[list].of);
+  assert.deepEqual(work("lesson_work_issue", "items"), words("page gate until state draft"));
+  assert.deepEqual(work("lesson_work_open", "items"), words("page gate until state draft data sent sent_ms"));
+  assert.deepEqual(work("lesson_teacher_work", "items"), words("page gate open until seats"));
+  assert.deepEqual(names(all.get("lesson_teacher_work").keys.items.of.keys.seats.of), words("seat state result sent_ms updated_ms edited extra"));
+  assert.deepEqual(work("lesson_teacher_work_code", "rows"), words("seat data sent sent_ms"));
+  assert.deepEqual(work("lesson_teacher_work_keys", "list"), words("seat key code"));
 });
 
 test("作答回給誰，欄位就不同：學生的沒有 hidden、updated_ms，課後頁多核對版本用的時間；已知多給的不能再變多", async () => {
@@ -145,6 +155,10 @@ test("讀網站的呼叫：直接寫、變數、Object.assign、展開、沒有�
     ["lesson_a", ["p_x", "p_y", "p_z"], true], ["lesson_b", ["p_x", "p_y"], false], ["lesson_c", ["p_x"], false],
     ["lesson_d", ["p_q"], false], ["lesson_e", [], true], ["lesson_f", [], false]]);
   assert.equal(C.callsIn(src)[1].line, 4);
+  // 檔案自己包一層的：固定送的那幾個也算
+  const desk = `const D = { async call(fn, more) { const r = await rpc(fn, Object.assign({ p_token: T.token, p_x: 1 }, more)); },
+    go() { D.call("lesson_h"); D.call("lesson_i", { p_y: 1 }); rpc("lesson_j", { p_z: 1 }); } };`;
+  assert.deepEqual(C.callsIn(desk).map(c => [c.fn, c.keys, c.whole]), [["lesson_h", ["p_token", "p_x"], true], ["lesson_i", ["p_token", "p_x", "p_y"], true], ["lesson_j", ["p_z"], true]]);
 });
 
 test("讀假伺服器：參數、錯誤碼連同叫用的小工具一起算；別支函式和註解裡的不算", () => {

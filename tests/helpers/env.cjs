@@ -636,7 +636,8 @@ async function openStudent(o = {}) {
   const env = createEnv(Object.assign({}, envOptions(o), {
     page: "student", search: o.search ?? "?c=" + room.session.code, now: o.now ?? room.now(),
     localStorage: o.localStorage instanceof FakeStorage ? o.localStorage : Object.assign({ "lesson-device": device }, o.localStorage),
-    before(e) { room.attach(e); if (o.before) o.before(e); }
+    // Karel 的登入頁、實作頁會問這一班有沒有作業：預設沒有（要測作業的自己設定回應）
+    before(e) { room.attach(e); e.rpc.on("lesson_work_issue", { ok: false, error: "NO_CLASS" }); if (o.before) o.before(e); }
   }));
   await env.flush();
   return env;

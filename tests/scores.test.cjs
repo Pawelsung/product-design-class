@@ -127,15 +127,17 @@ test("例句朗讀：沒有得分；老師給的口說分另外列，三色和�
 
 test("Karel：基本題通過幾張地圖就是幾分；挑戰題只寫備註；認不得的結果沒有分數", () => {
   const pages = desk().run("LESSONS"), all = Object.values(pages).flatMap(L => L.pages).filter(p => p.type === "karel");
-  const hard = all.find(p => p.challenges === 2), easy = all.find(p => !p.challenges);
-  assert.ok(hard && easy, "要有一頁有挑戰題、一頁沒有");
+  const hard = all.find(p => p.challenges === 2);
+  assert.ok(hard, "要有一頁有兩個挑戰題");
   const lessonOf = p => +Object.keys(pages).find(n => pages[n].pages.includes(p));
   const karel = (p, d) => score(lessonOf(p), p.id, { code: "x", ...d });
-  assert.deepEqual(karel(easy, { result: "3 / 4 通過" }), S(3, 4));
-  assert.deepEqual(karel(easy, { result: "0 / 4 通過" }), S(0, 4));
-  assert.equal(karel(easy, { result: "示範作答" }), null);
-  assert.equal(karel(easy, { result: "" }), null);
-  assert.equal(karel(easy, { result: "0 / 0 通過" }), null);
+  // 現在每一節都有挑戰題，拿掉挑戰題的那一頁自己做
+  const easy = d => plain(desk().run("scoreOf")({ ...hard, challenges: 0 }, D(lessonOf(hard), [row(hard.id, "p1", { code: "x", ...d })]), "p1"));
+  assert.deepEqual(easy({ result: "3 / 4 通過" }), S(3, 4));
+  assert.deepEqual(easy({ result: "0 / 4 通過" }), S(0, 4));
+  assert.equal(easy({ result: "示範作答" }), null);
+  assert.equal(easy({ result: "" }), null);
+  assert.equal(easy({ result: "0 / 0 通過" }), null);
   const done = { code: "x", result: "1 / 1 通過", at: 1 };
   assert.deepEqual(karel(hard, { result: "1 / 1 通過", extra: { c1: done, c2: { ...done, result: "0 / 1 通過" } } }), S(1, 1, "挑戰通過 1/2"));
   assert.deepEqual(karel(hard, { result: "1 / 1 通過", extra: { c1: { code: "只有草稿", result: "1 / 1 通過" } } }), S(1, 1, "挑戰通過 0/2"), "還沒繳交的挑戰題不算");

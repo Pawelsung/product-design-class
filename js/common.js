@@ -96,8 +96,8 @@ function coverCard(lesson, label, extra) {
   const L = lessonInfo(lesson);
   const first = L ? L.pages[0] : null;
   return `<section class="cover-card">
-    <div class="cv-row"><span class="cv-chip">${esc(L ? L.chip : "產品設計的流程")}</span><span class="cv-date">${todayZh()}</span></div>
-    <h1 class="cv-title">${first ? titleBreak(first.title) : "產品設計的流程"}</h1>
+    <div class="cv-row"><span class="cv-chip">${esc(L ? L.chip : "科技課互動教室")}</span><span class="cv-date">${todayZh()}</span></div>
+    <h1 class="cv-title">${first ? titleBreak(first.title) : "等老師開課"}</h1>
     <div class="cv-meta">${esc(label || "")}${label && L ? "｜" : ""}${L ? esc(L.book) : ""}</div>
     ${L && ART[lessonCh(lesson)] ? `<div class="cv-art">${ART[lessonCh(lesson)]}</div>` : ""}
     ${extra || ""}

@@ -99,7 +99,7 @@ test("全域分頁面：示範模式（只在本機預覽載入）的全域，�
 test("全域分頁面：頁面與課程包都讀得到，每支網站腳本至少有一頁載入", { skip: needsInstall }, () => {
   const info = require("../eslint.config.js").pageGlobals;
   const pages = [...new Set(info.contexts.map(c => c.html))];
-  assert.deepEqual(pages, ["index.html", "sketch-preview.html", "teacher.html", "try-student.html", "try.html"]);
+  assert.deepEqual(pages, ["hw.html", "index.html", "sketch-preview.html", "teacher.html", "try-student.html", "try.html"]);
   const loadedBy = file => [...new Set(info.contexts.filter(c => c.files.includes(file)).map(c => c.html))];
   assert.deepEqual(loadedBy("js/student.js"), ["index.html", "try-student.html"]);
   assert.deepEqual(loadedBy("js/teacher.js"), ["teacher.html", "try.html"]);
