@@ -1,4 +1,4 @@
-/* 老師控制台每一顆按鈕、欄位「按下去做了什麼」（js/teacher.js 的 click／input／change 處理）。
+/* 老師控制台每一顆按鈕、欄位「按下去做了什麼」（js/teacher-actions.js 的動作表，和 js/teacher.js 的 input／change 處理）。
    6-8 要把 click 的 switch 改成動作表、之後拆檔；這裡把原本沒有測試保護的動作逐一補上，改寫前後都要全過。
    每一條看：送出的請求和參數（或改到的課堂狀態）、畫面上看得到的結果、失敗時的提示。
    已經有測試的動作不重複寫：開放／結束／公布／換頁／步驟（teacher-console、teacher-write-retry）、出缺席（attendance）、

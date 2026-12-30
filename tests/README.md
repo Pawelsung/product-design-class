@@ -83,6 +83,18 @@ npm run ui-check     # 全課程畫面檢查，對照 tools/ui-check-known.json�
 
 新的瀏覽器工具請用 `tools/helpers/playwright.cjs` 的 `launch()` 開瀏覽器，不要自己 `require` Playwright。GitHub 上跑什麼寫在 `.github/workflows/browser-check.yml`。
 
+## 主檔拆成好幾支之後
+
+老師頁是 `teacher-screen`（投影）、`teacher-tabs`（分組、登入、資料分頁）、`teacher-class`（上課分頁與底部固定列）、`teacher-actions`（按鈕動作表），
+最後才是主檔 `teacher.js`；學生頁是 `student-views`（各題型畫面）和主檔 `student.js`。
+
+- 用上面的共用環境開頁面，不必管有幾支檔。自己組環境時用 `pageParts("teacher")`（檔案路徑）或 `partNames("teacher")`（只有檔名），
+  要查原始碼文字用 `partsSource("teacher")`；都是從網頁的 `<script>` 讀出來的，不要手寫檔名清單。
+- **加一顆按鈕**：畫面寫 `data-act="名稱"`，動作寫進 `T_ACTIONS`（老師），或 `S_ENTRY`／`S_PAGE`／`S_ANSWER`（學生）。
+  沒有人處理、名稱重複、直接寫在監聽裡，`tests/click-actions.test.cjs` 都會擋。
+- **再拆一支檔**：檔名用 `js/teacher-*.js` 或 `js/student-*.js`，四張課堂網頁裡排在主檔前面，載入當下只宣告。`tests/split-files.test.cjs` 會檢查。
+- `tests/html-snapshot.test.cjs` 比對每一頁的 HTML 是不是一字不差。畫面是故意改的才更新雜湊，做法在那支檔的開頭。
+
 ## 新測試怎麼寫
 
 1. 載入真正的原始碼來跑（用上面的環境），不要把程式邏輯抄一份到測試裡。

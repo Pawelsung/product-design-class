@@ -1,4 +1,4 @@
-/* 學生畫面的文字（js/student.js 的通用題型、js/tools.js、js/tools/lesson.js）：
+/* 學生畫面的文字（js/student-views.js 的通用題型、js/tools.js、js/tools/lesson.js）：
    登入與選座號、還沒開始／作答中／老師收件後／公布後各看到什麼、誰能操作、講解卡揭曉到哪裡。
    送出按鈕與送出的參數在 student-submit.test.cjs；草稿、斷線、換人在 student-drafts、student-quick-wins。 */
 const test = require("node:test");
