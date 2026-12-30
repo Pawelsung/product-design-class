@@ -117,7 +117,7 @@ const RD = (() => {
     if (!answerable(p)) return [];
     return scoreScope(p) === "g" ? groupIds(D.session.groups || {}).map(g => "g" + g) : sessionSeatNumbers(D.session).map(n => "p" + n);
   }
-  /* 交了沒，和控制台的 nbProgress（js/teacher.js）算的一樣。
+  /* 交了沒，和控制台的 nbProgress（js/teacher-class.js）算的一樣。
      只有上台回饋（rshow）不同：上課時看正在報告的那一組，課後看有沒有送出過。 */
   function finished(p, D, r) {
     if (!r || !answerable(p)) return false;
