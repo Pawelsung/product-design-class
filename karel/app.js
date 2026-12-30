@@ -10,6 +10,8 @@ const storage=classroom?{}:window.localStorage
 let receiving=false
 // 題目分頁（基本題／挑戰題）：課堂平台開啟、而且這一節有挑戰題時才有。part 是目前這一題的代號，基本題是空字串。
 let part='',items=null,freeAll=false,busy=false,pending=null,canCheck=0
+// 正在看「完成的樣子」：地圖畫目標，不是 Karel 現在的位置
+let aiming=false
 let room=storage.room||'SC001',nick=storage.nick||'',student=storage.student||crypto.randomUUID()
 storage.student=student
 const params=new URLSearchParams(location.hash.slice(1))
@@ -41,7 +43,7 @@ function choose(i){
  const l=label()
  if(i===8)studio.maps=Object.keys(raw).sort()
  el('studio').classList.toggle('active',i===8)
- for(let id of ['submit','test'])el(id).style.display=i===8?'none':''
+ for(let id of ['submit','test','aim'])el(id).style.display=i===8?'none':''
  
  el('title').textContent=l.title
  el('file').textContent=l.file+'.py'
@@ -56,10 +58,20 @@ function choose(i){
  reset();nav();cm.refresh()
 }
 let raw
+// 目標畫成一張地圖：終點沒有規定時不畫 Karel
+function aimed(){
+ const g=goalOf(task,base),[x,y,d]=g.end||[]
+ return {...base,x,y,d:d||0,points:g.beepers}
+}
+function aim(on){
+ aiming=on&&!!(task!==8&&goalOf(task,base))
+ el('aim').setAttribute('aria-pressed',aiming);el('aim').textContent=aiming?'回到現在的地圖':'看完成的樣子'
+ draw()
+}
 function draw(){
- let {W,H,x,y,d,walls,points,dead,bump,hit}=w
+ let {W,H,x,y,d,walls,points,dead,bump,hit}=aiming?aimed():w
  // 座標的字：地圖越大、格子越小，字要跟著放大才看得清楚；超過 20 格的只寫 1、5、10…
- const n=Math.max(W,H),fs=Math.max(.23,Math.min(n>20?1.3:.46,n*.038)),gap=fs*1.25+.26
+ const n=Math.max(W,H),cell=Math.min(540/(W+1),255/(H+1.2)),fs=Math.max(.23,Math.min(1.3,11.5/cell)),gap=fs*1.25+.26
  let svg='<svg role="img" aria-label="Karel 地圖" viewBox="'+-gap+' -.13 '+(W+gap+.2)+' '+(H+gap+.2)+'"><rect width="'+W+'" height="'+H+'" rx=".06" fill="white" stroke="#8189a7" stroke-width=".045"/>'
  for(let j=1;j<W;j++)svg+='<path d="M'+j+' 0v'+H+'" stroke="#dfe2ed" stroke-width=".022"/>'
  for(let j=1;j<H;j++)svg+='<path d="M0 '+j+'h'+W+'" stroke="#dfe2ed" stroke-width=".022"/>'
@@ -80,11 +92,14 @@ function draw(){
  if(hit)svg+='<path d="'+hit+'" stroke="#e5484d" stroke-linecap="round" stroke-width=".13"/>'
  // bump：撞上去那一下往前衝的距離；dead：撞壞了，或跑完但沒達成目標（miss），身體反白、眼睛變成 ×
  const [dx,dy]=[[1,0],[0,1],[-1,0],[0,-1]][d],o=bump||0
- svg+='<g transform="translate('+(x-.5+dx*o)+' '+(H-y+.5-dy*o)+') rotate('+(-90*d)+')">'+(dead
+ if(x)svg+='<g transform="translate('+(x-.5+dx*o)+' '+(H-y+.5-dy*o)+') rotate('+(-90*d)+')">'+(dead
   ?'<rect x="-.46" y="-.46" width=".92" height=".92" rx=".16" fill="#e5484d" opacity=".16"/><path d="M0 -.22V-.36" stroke="#333851" stroke-width=".045"/><circle cy="-.35" r=".058" fill="#fff" stroke="#333851" stroke-width=".025"/><rect x="-.34" y="-.22" width=".64" height=".51" rx=".15" fill="#fff" stroke="#333851" stroke-width=".035"/><rect x="-.24" y="-.125" width=".45" height=".26" rx=".09" fill="#fff" stroke="#333851" stroke-width=".025"/><path d="M-.145 -.045l.09 .09M-.055 -.045l-.09 .09M.039 -.045l.09 .09M.129 -.045l-.09 .09" stroke="#e5484d" stroke-width=".035" stroke-linecap="round"/><path d="M.345 -.114L.48 0 .345 .114Z" fill="#fff" stroke="#333851" stroke-width=".025"/>'
   :'<rect x="-.46" y="-.46" width=".92" height=".92" rx=".16" fill="#7655ed" opacity=".09"/><path d="M0 -.22V-.36" stroke="#5035af" stroke-width=".045"/><circle cy="-.35" r=".058" fill="#8b64fb"/><rect x="-.34" y="-.22" width=".64" height=".51" rx=".15" fill="#7051e5" stroke="#4c37ac" stroke-width=".025"/><rect x="-.24" y="-.125" width=".45" height=".26" rx=".09" fill="#292352"/><g fill="#fff"><circle cx="-.10" r=".045"/><circle cx=".084" r=".045"/></g><path d="M.345 -.114L.48 0 .345 .114Z" fill="#4d33b3"/>')+'</g>'+under+'</svg>'
  el('world').innerHTML=svg
- el('coord').textContent='位置 ('+x+', '+y+')　·　朝'+['東','北','西','南'][d]+(dead?'　·　'+(dead==='miss'?'還沒完成':'撞壞了'):'')
+ if(aiming){
+  const end=goalOf(task,base).end
+  el('coord').textContent='完成時　'+(end?'Karel 在 ('+x+', '+y+')　·　'+(end.length>2?'朝'+['東','北','西','南'][d]:'面向哪裡都可以')+(goalOf(task,base).also?'　·　停在 ('+goalOf(task,base).also.join(', ')+') 也可以':''):'Karel 停在哪裡都可以')
+ }else el('coord').textContent='位置 ('+x+', '+y+')　·　朝'+['東','北','西','南'][d]+(dead?'　·　'+({miss:'還沒完成',code:'程式有錯'}[dead]||'撞壞了'):'')
  el('count').textContent=Object.values(points).reduce((a,b)=>a+b,0)+' 個'+(points[x+','+y]?'（腳下 '+points[x+','+y]+'）':'')
 }
 function mark(line){
@@ -94,7 +109,7 @@ function mark(line){
 // 程式沒成功：Karel 反白、眼睛變成 ×。撞牆的先往牆衝一下、牆變紅；kind 是 miss 表示跑完了但目標沒達成
 function crash(kind){
  const {x,y,d,H}=w
- if(kind!=='wall'){w.dead=kind==='miss'?'miss':true;draw();return}
+ if(kind!=='wall'){w.dead={miss:'miss',error:'code'}[kind]||true;draw();return}
  w.hit=['M'+x+' '+(H-y)+'v1','M'+(x-1)+' '+(H-y)+'h1','M'+(x-1)+' '+(H-y)+'v1','M'+(x-1)+' '+(H-y+1)+'h1'][d]
  const now=w;w.bump=.32;draw()
  setTimeout(()=>{if(w!==now)return;w.bump=0;w.dead=true;draw()},170)
@@ -105,6 +120,7 @@ function pause(){
  el('run').innerHTML='<i data-i="play"></i>執行';icons()
 }
 function reset(){
+ aiming=false;el('aim').setAttribute('aria-pressed',false);el('aim').textContent='看完成的樣子'
  pause();mark();events=[];pos=0;done=null
  if(waiting){worker.terminate();clearTimeout(clock);waiting=false;boot()}
  w=structuredClone(base);w.d=0;draw()
@@ -142,6 +158,7 @@ function advance(){
  }else if(playing)timer=setTimeout(advance,+el('speed').value)
 }
 function execute(mode){
+ if(aiming)aim(false)
  if(!ready||waiting){msg(waiting?'程式執行中，可按重設停止。':'Python 準備中，請稍候。');return}
  if(playing){pause();if(mode==='play')return}
  if(done&&['step','play'].includes(mode)){play(mode);return}
@@ -150,7 +167,7 @@ function execute(mode){
  reset();waiting=true;msg('正在執行 Python…')
  const all=mode==='submit'||mode==='test'
  const code=cm.getValue()
- clock=setTimeout(()=>{reset();crash('error');msg('Karel 撞壞了！執行太久，已停止。請檢查迴圈的停止條件。','bad')},4000)
+ clock=setTimeout(()=>{reset();crash('error');msg('執行太久，已停止。Karel 一直停不下來，檢查迴圈什麼時候會結束。','bad')},4000)
  worker.onmessage=e=>{
  if(e.data.ready)return
  waiting=false;clearTimeout(clock)
@@ -164,6 +181,10 @@ function execute(mode){
  if(fail&&fail.last){
   const i=runs.indexOf(fail);el('map').value=i;base=worlds[i];reset()
   const [x,y,d,points]=fail.last;Object.assign(w,{x,y,d,points});if(fail.line)mark(fail.line);crash(cause(fail))
+ }else if(!fail){
+  // 全部通過：地圖停在完成的樣子，不跳回起點
+  const last=runs[+el('map').value]?.last
+  if(last){const [x,y,d,points]=last;Object.assign(w,{x,y,d,points});draw()}
  }
  msg(result+(fail?'　'+fail.message:''),fail?'bad':'good')
  if(!fail){storage[key()+'passed']='yes';nav()}
@@ -172,7 +193,7 @@ function execute(mode){
  el('results').innerHTML=runs.map((r,i)=>'<button class="'+(r.ok?'good':'bad')+'" data-map="'+i+'">'+(r.ok?'✓':'×')+' 地圖 '+(i+1)+'</button>').join('')
  if(mode==='submit'&&classroom){
    if(code!==cm.getValue())return
-   pending={id:part||'base',code,result}
+   pending={id:part||'base',code,result,why:fail?fail.message:''}
    parent.postMessage({kind:'send',id:pending.id,code,result},location.origin)
    msg('正在送交課堂…')
  }else if(mode==='submit')api('submit',{code,result}).then(()=>msg('已繳交至 '+room+'　·　'+result+(fail?'　'+fail.message:''),fail?'bad':'good')).catch(report)
@@ -187,6 +208,7 @@ function play(mode){
 }
 el('results').onclick=e=>{if(e.target.dataset.map){el('map').value=e.target.dataset.map;el('map').onchange();execute('play')}}
 button('run',()=>execute('play'));button('step',()=>execute('step'));button('test',()=>execute('test'));button('reset',reset)
+button('aim',()=>{if(!waiting&&!playing)aim(!aiming)})
 button('restore',()=>{if(confirm('還原這一題的起始程式？可用復原鍵取消。'))cm.setValue(label().code)})
 button('menu',()=>document.body.classList.toggle('open'))
 button('present',()=>{document.body.classList.toggle('focus');cm.refresh()})
@@ -199,7 +221,7 @@ button('hint',()=>show(label().title+' · 提示','<p>'+label().hint+'</p><p>先
 button('studio',()=>choose(8))
 button('guide',()=>show('Karel 指令手冊',[
  ['move()','沿目前方向前進一格'],['turn_left()','逆時針轉 90 度'],['pick_beeper()','撿起一個 Beeper'],['put_beeper()','放下一個 Beeper，背包無限供應'],['on_beeper()','腳下有 Beeper 嗎？'],['front_is_clear()','前面可以走嗎？'],['left_is_clear()','左邊可以走嗎？'],['right_is_clear()','右邊可以走嗎？'],['facing_east()','朝東嗎？可換 north、south、west']
-].map(([a,b])=>'<p><code>'+a+'</code>　'+b+'</p>').join('')+'<h3>定義新指令</h3><pre>def turn_right():\n    turn_left()\n    turn_left()\n    turn_left()</pre><h3>走到牆邊</h3><pre>def main():\n    while front_is_clear():\n        move()\n    if not on_beeper():\n        put_beeper()</pre>題目裡說的「點」就是 Beeper。本課使用 Python 基礎語法。只需定義 main()，系統會自動呼叫。單步以機器人動作為單位。'))
+].map(([a,b])=>'<p><code>'+a+'</code>　'+b+'</p>').join('')+'<h3>定義新指令</h3><pre>def turn_right():\n    turn_left()\n    turn_left()\n    turn_left()</pre><h3>重複固定的次數（第 1 節）</h3><pre>def main():\n    for i in range(3):\n        move()</pre><h3>前面沒有牆就一直走（第 3 節）</h3><pre>def main():\n    while front_is_clear():\n        move()</pre>題目裡說的「點」就是 Beeper。本課使用 Python 基礎語法。只需定義 main()，系統會自動呼叫。單步以機器人動作為單位。'))
 async function api(action='',extra={}){
  const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token:sessionStorage.token,room,student,nick,task,...extra})})
  if(!response.ok)throw Error('連線失敗或資料格式有誤，請重試。')
@@ -235,7 +257,7 @@ async function dashboard(){
 }
 for(let id of ['room','history'])button(id,()=>dashboard().catch(report))
 // 上鎖只看平台存的已繳交結果（items[id].sent），不看這台裝置自己的紀錄；老師示範時全部不鎖。
-const names={base:'基本題',c1:'挑戰一 ★',c2:'挑戰二 ★★'}
+const names={base:'基本題',c1:'挑戰一 ★',c2:'挑戰二 ★★',c3:'挑戰三 ★★★',c4:'挑戰四 ★★★★'}
 const allPass=r=>{const m=/^(\d+) \/ (\d+) 通過/.exec(String(r||''));return !!m&&m[1]===m[2]&&+m[2]>0}
 const order=()=>Object.keys(items)
 const before=id=>order()[order().indexOf(id)-1]
@@ -307,7 +329,9 @@ async function start(){
    if(data.kind==='ack'){
     el('saved').textContent=data.message
     if(data.sent){
-     let more=''
+     // 交出去了但沒通過：原因要留在畫面上，學生才知道改哪裡
+     const reason=data.ok&&pending&&pending.why||''
+     let more=reason&&'　'+reason
      if(data.ok&&items&&pending){
       // 平台確認存好了，才把這一題記成已繳交；下一題有沒有打開也是這時候才算
       const was=order().filter(locked)
@@ -317,7 +341,7 @@ async function start(){
       tabs()
      }
      pending=null
-     msg(data.message+more,data.ok?'good':'bad')
+     msg(data.message+more,data.ok&&!reason?'good':'bad')
     }
    }
   })

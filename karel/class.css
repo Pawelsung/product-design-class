@@ -5,6 +5,8 @@ main{padding:12px 20px}
 #guide{margin:0 6px 0 0}
 #world,#editor{height:clamp(265px,43vh,640px)}
 .primary,.dark{background:#195944}
+/* 平板點過之後會停在 hover 的顏色，原本是紫色，改成同一套深綠 */
+.primary:hover,.dark:hover{background:#163e33}
 .label,.bar>i,.feedback strong i{color:#195944}
 #hint{background:#fff0b6;color:#544315}
 h1{font-size:24px}
@@ -18,3 +20,10 @@ h1{font-size:24px}
 #tabs button:disabled{cursor:not-allowed;background:#f1f0ea}
 #tabs .ok{color:#158269}
 #lockNote{color:#5f6b5f}
+/* 有挑戰分頁時上面多一排，編輯區和地圖矮一點，執行結果才不會落在畫面外 */
+.tabs~.desk #world,.tabs~.desk #editor{height:clamp(240px,36vh,640px)}
+#aim{margin:0 6px 0 0;border:1px solid #d8dccf;background:#fff;padding:5px 10px;font-size:13px}
+#aim[aria-pressed=true]{background:#fff0b6;border-color:#d9b84a;color:#544315}
+.bottom.info{gap:6px}
+/* 小平板：鎖住的說明會多佔一行 */
+@media(max-width:1100px){.tabs~.desk #world,.tabs~.desk #editor{height:clamp(220px,31vh,640px)}}
