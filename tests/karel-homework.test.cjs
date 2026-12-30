@@ -37,3 +37,10 @@ test("作業頁：四題的頁面代號對得上講義和 Lab 的題號，每一
   const html = read("hw.html"); assert.match(html, /name="referrer" content="no-referrer"/); assert.match(html, /name="robots" content="noindex"/);
   assert.doesNotMatch(read("js/hw.js"), /LS\.set\([^)]*key/i, "鑰匙不能存在裝置上，公用電腦的下一個人會看到");
 });
+
+test("作業的入口跟著 Karel 課：第 1–8 節的控制台都有，別的課、沒有固定班級的課堂沒有；班級清單不另外放", () => {
+  const c = { document: { addEventListener() {} } }; vm.createContext(c); vm.runInContext(read("js/work-desk.js") + "\nthis.W = WorkDesk;", c);
+  for (let n = 8101; n <= 8108; n++) assert.match(c.W.entry({ lesson: n, state: { classKey: "AB C" } }), /teacher\.html\?w=AB%20C"/);
+  assert.equal(c.W.entry({ lesson: 8201, state: { classKey: "A" } }), ""); assert.equal(c.W.entry({ lesson: 8105, state: {} }), ""); assert.equal(c.W.entry(null), "");
+  assert.match(read("js/teacher.js"), /WorkDesk\.entry\(T\.session\)/); assert.doesNotMatch(read("js/class-manager.js"), /WorkDesk/);
+});

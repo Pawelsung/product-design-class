@@ -23,7 +23,7 @@
 | Karel 互動講義 | 八節同一個架構：觀念、常見的錯、動手試、自測、題目說明（開始和結束的圖、規定、一步一步試、交之前檢查）、回顧；不放任何一題的解答（2026-12-30 老師同意） | `karel/notes.js`、`karel/notes.css` |
 | Karel 作業（學生的作業頁） | 回家掃 QR Code 或輸入任務碼打開，四題一張清單：還沒開放、還沒寫、寫了還沒交、通過，各題自己的截止時間；點進去分「題目說明」和「寫程式」兩頁，和課堂寫的是同一份程式（2026-12-30 老師同意） | `hw.html`、`js/hw.js`、`css/homework.css` |
 | Karel 作業（平板上的作業卡） | 登入頁和實作頁有「Karel 作業一・N 號」：開放幾題、還有幾題沒通過、最近的截止時間；按了才顯示自己的 QR Code 和任務碼。老師一題都還沒開放時不出現（2026-12-30 老師同意） | `js/tools/karel.js` 的 `homework()`、`js/student.js` 的 `loginTool()` |
-| Karel 作業（老師） | 「我的班級」每一班一顆「Karel 作業」：一題一個開關、各自截止，列出誰通過、誰還沒，可以看程式、印作業卡（一張 A4 十張），不用先開課（2026-12-30 老師同意） | `js/work-desk.js`、`css/teacher-notebook-pages.css` 的 `.wd-*` |
+| Karel 作業（老師） | 從 Karel 課的控制台進去：第 1–8 節任何一堂的「資料」分頁最上面有「Karel 作業一」，另開分頁；「我的班級」不放按鈕，沒上 Karel 的班看不到。一題一個開關、各自截止，列出誰通過、誰還沒，可以看程式、印作業卡（一張 A4 十張），下課後也能進去（2026-12-30 老師同意） | `js/work-desk.js` 的 `entry()`、`js/teacher.js` 的 `dataTab()`、`css/teacher-notebook-pages.css` 的 `.wd-*` |
 | Karel Lab 的作業題 | 第 5–8 節標「作業一第 N 題」，題目下面有會自己打勾的小步驟；第 5–7 節各一個挑戰題、第 8 節四個，基本題通過才打開；手機上的按鈕至少 44px 高（2026-12-30 老師同意） | `karel/course.js` 的 `steps`、`extra`，`karel/app.js`、`karel/class.css` |
 | 座號顏色 | 綠＝已登入、灰＝待登入、虛線透明＝缺席 | `css/teacher-notebook.css` 的 `.att` |
 

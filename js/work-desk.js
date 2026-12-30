@@ -4,8 +4,11 @@
 const WorkDesk = {
   ID: "karel-1", TITLE: "Karel 作業一", LESSON: [8105, 8106, 8107, 8108],
   S: null,   // { c：班級, data, err, busy, open：看程式的那一題, code：{ 頁面: 每個人的程式 }, pick：{ 頁面: 選了還沒存的截止時間 }, renew }
-  // 八年級的班，或上過 Karel 的班，才有這一份作業
-  has(c) { return +c.grade === 8 || T.sessions.some(s => WorkDesk.karel(s.lesson) && s.classKey === c.class_key); },
+  // 入口在 Karel 課自己的控制台（「資料」分頁，第 1–8 節都有）：作業跟著課走，不在班級清單另外判斷哪一班該有（老師 2026-12-30）
+  entry(session) {
+    const key = session?.state?.classKey; if (!WorkDesk.karel(session?.lesson) || !key) return "";
+    return `<div class="t-sec"><h3>${WorkDesk.TITLE}</h3><p>四題，一題一題開放給這一班。學生回家和上課寫的是同一份程式。</p><div class="row"><a class="btn" target="_blank" rel="noopener" href="teacher.html?w=${encodeURIComponent(key)}">開放題目、看進度、印作業卡</a></div></div>`;
+  },
   karel: n => n >= 8101 && n <= 8108,
   title: page => lessonInfo(8100 + +page[2]).pages[0].title,
   // 登入過期就回登入畫面；離開這個畫面以後才回來的回應不要了
@@ -84,7 +87,7 @@ const WorkDesk = {
   },
   view() {
     const S = WorkDesk.S, c = S.c;
-    let h = `<h2>${esc(c.label)}｜${WorkDesk.TITLE}</h2><section class="t-sec"><p class="muted">一整份作業，四題。開放哪一題，這一班的學生就能寫哪一題，在家、在學校都是同一份程式。不用先開課。</p><div class="row"><button class="btn ghost" data-wd="back">回班級清單</button><button class="btn ghost" data-wd="reload" ${S.busy ? "disabled" : ""}>更新進度</button></div></section>`;
+    let h = `<h2>${esc(c.label)}｜${WorkDesk.TITLE}</h2><section class="t-sec"><p class="muted">一整份作業，四題。開放哪一題，這一班的學生就能寫哪一題，在家、在學校都是同一份程式。</p><div class="row"><button class="btn ghost" data-wd="back">回班級清單</button><button class="btn ghost" data-wd="reload" ${S.busy ? "disabled" : ""}>更新進度</button></div></section>`;
     if (S.err) return h + `<div class="banner bad" role="alert">${esc(S.err)}</div>`;
     if (!S.data) return h + '<p class="muted" role="status">讀取中…</p>';
     return h + S.data.items.map(WorkDesk.row).join("") + `<section class="t-sec"><h3>作業卡</h3><p>每個座號一張，上面有自己的 QR Code 和任務碼，整份作業都用同一張。請剪下來貼在聯絡簿上。上課時，學生的平板上也看得到。</p>
@@ -118,7 +121,6 @@ const WorkDesk = {
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-wd]"); if (!t || t.disabled) return;
   const act = t.dataset.wd, page = t.dataset.page;
-  if (act === "open") { const c = CM.classes.find(x => x.id === t.dataset.id); if (c) WorkDesk.open(c); return; }
   if (!WorkDesk.S) return;
   const x = page && WorkDesk.S.data && WorkDesk.S.data.items.find(i => i.page === page);
   if (act === "back") return WorkDesk.close();

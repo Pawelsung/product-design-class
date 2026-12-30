@@ -1117,7 +1117,7 @@ function tokensBox() {
 }
 function dataTab() {
   const p = basePage(); // 臨時畫板開著時，「這一頁」指的還是課程裡原本那一頁
-  return `<div class="t-sec"><h3>下課後：學習紀錄（第 1、2 節合併）</h3>${recPanel()}</div>
+  return `${typeof WorkDesk !== "undefined" ? WorkDesk.entry(T.session) : ""}<div class="t-sec"><h3>下課後：學習紀錄（第 1、2 節合併）</h3>${recPanel()}</div>
     <div class="t-sec"><h3>下課後：離開紀錄</h3>${FocusTeacher.record()}</div>
     <div class="t-sec"><h3>下課後：下載作答資料（CSV，可用 Excel 開）</h3><div class="row"><button class="btn" data-act="csv" data-v="${p.id}" ${dis(!REC.exporting)}>這一頁（${p.id}）</button><button class="btn" data-act="csv" data-v="" ${dis(!REC.exporting)}>這一節全部</button></div>${REC.exporting === "csv" ? `<p class="small" role="status">讀取最新作答中…</p>` : ""}${REC.csvError ? `<p class="small" role="alert">${esc(REC.csvError)}</p>` : ""}</div>${sketchOn() ? SKWALL.drive.panel(TAPI) : ""}`;
 }
