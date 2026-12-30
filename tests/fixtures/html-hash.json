@@ -1,0 +1,1931 @@
+{
+"說明": "由 tests/html-snapshot.test.cjs 產生，不要手改；怎麼重新產生寫在那個檔案開頭",
+"acts": {
+"teacher": ["aireopen","archive","attend","backup","cancelform","classqr","classstart","close","confirmend","csv","cue","dev","dismiss","end","endgo","extend","flesson","focus","focuscsv","focusfree","focuslog","focusoff","focusshow","glove","go","golate","hide","hold","lateend","livehere","login","logout","memocancel","memocolor","memodel","memoedit","memosave","memoshow","mkday","mkend","mkkeys","mkoff","mkopen","nextfrom","nextperiod","noteadd","notecancel","notecolor","notedel","noteedit","notereset","notesave","open","pager","panel","pick","pickclear","pickhelp","publish","qdone","qfocus","recgroups","recload","recsheet","reopen","reopenclass","rerole","resetall","resetpage","reveal2","savegemini","saveprod","seg","sessions","setatt","setpin","sheet","skdrive","skend","skopen","skshow","skw","step","tab","timer","tokrevoke","tool","toolsay"],
+"student": ["addneed","aidel","aij","changecode","chooseseat","code","copy","draw","flip","glove","glovec","groupproduct","hand","join","jv","linger","ncchk","ncpick","passgo","passkeep","passretry","passtake","pick","pickc","pickl","prod","reload","send","sendpart","sortsend","src","star","svc","svr","swap","tool","toolsay","tri","unlinger","unpick","unused","vote","wsqc"]
+},
+"views": {
+"還沒進課堂": {
+"學生頁": "43yQXBnI9ofBXmbRLPYzG",
+"老師頁": "kZ0pkXAwKZrt5s0_1rdRgtDZiuouf6",
+"投影": "wEHtZb"
+},
+"學生頁 1": {
+"1-0": "Gh1Gh1Gh1Gh1Gh1Gh1Gh1Gh1Gh1Gh1Gh1Gh1Gh1Gh1",
+"1-1a": "-H9-H9_SeaAjaAjMJpn5Yn5Ye9Un5Yn5Ye9UaAjMJp",
+"1-1b": "dbldblgzov60v60mii-6n-6nMz7-6n-6nMz7v60mii",
+"1-1c": "a79a797BpXSDXSDJ1loyWoyWLd6oyWoyWLd6XSDJ1l",
+"1-1d": "ZOkZOkLHWNX3NX3wJ_MmFMmFO29MmFMmFO29NX3wJ_",
+"1-1e": "G8EG8E2iHkaTkaT5A_t8-t8-YHnt8-t8-YHnkaT5A_",
+"1-2": "-z8-z8wZZFZaFZaS-JFvHFvHrjSFvHFvHrjSFZaS-J",
+"1-3": "A3JA3JA3JA3JA3JA3JA3JA3JA3JA3JA3JA3JA3JA3JQPPxJqTEwogSulhOqlOqlOqlOql",
+"1-4": "L5dL5dL5dL5dL5dL5dL5dL5dL5dL5dL5dL5dL5dL5d",
+"1-5": "hWhhWhs4_xfDxfD7KZnHPnHPo2_nHPnHPo2_G5lrXa",
+"1-6": "yBiyBiMfmR0hR0h5k2fIAfIA-gBfIAfIA-gBR0h5k2",
+"1-7": "t5dt5dLP4IToIToR6bwJpwJpFNQwJpwJpFNQZ4hNGRIToIToIToIToIToIToIToIToITo",
+"1-8": "MHuMHu5Yesg7sg7zFO3D_3D_mqz3D_3D_mqzN2mcKY",
+"1-9": "29k29kZAKRfORfODMnqktqktpMEqktqktpMERfODMn"
+},
+"學生頁 2": {
+"2-0": "axLaxLaxLaxLaxLaxLaxLaxLaxLaxLaxLaxLfWOfWO",
+"2-1": "1nV1nV14reZfeZfIQmftGftGC_mftGftGC_m4B6sCa3BfKz5vM3843tRJtRJtRJtRJ",
+"2-2p": "0A50A50A50A50A50A50A50A50A50A50A50A5ZkDZkDh0yktJ8BObs7bs7bs7bs7",
+"2-2": "PffPfftPnzzbzzbbwc_Gg_Gg4rg_Gg_Gg4rgzzbbwcQg8AnR-CoDGgb6EGHC",
+"2-3": "NcINcINcINcINcINcINcINcINcINcINcINcIRE_RE_",
+"2-4": "ZTPZTP6ViEF-EF-AcQAwsAwsakVAwsAwsakVpnj80uM-aVkytwYP77mwnmwn",
+"2-4-kin": "1SS1SS1SS1SS1SS1SS1SS1SS1SS1SS1SS1SSTNrTNr",
+"2-5": "QETQETQETQETQETQETQETQETQETQETQETQETzQfzQfIlYB4anH5BF1qK_qK_qK_qK_qK_",
+"2-6": "Hlt0b3pbC9KXCP26DMdlU0iqeZidlU0iqeZiP-2_xL",
+"2-7": "FguysjIOeM05FDFY3pnsKUG_l6LnsKUG_l6Lv_2swecvve23",
+"2-8": "Za0BpG8yEBMHu9oKtY9RbygszhP9RbygszhPu9oLd75ASfRO",
+"2-9a": "bixbixYqhOA1OA1hkfT43T43HduT43T43Hdudd1ZoO",
+"2-9b": "-Kq-KqijDFbIFbIDO1925925R32925925R32oManZJ",
+"2-9c": "ZyjZyjrdG0SR0SRfTamxNmxN1_imxNmxN1_iSwc9qg",
+"2-9d": "wJ2wJ290ZlV-lV-gAw-Sv-Svvbd-Sv-SvvbdwLh38y",
+"2-10": "UUw6cbthADW6vYLYdtcYf8H3aAYcYf8H3aAY0pL7ux",
+"2-11": "IvXIvXIvXIvXIvXIvXIvXIvXIvXIvXIvXIvXAQTAQTjWWjq2g7ag7ag7a",
+"2-12": "kW5geAP4fNTAFqTYxOFWZ9eoHH4FWZ9eoHH4A6ldsf",
+"2-13": "sAXGnaXkRlyPGTIJJaIkI-Pn4T4IkI-Pn4T4MF7HEM"
+},
+"學生頁 11": {
+"1-0": "uNvuNvuNvuNvuNvuNvuNvuNvuNvuNvuNvuNvuNvuNv",
+"1-0r": "lTDlTDlTDlTDlTDlTDlTDlTDlTDlTDlTDlTDlTDlTD",
+"1-plan": "9ek9ekJsP2r-2r-xJedx6dx6NNedx6dx6NNe2r-xJe",
+"1-1a": "mONmONgA3s5Cs5C_X_UVIUVItrHUVIUVItrHs5C_X_",
+"1-1b": "LI4LI4XAR7Xh7XhdoDU_SU_ShfLU_SU_ShfL7XhdoD",
+"1-1c": "oKToKTyGNjmljml14qC1MC1MK8TC1MC1MK8Tjml14q",
+"1-1d": "uZHuZHzceM3VM3VGMzIIKIIKQ02IIKIIKQ02M3VGMz",
+"1-1e": "AIrAIrA-HCqjCqjbD4BeaBeaLVZBeaBeaLVZCqjbD4",
+"1-3w": "B4HB4Hb95LSELSE2WTAomAomhM4AomAomhM4LSE2WT",
+"1-3": "eC5eC5eC5eC5eC5eC5eC5eC5eC5eC5eC5eC5eC5eC5a6sSwaga7-wkWxC3u23u23u23u2",
+"1-4": "2TU2TU2TU2TU2TU2TU2TU2TU2TU2TU2TU2TU2TU2TU",
+"1-5p": "tUctUcIvKGGeGGesp1b9sb9ssbTb9sb9ssbTGGesp1",
+"1-5": "cSccSc9rgvBFvBFPSZzhdzhd6lhzhdzhd6lhTyVMfu",
+"1-6q": "i266AD6ADi266AD6ADi266AD6ADi266AD6AD6AD6AD",
+"1-6": "czwczws4kTa-Ta-rGuMObMObJIJMObMObJIJTa-rGu",
+"1-7": "OM1OM14646VQ6VQ7tsYUbYUbBEAYUbYUbBEA9IbSbi6VQ6VQ6VQ6VQ6VQ6VQ6VQ6VQ6VQ",
+"1-2": "55x55xmNDoNAoNA9xu53t53tUfy53t53tUfyoNA9xu",
+"1-8": "2vZ2vZJ60eBUeBUTyWya1ya1aT-ya1ya1aT-IZlsow",
+"1-8r": "c3HpV8hoGq7-B7MncvIcjpt-gRa6qV7y5oM6iX0yK0",
+"1-9": "Om7Om7J7HlsDlsDbVt3SW3SW-zR3SW3SW-zRlsDbVt"
+},
+"學生頁 12": {
+"2-0": "1M_1M_1M_1M_1M_1M_1M_1M_1M_1M_1M_1M_fWOfWO",
+"2-0r": "dJSdJSdJSdJSdJSdJSdJSdJSdJSdJSdJSdJSSGnSGn",
+"2-1": "3_h3_hxpU17V17VeJJ0Nh0Nhe-Y0Nh0Nhe-Y4B6R_y0ONtjAdX6YTHu2Mu2Mu2Mu2M",
+"2-2p": "xvfxvfxvfxvfxvfxvfxvfxvfxvfxvfxvfxvfZkDZkDYMjas0QFr8c_8c_8c_8c_",
+"2-2": "FAgFAgd9TFApFApzcTeOweOwXFXeOweOwXFXFApzcTIlURI4_8rvw382hGKs",
+"2-3": "venvenvenvenvenvenvenvenvenvenvenvendSDdSD",
+"2-4w": "nfQnfQHWGtqgtqg99s4BX4BXCuo4BX4BXCuoo3Kq25",
+"2-4": "a23a23afMGcZGcZKPiBRuBRuYGpBRuBRuYGpDTUgOgXj6lxn5PVcTAhlChlC",
+"2-4q": "lB_WjwWjwlB_WjwWjwlB_WjwWjwlB_WjwWjw8su8su",
+"2-4-kin": "OQyOQyOQyOQyOQyOQyOQyOQyOQyOQyOQyOQyTNrTNr",
+"2-5": "Ft1Ft1Ft1Ft1Ft1Ft1Ft1Ft1Ft1Ft1Ft1Ft1l6Al6AXRfckQ_raZbvKmLKmLKmLKmLKmL",
+"2-6": "CnNKWvue7ZDcGBFxWYjaGGeh0itjaGGeh0itx0eHtx",
+"2-7": "xlXHK45LqH_b85ZlAQsFrpK4Rl-sFrpK4Rl-TG2ZbrSP4SFo",
+"2-7x": "k5RBptz3SSVHYsVRqZRiUvx3EYMJBvYTCSVeIy23O7",
+"2-8": "YeQQMw70KgFY6BU6iG8zDmA61st8zDmA61st6BUkIAbH1GDM",
+"2-9a": "bA9bA9d7l2dO2dO6_yQBQQBQ-rUQBQQBQ-rULahCg6",
+"2-9b": "DICDICdZ_tLStLSdVh-gm-gm6cx-gm-gm6cxPy9cg9",
+"2-9c": "hHshHsLe61CS1CSiQiB85B85ECRB85B85ECROu1UQh",
+"2-9d": "mtFmtFOloRegReg416rtZrtZwmgrtZrtZwmgwLh38y",
+"2-10": "Au8D2ZkqbMj-ZHZj4QM-M9Ya0jQM-M9Ya0jQFV3Xh1",
+"2-11": "Aq3Aq3Aq3Aq3Aq3Aq3Aq3Aq3Aq3Aq3Aq3Aq39Vz9Vz1CcR85nj6nj6nj6",
+"2-12": "aMab0hNwzqdHb_7acwADe0CCZOHADe0CCZOHR0bx2r",
+"2-13": "7owcnySh28K0rNiKPnRL-gC46yORL-gC46yO9Uzym1"
+},
+"學生頁 801": {
+"e1-0": "sAAsAAsAAsAAsAAsAAsAAsAAsAAsAAsAAsAAsAAsAA",
+"e1-prep": "7Zv7Zv7Zv7Zv7Zv7Zv7Zv7Zv7Zv7Zv7Zv7Zv7Zv7ZvZ9j3jd",
+"e1-warm": "qZBqZBqZBqZBqZBqZBqZBqZBqZBqZBqZBqZBqZBqZBK1k",
+"e1-what": "ddwddwddwddwddwddwddwddwddwddwddwddwddwddw3v1q8v",
+"e1-types": "f0tf0tf0tf0tf0tf0tf0tf0tf0tf0tf0tf0tf0tf0tIFr4fTMuJwzT1j4i_hPFJPFJPFJPFJ",
+"e1-sort": "eHOeHOtkaIQUIQU_-eHlVHlVNWLHlVHlVNWLIQU_-e",
+"e1-read": "OysOysP5NStAStA2suH8hH8h1NTH8hH8h1NTStA2su",
+"e1-review": "lUplUplUplUplUplUplUplUplUplUplUplUplUplUplUp7Q_rk62LMBEE",
+"e1-quiz": "KE7KE7KE7KE7KE7KE7KE7KE7KE7KE7KE7KE7KE7KE7EaywHLGqT0SkxB2",
+"e1-end": "8JX8JX8JX8JX8JX8JX8JX8JX8JX8JX8JX8JX8JX8JXqQT"
+},
+"學生頁 802": {
+"e2-0": "MVaMVaMVaMVaMVaMVaMVaMVaMVaMVaMVaMVaMVaMVa",
+"e2-warm": "GSEGSEGSEGSEGSEGSEGSEGSEGSEGSEGSEGSEGSEGSErqX8bs",
+"e2-label": "3R43R43R43R43R43R43R43R43R43R43R43R43R43R43R43R4SclSclScleJ1eJ1QvxQvxQvx6yN6yN6yN6yNnvpX55",
+"e2-bill": "XnIXnIolDj-Uj-UG75-Fz-FzxMS-Fz-FzxMSj-UG75",
+"e2-source": "FfsFfsFfsFfsFfsFfsFfsFfsFfsFfsFfsFfsFfsFfs4GzVKZVKZVKZVKZVKZPoBW7FSNTSNTSNTSNTSNT",
+"e2-house": "hZbhZbw8pAQDAQDJbtYYQYYQEZPYYQYYQEZPAQDJbt",
+"e2-end": "b8Vb8Vb8Vb8Vb8Vb8Vb8Vb8Vb8Vb8Vb8Vb8Vb8Vb8VPHY-1bF-1heO"
+},
+"學生頁 803": {
+"e3-0": "ZMtZMtZMtZMtZMtZMtZMtZMtZMtZMtZMtZMtZMtZMt",
+"e3-warm": "TJkTJkTJkTJkTJkTJkTJkTJkTJkTJkTJkTJkTJkTJkdqgdqgeX6dyimi3gi_jja9AZ",
+"e3-arcade": "4lF4lFKk04s34s3oPZoF0oF0v5soF0oF0v5s4s3oPZ",
+"e3-car": "hFXhFXhFXhFXhFXhFXhFXhFXhFXhFXhFXhFXhFXhFXz7N83M83M83M83M83MCTwCTwCTwCTw6_D68I",
+"e3-gears": "8Ps8Ps8Ps8Ps8Ps8Ps8Ps8Ps8Ps8Ps8Ps8Ps8Ps8Ps8Ps8PsmIKmIKmIKsOd9YvUsrteZteZteZ37L37L37LFOsFOsFOs1oO1oO1oO46m46m46mF5p8nBmc1Iy8-hd",
+"e3-lab": "t8rt8rnpw1dO1dOnd4bG0bG0aGobG0bG0aGo1dOnd4",
+"e3-end": "0VS0VS0VS0VS0VS0VS0VS0VS0VS0VS0VS0VS0VS0VS0VS8_w8_wJZL"
+},
+"學生頁 804": {
+"e4-0": "XyBXyBXyBXyBXyBXyBXyBXyBXyBXyBXyBXyBXyBXyB",
+"e4-talk": "iTpiTpiTpiTpiTpiTpiTpiTpiTpiTpiTpiTpiTpiTp-mMtmQALsWdBkUPaQAaQAVrY",
+"e4-parts": "1YD1YD1YD1YD1YD1YD1YD1YD1YD1YD1YD1YD1YD1YD7xPFeG7eNCTEDtxDfgJLh1Vpg2ItuJElQuqevzNHzGV4p-yUef_ggXqLI",
+"e4-build": "ZcUZcUqI3ngHngH-6cc-nc-n6eKc-nc-n6eKxY8cON",
+"e4-end": "_5n_5n_5n_5n_5n_5n_5n_5n_5n_5n_5n_5n_5n_5nhjBUVYOihVT5n7O"
+},
+"學生頁 805": {
+"e5-0": "R1PR1PR1PR1PR1PR1PR1PR1PR1PR1PR1PR1PR1PR1P",
+"e5-warm": "sPFsPFsPFsPFsPFsPFsPFsPFsPFsPFsPFsPFsPFsPFh1B",
+"e5-rules": "SuMSuMSuMSuMSuMSuMSuMSuMSuMSuMSuMSuMSuMSuMQxVBk0R6mkrb9JA9JA9JAe_Me_Me_MjORjORjORjORlPalPalPalPa_mNn_VDLcp7Gb8FZTy",
+"e5-fan": "YAeYAeHsME8yE8ync60ZI0ZIgBK0ZI0ZIgBK6wuILP",
+"e5-make": "7D77D77D77D77D77D77D77D77D77D77D77D77D77D77D77D70WAiibiibiibiibiibiibp1yBTBV3O",
+"e5-end": "v4Gv4Gv4Gv4Gv4Gv4Gv4Gv4Gv4Gv4Gv4Gv4Gv4Gv4GABB"
+},
+"學生頁 806": {
+"e6-0": "avwavwavwavwavwavwavwavwavwavwavwavwavwavw",
+"e6-fix": "6kc6kc6kc6kc6kc6kc6kc6kc6kc6kc6kc6kc6kc6kcUBMUBMoquNHq",
+"e6-race": "GRLGRLGRLGRLGRLGRLGRLGRLGRLGRLGRLGRLGRLGRL",
+"e6-show": "6Gm6GmvA3OIYOIY6f12Ag2AgMpj2Ag2AgMpjArNTcl",
+"e6-end": "7JN7JN7JN7JN7JN7JN7JN7JN7JN7JN7JN7JN7JN7JNBMM"
+},
+"學生頁 7011": {
+"r11-0": "BbwBbwBbwBbwBbwBbwBbwBbwBbwBbwBbwBbwBbwBbw",
+"r11-before": "IEuIEuW-YeNKeNK3NVq2Jq2JUVlq2Jq2JUVleNK3NV",
+"r11-what": "CwdCwdCwdCwdCwdCwdCwdCwdCwdCwdCwdCwdCwdCwdh8WdzFb2y4Mhgr2yA1m-mgPGvWsPRU",
+"r11-vote": "1Zu1ZuRLTPm_Pm_XvTT-JT-JzRgV_DV_Dd50Pm_XvT",
+"r11-focus": "E5jE5jE5jE5jE5jE5jE5jE5jE5jE5jE5jE5jE5jE5jyzubqaTRddup10S6c498FFv0",
+"r11-after": "ek7_AVLqK04PpjJO0YxIJuaRUypxIJuaRUyppjJO0Y"
+},
+"學生頁 7012": {
+"r12-0": "BdYBdYBdYBdYBdYBdYBdYBdYBdYBdYBdYBdYBdYBdY",
+"r12-works": "dV1dV1dV1dV1dV1dV1dV1dV1dV1dV1dV1dV1dV1dV1yCBfvLcqd3lWz1P3bJ",
+"r12-try": "_Gz_GzJFCjjFjjFXjFRtoRtoSzERtoRtoSzEklxl0x",
+"r12-why": "C6EC6ENJ2NZxNZxJmC2za2zaWPY2za2zaWPYNZxJmC",
+"r12-talk": "HDjHDjHDjHDjHDjHDjHDjHDjHDjHDjHDjHDjHDjHDjoOIN5ib14JlO",
+"r12-think": "geKgeKa8WbCJbCJpTNO_oO_otatO_oO_otatbCJpTN",
+"r12-draw": "rIQrIQrIQSJ1SJ1SJ1amuamuamuamuamuamuSJ1SJ1"
+},
+"學生頁 7021": {
+"r21-0": "3go3go3go3go3go3go3go3go3go3go3go3go3go3go",
+"r21-self": "C4hC4hLmajnbjnbjQ3rw3rw3XM2gytgytXM2jnbjQ3",
+"r21-grid": "dTldTlzQ70Zb0ZbcixaaIaaI7vuaaIaaI7vu0Zbcix",
+"r21-three": "yteyteyteyteyteyteyteyteyteyteyteyteyteyte2txf0kugByeNKPJfDRwpk",
+"r21-judge": "XwjXwjaYDmI_mI_89Q68U68UBHHgLTgLTQC_mI_89Q",
+"r21-fb": "lW_lW_oCqCCkCCk4uYcJ8cJ8JVKcJ8cJ8JVKCCk4uY"
+},
+"學生頁 7022": {
+"r22-0": "_5D_5D_5D_5D_5D_5D_5D_5D_5D_5D_5D_5D_5D_5D",
+"r22-how": "wqGwqGwqGwqGwqGwqGwqGwqGwqGwqGwqGwqGwqGwqGAC2XHz1jil7K",
+"r22-mine": "8at8atFt6-vB-vBl9usi3si3TWYsi3si3TWY-vBl9u",
+"r22-group": "a4Ya4YVMBtF5tF5V8c9K19K1e2Q9K19K1e2QszkGhM",
+"r22-peer": "bYAVfyVfyQ5L7j67j6XsWKOhKOhXsWKOhKOhHiGHiG",
+"r22-talk": "ilFilFilFoSZoSZoSZ6Lw6Lw6Lw6Lw6Lw6LwR7w0YloSZoSZ",
+"r22-fb": "1i_1i_e5113H13HBVVY9PY9PTNPY9PY9PTNP13HBVV"
+},
+"學生頁 7031": {
+"r31-0": "p08p08p08p08p08p08p08p08p08p08p08p08p08p08",
+"r31-self": "8Ks8KsZInlhWlhWgVj03E03E_RrsVLsVL_RrlhWgVj",
+"r31-arch": "C4RC4RC4RC4RC4RC4RC4RC4RC4RC4RC4RC4RC4RC4Ram37AX",
+"r31-sort": "bs2bs2JMSY_FY_FGpVyR9yR950InObnObvoEY_FGpV",
+"r31-fb": "xL9xL9VtEH7hH7h5PsDXWDXWxJdDXWDXWxJdH7h5Ps"
+},
+"學生頁 7032": {
+"r32-0": "NUUNUUNUUNUUNUUNUUNUUNUUNUUNUUNUUNUUNUUNUU",
+"r32-how": "QzpQzpQzpQzpQzpQzpQzpQzpQzpQzpQzpQzpQzpQzpe1GH5ta2YiREG33",
+"r32-read": "crAcrAQ4hmYPmYP9apLLLLLLusULLLLLLusUNE7IQw",
+"r32-vote": "r1fr1fC4OYXnYXn7r-WSoWSo7vQUmgUmgD5sYXn7r-",
+"r32-talk": "k7Rk7Rk7RnKmnKmnKmhQUhQUhQUhQUhQUhQUw7RKIEnKmnKm",
+"r32-fb": "IEIIEIcbJcVAcVA-jU9KL9KLvZp9KL9KLvZpcVA-jU"
+},
+"學生頁 7041": {
+"r41-0": "dKCdKCdKCdKCdKCdKCdKCdKCdKCdKCdKCdKCdKCdKC",
+"r41-self": "T6AT6A636h4ph4pg9hkaRkaR6aW1tw1tw6aWh4pg9h",
+"r41-demo": "mflmflmflmflmflmflmflmflmflmflmflmflmflmflCSj",
+"r41-unfair": "LxYLxY5PRj8Zj8ZjORISuISuHYzISuISuHYzj8ZjOR",
+"r41-var": "AkiAkiAkiAkiAkiAkiAkiAkiAkiAkiAkiAkiAkiAkiPoZcS7bloiDL5CXT0PsPja8TQaqPEsFGFXU0",
+"r41-judge": "V-5V-5yS6RSjRSjs_AHppHpp5Pn5sa5saCiaRSjs_A",
+"r41-fb": "LeyLeyhWkGoeGoeA2GDaeDaeXOYDaeDaeXOYGoeA2G"
+},
+"學生頁 7042": {
+"r42-0": "A0AA0AA0AA0AA0AA0AA0AA0AA0AA0AA0AA0AA0AA0A",
+"r42-topic": "8NK8NK8NK8NK8NK8NK8NK8NK8NK8NK8NK8NK8NK8NKdJJj6tHBWjDzvlc273ESNgd4vn3WFiNpH",
+"r42-plan": "x-Rx-RmNVDSvDSv0jspubpubfGgpubpubfGgGT4E1y",
+"r42-peer": "BmQ2_o2_oslPBs8Bs8TutVu9Vu9TutVu9Vu9JglJgl",
+"r42-talk": "z8Oz8Oz8OJ0eJ0eJ0eYFaYFaYFaYFaYFaYFaZA2CiiJ0eJ0e",
+"r42-fb": "m8km8kOPP0p-0p-bNT9i69i6Dtr9i69i6Dtr0p-bNT"
+},
+"學生頁 7051": {
+"r51-0": "IiaIiaIiaIiaIiaIiaIiaIiaIiaIiaIiaIiaIiaIia",
+"r51-self": "BONBONm5LIcKIcK90gRkaRkatE-PELPELtE-IcK90g",
+"r51-meas": "I9iI9iYHePDtPDt73YJE4JE4jEfJE4JE4jEfPDt73Y",
+"r51-rule": "AcPAcPAcPAcPAcPAcPAcPAcPAcPAcPAcPAcPAcPAcPw5pXCTjlkdORPQ_OXb",
+"r51-five": "KSKKSKOpkW5-W5-Vyrtiltil1Rutiltil1RuW5-Vyr",
+"r51-why": "8SA8SA8SA8SA8SA8SA8SA8SA8SA8SA8SA8SA8SA8SAeT4Oygnol13V",
+"r51-fb": "lZhlZhXTA7ix7ixkNw74K74Ksvd74K74Ksvd7ixkNw"
+},
+"學生頁 7052": {
+"r52-0": "Q2iQ2iQ2iQ2iQ2iQ2iQ2iQ2iQ2iQ2iQ2iQ2iQ2iQ2i",
+"r52-bad": "EXWEXWEXWEXWEXWEXWEXWEXWEXWEXWEXWEXWEXWEXW3lOVSt1YsvDDgX4MxmQS0mIbGRwEWgpjmwCCjTiEu4f1juEH",
+"r52-rule": "_pa_paUC-ZuxZuxXuuBaTBaTO8TBaTBaTO8T2f4Ywz",
+"r52-try": "nc58p8OUUkSazTRGtfRZI4LSh0xRZI4LSh0xQxDAsH",
+"r52-talk": "KIQKIQKIQLxgLxgLxgPwaPwaPwaPwaPwaPwaFxYBaXLxgLxg",
+"r52-fb": "q4hq4hzGrZjCZjCOh0CYrCYr-63CYrCYr-63ZjCOh0"
+},
+"學生頁 7061": {
+"r61-0": "k5Hk5Hk5Hk5Hk5Hk5Hk5Hk5Hk5Hk5Hk5Hk5Hk5Hk5H",
+"r61-self": "YAxYAxaH1ZFwZFwP1DMlhMlhCTumwAmwACTuZFwP1D",
+"r61-rules": "VxKVxKVxKVxKVxKVxKVxKVxKVxKVxKVxKVxKVxKVxKnrOyFxm0plbRalxGJTL2S",
+"r61-check": "-_B-_BoB0W5GW5GPz1z3Dz3D6A1z3Dz3D6A1gJxIjx",
+"r61-data": "X_iX_iI6PW0pW0pG10TRETREJz1TRETREJz1rACGRl"
+},
+"學生頁 7062": {
+"r62-0": "Zo4Zo4Zo4Zo4Zo4Zo4Zo4Zo4Zo4Zo4Zo4Zo4Zo4Zo4",
+"r62-data": "7Up7UpI587WS7WSK94VheVhelK2VheVhelK2H5AJ9Y",
+"r62-odd": "dUGdUGt-SnfNnfNwIrUSbUSb-PDUSbUSb-PDtUEjoF",
+"r62-log": "ARJARJCfjbQIbQIUsmGCdGCdfqZGCdGCdfqZbQIUsm",
+"r62-end": "h3kh3kh3kh3kh3kh3kh3kh3kh3kh3kh3kh3kh3kh3kunLR0M2gJ7EY"
+},
+"學生頁 7071": {
+"r71-0": "6aj6aj6aj6aj6aj6aj6aj6aj6aj6aj6aj6aj6aj6aj",
+"r71-self": "LAILAISl4D6sD6sHRrcIZcIZrtRRnDRnDrtRD6sHRr",
+"r71-trust": "QHgQHgO7ukpUkpUqum9WQ9WQv2sNUbNUbzcRkpUqum",
+"r71-odd": "up4up4up4up4up4up4up4up4up4up4up4up4up4up4n-KJ9lAIuwkZbfXCMeyiat-Mmpo",
+"r71-data": "rJtrJtwcDwtRwtRw3havYavYd_cavYavYd_cndaCHr",
+"r71-note": "-igB9wC8OrCFPrEXkQpRPv8xjbjpRPv8xjbj3jn972"
+},
+"學生頁 7072": {
+"r72-0": "EW1EW1EW1EW1EW1EW1EW1EW1EW1EW1EW1EW1EW1EW1",
+"r72-pick": "OVuOVufoJiosiosoFcyJKyJKXlnO_9O_9F5kiosoFc",
+"r72-bad": "lrblrblrblrblrblrblrblrblrblrblrblrblrblrbs_lKutsPqScA5Bcbb-u5yvziKm09Zvd1TQejvCm4gE",
+"r72-chart": "C0UC0UquzFmsFmsmAeT_RT_RXCNT_RT_RXCNNMOpdP",
+"r72-walk": "4ptpybpyb9T-is5is5ronLzoLzoronLzoLzois5is5",
+"r72-fb": "6el6elCYp4EZ4EZGFwCcYCcYGAOCcYCcYGAO4EZGFw"
+},
+"學生頁 7081": {
+"r81-0": "tg_tg_tg_tg_tg_tg_tg_tg_tg_tg_tg_tg_tg_tg_",
+"r81-self": "1ie1ieC9W_aC_aC5QFH9ZH9ZeAVCqNCqNeAV_aC5QF",
+"r81-over": "h-lh-lh-lh-lh-lh-lh-lh-lh-lh-lh-lh-lh-lh-lEKz4iFDDNUeb329AzGY7O1-eJcN",
+"r81-fix": "0MG0MGbGPmy3my3JlM13o13oY3ts7hs7hxyWmy3JlM",
+"r81-concl": "ECeECePUploMloM8UITCTTCTbIgTCTTCTbIgZvnfuu",
+"r81-peer": "eOzX-UX-UbYmXPSXPSlTl9u99u9lTl9u99u9KgbKgb"
+},
+"學生頁 7082": {
+"r82-0": "tGptGptGptGptGptGptGptGptGptGptGptGptGptGp",
+"r82-ready": "XXKXXK3vOmw3mw3d8i7_E7_EDEl7_E7_EDElM6W4vr",
+"r82-show": "KlsKlsKlsvxIvxIvxIA76A76A76A76A76A76f49bBNvxIvxI",
+"r82-fb": "4UW4UWVLZLYiLYio-o5o_5o__5I5o_5o__5ILYio-o"
+},
+"學生頁 8101": {
+"kl1-0": "_wz_wz_wz_wz_wz_wz_wz_wz_wz_wz_wz_wz_wz_wz",
+"kl1-world": "XFuXFuXFuXFuXFuXFuXFuXFuXFuXFuXFuXFuXFuXFubN4xyUWSF86hbuXSEe",
+"kl1-guess": "PoaPoauNauJruJrfC8AGuAGu1KoWf6Wf6LXmuJrfC8",
+"kl1-moves": "WXTWXTWXTWXTWXTWXTWXTWXTWXTWXTWXTWXTWXTWXTgIUp844bHlT6H_y",
+"kl1-code": "RUgRUgRUgRUgRUgRUgRUgRUgRUgRUgRUgRUgRUgRUgZ7-2iglwdf4tv7KAXz",
+"kl1-1": "N1nN1nouwzThzTh_xJtfhtfhC7ctfhtfhC7czTh_xJ",
+"kl1-right": "MB3MB3MB3MB3MB3MB3MB3MB3MB3MB3MB3MB3MB3MB3wjqSSXxby",
+"kl1-check": "MQdMQd1ym74y74yPl039J39JFS8nzZnzZFS874yPl0",
+"kl1-exit": "uptuptxRPc7pc7pt9PjG7jG7s1sjG7jG7s1sc7pt9P"
+},
+"學生頁 8102": {
+"kl2-0": "Xi8Xi8Xi8Xi8Xi8Xi8Xi8Xi8Xi8Xi8Xi8Xi8Xi8Xi8",
+"kl2-guess": "7L_7L_bYxkwCkwCpn0XH7XH7nCKqlPqlPjg-kwCpn0",
+"kl2-split": "DtfDtfDtfDtfDtfDtfDtfDtfDtfDtfDtfDtfDtfDtfjIN0ZZTRo2k5-vI0PeEQ8",
+"kl2-check": "okhokhjSbxEcxEcFyEVVmVVmwbknzznzzeM2xEcFyE",
+"kl2-1": "lYAlYAHxRYVDYVDZDPagGagGsUeagGagGsUeYVDZDP",
+"kl2-loop": "2no2no2no2no2no2no2no2no2no2no2no2no2no2nodBV05I",
+"kl2-exit": "ipDipDytR5Wu5Wugoc_p7_p7rhP_p7_p7rhP5Wugoc"
+},
+"學生頁 8103": {
+"kl3-0": "P_VP_VP_VP_VP_VP_VP_VP_VP_VP_VP_VP_VP_VP_V",
+"kl3-loop": "PoDPoDPoDPoDPoDPoDPoDPoDPoDPoDPoDPoDPoDPoDW_b4TIogSJLdhq4juIuz0",
+"kl3-guess": "GyyGyyqxzJGgJGgUA-s2Fs2FeDu9D19D1qkhJGgUA-",
+"kl3-bugs": "jKBjKBjKBjKBjKBjKBjKBjKBjKBjKBjKBjKBjKBjKBjZ3RZbU1wLxDLYKtWx",
+"kl3-if": "lchlchlchlchlchlchlchlchlchlchlchlchlchlchMXSxH1WumTS_q-yAWcs9u",
+"kl3-check": "oBOoBOO1DJ7_J7_ajec_Gc_G6jisLisLi6jiJ7_aje",
+"kl3-1": "KtMKtMer8pnqpnqBbxVcBVcBtKYVcBVcBtKYpnqBbx",
+"kl3-wrap": "INeINeINeINeINeINeINeINeINeINeINeINeINeINebvz_Qg",
+"kl3-exit": "YDBYDBjCEBbhBbh_Seqj4qj4IkTqj4qj4IkTBbh_Se"
+},
+"學生頁 8104": {
+"kl4-0": "tLltLltLltLltLltLltLltLltLltLltLltLltLltLl",
+"kl4-map": "fxefxefxefxefxefxefxefxefxefxefxefxefxefxeXCMYE2",
+"kl4-guess": "F1aF1aoTIpxJpxJGn0efgefg8pJzDyzDyVkbpxJGn0",
+"kl4-sense": "2x42x42x42x42x42x42x42x42x42x42x42x42x42x4t8nxaDLqteXtVlH",
+"kl4-split": "-sJ-sJ-sJ-sJ-sJ-sJ-sJ-sJ-sJ-sJ-sJ-sJ-sJ-sJE4tvK521hks_4pr9qgJq15RRFd_",
+"kl4-check": "GItGIt6TfAWXAWX7eT1YA1YAVVcm9vm9vVVcAWX7eT",
+"kl4-1": "esdesdq3fbambam6wFzRpzRp7WVzRpzRp7WVbam6wF",
+"kl4-wrap": "3Dy3Dy3Dy3Dy3Dy3Dy3Dy3Dy3Dy3Dy3Dy3Dy3Dy3DyNCANd_-E6Ect",
+"kl4-exit": "KHeKHeThBVDaVDajOhoH_oH_n8MoH_oH_n8MVDajOh"
+},
+"學生頁 8105": {
+"kl5-0": "DEHDEHDEHDEHDEHDEHDEHDEHDEHDEHDEHDEHDEHDEH",
+"kl5-map": "1Yo1Yo1Yo1Yo1Yo1Yo1Yo1Yo1Yo1Yo1Yo1Yo1Yo1Yo92wYnJf5Mn2-kMlC7N",
+"kl5-guess": "hORhORC2VNIpNIpoi9zBbzBbUZi1kT1kTb2uNIpoi9",
+"kl5-plan": "3z03z03z03z03z03z03z03z03z03z03z03z03z03z0m5WbTJ62XPlZ3cJEpmD4tbNBBgVvTItXY",
+"kl5-check": "h05h053M2vguvguNacsQusQuF9u6BM6BMF9uvguNac",
+"kl5-1": "DBCDBC9Ak5WT5WTVe_5F75F7-Uh5F75F7-Uh5WTVe_",
+"kl5-wrap": "QGnQGnQGnQGnQGnQGnQGnQGnQGnQGnQGnQGnQGnQGnQBp3xFNqQifI",
+"kl5-exit": "TRzTRzl8_fMMfMM14U6_i6_iHcX6_i6_iHcXfMM14U"
+},
+"學生頁 8106": {
+"kl6-0": "ePcePcePcePcePcePcePcePcePcePcePcePcePcePc",
+"kl6-map": "DNtDNtDNtDNtDNtDNtDNtDNtDNtDNtDNtDNtDNtDNtFbjXNTDdGY19vzSGit",
+"kl6-guess": "hFUhFUR9bk1uk1uSfFjqqjqqlzycGncGnfSwk1uSfF",
+"kl6-plan": "qrbqrbqrbqrbqrbqrbqrbqrbqrbqrbqrbqrbqrbqrb0xMPMXX6uEXP6XKEuALMNHHJvwQt2C",
+"kl6-check": "6Hb6HbWlkHNWHNWYbgUAyUAyp4Y_fG_fGp4YHNWYbg",
+"kl6-1": "pHvpHvDWSTacTacGegtrMtrMr3ftrMtrMr3fTacGeg",
+"kl6-wrap": "IlvIlvIlvIlvIlvIlvIlvIlvIlvIlvIlvIlvIlvIlvFsgZH7EcmtmOJ5h",
+"kl6-exit": "O_RO_Rtw8q57q57muSlvblvbE9NlvblvbE9Nq57muS"
+},
+"學生頁 8107": {
+"kl7-0": "B12B12B12B12B12B12B12B12B12B12B12B12B12B12",
+"kl7-map": "6G86G86G86G86G86G86G86G86G86G86G86G86G86G84PGU6J",
+"kl7-guess": "vYYvYYtGlTFQTFQj3gOfYOfY9eDjEqjEqzzCTFQj3g",
+"kl7-plan": "pL8pL8pL8pL8pL8pL8pL8pL8pL8pL8pL8pL8pL8pL894srfAdTum05o4GpmGFD3ozj",
+"kl7-check": "J0_J0_lNB-yE-yE4PUiOziOz8vjAesAes8vj-yE4PU",
+"kl7-1": "24R24RorpLleLleHMgX2vX2v1mkX2vX2v1mkLleHMg",
+"kl7-wrap": "kxPkxPkxPkxPkxPkxPkxPkxPkxPkxPkxPkxPkxPkxPrZSigCtjFGRw",
+"kl7-exit": "TPlTPlqO1o3ho3hDK-4QS4QSFvg4QS4QSFvgo3hDK-"
+},
+"學生頁 8108": {
+"kl8-0": "e9we9we9we9we9we9we9we9we9we9we9we9we9we9w",
+"kl8-map": "eeReeReeReeReeReeReeReeReeReeReeReeReeReeRyGkfzZ",
+"kl8-rule": "DtwDtwDtwDtwDtwDtwDtwDtwDtwDtwDtwDtwDtwDtwTEQwzjags4KTOCy4_QsJB",
+"kl8-guess": "_RZ_RZa0eGS4GS4eN_OA7OA7qYi5gg5ggdoCGS4eN_",
+"kl8-plan": "tCKtCKtCKtCKtCKtCKtCKtCKtCKtCKtCKtCKtCKtCKOLr2yfXZRlXBfOobPMIhQLNyUPQ5zMg-1",
+"kl8-check": "Q7nQ7nSb5UioUio8tvqHkqHkZmw2MF2MFZmwUio8tv",
+"kl8-1": "wgdwgda9ecLrcLrtHlRtCRtC_uoRtCRtC_uocLrtHl",
+"kl8-wrap": "oQ0oQ0oQ0oQ0oQ0oQ0oQ0oQ0oQ0oQ0oQ0oQ0oQ0oQ0gjsPTUfbTN1z",
+"kl8-exit": "hPXhPXBDsufCufCQKShzZhzZnWfhzZhzZnWfufCQKS"
+},
+"學生頁 提示": {
+"1-6": "BVK8a6IrPR0hRSoNnL5KYoTwGNYKV_L0yTnj9iv5nVqMqpQ1Di6CtYfz4Cp-"
+},
+"課後頁 1": {
+"1-0": "m6B-NGA34",
+"1-1a": "lb92EBorC",
+"1-1b": "ADULAYSfL",
+"1-1c": "JbUVdoUEh",
+"1-1d": "SXTq1UKz_",
+"1-1e": "PlrcNKBy9",
+"1-2": "ThSnEfCwH",
+"1-3": "8t9TFm9Jz",
+"1-4": "dN70MIwaB",
+"1-5": "VIRIQvPo5",
+"1-6": "iocmFexfv",
+"1-7": "uu1a0CMRK",
+"1-8": "OWFpYN-Lk",
+"1-9": "tJG5tI09k"
+},
+"課後頁 2": {
+"2-0": "WzxmuB3cO",
+"2-1": "FD6nnTQwg",
+"2-2p": "lJLnnLXHn",
+"2-2": "AuWF3wL-p",
+"2-3": "j-SsHBkOm",
+"2-4": "_cv8088Mu",
+"2-4-kin": "XQjNlORxg",
+"2-5": "qq8jfoSSi",
+"2-6": "wxHaEJpvr",
+"2-7": "DERJc9Ypw",
+"2-8": "kZdVVFaoO",
+"2-9a": "YQFI80tfo",
+"2-9b": "oxt2GpsvR",
+"2-9c": "YAxyUc_HK",
+"2-9d": "9uLbqPw0r",
+"2-10": "j4QBwXKP3",
+"2-11": "ttef8beEL",
+"2-12": "aAP_4yMaL",
+"2-13": "al6ESE_Ne"
+},
+"課後頁 11": {
+"1-0": "jtAAEl5Yj",
+"1-0r": "E1GMevglb",
+"1-plan": "ura2yr6oe",
+"1-1a": "Xh3pW2fBj",
+"1-1b": "6Vppvmoe8",
+"1-1c": "sA1lJeeIZ",
+"1-1d": "atM30026D",
+"1-1e": "6EkiXGlIN",
+"1-3w": "Mb-NdgN0p",
+"1-3": "tD84OyOsO",
+"1-4": "iqy5VXXWJ",
+"1-5p": "jlNGUFYnl",
+"1-5": "U2UlBnZN_",
+"1-6q": "VIlqr35CE",
+"1-6": "kHRo0vY_O",
+"1-7": "F2VRgyfqT",
+"1-2": "3WWMm5myB",
+"1-8": "mmFUej1iG",
+"1-8r": "18Pb5nkB-",
+"1-9": "l-uVA85Z7"
+},
+"課後頁 12": {
+"2-0": "mwMZz52Op",
+"2-0r": "nUr8H3rn4",
+"2-1": "0Yla-M3yp",
+"2-2p": "E52rzDKJf",
+"2-2": "KJmSFlAQR",
+"2-3": "J1Syh9pYp",
+"2-4w": "woJCee1b5",
+"2-4": "FEBy-Mc-c",
+"2-4q": "x37ZCCRjg",
+"2-4-kin": "TztDHLjg_",
+"2-5": "ZoqaeYGQQ",
+"2-6": "GNJSHFdZL",
+"2-7": "cOJvJCEZ0",
+"2-7x": "MXAu9GFF3",
+"2-8": "-WEmow7Xj",
+"2-9a": "_AoabEzDA",
+"2-9b": "cvoOgjlNU",
+"2-9c": "PojOHmsHj",
+"2-9d": "5mfmsd4Mw",
+"2-10": "rhVwGTBFH",
+"2-11": "BvaLMoP-U",
+"2-12": "j_JmNzHVY",
+"2-13": "gtGMqfC7q"
+},
+"課後頁 801": {
+"e1-0": "eGfodEKhs",
+"e1-prep": "J8xcRO0Z4",
+"e1-warm": "bo8806I-m",
+"e1-what": "qgFwvTUpR",
+"e1-types": "NSlgBQoa8",
+"e1-sort": "Erv89fHBG",
+"e1-read": "2Lhek4zx7",
+"e1-review": "SpdLRUcYt",
+"e1-quiz": "nR80nZQIM",
+"e1-end": "C_raN8eWG"
+},
+"課後頁 802": {
+"e2-0": "c812AzaHV",
+"e2-warm": "wr5sFzvU_",
+"e2-label": "uAxy2zgEf",
+"e2-bill": "_tgYd20gf",
+"e2-source": "OZOoeMgK0",
+"e2-house": "mNtzAfFwY",
+"e2-end": "8Yii-rta8"
+},
+"課後頁 803": {
+"e3-0": "ZzwAOmhQV",
+"e3-warm": "yJ9g9kT3V",
+"e3-arcade": "IydIZCCBx",
+"e3-car": "f5htbJDKc",
+"e3-gears": "joPGeSjlK",
+"e3-lab": "l512N89hA",
+"e3-end": "Gp-76VCXb"
+},
+"課後頁 804": {
+"e4-0": "7_F7_F9Q-",
+"e4-talk": "yu-yu-PCR",
+"e4-parts": "_1J_1J31P",
+"e4-build": "FnhFnh8Af",
+"e4-end": "bR3bR3qXy"
+},
+"課後頁 805": {
+"e5-0": "UkrUkri-G",
+"e5-warm": "KXIKXI-a8",
+"e5-rules": "GriGrixk-",
+"e5-fan": "eYdeYd0kv",
+"e5-make": "PG1PG1E21",
+"e5-end": "2_X2_XAn5"
+},
+"課後頁 806": {
+"e6-0": "5cC5cC9Ad",
+"e6-fix": "cHdcHdxKp",
+"e6-race": "-x4-x4ZO5",
+"e6-show": "m3tm3tzXQ",
+"e6-end": "3J73J7Gmu"
+},
+"課後頁 7011": {
+"r11-0": "Ob0K_GO6f",
+"r11-before": "mhmmNJxL3",
+"r11-what": "9IWQjpazF",
+"r11-vote": "9_WDg__gq",
+"r11-focus": "ezVK2w9SA",
+"r11-after": "EZCQY5PFG"
+},
+"課後頁 7012": {
+"r12-0": "y-oCeQ0uK",
+"r12-works": "CoN9vblF5",
+"r12-try": "ytJD-iiSU",
+"r12-why": "JNPDFVo0Z",
+"r12-talk": "KupT_TAsi",
+"r12-think": "Ev3Zt5CjB",
+"r12-draw": "SalxEcV1i"
+},
+"課後頁 7021": {
+"r21-0": "PMLWNAXXl",
+"r21-self": "Rs_jMakm2",
+"r21-grid": "5GH3XkGcz",
+"r21-three": "s7_ldpuve",
+"r21-judge": "TYlP6p2H9",
+"r21-fb": "XzoKsVtEd"
+},
+"課後頁 7022": {
+"r22-0": "ri52f1puC",
+"r22-how": "UdK4C4xz4",
+"r22-mine": "YuEgfApfc",
+"r22-group": "7bbkSqoEd",
+"r22-peer": "zeL9FWcyU",
+"r22-talk": "-3oX3jL-o",
+"r22-fb": "D6Lms8SFU"
+},
+"課後頁 7031": {
+"r31-0": "mW8hbRpoK",
+"r31-self": "fDDlCB0h1",
+"r31-arch": "nbdUWwmoK",
+"r31-sort": "bZARXF80s",
+"r31-fb": "YQDzTzZPM"
+},
+"課後頁 7032": {
+"r32-0": "0-wDpVFHX",
+"r32-how": "5-e2G6C1j",
+"r32-read": "6hkTr-Siy",
+"r32-vote": "2qPwsZp1g",
+"r32-talk": "lovBf4Gow",
+"r32-fb": "DfBZDmZ-E"
+},
+"課後頁 7041": {
+"r41-0": "LSUyi8NnO",
+"r41-self": "0PN4O_Gta",
+"r41-demo": "mj364Bzcj",
+"r41-unfair": "6r7w3Yzw2",
+"r41-var": "2ZmA2HbmZ",
+"r41-judge": "BIq1iEZdD",
+"r41-fb": "lvjgxp23I"
+},
+"課後頁 7042": {
+"r42-0": "Jiktuyb7j",
+"r42-topic": "6ITbIGxwA",
+"r42-plan": "LG5rsb1M_",
+"r42-peer": "0RdGglOMA",
+"r42-talk": "zNO2e3eN9",
+"r42-fb": "vKCsH_RXf"
+},
+"課後頁 7051": {
+"r51-0": "JyycHK2kU",
+"r51-self": "1EBvsFT34",
+"r51-meas": "sGS51R73E",
+"r51-rule": "orMkRXcfH",
+"r51-five": "J6QmQg_2X",
+"r51-why": "CaItJOdlO",
+"r51-fb": "wpzUtygm8"
+},
+"課後頁 7052": {
+"r52-0": "H1ctvmFuH",
+"r52-bad": "hRx2kH8Bg",
+"r52-rule": "-Kfy36T4Z",
+"r52-try": "gjNgix-CH",
+"r52-talk": "gY7m-cejV",
+"r52-fb": "Hzmjv4WYp"
+},
+"課後頁 7061": {
+"r61-0": "8c1_gSEI7",
+"r61-self": "QXJ1JIqk5",
+"r61-rules": "Uzg_l2D-T",
+"r61-check": "oBYP7Y-GJ",
+"r61-data": "h9Cy2N5wG"
+},
+"課後頁 7062": {
+"r62-0": "h3WFFiPfN",
+"r62-data": "3zcp0K6oZ",
+"r62-odd": "a_9nLSpyp",
+"r62-log": "hAVANivn0",
+"r62-end": "cA70vw5ml"
+},
+"課後頁 7071": {
+"r71-0": "umfYiI2DA",
+"r71-self": "EIXYFssOD",
+"r71-trust": "JqSgHzC1H",
+"r71-odd": "hiApDbIZO",
+"r71-data": "YMNqIz5r1",
+"r71-note": "ucPYsaeri"
+},
+"課後頁 7072": {
+"r72-0": "bM_QOejQc",
+"r72-pick": "hvw_jA6NT",
+"r72-bad": "Q_nfqjmmj",
+"r72-chart": "vGFE-YUPa",
+"r72-walk": "FSI6M7vwc",
+"r72-fb": "V1-CJ_t1l"
+},
+"課後頁 7081": {
+"r81-0": "4wHbdYPaz",
+"r81-self": "PZ76KGZqn",
+"r81-over": "mTXb0LjN-",
+"r81-fix": "F95qGxOpc",
+"r81-concl": "AD3YEP3-0",
+"r81-peer": "Re42I7zMf"
+},
+"課後頁 7082": {
+"r82-0": "PRpt7UD5U",
+"r82-ready": "XQduAsSvG",
+"r82-show": "9kIYhjWco",
+"r82-fb": "atx6KS6pX"
+},
+"課後頁 8101": {
+"kl1-0": "gYF-a10jF",
+"kl1-world": "YZjlH7sxW",
+"kl1-guess": "N3pvpp7gv",
+"kl1-moves": "JYx6QszV2",
+"kl1-code": "CU-Ey3zVT",
+"kl1-1": "VmhRRi_4f",
+"kl1-right": "Kp0tdRFVq",
+"kl1-check": "qX99Ufpzw",
+"kl1-exit": "1mBUGJiZ4"
+},
+"課後頁 8102": {
+"kl2-0": "23pr2NU_O",
+"kl2-guess": "L1bzIe4ZB",
+"kl2-split": "tAxERiYe4",
+"kl2-check": "GiBBnUmoQ",
+"kl2-1": "2HCnxCv-r",
+"kl2-loop": "kWjv8HB-H",
+"kl2-exit": "02ALsSDHt"
+},
+"課後頁 8103": {
+"kl3-0": "4DTMtUtl7",
+"kl3-loop": "j1Gz612Uu",
+"kl3-guess": "IMs-0eOzB",
+"kl3-bugs": "6dy4eXEEp",
+"kl3-if": "zNSkDRD0s",
+"kl3-check": "RCdPoT6-H",
+"kl3-1": "7aEBVCy1x",
+"kl3-wrap": "zfoyCY3HI",
+"kl3-exit": "OXz84EH97"
+},
+"課後頁 8104": {
+"kl4-0": "NfXNF1w6g",
+"kl4-map": "mTMJIjAXA",
+"kl4-guess": "-ViT8-MJP",
+"kl4-sense": "9jGNu3y4m",
+"kl4-split": "422JwVjyv",
+"kl4-check": "7OtByIs4X",
+"kl4-1": "pzVg8plBL",
+"kl4-wrap": "tAwDrPZyY",
+"kl4-exit": "bfmVHqn0r"
+},
+"課後頁 8105": {
+"kl5-0": "NisQSLmnf",
+"kl5-map": "zB_kHkbXH",
+"kl5-guess": "Bctj7uFCm",
+"kl5-plan": "7IhWqS6rm",
+"kl5-check": "4ynBlLF1r",
+"kl5-1": "usdU0fGAf",
+"kl5-wrap": "kZQjFmOls",
+"kl5-exit": "E7mXLsCRH"
+},
+"課後頁 8106": {
+"kl6-0": "z2M8SQsHZ",
+"kl6-map": "fSQEGbeQa",
+"kl6-guess": "MNSpEoweK",
+"kl6-plan": "PAYUAAOmU",
+"kl6-check": "xiBHJzM2X",
+"kl6-1": "H-VGn_KCW",
+"kl6-wrap": "JoKTdKVLl",
+"kl6-exit": "qTJR85Hy8"
+},
+"課後頁 8107": {
+"kl7-0": "q9nL7HAi5",
+"kl7-map": "0dt7X_Ktl",
+"kl7-guess": "XzRaP4oOy",
+"kl7-plan": "T_1WYl13a",
+"kl7-check": "hbGMOTQEz",
+"kl7-1": "_aS9j7-mb",
+"kl7-wrap": "6g6FKPoxQ",
+"kl7-exit": "kYj3prYqj"
+},
+"課後頁 8108": {
+"kl8-0": "dLmvsADY-",
+"kl8-map": "VnJ2_e0zo",
+"kl8-rule": "UTuz6VMTX",
+"kl8-guess": "_eWTtixsc",
+"kl8-plan": "Rc6lqQbjO",
+"kl8-check": "QeHjYqB8_",
+"kl8-1": "wPidSlwHp",
+"kl8-wrap": "KvJdNZsu9",
+"kl8-exit": "OinOrKawN"
+},
+"課後頁 提示": {
+"1-9": "ZSJ1qtDbgDKv"
+},
+"控制台 1": {
+"1-0": "6Pz6Pz6Pz6PzggMqho1nAKXYCV-BrroMVo1MsA-9ZPYbfLluXfglork3kk3kk3kk3keam5Mm1zEubwcwxIRPZtD0nkPYk3x1IWix98iPYTpY-Ed8qty7b8qtZU-",
+"1-1a": "cXBEVlSGp-XtLGuY-B0a8mXiK46GRBcBDSFehFSDL1Ob6LluXfgDPBOCGFt7oeiZkscnWOqcRD5EZBrg5tJZw72nVJvcpVUtSa6x98iPYkxn17O1Ik89jsKOVPT",
+"1-1b": "uK7jGshJuZloCXScsG0EYEg-tB-uwBlERjpKsB3wkOHLVLluXfgwSssRHrl3eslrrc0faiK7KTbyfpxVbvkxiSJGbIxwPh8_Vsdx98iPY--TsIf0cRdrUpd1hs3",
+"1-1c": "A7U1zUVk8J_j-H5UY4KQ3iIrno-ybkhPTuuVmai6xr7c8LluXfgGJKIVJ_A2AYl5BmDAysTbNirtT0cHlo5uO0cfAMJJcCq4wbwx98iPYmBUKKdxW6zQKByf0Hm",
+"1-1d": "AMWSYpvAPG3UJhqIRbaO2RDIVhgkQIlqolV5EqcVUJ6nHLluXfgF644CFPzz8WinZPi039ycQlTRkFPd_xzs14KmjDexLy9N35Wx98iPYiodcm1sR1OAUBZzJfu",
+"1-1e": "yZ_HM8HQedAXaM3VvbWB8IJxc86B0aT4Uqf1eeRb1EL7VLluXfgxorED3YafPdELiB2AW-DsqCp923bXsnFNFjaRz_u3ZtXBuvtx98iPYgOt3Wse2uyKoeaoE7r",
+"1-2": "v8nPbKNQ5Ao7NkcEln44sfLPrTgZ2VVaINmdIs4rf3DVCLluXfg4Raai8UnVuG8104WeG1_CId-XsO7_ebSrWYhz5E27jIfFsIRx98iPY3mfM7-nlXvgGymzdni",
+"1-3": "WIjWIjWIjWIjopWmv1ii-Ip4RvagoxVcfU_z7sxCUo8gSLluXfgVaaciLciLciLciL0Fj6x-F4SEcWAvvTNvLVtzf_tbXsX20scx98iPYEEzif8jSH4SMzBp_XLUKXFVkK1NO0OSWTBE2BE2BE2BE2",
+"1-4": "nE2nE2nE2nE2NpiEDbywkOJXZb3y6pFj4Ke8IKbNgU443LluXfg1nqzMVzMVzMVzMVFLYh_fttBFQ8RiAuqE2XXG9NIJM4kCjoHx98iPYUBtytwSayUJVnET0rz",
+"1-5": "gyaqZjHlkE1KKnSzXI-K62hEZSZdswTNjYzFJeqKsJICeLluXfgy-fkgXFW3rcZpzNtnjlV-U38SA7wEDvdMMm4ChIWAWPuGXb0x98iPYM_X7BvGWHD649QYytr",
+"1-6": "vispQJGKS_AOlzS-99U62R_Hu5nwpRiLTct8e91URxvitLluXfgTtbkQrkWFZxkq-x5WHJO1WQDpcBcJMooO3aHYCMn07_Cpx7Px98iPY5Q92c6iCMLnk2G3UAs",
+"1-7": "rLAoY6RNhk70ODQS65AeMkN--5r72bJdCXhbSz4r4MoZLLluXfghDvJLw6kcB7FJORrPP8e6IN5KZlR1kC2HUOtHnevfYMY8inFx98iPYzxJtKY8FPWb3vgpJHBJLwJLwJLwJLwJLwJLwJLwJLwJLw",
+"1-8": "u_xqfsbwTwX-gtizBFW0PoPbnsQ1hzbviBDJK3hSl_cenLluXfgBPwFPdvyWWAEQbC9VKGBtOXw0kdcK3oj_s58GVZVKQ7f1tHbx98iPY4xRfNDeD3MGIXfMKT2",
+"1-9": "ui4KTZWF5lEaJCLkSEVf-27d4qmIlfMsiP5Qqb7gER6PqLluXfgGduhb2xVUqaBDjE1X1bb-QoJmSNa3wO_u6FEZ9xqh41tacXTx98iPYtlEO-Pv1CLIcOjreLk",
+"整節": "RKSjM0aRlV8h2j0kRRjCAYWI6e0"
+},
+"控制台 2": {
+"2-0": "EHVEHVEHVEHVauQ15rTYEECRoNUg9Iqk9J45RzFaUwHpA48UzWxJElrH4rH4rH4rH433o79OLgiBx4GhvRU3ld9w8elgq3kwXFRKFCCFs4JLJNRyQBMT6yQBsc1",
+"2-1": "ORetPcW5zYUmsMh7HUIMj9VZS6aKgDX1iU2u47N_6K4JV48UzWxutCXFEFWBwC3uHM2NUGLrS5kxSuaAyo60xpvP-i7QxV3icbDKFCCFsoK2xwhZx5L-OFsxPtjw1at8Ww3nUQvxaAxaAxaAxaA",
+"2-2p": "UO9UO9UO9UO9BoAkJRHOnW0Yjlh2Jdix_ewHT8pqIHwLh48UzWxGTNYq8Yq8Yq8Yq8HjSDeNE6dtUzs5W03jQs2Wif3bjF6eBL9KFCCFs9g8q8dKjrlTUtjmohQNIiy3WTnPHoAHoAHoAHoA",
+"2-2": "j6RfUb__rY5k_JmtlyPmdDah4H6MpwcSy5lPOJPFj86E-6SMyS703s48UzWxXd-ZOU9I6UJ4mrXNnKIAMjDDTe2ZUSAxnH08qVf_PQzVVuXsDyyaI741GKFCCFshgT3rufvG-S4zC9_rl",
+"2-3": "UXyUXyUXyUXyoe-f44_SAHgWusAMwf28KHvnBo1RH3x2T48UzWxanpH_nH_nH_nH_nHMxcMwE7yJLo2F7SJaZQ66_h_ax_edO6LKFCCFsunS2-4g3JpfAYo4DO9",
+"2-4": "w4LfI-FtG4Pimwe3R9gCydmtVr0cM-nPGml79KmxEaqkg48UzWx1LSJWEw77JYz4mZHP1ERKnQ7RKouGqBXK7Xm2t1ml3n4lxt4KFCCFsvx6HevWRrq1fBtAcBvDxZn7OMcWuFAdg-dg-",
+"2-4-kin": "Qk-Qk-Qk-Qk-Qk-uo63XL0L2SsM_bJKLyevqOB6xYAD1N48UzWxrelvcbvcbvcbvcbvcbVnbGh2uUpXpKgpfbEtCsj4YhfFkNFMKFCCFs8TxrfbXFu8G3CbubrO",
+"2-5": "0yG0yG0yG0yGrM1qD1I-7ZVXFlv3U_c4yYFYDPBCVpHKZ48UzWx-5EBTWBTWBTWBTWXleHKqW9GLIQgEULW15Wz1oNCs6UBmOdNKFCCFskCoGFQcKkJo7tASd_H1mrjgGnG3J0KmE3mE3mE3mE3mE3",
+"2-6": "0aoCxUSxc7NSkGi6RterhvVfXG2_Yqtx74GNOrrs5nHOQ48UzWxraZDVKDNGb9kGyaJRJSnnpJHNKTz3dwOSx8EDWhYD9xL3Ts-KFCCFs9iaKcfhC2n9z7e7C35",
+"2-7": "XKT8uxWDCY8Ks6R3LEZBQc74NeOFlXl2_5alQhKx2Og1DptI48UzWxha9GJ43BuJXoLyRTz7Lu3Ba49LePPv7GlzJbR0CH0FJHtGbVEVGKFCCFs8L2Ul31t0Ts_2jKjmn",
+"2-8": "BdQc1_rf9_CmKhktfic1_MWPrt5jrIpq5mQgoLcWFST49Zt-48UzWx4ZbU0vi2_jX_bpQH5CNA7i2_ZQh0VLnm-V-CWLrZdb99ciJCdT1KFCCFsF-unTI4trS6W2v2b_a",
+"2-9a": "unOI4-tX3I9dN4XPjgxWc0yQu9ljV-fkNHoUgVxC6SKM048UzWxaHPpLs-9O8qL3YUi0sK1rPZekwU0xoLDOTSP6YEX1mMnR64mKFCCFs0-mQc12PUkOO_gvLn9",
+"2-9b": "7ub69T1OTh19IL-Nku2Y9yHnsQBv-oTAubqNi1F4mAVWK48UzWx0Ih-cVDutU2ISaeviV5S5crztrQGCCn1TKpX4oJ4tRCSTEVQKFCCFszuYRPHopn8MjB5uMJD",
+"2-9c": "VtolCvIFAYrQJCR20dUDZlu9xjRqjCpQODOywiCBXYGAc48UzWxVJhyJukvMgUOwhYOPGbvwu8KjtSFvWfBFPydOH24xUbaL8DFKFCCFsIL_OZKEcE5njJ-g-Jf",
+"2-9d": "ECRvcfzgnlbrhLo439qK7B5olbjrhc0TruzvQXvKmlaAA48UzWxtY66xMBlzx1-NOl3b9jEr4fq4-NNr6MqO8eVdT6wtPE9DVMXKFCCFsOiH0W9UCClnHe_vtGq",
+"2-10": "TJ8OPcltBzTHx9q6QO1CHsngMU0jlswD1XlgHEq-IGojW48UzWxbq7_lQmnml1ersucW4LQ8zcGQ9uxEZzkv6bUM8kEMRPtlY_pKFCCFsyMAl2bPNhg-3JSztgT",
+"2-11": "L-sL-sL-sL-sZk6yk0BOT2uWn6t-i3ViaxSxjIFXmsRl748UzWxD2ZDN9DN9DN9DN9VAeqKH6Y1mI5Gfkunv5zxsOD42MPqazYVKFCCFskGVtd8ibago4BkZTPgsWdisRboyboyboy",
+"2-12": "YXAZaLHGSvDO8E8wbwjtFvoCo4-fa_XUjTBTGKz6rt2lV48UzWxKjM8_KxV0phHg1edTw90GnceyMc0Qi053t1vejfLSGon4C43KFCCFsp6js-W99BhKbY0bWg3",
+"2-13": "Dc9Bzmhhj62dpDhhIn_v8iBB5auTvS-VJCpPSio47_3nZ48UzWxEaNIMpBQuRgMINzKDAn_LKmWjGb5tDVu1RH4eAXyr4uAO04aKFCCFs312TABh2b7kFmVQi1m",
+"整節": "od-5lnSq5iqa6yIybzWhHrjHU_v"
+},
+"控制台 11": {
+"1-0": "h0Kh0Kh0Kh0K32PqGWufffY5Q8A62UltOeyK4RarzcPEBI90pB3uRT4w64w64w64w6JEaDBfkPbWq1nmaL8jr64cEKfd5kv1RAJb5qHQ1MmIfW1zuAZDVzuAXtK",
+"1-0r": "l7cl7cl7cl7cic-yFF88RvWlQg7gr_6HJptRWIOGNNWclI90pB3ShW46C46C46C46C1AZVb7lanS2gbz_dHro5ASksl3-KUzP30b5qHQ1jCCUhuRj-q-oSwXDcC",
+"1-plan": "n6uVg6nCGPgVddWD9AP_MNlDrd_5jjJyAvizgtsruNIGtI90pB3jzxXYMxXwW8leo7od0zMaNEJsE2CdU6TdTh8jdQzxXJeWxH1b5qHQ1Iw6ZQWA3IWpW7p7gPq",
+"1-1a": "RDd09lNFiXYxQgTLMNGksDC_Ei-tPSDNq2qDj7WhChtI5I90pB3Cg2lsM64t9Ul_g8czqnlgGvSXYTBcoyqdfh7gUiWrePiDaC8b5qHQ1YFoOlbFLO46asoQ0Ve",
+"1-1b": "GDU4Fa0tAT3iv6jwC0I1JsuNfFYXj_vkdIQPFA3KCa55uI90pB3tjRWOZOhM7NnoZzLgLTAGv7RUpJSUtpre48EQt6RhhfdvXEAb5qHQ1i3Rk81V2A525n-GFtp",
+"1-1c": "XVxHIzHlJ-QQsmdXrD0KOqJCxwqFVgs68s16WwLpTQ9UyI90pB3uBdOad3dYN6fO0ZfhGqtKNMnfpHAClUj77vblG6ghTW-CUIAb5qHQ1I7k0HhN2AedwSy9iGm",
+"1-1d": "wBgrpp3LVjqmSz5Bj_bn7yhu1FC7W0dWmgz2bJSdN3Fs_I90pB3o4zR9DmnU8xaOkHdWbOHvOs_bDcTFBH55591knmXDyBkz6Reb5qHQ1ARPr-NQvg6N17lHDpg",
+"1-1e": "ugg8TEQlaebe7pqIHoEQq87juN5l7HqfGo2E2psFNuo8TI90pB3uSjyxD_Bn_V1yYFzfiRknRuQrKEbfzOzOWDomFanZGrkxbgxb5qHQ1c5mSlf3K8MdbFn8ER0",
+"1-3w": "vm6Ba2GRk3fs_aECTZ8Cxy_R-UpHMR5SCZgo_7E5IFIQWI90pB3uMhs0vZYg4Yf64viDewfvG3KgT9FUuUGlxkKbiTdExzZuY2Tb5qHQ1egQD2ZESnxNuHKTY9H",
+"1-3": "8wh8wh8wh8why74PSYDovLq33Ag7pNyregVfGwRsnOff3I90pB3YgEbMpbMpbMpbMpKMEia8y7zW_TkZCUxCCSSJ3AKsKK43OCdb5qHQ1YuCmxaewgGXCtTdguoUWK4C9Xvjwd1H02aNvaNvaNvaNv",
+"1-4": "aPlaPlaPlaPlBmg-f-yqH8s3J0Q1k_XQ1W1iIz2ctfj4tI90pB3RG0X30X30X30X30mH-4I1yuZxuhVKi0MfQOLVqPHxixqMXWCb5qHQ1iY1Ddjx307BNNvXghs",
+"1-5p": "OAgAFqJqNRfdk77kyEPRHoF4Z5Xqkd13hX_1dLgegKUk-I90pB3OV8rrj89sw_kIKxTkac07wO1w6LuJ1pjzZx8c33phloYehDlb5qHQ1YQhXcBd_4W5Gb2jbxw",
+"1-5": "ImFxgbpnF_2L5xzSXA55V_MkdmK6GPsaP6i9RKU7kA2ejI90pB3sdWL54QwbLVRc6qsa-6RPgMJ1ucQmmnJSksNOGX0R_7HIEDvb5qHQ1-xLGAm0wIx8tAYM1US",
+"1-6q": "iwgiwgiwgiwguMvE_3S9EdHbATfokHoUfw3p_o3joXymNI90pB36eOA12A12A12A12tbtwkrlrgpzedeBQtAXZa-LqwuKdWxG3Hb5qHQ1Q-K2Wf6Ri3TPNr5Mjh",
+"1-6": "Wx26nd9zgL30t8JX0Ray7sSlQ23laK1UAbnACVTlkEczqI90pB3lZ181bn5wgkck4nnTO5TATHFDygkfOiPvXa5Yn1jPVw1OtY7b5qHQ1islefj0ItO8VQoTPuo",
+"1-7": "1Q7zFTNqjyOYJCgk8ldhiL1h0bTF5wdl8dmcFZXeIL1ZhI90pB3kLy1BgsIFD6h7h1hJmjvW8i4V4xhs3wO_a8GF9pi5vcdN1rXb5qHQ1Odq2Mvk14REFGODgkT1Bg1Bg1Bg1Bg1Bg1Bg1Bg1Bg1Bg",
+"1-2": "hfOFBwVDRAUwKwaGM8CCdkPy8QA3ahMNnGWSvz7v2XBL7I90pB3bqn1CXyzi4VIqKftPYU_Tq6W_PC-LMHXaaxppGzFDTd12xS3b5qHQ1DPErB2eK9XqduW1URM",
+"1-8": "lyRtTcn_NOgSz0-Y68yR5NUYmltDJxs5qKkPnsVr9Mq2qI90pB3L1y5vu1YNDB9c4LNiz1sGLDzoAolNOwnj1nsRICLzbFlZKP0b5qHQ1a5tHxaMF2IfBU2_cam",
+"1-8r": "oeMu7mDN-5sYR5W8SOpauQh63DraWpzvcNxN4uHpV_eQoI90pB3ldiN13A8NuIcWYIEpyAwIV8Bi8cHNqwntoRz3nvqYbYBn6lib5qHQ1qakQInoMwXTEopUlLj",
+"1-9": "OBw9mXyB818rKgpRw1fBTlsLuvLbQm9Ua2p8IIk9TNvewI90pB3k59l4fMWhz8kpD47DT6KO2inYGaV2OUqTEE33vdele4qdgkob5qHQ19Mv5YYnyPCKo9nTBj-",
+"整節": "e-W7JHJu8Nx6xbuR0XLwpYz2NgS"
+},
+"控制台 12": {
+"2-0": "0xK0xK0xK0xK68EHeLMXy1obJ_WV50C2oh0TKx27NdquAYa5naL0TaIIoIIoIIoIIo2C3NjAHjUZk3jBFTz3_47pVMA0Y69wIa0LDoEkDKkvN6Su_ByCbu_Byak",
+"2-0r": "Hb8Hb8Hb8Hb8A4I7wYruUn_YPzZVItMEkRQla2k8ERdAeYa5naLyUzSCPSCPSCPSCPaBj1JDMaUPl07l4qwg0il-vQmYHtsYRVoLDoEkDbDYQTkm-CO7GyC0O4j",
+"2-1": "LXFO3AcI78fpHEiwpUs-ACZaQUj_88HFsM245lMeEctsxYa5naLhWfBvv02ngZYFX2fwEwNo9zVwRqxPVASa87yl8Jx4blzbutHLDoEkDudEZygRQ4lZfDDe_PKGE9-8LZpwVa7kYokYokYokYo",
+"2-2p": "f-4f-4f-4f-467EZF0RUZpAdi_t62XYmnWxiO6qYHyCUsYa5naLlAd-Fd-Fd-Fd-FdzF_XV3DlX_Kgm8VTTuKwFx0q696YAcHN7LDoEkDvgbr8kNjaiD5MdB8Mv1kdQdDGn0C_fC_fC_fC_f",
+"2-2": "7b7m4hsOi5tkq-aq8wD-BVX_sRTiko2p47Qc7qcrSNc1bPl6hThFH9Ya5naLBoUtYe5am-dBJVGf4HGdk-z3JuI_HvPdBSMGZbopbrqMpybX3X22e80AkLDoEkDS7Tpes2D_C3B10Yz8N",
+"2-3": "nbinbinbinbiY2Vy_7UoTLWms5_bpaRApooWsc2b5FZ30Ya5naLD-ZW-2W-2W-2W-2R2CJMuYlwqT7wwB_TxfT3xP8UyIj_m1piLDoEkDyMKwTWEQsGttWAphMe",
+"2-4w": "UtZAeiO6fVVphM1Mch5-GaVS0KktmCX1pUnMRmpo9ZCrBYa5naLm-lG5yf0bBn6SDEzY3hf-Cm6o2nv8gHm4NP3d5ANW3M8qhq9LDoEkDFreyE292WIJ2uuim0k",
+"2-4": "olhcrUsNwtqoGBddjNRl78E8dTRWnMnP4OlkjAAw0nkXaYa5naLIom_nkEWBGlwaAr6QvRox-pLHXs39FC2JUs-X_cIIB16F9xyLDoEkDyWlfpin6SbkxurYJ3bVL0L93HZbmcm40z40z",
+"2-4q": "gnWgnWgnWgnWFV7EmFHMWA8bGvdDdlFBIup94qwQu_0zrYa5naLddNqplqplqplqplIOcrUPai9pv5gr75ZiDV5IxiCv0McKZMnLDoEkD0tK4M5HRCeEYQOBd3F",
+"2-4-kin": "-mi-mi-mi-mi-miu1vP0XjGuxhhi7jSdthSeDY2zgyYF5Ya5naLJNDvRPvRPvRPvRPvRPYtNn7q66DVo9KzaRo8y0dA2l5F7M14LDoEkDI5VtueKBmxPLb3Pqj6",
+"2-5": "bpJbpJbpJbpJByYfoQJ3DWqYx2kHL9tcTyUqES-mNGKP4Ya5naLDQo95O95O95O95OU0POrNj100zRBkyUx-hlSRrUhHDZvIS4RLDoEkD3vu4PYTcn1tnctLJeKlkaFh0_-CSeWIFvIFvIFvIFvIFv",
+"2-6": "Cb43lK0rmWAJoPSh6LIT7S-F1yzwyimtOu7z2KD_QPS98Ya5naLkzrvO0YzVdRRRUyIVsB9aBE9tDG5U_6lixz47BhYctuViIUULDoEkDAESmBgTSLVmv3VrvHi",
+"2-7": "etnFzpuQv0ul3s5srg8ze6pQaG2WEcXnJppOolY5CLS5mTlJYa5naLCNQ_zwk50oVjhA167GIC3VnJvxXNWtxAdhhchXH4psAjClsjO5MLDoEkD3Y1VSR109aSmq8PDW_",
+"2-7x": "H5felRx9z8M2OD8EC89Ux60E8kXGv2vPzsaQf3bkhrF3NYa5naLMzVMmwisDBBkzeNGGY2Q5o26V7ncxCC1-9HJJuzgPbLtmSZJLDoEkDCw7ITRmB8_gDZyDGZY",
+"2-8": "hZutJIb-xpMZtAKoSUtJIiYmhPEtxjM15zHXYG6mh5ZZVDlRYa5naLwxrFQBSViWFfRz_lcW0FhSViTeF2bR3sCR64P3p7odVnsYU8p71LDoEkDqBplrfL1zISlaqhg2q",
+"2-9a": "ERcGACs0-zVV9OO2_V12hwWByLGWxK-JdF5ZjsWyOf7DzYa5naLHrp-EeZPCvzwhtEBoTdQElIkXddj1DwKfXODomprhkrvH9yWLDoEkDfvLzc0_j2YPSa9bpPb",
+"2-9b": "v7K_S9dwwmDFcnWl1_Uqc0hwZjz-fFTwC-HLq9yWfj8p1Ya5naLJkWnEI_YfOM3wbVfx4JqbXu7-Qph34ZCqVpqrlT8cLzf1tIFLDoEkDh9veraXr1brrGhRrwh",
+"2-9c": "h8Z_RbUQhiwsY8qpE9zkuIGmZo_71rn1aP8RDh2vfg_x2Ya5naLVwfG5G8qO2wm938Lv956pxidGFbrjVTDTlBuqr5jwhXi5gxtLDoEkDaSX9kaa3xXmAqoI2YS",
+"2-9d": "9m_qeBf29Zulpw0PJx8IP-8M43gPF2VvN1XGEF03AIi-rYa5naLVOvqY9PKk8HOUqiG97Cb3Ru9axlq9sKSAF-jbaBLMlsY5fhhLDoEkDeWBaYCbSpvOJ48bosj",
+"2-10": "nEkCxVR5cJ0DA3K574aKGgtd15Dn5EvTtiF_JAkFKxiu_Ya5naLdQROm5Z1PITk6-VQlhNGpL1WXrpukb0SV26fHens0uXDZZelLDoEkDEuozHqUlYZteUF8gnI",
+"2-11": "w49w49w49w49jzCb7TeiIlk9E4lD13SKe3P5dmandbeVlYa5naL9DV4xv4xv4xv4xvsIwVlxKzjz2R7gy-wG-JISmpU20QKJm5wLDoEkDw4d-_fqy3ZxPBwIlQxInD8NgMzHMzHMzH",
+"2-12": "gmyB-tyk6TtOSuLhxg3eozDIYdF2BpUxFKdDPahiCfC7TYa5naLe082tv5679cQkPjOZ5dEtanPVbjn_FTL2Q6MN_WV0oZDjpcHLDoEkDUIUA412gHghfU4TYgo",
+"2-13": "QN3Q4Yc5P7lH0jItpiu09Ij5THl9kunvW3VpTpwN5A8wAYa5naLijmdOYkBjGlLTMnLbzOGkjsiZeHUpvLnkRqSUSHbIGbr_ajKLDoEkDI55R_WJr6WN_HJGtQ7",
+"整節": "lPKQPus5i2ORarp9VvKP07N65oB"
+},
+"控制台 801": {
+"e1-0": "Nw7Nw7Nw7Nw7Qq_M7HaD1bJp2Tq2PXDtkXHLLb0GvLlfqLluNZVn9CpEZpEZpEZpEZLQX8eDAwDkE1W49c3bHGAsCdXeNdcA5Vjx98uTJW9ftyyL8WJTeL8WHiH",
+"e1-prep": "VuEVuEVuEVuEaxUlUMgDqhnDW03PvI5QuMvOsn_2Yzq49LluNZVRngbvGbvGbvGbvGBaErjb43X6vkqWXPo9leY-iI7HeGgTnBkx98uTJDtDF06BY3Ux09m1RT9kiFpSd",
+"e1-warm": "p5Cp5Cp5Cp5Cf3SKjjT64iF9ObYRFq8x60utl5RwAMF6XLluNZVWU77D57D57D57D58gm7Y8IPV4aNsRB12MS_3WeUh5eJHACWwx98uTJqpxT9xzrR351zgYGCcn0z",
+"e1-what": "3CT3CT3CT3CTQSz9helCVpM9fYfKPyc9wQVqj4lz5Fmv4LluNZVbp1unVunVunVunVwZxJ_OB7yYlLhxfUaSzlb7-nxzv9ZtZIyx98uTJ3WJtbGE61t3RGbXob_PickrX",
+"e1-types": "2qk2qk2qk2qkCVhsoqwqpZlwh8b2s_BHCpoV9MkvASe3XLluNZV52BZL_ZL_ZL_ZL_AsvmP0lCpVfeCWFh9ym8_gEUdSr_CkFL_x98uTJPSAFVU-32oARnc-LYnTFGKdreBLRhxfT-xE6dJgPur7KdG4_",
+"e1-sort": "__CpvmZRMTTG-uTbjTCPbMva_CYv1F0b2X0sNZCxw6AmNLluNZVEAihchAI3MpjRVzsLuqHItg-Tmv1_oyLEFETn13VqOVyRSfdx98uTJyjndfD-U-nGgx7uQhj",
+"e1-read": "SWIfKlD5t2JTjFEBIS-Y9bqo1BHJrK2bzJpg0F-qVA8mcLluNZVSnMTiAfaUG7kYD3ZZogY3SU4MFMRPDJ3JHcNgA61_uY8UovQx98uTJJjaDbq8j7h-hE9zDjv",
+"e1-review": "eXteXteXteXt_Dxe97W8V-h1FIN260QK6wI6FHbANQ-9YLluNZVtdYfhNfhNfhNfhNZaetZYZi-OMGPlDvhOaA8UE8NZ_okEuBPx98uTJBoZpp03SExhi_yFSchsI7fPoIb_sRjY89",
+"e1-quiz": "KIPKIPKIPKIP99TTzHk8j0e6EhDkJ8rQOYNZ9k9MbHi96LluNZV_WyxpvxpvxpvxpvqRVR4enxzYmOdT6K5Ng3pGoiFnI84MD9ox98uTJnRFnvb6ZMH-NWx_u11kYVosgBB-_cdRQF",
+"e1-end": "e4Oe4Oe4Oe4O50AiPOPI26yeNJPYjmw6XtvEzmEw2ERVCLluNZVnnAyjSyjSyjSyjSkqyuGTm13ysYyc4z7CLjpdrNbAPFIys5Xx98uTJS1mSrJfVFryZaHgsvU8p6",
+"整節": "VCli4-yvZsFV3rXN9UTfZYWIRxZ"
+},
+"控制台 802": {
+"e2-0": "TxJTxJTxJTxJc0rwjdupTa_ThuOage27wvNNUGzKs2nvQOULCBu5FlzUZzUZzUZzUZboeSENQacN81KBGpy-bo5pEm38lopt3VcN8Q_HTsEHWsvM40TBkM40hMR",
+"e2-warm": "vQovQovQovQook4ricZIlNGLJn5zt7pe8XKoko1-kPSCGOULCBu5Zp-bx-bx-bx-bxla8ThT9wpA8TJprvhv0NQR9JEBSIPaDjRN8Q_HTnm_cbulZsIf71N6j5c3MOTsa",
+"e2-label": "_Fu_Fu_Fu_FuQ4B7IivM1e3lqlgNwTFO68buO8vmnZLRVOULCBu03o740740740740mB4awoauvx2-16WNMn59d9fpEKqLsozbJN8Q_HTgBF2xG2iR1VajcIiaUmpZAT1zwV1mKE-Ey0pmuNEru5G5Lo6EcmE2AFTPFgTNbTvys",
+"e2-bill": "OyojIZb92g5OVRuBn6I5uQFLhm_RIj7YPcCRcCIdgnfneOULCBuEA5VwxHr7m-HOckuzCahB_8LEdbXQlx4Zw0mq9Zfrrbh2yoZN8Q_HTUqBDyrMd2knhoEKDQt",
+"e2-source": "1b-1b-1b-1b-TTPY5hHl8BH71DEAsZgw0s5dc2l4eaZqLOULCBua4PvMFvMFvMFvMFq2LF8KTD-Y_r46AIxF6kuHif4Eqfy_eJHN8Q_HT2dwd61jrjnf8jhQkJLp9dyELyKyTNB3vf2ox5r8xuLFFp9111SaIp00th",
+"e2-house": "9aFF_Uj7_icJeW7CP1H-Eqsv5iemaqxXII0hCCfuZhocXOULCBuHa9Qky4DN3yDddTLWgqiAGUMbg9kbnTjp7xV5M8inwPKGNP2N8Q_HTKTECs8kmG-Si_4wxsV",
+"e2-end": "CFVCFVCFVCFVd3t7u63lhCXBD3UbtZbcZZCifZMttyeL4OULCBu2elKu_Ku_Ku_Ku_crkLr1FUSUMGbUcbgYp7ytPDfHaDfXBKJN8Q_HTRnfKNASfsILGsmUMHZdFgSmxwlTOCd",
+"整節": "5t4I-4GoSDo8smVglckIpeZ9Pcc"
+},
+"控制台 803": {
+"e3-0": "FMJFMJFMJFMJMIEMd4Qmxha2uE3TOV4crDX-oVgDzOsJLReRyn8d1w_hr_hr_hr_hr85R1_Fn9xhtdPBOG31rX5m0sYGSVatY7YyH2PFf_rg8pfWn8JKUWn8qn7",
+"e3-warm": "QGqQGqQGqQGquub_gKBruvt7cY9F4QQiqGYbA7nfVhXuYReRyn8e03GMkGMkGMkGMkle7BvlZrpXQiyeODW0xLQkUCuTn0shhICyH2PFfcDfnFLocYFPiip-CbA-qaZhXKKXNKVIAo5hL9x5oTd",
+"e3-arcade": "Xf4HKfDXNG0fqvFI2dUob62l2zm_vXn19x6h-LzYn7glTReRyn8XYrDMJ5FHO53Yq1gLyDevdJ1hi73XeCU-BlugHxZQNHQXDYJyH2PFfEzdD2Bivc6Uaj-XjUv",
+"e3-car": "u5pu5pu5pu5p-T8b-E507HrLsUeJZINY5q76ygkEnQwyeReRyn85XZa8Wa8Wa8Wa8Wp0KRI9sTLheUju79KeYA0RQxbAQ5pl2rcyH2PFfT8e13D25AsEVU6S7Cr2PhO_ePfIDgSeS1xGDz0Og4sTVUvI4yf6itZ",
+"e3-gears": "ovbovbovbovbIvvyI4uzTvrum1jK2aEJLFZGWLletIO9lReRyn8SiPzULzULzULzULYJwIPaymSpiW7-uyozI7OJNJ6XvWGkG4TyH2PFfVNWUxLIcE6fyjrLn8BmuVmYKMS2aj4oFFlwnLg4I0kiCaM5DhOeW63PaKB1I1dEMBgP8yDobUikRJxZvl7IyM2IKQeJI3ldwMwnwsE",
+"e3-lab": "8TL13tyMYejwxBs_Fp3yLmgHfpxKyyz08Hr6bVloewsW8ReRyn8RSj2XrkOp3iF71gibUr3RW0ceWE4EYHGgWjJQgz-sWGqeXtMyH2PFfY5DrS-AWKGl5faDWsc",
+"e3-end": "tqctqctqctqcr70rfzvrVnqvNniDcl_USsGa1FQxR05nyReRyn81v_ZNTZNTZNTZNTsolv4o-_Apwv55nQgIFkyENnF-4pQPywxyH2PFfsDHf9-VO4FxTtPMs0ICEYTuW7GpWTQ",
+"整節": "tID5qKoS7A4zP2V2tDE8xGr5R0s"
+},
+"控制台 804": {
+"e4-0": "v3Lv3Lv3Lv3LE0_VyQa13VAO47Pu0W0kpjL8HoABJ9Yp1-xcwQMTtdpxMpxMpxMpxMDp6QAazA6g10jsd0hNdGWNWalT7JXdgFuZhthAbfJyJ6o8Qd8eT8QdWdu",
+"e4-talk": "qr9qr9qr9qr9DbR7UVSzeV71GtS8UG8p07EY5MMHotunb-xcwQMVB4pkZpkZpkZpkZKN5wWzCVJkR0aIbZekbN-3oXXwkzYTWHZZhthAb69Kbk99P3PP72MfVy3RVryJFty9eQmP8CGWX7VTbim",
+"e4-parts": "xGtxGtxGtxGtvURM1e9j8SinU4ggRM0e-QcOK8GrqFaY6-xcwQM-1mvdZvdZvdZvdZbGbvQAh6l_dVDd8_c4Puw8If334RHo3CsZhthAb2JMth-VfrQzfT2vMFbpHn8GWqt7D4XRMujQNbqkT4IHy7FkXCUmLVqje0MwQ2zAzjMY-vsRjuf_",
+"e4-build": "6DOIl6ZkNJ9VgD4Cfpx1B7z-t2qNny1pdzOzM6GNiweNj-xcwQMLybxqmjnHPP_y7PsjvEK7kB0_lDd52n3clNcJfZvb4KYtr7vZhthAbOlJZ_IZtryT1xH0_ka",
+"e4-end": "UnXUnXUnXUnXGXJS68SlSrvxAZPAY6qVarEqf7HY37hyq-xcwQMcWWdCKdCKdCKdCKVji0s_pOc5_5b2uE6KkJLM27QZZ8hPUF1ZhthAbgodSkA7VoI85lqgnrk26sE09_R-CcRkvU",
+"整節": "0mRT8nb7RNbrIed5wpc5QGJMigI"
+},
+"控制台 805": {
+"e5-0": "Z9PZ9PZ9PZ9PombG4qqY3I6Wn8oCYeCsQlVPjA-Ri0MVdDbAwBAQp9YRLYRLYRLYRL-TJrjlFrAFNb_k5VY4QU3iEhQ8KMgSX5yKTYqPhvKY0MlUE_TDhUE_5Jw",
+"e5-warm": "VlyVlyVlyVlybd_sHm9AFs2sn8NUNOF2f6spHgX8k3XRXDbAwBAe_R-qC-qC-qC-qCQlxyxJsQsJBEuIfE_UgOGggyuu0GoBLkmKTYqPhZyFLLP5jAlz8WVA-3i1rj",
+"e5-rules": "SDNSDNSDNSDNYDMeJwaWf8Pthngtx_L1QU4MMFWEPhpckDbAwBAXrAlRPlRPlRPlRPu8u4Ccelmd585T_NMEUdOq6iccDw5UHl3KTYqPhknj-B-l_Ek1zglwpD-Fut3CjKqXVO8SAM_JMou4l8QpxV19qmGEuBl5BOu25EXuQtMdTNJxAR_HLpVqeVPCNBvViG5",
+"e5-fan": "NyEFHl9rf3x7RdtqskutmcadjjOZFbrUIQi67Qn6eX5NvDbAwBAm_HaDfSNmB4lKmiu3lIw7PpEipSo-zrWwWLyeFN0nJUWlwLfKTYqPhwvn_yW50AhlERmASEc",
+"e5-make": "j1jj1jj1jj1jz85SSMS1diaTcYO_M-1d4CkkSsZ2z15hADbAwBAU6mhCyhCyhCyhCyQMor5Eyi24m6sCbCkhFPwKH-UqHJQBGuGKTYqPhDJ8jmf7Q-3nb4TJLoIRUTW29h0S1uhEuwLH8Q2Q1XBstkUZvDywyKY",
+"e5-end": "ME5ME5ME5ME5xVs4puIBToHSLfSi4XYcsa0UOmf2-HWgHDbAwBA9S0WIoWIoWIoWIo4qVGLSqUBsqtRsmmzAadfZ0D-4Dykp5ucKTYqPhYHGRzqaqNSLlIqWwFRfmJ",
+"整節": "9hpoOEfh361H-3JDx92dDmBZ6eo"
+},
+"控制台 806": {
+"e6-0": "ijSijSijSijSdMN1y64sQqXfAnTkSNRXyVBWBaVCv7onW8nh6Jf2oi-3y-3y-3y-3yUhKXZsP8VauRnnsBja7TRakZdfSqdYHUIDgCJs2NaLcAj6DKwsg6DKBpY",
+"e6-fix": "D53D53D53D53GUJ69JdlWUl2bBhyHfAZdduW_X2bQUlHm8nh6Jf3fI7Ib7Ib7Ib7IbjnOLBaYh8PQ1h3MXpP7zLD2fdWO_kcj8GDgCJs2z1fr14S_JN1_Tpe2P6RlDdt7GgrQVf",
+"e6-race": "g1Ig1Ig1Ig1IoOyecFMkNV5Mw8BVhNr8gdaVY9cm-M_Qo8nh6JfkaN6-T6-T6-T6-T6D2rYUlOZM8k5YJv0Qe-CSOFFJx7wsXtVDgCJs230DTtlBNNGOuCZC6om",
+"e6-show": "TVj8OZEpqxC1rFKNoIfaaBnvTj11JzBJkSJyZOmX6vI9L8nh6JfrzghoDlaVXkAoi4Qk886zsV0cEySouQeHHizt_UbPPxGoX-rDgCJs2kfa39lUMRkWsvSbegE",
+"e6-end": "EonEonEonEonp5d4xoBh19Lw1rNYnToUyrBcPArEp3RGL8nh6Jf1IcLimLimLimLimIXcLCb4IHYGDpIulLcaKBbkF17JL3JF8PDgCJs2GztqEJmy1Bo7_CtLB8yeU",
+"整節": "J9akf-zYYKOg8uV2DKcQBRf-iOE"
+},
+"控制台 7011": {
+"r11-0": "_Jp_Jp_Jp_JpBpfi3dFiJK0_LgYJ2wvcyr-G5UXZXF994CvSQRCu7rGRSGRSGRSGRST3CljYgph5jWlOxAJhqNPN4oEmbJyf3ykKh88au4jXWl9paX3BIpaXvyi",
+"r11-before": "jmuuxHco7AlRW7UXBrKX0-H6F-tkQWGt_KC3Rt5zIFzGRCvSQRCqcGozmZpixAJkQD5UKDU28p6EXvysHSD_jbuB7O_vh3IBl4-Kh88auLRccMhE7eq-mlhWEq6",
+"r11-what": "eQLeQLeQLeQL-cFhCMHQh9gjdjLgqat-E2gg9KwRCAo0MCvSQRChdchfehfehfehfe1B2iuvViP0ikb9ytCmLky_aB0aCLsFq9sKh88auBLI5RYMnGAQ3ZF2kLvYnH7rIHRg7XDrYnlLKYxgrxR6XcVuw",
+"r11-vote": "2F4H2Grd8P0h7aykNMRSn_EcBulRsRDEDcXV8AgvzNzDECvSQRChkywQriHgz6xuS4HGML0VnOYq1GgG_8V5kCZ9U8EaASk1rhvKh88audu0_tOB_RUu9fxmkGo",
+"r11-focus": "Z5GZ5GZ5GZ5Gtf2tHJSDQja0tt_WYLQi6fJsVI9BYS4nnCvSQRCRQmHE8HE8HE8HE8tVYP9Ya5vrbe5Ni-9qsPz-4SQPkiKY4l-Kh88auXYRcVznXLUkNRs5LQqRiiYRX1fTV1apFKsIFl3-tDV",
+"r11-after": "Hm35x7tCjj1ywsRvXxRCjzZXgAcFOJl3f9yOtnShPNzKWCvSQRCHegFwwT_KzLDfk7HTWTbdQ0L0XbaUpCX7fLQIwVjR27WtNRUKh88auytqouMBYMwfKLEdz-n",
+"整節": "x6JYXVoQnzmmnCqryjU7pz4egpw"
+},
+"控制台 7012": {
+"r12-0": "bSpbSpbSpbSpKR6lTBl0qPRqiTw1mPgOcuWD8ds4ii8bQsjcj7BJyGHF8HF8HF8HF8VmroFuIeP8a02jFFwaxEM1qq7NieFea4x0Ofymyp1eyQeaV0dZNaV0vzl",
+"r12-works": "3zs3zs3zs3zseeTir8r5hWDiWro0ozoomBP0WuMaDpBGxsjcj7BgSo2Xe2Xe2Xe2Xe8Wv9o2LDLDr9__AHYjNwPA40SQ95SpCjb0OfymytBRTUDUG7qsnez2RuMsnIfe1igKVPbmzEuLL",
+"r12-try": "iXWAn-yEUQItV0QnNaSPPcLzEfUG2FoOY-uiyrZetfyaqsjcj7B7TeTHDlzeqaBp2I40jhSX26o4Jk233d_P9FPdvdU81fL0xt50OfymyhHLU0fa7iInqlUbbJ0",
+"r12-why": "pP5gVbv_pg6uVVdWvWZ09Z0Z4-k6S7tZ6EX9njUaNsJQgsjcj7BGdM_ecWrwea3Hpwl6wMXwC54xPhl_qfZQ6Kq8L1Gdb6ul5jS0Ofymy7f6NZRl6-Vzg8hkJlY",
+"r12-talk": "zxgzxgzxgzxg7eOVBrVYDEv1zR-iN7V-yp9rLO9jg9dVQsjcj7BAUW74t74t74t74tZez9Z-hBVEM6BwjpIHo1a0kKjkNILpiZ30Ofymy7kr-ry9Ubd0FZmdRdWp8PJNWKuacYY",
+"r12-think": "wOWL1o0oei3eSSTw_aBCBc1nb5nhaS3wS7LB_ecFSBS3dsjcj7B2gl6pUCEn4XCynQVs8GDrp8jtMksCP-2xjKBO9UmZ1nP1DCx0Ofymy0X2GoO6rgwdV9Fx6h4",
+"r12-draw": "bffV1IqJHzFBukKyrmkpzLwxuMk3RHTdb_RKBgXC-V91Hsjcj7BatYuudLoNp6sXI_8QdfJlrikIvQD6tHCndeD_v7haeYHQR2R0OfymyyAFcIUu_OITU6Zy-B3",
+"整節": "ymRVlHqS25t844FKyMIDB6F8m8E"
+},
+"控制台 7021": {
+"r21-0": "pEWpEWpEWpEWHpLi2AmfptCb_hswpQglXEeIWOZ0TJ7a3migfA21glX3AX3AX3AX3AVb99Cd9nyzhBPoNmC_mxToqxRt-ZKKbtQfjD0ccVuY25XGewNFuGewEP2",
+"r21-self": "u2nbMvcc-gDn41DYLIXOXLgO-BBvfq_77zYNk7UG6i9apmigfA2x04PUMLBlQSYJUy-9OiRGG8WWOtM414uSUvKONqD_ggu6ydefjD0ccwVv4WwJ02oz9vmh-tF",
+"r21-grid": "1wthDAB5XHH1QDhgaiDfyVy2t8PNnDd9XJD5xk5B5DKHKmigfA2I8pCCo_3k6s5_vhKPEBdPmT1y61lCI8U510QF_Cl-1tJKjCcfjD0ccv83R9lpwM7_BqgcSMv",
+"r21-three": "lZFlZFlZFlZFj9EltOh8Oh7z_F7oFX6_4bv9kPlcoVRS5migfA2ECmjFdjFdjFdjFdlKHGOcAvVPMWZuFN--ySaIocHn0ahEwvBfjD0cchc7G4qDsNI9SNKW4Z0iuvu9FrqFIzjgB-dp1Uew",
+"r21-judge": "9XcnwpKY323xbAOPCzqsVjJyMm8sBKyUZZ3RGMrNgaeHSmigfA2cPfHb6E_gR9c9uY1Bh6qLfwkgVsmGnEcZNcoSZg_YFJI4gEffjD0cc9g9u2MdxnwDvG-C2Kn",
+"r21-fb": "LSEovWqqke6PhjaZX2g1MY6ciwexgw8CRpKm8dbEr2bj9migfA2y4w7ZZ_Lv1yTxumi7PFnNe1Id-UgMe4J7lrYFPNFyX-OJY0cfjD0cca5uWfZSc706-N_Cakr",
+"整節": "VC3tXPrboXzft8XEryh5oOpme0b"
+},
+"控制台 7022": {
+"r22-0": "857857857857-koazY6sVFgWhHCT2sonErwrYlat8xvKoQtQVNBlfB_O3_O3_O3_O3L9ja0CYTRAn02hmKcV6NZDGUrlcEeTI_loHHic4lTNS3qs8mWhRs8mi6z",
+"r22-how": "kOXkOXkOXkOXtby-h-VXmdoQR9g106g6cmtD-tqMPkXJvQtQVNB6nCb4Ub4Ub4Ub4UAA3-e7gkiwMI-YCgtf5rMr48yDMbXWkD2oHHic4Kr7_hlruldYGJFbMuSQO4gjSb0_OGd",
+"r22-mine": "tNqiNRU6dIwZBdN2lRScdyKvfBv8ptnTtqbnNGg-1T-ITQtQVNBNPQbhWjLO65fnYpEZMEJKEcUgLn0u8RYEwX_aA18PWY99Gf1oHHic4hSbnpZTL3TmJJvCqbV",
+"r22-group": "QoSQJP57_iFC9zy8d-M0_WT5wT_kk5BGrRcFQmn3YacMIQtQVNB6n-Ae_6LVRp-4V0cgwgqAo-jmIgEAYurlEmB2DXbSTHoAYCAoHHic4Uo069UmhXGKOWdjYjd",
+"r22-peer": "GM5iuueEwKLlbE9gcsqMg_3PgSD7LEW0RfssjCl8AuRU5QtQVNBSJJ_cHu7a2gqhrepemU-W21y65EtcL_joMmKHJrXtyAsE3CvoHHic4VFroQ8_2qu1XEmjH_6",
+"r22-talk": "KnqYZ52dyCimtkT3KZIMixAIFz_Cl5f5KUOi7TYrf-hQzF2vQtQVNB3Cg-V_iX5_5P-LFSq4yuPR5pRM-G-dt6KYlqE-Q2hTxe68SLAudoHHic4dGlqowUMfJnCKGHVZt",
+"r22-fb": "n20_zZvWLQ7QIFvYCpXwefThNise-HA-WIX0qeLXt6lsPQtQVNBIhWYC7uff96CbqrL3ffWPorgK94D3zt15Rh1i7UwU17Al0ploHHic4pLxxcytupa92N9K1N5",
+"整節": "3foSM9kUvxdmMY0SqzwqQ9iEeJk"
+},
+"控制台 7031": {
+"r31-0": "8Bw8Bw8Bw8BwYBkAYdgIw8QPPgQu_4_-aMWqTzmJJMc4Eo48lzC4mIyXTyXTyXTyXTqN3OzTJHObO-R4FWyDjSy6gU7PuknS3iypseVMx1P0SN1XFHS8PXFHXja",
+"r31-self": "ED_3aEaxUIFGP2X2-w2YMOcUtA1yjZUtcnYkfC4N-xtufo48lzC0o0_c2f-17t5O8WQLI7FPMt2GtMEOuzcIAybMzCwXRH1IUjqpseVMxn87h-caF9p-jMbIsiM",
+"r31-arch": "2KE2KE2KE2KEA8n0HMo4zf_JXUCeNH422jBq0--aEZZ2Vo48lzCbhA0ZH0ZH0ZH0ZH4NLQqriI9Yrt3Yu-JuA1M5na4wHhzVcfWpseVMx8NcBVX2u-x2LO1p0kC2yDi-N",
+"r31-sort": "dVRaoRCAAgzkmgNxD838-e3yzOOs7Jo506i_8xhwNGRk6o48lzC5TooiIVzGdDhjEKbSp2Psklc7_J0E3S6I9wAwkd07LDXaCu0pseVMx0S3Ls5XIlAFlpi3dW0",
+"r31-fb": "zMMCcPT-K6is4t0zRJPbRGTW7xVZsAFIgvwQxh8Os1cSZo48lzChakvyMNHWDVqrqXXO9dDxZGNtF9H1DS-cS1N95LEahI3OAvipseVMxWH2xgAzZDsu1FHZcBv",
+"整節": "EIoBRFXf_8KsLH3fWCGyBkgxD6Q"
+},
+"控制台 7032": {
+"r32-0": "gvYgvYgvYgvYAX2ajqONmegyKy2rfH9cMUqSKtlx7Nwe_eVqN6f8KxWoXWoXWoXWoXoJ2CV1fnV8gpBY_bSlGgaNhnjSPmRq2pGSB3ssgH6iKWpYXsye9YXslZ8",
+"r32-how": "zlfzlfzlfzlfikxsbkhyNm20Hu87y4_rv7wVEoA0s39dOeVqN6f66K6Su6Su6Su6Su7Qh3qoRo-cUWsKcfGq7rJlyaLWBD-H2DoSB3ssgka8F6Evy-gXsGNpvkpV2qR7_itNg5xxXL",
+"r32-read": "dsE-hNh9A-cGdgYXj_ALQo3e3n9gZHUqd3iop8yiPdqEKeVqN6fMVISLvcV0iHP4ktN6WoIXwWK0DmjbHK816dGBwGPs7QHrwNlSB3ssgMAthlPgfv2bUucu5sa",
+"r32-vote": "w5_oaxAjORXTuc0E591f5MH1yFlzCO0jtnyMANimnfK6QeVqN6fPK6fqSsLZ5id5jMtiJyXzrSU58T3UmETcLbJZ_gjCDPTgmcRSB3ssgZ6dTXT-8V2pz3b_nYj",
+"r32-talk": "eZHPyzH45g-2vjGKFCa0eMYA5amxPs8HMOZzuoiD2jFbBI6aeVqN6fRPerP7R4VWPrVvFvquqn_cGGKBfvAA4jWECYWzgiVholh3m0BihSB3ssg_D9LutILRrypNwNUXB",
+"r32-fb": "jzcBgDfLlvHV1rh95WejSqHprCwTDoIkn815llRUzVYA0eVqN6fIk6TzZH4zvU8ciMAKdWVV9oSR-ejn8tS2K5_I8-syEJNpx8pSB3ssgU2l_9uLdm5pcBm1QWG",
+"整節": "sSiHUHu3Mpx0ZDXfmg1hwHkDiT3"
+},
+"控制台 7041": {
+"r41-0": "zwSzwSzwSzwSwmFo47WOrUQCFmQtfCPG4ZPH1i0FdfGwRRDhXVClwSN77N77N77N77gPxDFEEZHY5dYd7-15TYP6Hw9g7rtpFdl5RsolAGt2g0Wx-JyW2x-JfKV",
+"r41-self": "LGh7TOF6Nuq1_t7H0m1B9msxoUnM9g6RUNCfeM4Cw5pVDRDhXVCwDRztahbFmv58LtN9Wi3BbhkP_1XXt5unLCCAK17ht4wgbFE5RsolA3jDWKaI9pCpYFSgMWd",
+"r41-demo": "4Rs4Rs4Rs4Rs2hWmHfxyT3h7Fy21Y8Gmku1rFBpw7HdlFRDhXVC8vEXavXavXavXavovTh3o7xJ_gBKkj8ihNYiBRF5i6LKVPdz5RsolA-nCNk33P_rNJSoSOCQeN5",
+"r41-unfair": "soqnsO4QMFNOTvYxkGC2dmgJjLk3lqMpzcXUwMrqP_QZgRDhXVCEizv1CoMXXdVBqVpoV0wc-090aWBNkSCiPmDrQFg1SSEC-Xg5RsolAr66yER4iHgO6XqVjs6",
+"r41-var": "XSWXSWXSWXSWDELuw88XIJA5FtKIqLVWx4FsBTsTCXSYARDhXVCxpgsQvsQvsQvsQvXOoGDHCNxW-lGw-8Z3_ZdYq4XoZ_10xza5RsolAGH5xEg7v0MipUG6qgqQlcM_urkrGb-OL3F4BYzs-j1rR7vTjg_5uZk",
+"r41-judge": "0rUkjLLtL_Xfi52Atb9GiDUupAyHNej602qHSNjKbolK2RDhXVCsPnPabPQsNOkV2fIHwmn3Dlu9jqzX9VWSrip2ES1pmmZeBGi5RsolAnAqhDvJStwsQKVspQ6",
+"r41-fb": "5urQzOhg6WSvuH1L10z6jI4z6Xy9TSJ9XqHom46tbAi4ARDhXVCZ7n-eBjs5aOgLBC4zmjgMg4MDkzdJeRyT03RWfAE_3Hs3GO15RsolAAVGmQN5CE_oq1qBEGi",
+"整節": "kFNN6TUbrK_62KBeyFSOt76tQC5"
+},
+"控制台 7042": {
+"r42-0": "gvlgvlgvlgvlA9ai0kONUEOPHijyohTC5I5dCmkyDK_PBDSHxWT2BVwGfwGfwGfwGfRWAa93eWyE0elErwl2lcCSQya84S8zNciisYXAMS8fJk9O7mKd6O7meLx",
+"r42-topic": "bTKbTKbTKbTKprQxLB2C8I5lN-pu8wD6oqZfihVZvNQXFDSHxWTnndbesbesbesbes2z9l4lKti-TGwqa-b0o3BI5el5sQkehDWisYXAMSNY7rivd8H3xVrOy_GY9udIcsYswKl8FLU0BDsW3EcwUqZTTJd1",
+"r42-plan": "0J4e6mVzv_7tU4qitmU9j9unueNmTC0jJ-DyJBFRy8EZjDSHxWTjRU7qBFtpPVc7y0GtEX2c5IFKDxqtSBNkqKphQKRGhGNyxRGisYXAMuPSRi8S9QziAq323hv",
+"r42-peer": "rlZafulb2kxLZR7CGBN8FRh53xfGp2Ddbr-wQbk9FPIUyDSHxWTkOUx1UuvIaNHme90dv4wqLPMzA_ycEVb_7PH40Pmrxi2Vu9CisYXAMuFUUMGkk8Z7q3NrRd7",
+"r42-talk": "60uCx1abImXX2LU9S7cbkb4LmfbttXDENQkAKYVoR27NyVxYDSHxWTQPUj3hWFoq5xqlHXbWhMFTpCjtf49Ob64fdq9T-HHvTFhQ-hLz7isYXAMC3EUtTAxhKKKxRaPqH",
+"r42-fb": "X_7NfnWBOc3e-kk_oIarb-dmx8Kwqj2os64S3_Clqk23bDSHxWThGSNQ3r90I7d82ONrbcUoJkPgIcAQr7Yyd5H676ujrQpSmfBisYXAM_7IIylX6tpLTfA9NL0",
+"整節": "M4K25i_6_OyT1bUQRQirOyM3n5D"
+},
+"控制台 7051": {
+"r51-0": "9vh9vh9vh9vh8ewA0D1fdzDePNpgAGHAQohqg4WtVGE5COKo80TiFFzYrzYrzYrzYrfdz_0FSQXQa0yBMVhFvbEtkW1uEweTTAwbgLJaswFwbfAGRuUd-GRut_e",
+"r51-self": "Gf_ed9ZmepjgpkjOHhd6x_Ib0aXTM880K3V50YxnBvV-dOKo80TB16LkUbC0PVcL6vlVKHmDOHihjR-hf3Dt_HsArmXKkcdUZFdbgLJasHWPx2UCHcOv_7UQTy6",
+"r51-meas": "i_JarUGQo28WHf3la4kr5S-BZl13VqfKuV2dRHtdYxUsHOKo80TfYd36gaPDOqyTclsj2igBq8K7D7hPSOkw4pBB7F_-ybq49VZbgLJasiRXvszLOw2_6_B20vR",
+"r51-rule": "rgbrgbrgbrgbSHgrfHG4Z6gzUE4Uh5hYC-r2389qr84DuOKo80Tyzb6Ux6Ux6Ux6UxHs0MDOAs_oaNaPZK2OkYiTzeSYY_WRxn-bgLJas2wNpP5Y6u80F99ardqg8E31-PSBU1UxkpI9d",
+"r51-five": "XMw30Cz583j6FX9TAVyhna8Q8RoTgI878FOHe5aEX8yDsOKo80TnIZV61pyWgrcBW2QuRM59Z9V15ph_Jnn0r7lBLafp55V6VJebgLJas1Ig0GtF0E6ZE2Y_E_c",
+"r51-why": "2ZQ2ZQ2ZQ2ZQepItBGysnR0v-8Iq6yRp3lI03U0UMDRjlOKo80T8iwFgLFgLFgLFgLuHBgXyTMRrFfo92O1aXNIkEAlxB3J-GMmbgLJasUwDkF3qc1L-JF1wbOus0Dd7DrDj-n5",
+"r51-fb": "iXSzOLLt30Z1puImdJcpdporYflsy9bnHC8NdMOid5lsjOKo80Tj8KtE1Yrc9MAk5zHW_qeh3udggox6no8qBmXzhg6Kqn5BU9qbgLJashyeZsww3zKr_WdXiIR",
+"整節": "R427OLFyCzKrQpoiPj7XT7VJKxJ"
+},
+"控制台 7052": {
+"r52-0": "6DW6DW6DW6DW0O-4HfQuxN8YIgu_d9P5NLjq13LBqPAYBU4v3W78zBRLfRLfRLfRLf_TYc6z-YaiK9Pgld-YEpTjpy7CT_g8DOJ8ukCpzqqoVa9TXpcD_TXp9Wk",
+"r52-bad": "0Fn0Fn0Fn0FnOM-70iPrIFDJAJpeFQ1cIvKPKxjaD0ICIU4v3W7F4UMwRMwRMwRMwRAcSV6bV4m2ZGeyv_gFE6qMwp9G0fyV_SK8ukCpz1jSAVRbO_StMh_rSwqvDNwQy_RFqVSmbLcCLPmoSbciDak9RFxREBK9oVtCwPSYbxh",
+"r52-rule": "yvV7N6FujsIANHFKsrqDb3huTeKZxJG45HyLYjK9llU2-U4v3W7Yknm-HD3tVbD-zIi6nfZ09XH_F6xvSpZLJfHV_xCBx6XqqfY8ukCpzX5KPJSRpgdrPeed6ks",
+"r52-try": "hyE5bL8VkyRKfYdGsY9o6LcbufH9MwYzXH_JkllGtt-khU4v3W7rf3t2n-6pdw-jGG3PBXFWxCxrPdjjzhyuB1cYuULmW6KRdJU8ukCpzMkADRAvhnyUL3qOaFI",
+"r52-talk": "Ms0MlAkLvYqPoYXChDFOpnQtJ_Vd9XmDBr-MXNBJR9VxggWVU4v3W7iy5M3-9yLjhMtv9O4Zz7HwIh-r4v-xFcYQo9vBIH8McTfUcik378ukCpz5kAR0qmRetCFfq3OHo",
+"r52-fb": "v71q4Khc4h320puzyzns_As-luwf9m4xVGdS0HCkj-wgfU4v3W7SeXtrkNaTaRcpCUjc_5Rq529304yrTI9h1U2zVYNeujOm8is8ukCpzF3YbmE444xOs4tmZ0F",
+"整節": "QrjhV16J7roGt7mi-W5BAhVE7Qb"
+},
+"控制台 7061": {
+"r61-0": "CB_CB_CB_CB_aODHKy9ZiE6HTUC8QY18nfyxvwsHVf0uERySY2La-tguuguuguuguudUS-TTlAehuH1yC8UCKu_batOikt_txVhbu6k6vkSeFPPeQK8cZeQKa2q",
+"r61-self": "4hl7vWvr40b8TttKyzxTLx1V0aFnFzZwKXQEUFjlKCFtTRySY2LpazXFFgnwrAv3UX6RRE_xBykhnPoJSgwtUa9EjwY1PE4tSjpbu6k6vTR6TYHlZOzKaG7ZajR",
+"r61-rules": "3vi3vi3vi3vizdF7vNeW-Y6rDVtByqpsiDK_2W_LZZ_AdRySY2Lp6EmBZmBZmBZmBZswyJbOkO5hBkwq3YxgafFuJ0cEHiM5tKhbu6k6vQXoTfUv0b1crGrE915EA-7B08YQTXq1hlcPQUi2",
+"r61-check": "fFC8wqtwuwRCQ-sDwiM4uwTAvpzd5Ucvscpm9ktgUVvDqRySY2LedwqnD9UC4XQrkTttR71YpU4AJn_LkRYKcwvS8hjwRz3yVx4bu6k6vCnxdBR83kqN1KMi3WP",
+"r61-data": "gS9JZ45YCtlm9eM95U3JOM4UssY0p_qMilesGejh1mVD-RySY2L08KH3L_4UG0TvM-AgiEThZzNNgrQpOAD7D0FpneNf6eBKSzibu6k6vQ7g8fFD6MdhDODuWr8",
+"整節": "qq4hlSzUrlyZ-hmSKCKD-6JB3hS"
+},
+"控制台 7062": {
+"r62-0": "PBuPBuPBuPBuVaMoZ-lBO3-G0jgcFEwrjdoRSgao0xcq20xBACjlTE1NO1NO1NO1NOhtVk2gyA6RJKktEUM0EkPR2vwK87PcJF-R_iTTo5EN8TENJ_l3HNJ_a63",
+"r62-data": "X3Ne8OZlhI1ufs5W9geLXZVTfab4BEJ_H-72iyUFdVKzi0xBACj3DIx7X_xvl7ZHz6EVxlL5lWzPkjiBxr5fop-TkuEKylansBZR_iTToillzx-9oGR5YoZ8XBs",
+"r62-odd": "lexjzvELvyPAh9_mluXLg-CIDNUmEeRcCdcxGAoNbUo2G0xBACjFBt2J9VwcOljr51hFMYDMW4L1EcqDlouPZ52YHAWhV0L3a_bR_iTToUee-w7L2UPo7URrZNL",
+"r62-log": "L8Y1uT7FFMninQykN5G1HGlxugspHimj4o5brJFuJQEj50xBACjfJGVRA5Y3OFyvUenOvJgS0oIDSQ8IwUEzXm2SnH67p-6iLSiR_iTToWcHGXz8qOG3A1eOJnj",
+"r62-end": "874874874874uqn1cUWM9pXUqhVpmOqiN7T0gudh8GgTe0xBACjOt1x8vx8vx8vx8vdrfpiW3JRbStC_bTaABDvag6ziYDSKZ3xR_iTToRoUXvwRQTFjM7iyWKIi_YMLXh5t7lu",
+"整節": "D6D9P0IGbWXayN1QFwzaT0KT87v"
+},
+"控制台 7071": {
+"r71-0": "annannannannGSgT-ptMHgyQ2TCELClaPUiK4sU_1OljDQvtTINwwd6_d6_d6_d6_dFovlfeUam54MQ-Aqh5juAy-7O2JOJZzLdxHbPaCuOffLiRSCVQ5RSCQHm",
+"r71-self": "SQ3xdD59jeHhLrY6hDdmMZSp_pTzmY4_NOej1oTEqdSTyQvtTIN_2v5MnJpiZrbGFvAQkBOxeG5XTRtuRGT17Zpnrd_hjrjz5HLxHbPaCpbOxGVGDUdZBQ-h79u",
+"r71-trust": "SLfv0acLroZdDxv6YcRj05_yChO4PNKTMlaBwSI49a3sLQvtTINCo_i2Z1VnaAorC3XY_iFnTuMt4fdeAtZ0xd1pL1ljKmabTFdxHbPaCX5U3CMyP6k7Y6bTIA6",
+"r71-odd": "QpGQpGQpGQpGqeDJYDlj3FoWATQ5wm_XoQDrzponRueXZQvtTINtmjMMLMMLMMLMMLkWiHerbGCdOOEnfATB1u9vShaJbaEuQOPxHbPaCxSuMFh_FwNQ4tR5AHHd2WWYvJ0WX73sc-pIr7iM8pGTTU",
+"r71-data": "n7J5pHrvn2acHby0kBj5gYXsCSwWIKrbhvs8B0cIdfQbaQvtTINjxgaCWKzV6DkskQ_saJO3dUMXQi0B77U3JK-alcx6lbfUyQtxHbPaCl7yuqUT_jiXDF6LJzw",
+"r71-note": "iK2NA5EcthBjye0OfF1P7DwG1i0iBHdWltQQupc-bQ6gxQvtTINJ_VaPX9FRgTNh3qzQLRMArs3LZjealXi8nShob88gaE7ovIaxHbPaC4O3Ub7e8CxdgsbxfAM",
+"整節": "FbO7t41yXAQtya1a1JiyHExnHhY"
+},
+"控制台 7072": {
+"r72-0": "pqEpqEpqEpqEnX-5-AsmA1C8Hzdh3B4BTmSQCg_mc6YXXqAKbUX4DPRhdRhdRhdRhdkC6Xf1-blLVEucm2KhAgGZsbv-8nS_X-9FGi2YEWla_DJVktmfQVkt0aX",
+"r72-pick": "ZrcN69-R1socNQVJrDE3_5OReAEWPz9yhJwJMh6kcZzg5qAKbUXOGykQo2hFtM7LRmO841SXDhHUfOh6Ll6QGsx9rISvJRY7T9hFGi2YEDRLWyxSeXSz8Qc2ERH",
+"r72-bad": "XSIXSIXSIXSI0GZhxXixanbPOckG-GzICrd2qfx5P_e6cqAKbUXwGatAytAytAytAyaqcqlB7Q8KgmUPrjtACs2LA10aHJNp8_VFGi2YEiUCZIo3gRz2iMMNtd_SOWuXvdnerp2IbM1HBDxUkZoO1cTc2Rlk2dEV9SXAQ",
+"r72-chart": "ai8Ahk2KmfdRpJPandYHnSZtous_3qGpMfPHcQILK_gocqAKbUXekJSIfgTgwhlaQdlHro7z18Sg2aQfX04lCisLxabSWVxwqz8FGi2YEgbRhhatflU7aIhkqz8",
+"r72-walk": "Kin1sK9hfeoMQC9P8XkqwbJ6Pf_OCzg0JLdg6EbCv3EPUqAKbUXI8yAI8au21wf-P0Ahs2dEaesNv2dTgGe_ZNIo8mhKB4U_beLFGi2YE11hbT2BWYecnq7ugl8",
+"r72-fb": "dBDOFipbUun7CVj9oE8Gwa9Z9mPeDtST2JBj4RyK7_7B9qAKbUXwAEcuF7_0RZ31JxIPZvAeIFxTIVkO5l2cqjQXa5NdV9KwuWVFGi2YECH5N60o6XQTP9ZIHGR",
+"整節": "NhSMedERLbHAoBN6f43Hqr_Ygu7"
+},
+"控制台 7081": {
+"r81-0": "qCjqCjqCjqCjGrAYhCwyFqLcWbvs2QE-8MpNSfejfPsi0L-WL7x_QrPyUPyUPyUPyU9QT4tqptA0zRnR8-GnJuU0hQDpGmKRXPdm0lCqWHWShs5dp04gHdp08eF",
+"r81-self": "q3hbixCPdw82a0xYfd0RMA8czivWDypCQUDkzKbgaG7xyL-WL7xI0748jvEZgh5vS-BD3G2InYo0VANOcVzQGiPzKxje99Ti-opm0lCqWlbIK9B6s2TjtJNkTgy",
+"r81-over": "tr6tr6tr6tr6ifhYLp2TjPa-YUa4L6FTjlW7B_1VOoF0gL-WL7xuV-ACLACLACLACLez-4F3EFLgocaTqDAx5RyXoBfEzDQhquim0lCqWb4wKrIWv0-GoMF99b586qvFrWETEQ7i0R9PgJhu7Kt23e",
+"r81-fix": "Jj_IPlYUHULDOBsq8ozq9pcr8tAeU32ylNeZKM1tjv-usL-WL7xyvWdeiaJQuDzQzZnX6AWFYA_z0pALpNofo2y-YZgcWkzJjLgm0lCqWsaWtRh5hrfqYTpMNmt",
+"r81-concl": "Vw20KR8NS8hlQxlAC5ajkLgC1j3tRSQZnqrwaUd3kwmhNL-WL7xZSC9rrHLh6ZyNGFiSab9yRXdlY7s_o7ZrU-aIkMiLRATBj7tm0lCqWRUqjGRiz0RQTui0aqH",
+"r81-peer": "fYgQ_fvbJ9X8i6mVm-jpFf5oGPapHMlOv31sOyzykMmW1L-WL7xgLNS8hX9uj93g673AdYeDMyhmXxYTL7WMqc9wn0V5rKsNUWQm0lCqWbGowRZ-BcT9zWzkARD",
+"整節": "9jmdbFvAkYFSJQuRXcTfJ6mOLlc"
+},
+"控制台 7082": {
+"r82-0": "e2qe2qe2qe2qUcgDyXwqvuAlpjEM08cgkIbBqYq6L9lCP7pZCktixA-Al-Al-Al-Al4-iCQ1AGHBAgBnX8yJbyKC_C1n_8_bafCOXtPWXjnkHwxjyh3wrjyhC2T",
+"r82-ready": "GTcWQKh7at_NuzU9APJ2kIwJ15tDL4Erl1mSJKvvkcnDl7pZCktwSt4bAQ6Vhk4lHOZnBpY-ZIdZV9mDGDFbKi86m7eeAjax_mFOXtPWXx7hXQqbGHfWCcU-bjv",
+"r82-show": "fW7EQoWl7EUynTPYhrGjGNGHjRj9_26mvOa6fLp41raBJfRg7pZCktdMMtYXS91-Sy4kOim1H69904TfoVxAygBKu1gdy99Sv9Et5PueeOXtPWX23OYbM9Wge18OrZTkW",
+"r82-fb": "Tof3zHjGTRn4QVOOCzKEOaR94we5t5TEXEWxBWF5fpFVa7pZCktErRtfsNJ5G0QsFNmF_WA4lVRGkpi7ZTncCx9peaOxQSxq2ANOXtPWXnh8um0-Q_aOIBRxH01",
+"整節": "4bWnWO8kC4-NeFHn6YPI64LFqLf"
+},
+"控制台 8101": {
+"kl1-0": "GA7GA7GA7GA7z2WPgblksnsn8g3p9RNhV28_sxJ6KOhqSLluSzj-bQ6V_6V_6V_6V_1guDfkqIvrF196sp2TyBTcJxaQCeYaba-x98FQ7l3JFGCmytQoumytNOS",
+"kl1-world": "l73l73l73l73mDzOvfunT4xhr_-KyYJPz1kKEOezB_-67LluSzjiw7o9Eo9Eo9Eo9EDNPWHx-MNg_cv6Umyd3Kn8WmYNZgSFbwdx98FQ7C-6h0AnoIGISw-Lfxlhx10vGkHXrkPz-7qos",
+"kl1-guess": "aOxxiDjr64vlB6rfbWIF_drrAdbae5FCIu1qp3nqJidOvLluSzj7xggSiDtkka8xCeqgHmdOfRksbsLtfgsBgRvuPWd23mtoK27x98FQ7QDoZogABxN5iihlzXm",
+"kl1-moves": "N2AN2AN2AN2AqAF847fzyWepIOVVYelbvw-wDBQuDXdGgLluSzjf46PuJPuJPuJPuJQxKinyJ-JnEkmwjXyDfUhinCgAx1Swc84x98FQ7bt27lOKNp2VT-Gii-T6TpvMkc0vgMLUR-",
+"kl1-code": "mm3mm3mm3mm3b7PZxVKrXQ022XJ6cWjX43vzok2srY8FJLluSzjYPGsALsALsALsALNWHKlE38VYTSlxDiALF_bRxS7wbTgqhOPx98FQ7eW0uDC_xGWfKOQuDXzEOclUlUpEEFcbLWZYn",
+"kl1-1": "L6lWnONUtSiuFVd1vrkAI7bnjsU-rwl3wijRMh1_a9IWyLluSzjcso2nuyxbUs94B1IdpF_MKUPW9euhYL6fIr2nUR9_gI0t23ax98FQ7l78ZYGUEpEy6OL_Arj",
+"kl1-right": "UgpUgpUgpUgpngthEK9h7hWLJS86WXfBm0uKWJrY0dZmgLluSzjvxQaAdaAdaAdaAdEtJ6YCb9Q-NUBdC07FDWFbp1WTLdmzWaEx98FQ7VPrpfkgAfBw59M9UNW_ENrKR4OQ",
+"kl1-check": "3MR02glID2WnD6znbKoJ0VAhgeUty31jAsr1_nBdI1apTLluSzjaKC1blp5ZCmKQmdYVzxT7XU9ffKrWd1LaBIuhNiUdWGIWFeLx98FQ7wAFeXBGBoP7fTNAxVr",
+"kl1-exit": "muJw5Z3iBuGlVrngJ0SnrCHqEt1GYGww5nrrspkS0mYzcLluSzjJ0s1K89Ny_ViR2DKKwqp8MBn-3v_SscwIMCJ_8Zfddxl1FtNx98FQ7AWP0K5BnKmX9QizYVs",
+"整節": "mDDufEOH9oApRX_ZzA7p1YWI_5d"
+},
+"控制台 8102": {
+"kl2-0": "s-Gs-Gs-Gs-GFs2bj8LiPAHi4wCnF_xbv_qm3fr_oO0aoOUL9UB022InVInVInVInVNcdlW-jK4E1QoOPIJqq98qoWOLWa6nUqoN8Q2VjdWTzAJ_O02wK_O02T9",
+"kl2-guess": "yVkRLNXKo7Z4fXoX3ScxMEZn1_S5BAqOzV2SCVamE75-XOUL9UB-tPKGzaJLD_AJFhs1caYoanod0CYg7tiX5dKnEJjOtKqcSfcN8Q2Vj3MR2yASHnGvXfQfXoX",
+"kl2-split": "yhcyhcyhcyhcYW95Bu4iWFLVeRfbidLtTYdWbWj_8uBKEOUL9UBqD4x70x70x70x70aPYEfkEla137XpO2F0r7yIIMMgexIC2KFN8Q2VjFPqZY_8evuB8Bitn04E9qkPX1zWBqPcSfP_E6LG",
+"kl2-check": "ghLQrymP4ILdWBziFc_ODeToKJZHOlTiP0wPPWv51b4hpOUL9UB54A0z9AX7OyP3FRwalezcQ18ecXm9MGLx8v7hsUKI5FyUh6TN8Q2VjwCAdqff1sCX9MaJry8",
+"kl2-1": "r3RrgX3_QPwY8YJaE4Siks2EHIDeP-l8Xt0k_-X_dh5vTOUL9UBmAH1pEunssPTKnIEQTCzNJCrkYrfCP5CvUjM_Vu5Ubi--CxyN8Q2VjMaNL5-CYZcuL_KZhcn",
+"kl2-loop": "0q90q90q90q9JMDrMCP7uj1yhiVxVdRo1_QhD6xwdhamnOUL9UBI6HUWDUWDUWDUWDzduKqAo0e9D9XIoctXSiMSUu4P0V1F7kLN8Q2VjHWd3QJimvOV332jHqKpgmJru",
+"kl2-exit": "TxuCQTZMj26pNTF2gPN7xWwAB31yecvF5MN8s3RUeQmE_OUL9UBKKt667J-56zLYHCBGzLKpoeXpq7msKVSWZIXW5RSrnSjif7fN8Q2VjVEd3rOFzMiOfP0H6Ex",
+"整節": "bGhPcPNk5GVCXPaPC0M7qeZ9i2B"
+},
+"控制台 8103": {
+"kl3-0": "eoWeoWeoWeoWoVz3nxRvw8poCzF6CFEqAtA2tOIL-_lFWReRi69tj9DTgDTgDTgDTgPTRXCHWnSFkLLgql_ZFSVR2woekzfBfxAyH2ZBB_QkK6wnlcTMLnlc5Hn",
+"kl3-loop": "VZeVZeVZeVZe13IsaIlj0O5Zaezi48DNC0wR22GOnEGLvReRi69RSorU4rU4rU4rU4JJ1Rlv_rGZvOsYil1byPxD9IClpkQz_dzyH2ZBB5BgZK0olEOmEj5Q5PQQGJe-FDbcJ44QpTDocfoM",
+"kl3-guess": "PQzHGpEksAGiJq6vunGIYELaDQVOf4aKL5fovvU2kqnLHReRi69BXpiEiVCRvuXv22zDct7cMexwTsfF1NNshIQUil8RMrLcSz8yH2ZBBGb3c2qXHarFUK2ToaH",
+"kl3-bugs": "eUveUveUveUvwgsnhNJscoBw4FwNmDG2lBgaB0gupZK0KReRi69g4ipRgpRgpRgpRgevDCLiKsFqc2iRtzwG4NIInEu3ODViGUcyH2ZBBbOobMV_6ZFU3wWnFKBabIhuXwUKwe13_q0ff",
+"kl3-if": "JXbJXbJXbJXb1DPD6JifhNd7skTTyzLnctzDI9EXYpvWDReRi69IRW210210210210sM0wQMihpfT9pkpo2vv3ztYEIar_bOJx4yH2ZBBB-Ut-XBCLotp22_I7Tppm1hH65dn2fiPglUEEMX",
+"kl3-check": "4d9vJxjTTfqKTCHTL4dzP2oqYFW8vjklUZzC-w9GjluV8ReRi69pTM0CdREZvhsiH4qgOQocnD0RG6-0Aiek0cYiylpqcnNkw9WyH2ZBBhsbpYamSRELBjiRt2c",
+"kl3-1": "iwm7M-qVjgoR_0BsIVOo-23XAA0F1wRiSxQwM_cKIA9GIReRi69qpj-3lqYN3MMKYkZiCr60Q6DDjRPhVXTwt2ZPZfvVKdr0WK-yH2ZBBdAi9EmGobOiY-WzZGh",
+"kl3-wrap": "yRXyRXyRXyRXoRrJq17vCI9SKfulP1_ObLuWUW2Rh6SCBReRi698oMWBBWBBWBBWBBx1G0aQ0F4w6XBGC7BUIzD8UPa08JjI80nyH2ZBBFlxMb1E08yzUaRDl_0fOauC8",
+"kl3-exit": "KzcwSij-GyEQMZ-fXfBmGsPYRFjolmR-t5_Wir0bpdYu7ReRi69098nzbFnb8PvdR2Kc9XYKEao3Gea-Le7Adqv2p3mtCFEeXDKyH2ZBBr50_C-al4C-wT-_sFf",
+"整節": "RSSzXEXf7yo1uQBcd3xaNGr5u0-"
+},
+"控制台 8104": {
+"kl4-0": "49s49s49s49swpxYyFFKj3DS-mFM9vxim9vEnRxhPBZNK-xcchXzYETS0TS0TS0TS0Joso6gbg_gKGMR9leC5cIHHMkdmyfRu-0ZhtLdY8TPYDfI74u8fI745PV",
+"kl4-map": "rXIrXIrXIrXIDlJvmp0hUz_kfrRt1kbVuRYDjS-E00Xir-xcchXzztqBIqBIqBIqBIIyDXTWBh6N6c8IS2qeCMONM0t0IwecANdZhtLdYxYH10FSTDbIugn16qiyDlWPA",
+"kl4-guess": "KTSQYgdpPwiBy57rXDXCwf_zebHF7VtJxVttGeljg1-zA-xcchX1QDoJmcgbslyPdF984NDs6pprMRSqPc_zKBVlrTdQrL-LipyZhtLdY74k5pzSf6ZCO4sZyq-",
+"kl4-sense": "8L68L68L68L6Hv4HXSp9W4rqDG1tz7Gg_y7aERfx0OSxy-xcchXcGnWsLWsLWsLWsL9koaM4C9XxAj7XFL9i7R_2vsTHaYMGt-AZhtLdYPHxQVCiS-vdzmhlsYcr6vLMAMwvOovZ2N",
+"kl4-split": "a3ra3ra3ra3rIGAscMuUWESHFwtsWWef-6qdZMhGEkWCc-xcchXmgJ4u44u44u44u4WppeMVdUGEwA6GrlGLbdsI4u1w6xlKn1EZhtLdYUoPE1oXQCh-JRe4OACRIBoNV9Oae7D0HbQ1uaL4ux3AE6",
+"kl4-check": "F_fyQcKkeWqW-ZsfXjyQZNBMddnjzFQwTxJkfF3gMOWbE-xcchXxo1NJWCuDxF2zXKnrs_T8uhm24JZyUK4kt2Pqvp97Fqd_jhbZhtLdYe7rVlX_vKvMHy7_Akd",
+"kl4-1": "YzMRV8s-NKamKDiP1NBSDZKQwNPChTk-9YqR_u4490KAD-xcchXgfYxOvGwUtaKUz8NnIZMgfjvKGXfV1kXjfJCSLtX91mIF7XpZhtLdYqaoF2ReNqPP8ccfYEs",
+"kl4-wrap": "70j70j70j70j4zd2q3jrxxoL0bvQva007ENHklxqzNPlf-xcchX6rGYFvYFvYFvYFv2-JadF2uFXmebjOeiOcJLOB-S_PQ6xHdcZhtLdY1cypfUsJUkd18fCj7qHql_MES3UDm0",
+"kl4-exit": "vBHI0C-95c4kYYwh7eWeIIbwZl9dj2lyFKyiBmYSadJav-xcchXeRUaDpUriy3Bxbhcdee1OsmvrwWtO5D_EEfV5Tcucb5XW14IZhtLdYrFq3Y2Tdw0iVg8U7v_",
+"整節": "zsypgV-rc9Ren_rulNCzeGJM96o"
+},
+"控制台 8105": {
+"kl5-0": "ub5ub5ub5ub58OX7b_ty8ud35bWmxvZ7QKoivtNiJb6fbDbA70858GfIIfIIfIIfIIGdpAWdZlFRfP0A5gSc3q0yVqYXVcAjcqFKTYFaRfmHI_poxc2E0oxc8rB",
+"kl5-map": "6vr6vr6vr6vrXlQVsC1Fej0yBNCqCjKgwoHJkCKdyhLdEDbA708K0SvcLvcLvcLvcLRVbaoMdZS0K-hlSSKwO2IiNOvEb0JfPlsKTYFaR4uDbJq2q_YX07N4VyxsVbrTJ8P2n4-azTTiM",
+"kl5-guess": "mTHQdEG9ztQG6YAUvFrzkPTW8w9SFQzp1jSYSfjy6114hDbA708XDFlJ4qEe0q47GcYCpTMctbauqa7mALx6betszOPIIQaZGxBKTYFaRwkk7nfAu0v5KuNhYfV",
+"kl5-plan": "y0-y0-y0-y0-GvWcMEzynz5stTKYp_tSEiz7wg5HPaVksDbA708FgtvHmvHmvHmvHmsEVEbwEZddRAj5adCQUbuhI0C49O5WxqhKTYFaRqbW0dxS9v3ylxntsnhxhLWHgb3W-fEd48qFDBSwcxeX3GZKtZI5",
+"kl5-check": "EQ2inUk59KLX-ZzWhe2ciSNNMt6uEpR0dE4XY9Xki9kxuDbA708M0HJmn7hjpugqy5LFsMIFNWlP7KDVEEax1puLAgsV_NByZXLKTYFaRzO1gaelbuSRT7iQNcn",
+"kl5-1": "PGr3DrgW3YRAy7ZqBxofijs4_UtAAtV2R_HzAipEHJz0YDbA708nbuECr4neIev1wA564tOpP8_5-J5mk05tMYWp0yW62p4dsKMKTYFaRkhGOz-lprd1DtGKq1G",
+"kl5-wrap": "VQHVQHVQHVQHov25Q-wbKJFPu--_mJKjFXZIZr9V-RNPtDbA708xT0KaDKaDKaDKaDyMwoHaag4D7c__YEB6h39tX1fOfWprG-wKTYFaRHKIqMhCRyN3u3414MNBKxtrdPCRSQ_",
+"kl5-exit": "Jm3rPFwT8mSxNYG3eIr14GcVXvd6PCIArwqjQQmEVf_-ZDbA708_BYBU2eGYfsKoDdVbDut6UCI4sgsP2INyvGYskEhrcDyp4pkKTYFaRVgfclBzHrrVF310p9S",
+"整節": "mskgroQVD4ADc2h_Sb6yBmBZuFB"
+},
+"控制台 8106": {
+"kl6-0": "cfocfocfocfoQ0q5RypMWtTO4UmY-fXhFkwNa_--ZuyMt8nhMaw5wL9n49n49n49n46h1UwUvfZ3bpP6cxs_6s6IHFMc6I6_jIwDgCgbpmnBqRpdxpo-2dxpwY6",
+"kl6-map": "rW-rW-rW-rW-fbi7IwmBntMAZBU_mDVcGU2HhU2gshh958nhMawHy4PD-PD-PD-PD-fpfwNVO3nkahOo2Slye7BM8hz1K4eB_UYDgCgbpwcGT1mJEz_GkV0kKi-NmkmjFOaysctiFi4Wi",
+"kl6-guess": "EFeUwK9q4JXb1EkbQl7_n-ee-uCR-wH9oiBRT2uKuhrha8nhMawrkWuCFhW04az7_JzsYdFaz1ratGjv_3m94OkG8j63ch-VsCSDgCgbp4foXmd3bCRnXKiJFTT",
+"kl6-plan": "TMoTMoTMoTMomb-BZKnv30zC0ZPGuvyy2e4XkQEEs-lyU8nhMaw3XeKYlKYlKYlKYltojBOYuk1w_2TAVTkAGdluX9OHT0hOROQDgCgbppv9OEG7rOrmGVBlSbDXGVb5LbgrXYfcaW25EB66ZhtS4oHet",
+"kl6-check": "4zUaM17vilJyeBklbFZPloUbckPQ0ibivMui18fOFy9LC8nhMawMfgCoh3Vpflf4c9KgXoq-A2w4Sq4AcQe7gpGsKY0u4fk_5PbDgCgbpDRqRcr4N9nIgifU38H",
+"kl6-1": "txXWdqLG2cv4nLY-M5cJ6CF8M6oQQ-KTYmnlv2V8vZSJK8nhMawb_Jl0Hsbvzw2uqMZUjl4ePyywdgvE7XBbWNz5KYE-VyNyPArDgCgbpfV8qZgnWg5NRQuofty",
+"kl6-wrap": "pm6pm6pm6pm6-ZqzadMlnRKrQnkZO6MtFufK-t47LS7qt8nhMawhsW7Ul7Ul7Ul7Ulgt9PePUkEaNoABeCN7Zgai_Ew9FE9NtCKDgCgbpIxsbDohHvHnw0TxX_neYXIQUboQI_4fnK",
+"kl6-exit": "qcp1dN5FqwM-TAvbY_mCZaKmJs4hZ_hNOY5H_cTt--jC18nhMawREhJ-v7YTNgd874QrMYmCjzyKQ1bIkhRfuR-saUxe01actx_DgCgbpwcxTGdRYHLp_ZBMnzG",
+"整節": "YAalv0Q3yz0YMQ7BvCqXvRf-miK"
+},
+"控制台 8107": {
+"kl7-0": "DSDDSDDSDDSDtcV42NNlmPBTbhqriV_o2YZNVg2w1mVNrIsgap_WnRH84H84H84H84sJZIgKGprHG1IabxEbVf-WZ_E0RaJPE0TSJfWrxadjYO-6qw2k-6qwAZe",
+"kl7-map": "CYACYACYACYAUgJIrEWDZgPgK5XWivyXMWk7WQRSiQFXIIsgap_ZYjcnIcnIcnIcnIKpdK_4F9VsAC5aZyuZxDxDWW4nC6G6jLfSJfWrx8xpSvB7halWxL6UvMcDTXMO-",
+"kl7-guess": "Two-OBAGxjjV2eX0a4SmY_jqILvXS3F5ixYhGcvI0XXNhIsgap_LNZ2UDdUkWhQhflgJbX3C0jfQ92h--rDTtGeuwC1DrTjSjDPSJfWrx4w51U69MoKjL-hVhGG",
+"kl7-plan": "6oG6oG6oG6oGSJQZAXvzG2Fzrx4eu1z06TFxAFlk-cz86Isgap_MZLIKNIKNIKNIKNcEophTx8fE790L5SnbJJFu_fS8IQNiMPLSJfWrxpTHJdBfbKuvdpke5_NV_2rTZ0QTLoxdT-AXebbf3em",
+"kl7-check": "SgXRxpAZg6uCBa4DBo4UkKMJNdPb_wVd3btu8CETAiFW-Isgap_6brJYNB-KAHp9VjfnljjyJgIILPVF1PVgZW5CZYDnHgSk7YzSJfWrxre7h2bZVvAxWGTInOm",
+"kl7-1": "wOZn4HnHIGjv3Xl5wrxHizocIqv-UbwiiMHMBcvlvmOcxIsgap_7rXfTIyeaTOzUBksWU8CVAZCgYFfIm9p0gqUdHAUPBFu3iSPSJfWrxf9SQaHq5IxgduiABV1",
+"kl7-wrap": "ICpICpICpICpVtbuZhJKOuj0lBnRDZOelVYVeBsTFsAT3Isgap_mJTGD3GD3GD3GD3NZ9acH6jlXAr_PQrfCYqxfUsndmofQde3SJfWrxN-Sp0CU94L9sbgqMwLQUECEkfymZJG",
+"kl7-exit": "x-aT6Udop4dX8N09jjjjgWnIlS1uDACI_9OJ2Rkx2-Sw_Isgap_NBA3J-HjO0Gs_YHbDX8_YyR3MUUwf5gIV0sY5ClxzoqDj3vySJfWrxaW-ETEw8-WVI9IxixK",
+"整節": "HINkRJ9PLsEOErkwhdDg2VZmlT3"
+},
+"控制台 8108": {
+"kl8-0": "pxSpxSpxSpxSKszBNjcWcAhpccgUzZMOM5TGSfiYWA6N6mJvE4whsp_BV_BV_BV_BVXAySDXO0SiNyyagy0ZkBgeuj48F98hF1IAqOCXvCDFUbNCkeD2UCkeuwa",
+"kl8-map": "SmMSmMSmMSmM7OAOkLElyPYmlAPaYIT8krfLwHLecNC4FmJvE4wipiobjobjobjobjo7RjF43UNu4baOIlfYBhiVo3v9xLrJb4NAqOCXv2-eD3410nzGEbQ9uTJGqfwVM",
+"kl8-rule": "eUDeUDeUDeUDWYB8OlmqgSCc3UFjQBgnv7MyQfqYfycOqmJvE4w8wZPxXPxXPxXPxXwtOWsFY424Nk8mUKy8P6DsJyDjI8Tf7GMAqOCXvv4XcqprhxbW2ynLrx42Wl_3m54KhBr17OY7EI8L",
+"kl8-guess": "f31dIV6MwbGqAGZ_laTFvc0iBXzBXigPnoLOBBt-7T_slmJvE4wYecwFOuLBp96JU8TsSIo2g5yad2E6utm2kaNj8TMPZObOZtQAqOCXvDGUVKiJAK-RL8YCH8Z",
+"kl8-plan": "fgofgofgofgoftdqfgf5FkRFr8Sppm9xVx74UqgbIx6vwmJvE4wNUla9ma9ma9ma9mKsZHcQ2Cf4MgkVvqqMCOIkGBUJuWcVLwSAqOCXvOPukgGO10JJu05aR3u2S6CGGwGikRDVNJNmMtIk-iDGc4l_UurF",
+"kl8-check": "nBz8tiWND1Vl14v9f9IRQEIYiDYD1MrtjLxM28EzCNqVsmJvE4wwdyr20Gu1eOvG4YOR84T2utFrTupbarr5ISRSaJOfnF67MjDAqOCXvmQF6Pp-VizI8mAjTIY",
+"kl8-1": "q9gxzXPnUQZ9mSwnz--neKnm0iwLcH5Gr5B-mjpY3SuSomJvE4wMyjxYNX1uEJiiuW1d42_N0ZAfgalzIE66hNuo0aH3kV2_GS9AqOCXvEXnnl3M9fDw8_mjp58",
+"kl8-wrap": "NyENyENyENyEhw7U8Igyum17DoZZPb8oXznmBWfhs_875mJvE4whdAkpfkpfkpfkpfZX9rMAJQoSslKHK6XgYCLckOecUkB2OFoAqOCXv8w_o1bEjrEDVPaTgjud4XJ3QK33asQ",
+"kl8-exit": "RRnT8ZsqGCxmIwczfRvpL7cWD_98pHzQANP_PPoa5CCm1mJvE4wD5hr7hgenBJjiWv8WgaL1uBqQ9zXmMKt9q3DZLWXEyI3_-fMAqOCXv-O4ZpMGi0VJl4vuEVz",
+"整節": "BPe4bleexPOUdblFDjv3dNaV4tE"
+},
+"控制台 其他": {
+"1-6": "5Gz74rPmVX-sXuhOrWsHXas22Ddb9qBYSNRx"
+},
+"開關打開 1": {
+"資料分頁": "688t4-9NDdXQcpfNtau7z",
+"1-0": "Oj2lWo",
+"1-1a": "tY-aPT",
+"1-1b": "LtRMfV",
+"1-1c": "rejztM",
+"1-1d": "S4nuDJ",
+"1-1e": "3kYRpa",
+"1-2": "HTlX95",
+"1-3": "8R2msK",
+"1-4": "RYB8mt",
+"1-5": "QTEeuz",
+"1-6": "v6WIqg",
+"1-7": "ZWqADL",
+"1-8": "khmfVU",
+"1-9": "aS0W_5"
+},
+"開關打開 2": {
+"資料分頁": "BuBnfKEEhv2WA4dMza",
+"2-0": "77T8tR",
+"2-1": "XJAugz",
+"2-2p": "SSsXhb",
+"2-2": "-vxQMc",
+"2-3": "IcrgF5",
+"2-4": "40zFR-",
+"2-4-kin": "8xO0wg",
+"2-5": "epFLo2",
+"2-6": "nVO8Np",
+"2-7": "s3Vvy7",
+"2-8": "DrJo19",
+"2-9a": "8sDrNA",
+"2-9b": "UWtqkk",
+"2-9c": "Aw_1Tn",
+"2-9d": "4vDesk",
+"2-10": "xZSYSI",
+"2-11": "yeuRTs",
+"2-12": "7VMgue",
+"2-13": "pUUVyn"
+},
+"開關打開 11": {
+"資料分頁": "DVyl0Jcp9DLUBjGJRe",
+"1-0": "fnNKqA",
+"1-0r": "2SdG3k",
+"1-plan": "ZIdmXP",
+"1-1a": "aVgGuw",
+"1-1b": "ze4CbJ",
+"1-1c": "kmEev3",
+"1-1d": "GytGrp",
+"1-1e": "iFC-1u",
+"1-3w": "GfdGkl",
+"1-3": "6-dR7q",
+"1-4": "BBJ_mh",
+"1-5p": "ofpC2j",
+"1-5": "0LSd7l",
+"1-6q": "z09ndr",
+"1-6": "oFQF1-",
+"1-7": "GZUa76",
+"1-2": "1RWwG_",
+"1-8": "HmFp1h",
+"1-8r": "Wcql07",
+"1-9": "PCwf7-"
+},
+"開關打開 12": {
+"資料分頁": "EqiKsvxj0lk7ad3ACG",
+"2-0": "A9Bz-G",
+"2-0r": "8U6xJ6",
+"2-1": "9WIqcm",
+"2-2p": "E3owy0",
+"2-2": "vsFtZk",
+"2-3": "2jcs76",
+"2-4w": "Z8H-rj",
+"2-4": "vehqx1",
+"2-4q": "OBmtgb",
+"2-4-kin": "m8PmKq",
+"2-5": "9PkZRb",
+"2-6": "uKaOaz",
+"2-7": "IMu8S6",
+"2-7x": "jX5MbJ",
+"2-8": "MrEZwG",
+"2-9a": "Zzn9hn",
+"2-9b": "6WVQzc",
+"2-9c": "W7u2uG",
+"2-9d": "cvOb3R",
+"2-10": "9lzfde",
+"2-11": "2cQSnn",
+"2-12": "BbGpZW",
+"2-13": "DQ81vk"
+},
+"開關打開 801": {
+"資料分頁": "y4VNO7b4rNF7pe3_ts",
+"e1-0": "9vwzRc",
+"e1-prep": "HEVk5j",
+"e1-warm": "YyYgLf",
+"e1-what": "Sz5vJc",
+"e1-types": "7vqumD",
+"e1-sort": "WapkFz",
+"e1-read": "C5IwgM",
+"e1-review": "yHF76i",
+"e1-quiz": "MbH84M",
+"e1-end": "ZzNUyh"
+},
+"開關打開 802": {
+"資料分頁": "94U0VvOm5-OhIzkMH7",
+"e2-0": "MxDoPu",
+"e2-warm": "JlebV_",
+"e2-label": "8Zc5AX",
+"e2-bill": "Zu29iZ",
+"e2-source": "M9QFOh",
+"e2-house": "22CC5N",
+"e2-end": "ykAT7_"
+},
+"開關打開 803": {
+"資料分頁": "9fwJ7cON69MUFHE2YO",
+"e3-0": "LO97ha",
+"e3-warm": "ygxMJA",
+"e3-arcade": "6gVGI5",
+"e3-car": "bNBYTz",
+"e3-gears": "GSVmTI",
+"e3-lab": "teEjV0",
+"e3-end": "Es-4sv"
+},
+"開關打開 804": {
+"資料分頁": "lhbuFJJsLSGQzJpopp",
+"e4-0": "INLSeK",
+"e4-talk": "p7TWVg",
+"e4-parts": "fVvnmp",
+"e4-build": "VoHKrO",
+"e4-end": "bwcdTN"
+},
+"開關打開 805": {
+"資料分頁": "eGo9jzkJl4KPTzdJlo",
+"e5-0": "gPws1-",
+"e5-warm": "Vm5Wpc",
+"e5-rules": "GuqfuK",
+"e5-fan": "6j_mah",
+"e5-make": "2z1JQB",
+"e5-end": "rmA8Ct"
+},
+"開關打開 806": {
+"資料分頁": "htu9EASQ-Cq0nSRZWh",
+"e6-0": "p1PwyF",
+"e6-fix": "0ATHKB",
+"e6-race": "hhAEb6",
+"e6-show": "X6vxGo",
+"e6-end": "FUSSuv"
+},
+"開關打開 7011": {
+"資料分頁": "U8_HUqI-vIJujCLX9Z",
+"r11-0": "REitTy",
+"r11-before": "Zx0ykU",
+"r11-what": "CbX-L-",
+"r11-vote": "aHlayd",
+"r11-focus": "BYSiKY",
+"r11-after": "M7P5KI"
+},
+"開關打開 7012": {
+"資料分頁": "uU8MAjUdw7MaJ79BCZ",
+"r12-0": "7VDywS",
+"r12-works": "NdIVMp",
+"r12-try": "8VD0Qf",
+"r12-why": "Q88hit",
+"r12-talk": "35XyH_",
+"r12-think": "CDs5Zy",
+"r12-draw": "nsAWh7"
+},
+"開關打開 7021": {
+"資料分頁": "xi0KDKO3VGhMOK_aUB",
+"r21-0": "A8R79J",
+"r21-self": "m4hVvV",
+"r21-grid": "_6OGK3",
+"r21-three": "G70Ypz",
+"r21-judge": "R6tf5a",
+"r21-fb": "qNljQW"
+},
+"開關打開 7022": {
+"資料分頁": "W6YTRfjlHgdETLQB0H",
+"r22-0": "lvFtv8",
+"r22-how": "y6gI3u",
+"r22-mine": "u5nK0V",
+"r22-group": "uqEM60",
+"r22-peer": "2d-bRP",
+"r22-talk": "hQz8SL",
+"r22-fb": "Hh9w2v"
+},
+"開關打開 7031": {
+"資料分頁": "47mGFQS0b7EzavgqGK",
+"r31-0": "udRF4R",
+"r31-self": "IopFXR",
+"r31-arch": "ZSOkXJ",
+"r31-sort": "N4n1yk",
+"r31-fb": "afpmjQ"
+},
+"開關打開 7032": {
+"資料分頁": "9UuLGjUseozaZXdfux",
+"r32-0": "7Pjr7B",
+"r32-how": "xZ6jz0",
+"r32-read": "mT2PoP",
+"r32-vote": "uI1kiH",
+"r32-talk": "FbB3m0",
+"r32-fb": "kH02EL"
+},
+"開關打開 7041": {
+"資料分頁": "V5KVuf7B9-gOz7SC5T",
+"r41-0": "ePypdp",
+"r41-self": "-fIew3",
+"r41-demo": "OQZsce",
+"r41-unfair": "p-xzwp",
+"r41-var": "PLO83a",
+"r41-judge": "EP-txP",
+"r41-fb": "X-NtGZ"
+},
+"開關打開 7042": {
+"資料分頁": "NHUe0Fx_PJLmKQNSo1",
+"r42-0": "NuoHd4",
+"r42-topic": "9R4QNd",
+"r42-plan": "KPpn-N",
+"r42-peer": "oAOd8Z",
+"r42-talk": "7NyQ-h",
+"r42-fb": "_MqnXZ"
+},
+"開關打開 7051": {
+"資料分頁": "OzRIQE8lx5rja-JwPT",
+"r51-0": "2Ymkxe",
+"r51-self": "NobzjL",
+"r51-meas": "DEUPhT",
+"r51-rule": "ua2O85",
+"r51-five": "AcWbwe",
+"r51-why": "UMD3J-",
+"r51-fb": "iFiqRT"
+},
+"開關打開 7052": {
+"資料分頁": "bd_r38NmDhRheKhL5I",
+"r52-0": "KiYCzT",
+"r52-bad": "GvTD56",
+"r52-rule": "CKScSY",
+"r52-try": "bQkhLb",
+"r52-talk": "VxgUci",
+"r52-fb": "HaXV7n"
+},
+"開關打開 7061": {
+"資料分頁": "InhQTA1pqsvwQ8KDsX",
+"r61-0": "tTFnfx",
+"r61-self": "FDpSuJ",
+"r61-rules": "9vY4lo",
+"r61-check": "Vkvbl6",
+"r61-data": "CdD6ke"
+},
+"開關打開 7062": {
+"資料分頁": "DADP5O945Gv87erQmp",
+"r62-0": "8DPtVt",
+"r62-data": "op_rEm",
+"r62-odd": "4qY3Ii",
+"r62-log": "HDouzT",
+"r62-end": "pA639N"
+},
+"開關打開 7071": {
+"資料分頁": "esTSxO2zVXvfIF7nkk",
+"r71-0": "OYkPyN",
+"r71-self": "C_UdB4",
+"r71-trust": "X2ypDy",
+"r71-odd": "Hr6nM2",
+"r71-data": "6Xjgf-",
+"r71-note": "I4fTEA"
+},
+"開關打開 7072": {
+"資料分頁": "aLFpZ0u5otPGaNCwFy",
+"r72-0": "m31jy3",
+"r72-pick": "Zo7t6t",
+"r72-bad": "2NI98p",
+"r72-chart": "VoC_Xx",
+"r72-walk": "82Niyo",
+"r72-fb": "H7lA9h"
+},
+"開關打開 7081": {
+"資料分頁": "GIm34jMUVFQ2EoKOqZ",
+"r81-0": "2biGYK",
+"r81-self": "lC9U3m",
+"r81-over": "hOe_Zz",
+"r81-fix": "P493lt",
+"r81-concl": "_7z11_",
+"r81-peer": "47Lf_b"
+},
+"開關打開 7082": {
+"資料分頁": "0HcgNQOtR4woZihbGe",
+"r82-0": "4mqLYT",
+"r82-ready": "vHznUe",
+"r82-show": "aBJt5P",
+"r82-fb": "_7GhIw"
+},
+"開關打開 8101": {
+"資料分頁": "U8UMeeXqKcvxPO0KlY",
+"kl1-0": "g6qnMe",
+"kl1-world": "RqdvQP",
+"kl1-guess": "ut0Zlz",
+"kl1-moves": "KZL1p0",
+"kl1-code": "Z-eLs-",
+"kl1-1": "zWtitM",
+"kl1-right": "0V8BTD",
+"kl1-check": "Icsm1T",
+"kl1-exit": "ULaxFM"
+},
+"開關打開 8102": {
+"資料分頁": "QbSiQa9u4ICq38PCXO",
+"kl2-0": "Plm4Z9",
+"kl2-guess": "z47Q-I",
+"kl2-split": "_f5l61",
+"kl2-check": "-DJW0O",
+"kl2-1": "Wtkeyy",
+"kl2-loop": "wdhV1F",
+"kl2-exit": "DhYGUs"
+},
+"開關打開 8103": {
+"資料分頁": "Gic_E9EGzAez57WyYR",
+"kl3-0": "ozJ8WI",
+"kl3-loop": "yAKsYv",
+"kl3-guess": "1MiJEi",
+"kl3-bugs": "p4dZf-",
+"kl3-if": "FNtgxd",
+"kl3-check": "txt8V4",
+"kl3-1": "D7z8IN",
+"kl3-wrap": "Rh6JjI",
+"kl3-exit": "54tTo7"
+},
+"開關打開 8104": {
+"資料分頁": "HdGQQoQBIz_z2B1dx7",
+"kl4-0": "_qjznY",
+"kl4-map": "ELeVYR",
+"kl4-guess": "xYPHdn",
+"kl4-sense": "jSH2o_",
+"kl4-split": "loJ3g4",
+"kl4-check": "xYs8Q-",
+"kl4-1": "Mzp-Hp",
+"kl4-wrap": "qzNQ6x",
+"kl4-exit": "QHfBIB"
+},
+"開關打開 8105": {
+"資料分頁": "8nNZL9fte7WRoFSvf3",
+"kl5-0": "K_HD1J",
+"kl5-map": "bG0P_N",
+"kl5-guess": "_mTblD",
+"kl5-plan": "G8aJrn",
+"kl5-check": "VUfOVA",
+"kl5-1": "tM7yRq",
+"kl5-wrap": "V-RWpr",
+"kl5-exit": "wDfhbY"
+},
+"開關打開 8106": {
+"資料分頁": "tMrJwLbZDgMtnP3wE2",
+"kl6-0": "-8bWp2",
+"kl6-map": "6XTrLV",
+"kl6-guess": "dCS9Pq",
+"kl6-plan": "TqGAcP",
+"kl6-check": "G24_DE",
+"kl6-1": "zNwZDH",
+"kl6-wrap": "7LSE9N",
+"kl6-exit": "t2GUpi"
+},
+"開關打開 8107": {
+"資料分頁": "axq-__wd9uQB9TbKB_",
+"kl7-0": "ePDhkC",
+"kl7-map": "-RRTTm",
+"kl7-guess": "jU5sI7",
+"kl7-plan": "WoUC7g",
+"kl7-check": "kQFtpA",
+"kl7-1": "JA_BD8",
+"kl7-wrap": "TFsofQ",
+"kl7-exit": "e1Weno"
+},
+"開關打開 8108": {
+"資料分頁": "D01bp7Lbspg_3EDuMx",
+"kl8-0": "-HUd-d",
+"kl8-map": "Xm8XXR",
+"kl8-rule": "m6jke2",
+"kl8-guess": "0KJhjo",
+"kl8-plan": "gXRiWR",
+"kl8-check": "WEITN7",
+"kl8-1": "qfUHQc",
+"kl8-wrap": "hs_kB2",
+"kl8-exit": "r8dfwe"
+},
+"投影 1": {
+"1-0": "FLwFLwFLwFLwFLwFLwFLwFLwFLwFLwFLwFLwFLwFLwFLwFLw",
+"1-1a": "JdJTquOzur95Tquzrb1ELCm7_60wovd_d_602Eu6KLiJ5Ox_",
+"1-1b": "BMNBrHTpqj1SBrHgHZZ_RHnmzfmnZBWN0zfmYJEeUiHppnw4",
+"1-1c": "8pq81d4U-uy-81dG5i7n1FyW94faPewNm94fTiVgfIYZGOrX",
+"1-1d": "-rowjTQEZLB_wjTFgXoKeeWvSpKy4WHeZSpKo1tBYC2eTb8S",
+"1-1e": "3xegTu7tAROfgTu623HPfAxsFFnM6UfeLFFnWN-cYruumyam",
+"1-2": "r4N8rFJab7RA8rF7RA8rFW9fC9oLqtm21C9om21T1Wo5uLna",
+"1-3": "NPMNPMNPMNPMNPMNPMNPMf7UoYPyKq9byIFOpNQpNQpNQpNQmU5mU5mU5mU5mU5mU5uqy3Tfob0vlEP_KTU49yt9yt9yt9ytwFnjJe",
+"1-4": "HDbHDbHDbHDbHDbHDbHDbZGEZGEZGEZGEZGEZGEOL81_r6Kf",
+"1-5": "94Okzs4YI0Tokzs0TokzsaW1IQVuFt1tKIQV1tKeqGNGyRH_",
+"1-6": "tJ4-v18S19cz-v1ftz-v1lYBKi1LqgVwmKi1Wp9ZZ0mt9ypL",
+"1-7": "CDgTqQ2lF5_mTqQ5_mTqQTqQTqQTqQTqQTqQTqQTqQTqQTqQWQvdsxRUS4cNdsx4cN4FTdsxdsxdsxdsxdsxdsxdsxdsxdsxup29qQ",
+"1-8": "hx-fX0XKSs2CsQQmdEfX0kOQDZ9Bibfgl1WpVjM5PdOPBY0H",
+"1-9": "cvWeRsAOwmDweRsmDweRs2QsAcwZrv46aAcw46a4cqJ_JXCn"
+},
+"投影 2": {
+"2-0": "ScHScHScHScHScHScHScHScHScHScHScHScHScHScHScHScH",
+"2-1": "tLimf-IUl_5Zmf-_5Zmf-47f6ZvfaWFk7vCZvCZvCZvCZkxqGoNdLDBnhGoNBnhd18x1fzS29by8vpRSfRSfRSfRSfOLNzGI",
+"2-2p": "PcLPcLPcLPcLPcLPcLPcLJXfoDmod7ActActActActanranranranranranruMZ9SRPpsDfGTJoTJoTJoTJoVPoIC4",
+"2-2": "bnuaIm5QNXg0aImXg0aImaImIFw1nvg1geSZUR0McieSZMcisJZeSZRL-Pr-P1GM1T",
+"2-3": "XGVXGVXGVXGVXGVXGVuaGS5IS5IS5IS5IS5IS5It148cVaSH",
+"2-4": "SIZU19CuOL32U19Rf0U19k0AjlrKSYFLr4nm4nmxydhLSmeFPBdhLSOak2rvgbLBwI0O3xqb-Nk-NkMd_qIn",
+"2-4-kin": "9Xm9Xm9Xm9Xm9Xm9Xm9Xmf7Bf7Bf7Bf7Bf7Bf7B-cMqySxIy",
+"2-5": "uvzuvzuvzuvzuvzuvzuvzXJb3hB6aMC50uq5uq5uq5uq5uq5-Wp-Wp-Wp-Wp-Wp-Wp4E8A1mD9lTH2V2Qd05d05d05d05d05_B98kw",
+"2-6": "YywuQU8k37YAuQU7YAuQU76P55iZtKc-q55ic-qS2YkLi_7w",
+"2-7": "HHbTz1eP7JuUTz1JuUTz1SufsG0YuLLNFP9AYuLP9A6etRUX3XFg8m",
+"2-8": "XQHKMlyLdwvPKMlwvPKMlKMl2HHXR_uudNLJXR_NLJpPxXR_43f8kP",
+"2-9a": "ynmGmmObDtITGmmtITGmmxsnNqr1__k2nNqrk2nxyx3UGRpL",
+"2-9b": "6QxVO0mgrtHWVO0tHWVO0FnF0z-9YwioG0z-ioGgOf3s5f-J",
+"2-9c": "Xm5yhmJ2dAUlyhmAUlyhmLnDlwvdCXtdhlwvtdhAtzWi2qBn",
+"2-9d": "rNvUVGUsnkn8UVGkn8UVG_KFOc1QeqbzrOc1bzr8EaF8ITWv",
+"2-10": "Um-qKfJSFPtyqKfPtyqKf1YAxVakdvIPudTOJsN6cJcISfom",
+"2-11": "vM7vM7vM7vM7vM7vM7vM75RyF9bHn-Hn-Hn-vSsvSsvSsvSsvSsvSs1LRjaVtU0OtzOtzOtzaAl4xk",
+"2-12": "Jj_RNqBqWG-ZmFMpvwRNqpScialKvon383_rrGSDLoo5Eqwx",
+"2-13": "II0svm0DSvBesvmvBesvm6_uQxOFYQbwIQxObwItMkxjq8vL"
+},
+"投影 11": {
+"1-0": "g4Zg4Zg4Zg4Zg4Zg4Zg4Zg4Zg4Zg4Zg4Zg4Zg4Zg4Zg4Zg4Z",
+"1-0r": "WRIWRIWRIWRIWRIWRIWRINVVNVVNVVNVVNVVNVV2v7PRXNz1",
+"1-plan": "wO-93e5KD7Kz93e7Kz93etsR-A5eGlmHd-A5mHddrA1PebdU",
+"1-1a": "FXGGhuIVJsGfGhumwMXzLNj7bIoxNZQj5bIoFL0kwR3PFgvb",
+"1-1b": "TaF9cPFmLKw89cPOM2qchRdszsBgy-4OmzsBVz3Toey4yP6C",
+"1-1c": "FV-a997uVzBQa99ZMaVf3_LDniXkBb9foniXrM3bTV1V_m3S",
+"1-1d": "9B7VetlnFchyVetWRILpiUPSsD9dHGSvtsD9qKDLUrpEs9uS",
+"1-1e": "sZ7h4R_mUqrWh4Ri2kaRfsqsMZj80yy3pMZjSNB7fJtOJndo",
+"1-3w": "l-UduaOfxO1kduaO1kduaq7oVK6DNn8syVK68sy-vzLcQrxK",
+"1-3": "ErzErzErzErzErzErzErzl2lsDOLeSEuus-qD9TD9TD9TD9Te9Ge9Ge9Ge9Ge9Ge9GlTEXLUFW79tlprx77BvQZvQZvQZvQZz8zC1r",
+"1-4": "KGLKGLKGLKGLKGLKGLKGLbBsbBsbBsbBsbBsbBs_hme10ytZ",
+"1-5p": "tr3JtCAdj_B_JtC_B_JtCif6oOO7sdRIqoOORIq8nP5h_v5E",
+"1-5": "d4fyOEBnvrLByOErLByOEvA4co-4zH7Xcco-7XcutdR0fYDF",
+"1-6q": "HgrHgrHgrHgrHgrHgrHgrWXgWXgWXgWXgWXgWXgKIiU1uvR5",
+"1-6": "0Dsu0ndR-5z3u0ncvcu0nK9wCp_MPH0qOCp_v7yBuwi-qHOj",
+"1-7": "9s2zpAyc7frQzpAfrQzpAzpAzpAzpAzpAzpAzpAzpAzpAzpAIBONBqnEO2fYNBq2fYLYcNBqNBqNBqNBqNBqNBqNBqNBqNBqXwo8Yb",
+"1-2": "FkGxpOFiL6nIxpO6nIxpO_cqcc0VusISdcc0ISdyTZWFs6lg",
+"1-8": "BM8Ypha-1Pd8SuVD9GYphrrKOUnXb7f-vGJ4mG6Dj3QSOrdk",
+"1-8r": "Tscx7yZIF7zGx7y7zGx7y693nHMqHzppdnHMppdA_RoTDIHT",
+"1-9": "D5GVgIqgN3iZVgI3iZVgI7pvRrXVbazZXRrXzZXy8s4DGYVz"
+},
+"投影 12": {
+"2-0": "cJAcJAcJAcJAcJAcJAcJAcJAcJAcJAcJAcJAcJAcJAcJAcJA",
+"2-0r": "NJONJONJONJONJONJONJOhILhILhILhILhILhILdHb6GG_UN",
+"2-1": "B7sB5obAPZJNB5oZJNB5owpMzuN-Ku3SprA0rA0rA0rA0fQRbUfxZ3CI0bUfCI0tm9dx-G3PWFjh00QMQQMQQMQQMQi7gm3e",
+"2-2p": "3QZ3QZ3QZ3QZ3QZ3QZ3QZIWai_RTXxofloflofloflDluDluDluDluDluDluOAimXhq9JGQkOL0OL0OL0OL0iPs76T",
+"2-2": "sjIIJmzD1lrLIJmlrLIJmIJmkIhqkmYAabFac2XhEabFahEar61bFaEkoxWcQBeftL",
+"2-3": "eK4eK4eK4eK4eK4eK4fyRtLmtLmtLmtLmtLmtLm5seMV0BVw",
+"2-4w": "5BBs2LmtV8sJs2L8sJs2Lr6E7nZbnsPWp7nZPWp6F2CuWvLa",
+"2-4": "qp4lwRpUdcARlwRIKBlwRYaSejzVNQ0lTkGMkGM3RrEDGJpGhVQEDG4Tjgh7cT1gzlYH2rXH8uf8uf6pVEvo",
+"2-4q": "kR7kR7kR7kR7kR7kR7kR7kKlkKlkKlkKlkKlkKlk-eP6ITUU",
+"2-4-kin": "1AL1AL1AL1AL1AL1AL1ALUvUUvUUvUUvUUvUUvUX07Osi_WU",
+"2-5": "wj2wj2wj2wj2wj2wj2wj2iS8b7H_gbAMbZJEZJEZJEZJEZJE7rq7rq7rq7rq7rq7rqAovPnd__HEF32afM4xM4xM4xM4xM4xW0gxd5",
+"2-6": "QzmT18ETWW-ST18W-ST18L-0OJY4xsdISOJYdISZ-nDWcXPe",
+"2-7": "x5BzSaH2ZaiMzSaaiMzSa2Z-puu7wXgVXo6L7wXo6LqNqSGq3aB_8f",
+"2-7x": "xYIST1gZEKHMST1KHMST1D59LhtHmjd_XLhtd_XJA2UQX_Kz",
+"2-8": "7O3AaTjulXVOAaTXVOAaTAaTsueWFxNSATdXWFxTdXgaCWFxATEqg6",
+"2-9a": "lzxuEVsW4CCRuEVCCRuEVdYrBFWJ2By3nBFWy3nNA2nYyyLd",
+"2-9b": "uhQi1kpIm2Vmi1k2Vmi1kj8hV2sSa-r2nV2sr2njYJIvbHiG",
+"2-9c": "xFck80ruiY84k80Y84k802I-lMnSROuzGlMnuzGmldt3ybhP",
+"2-9d": "_zMD4c0Jh_HGD4c_HGD4cVQvVAQXNlkrIVAQkrIlXNvFpUQK",
+"2-10": "VXBzbe6wfLk3zbeLk3zbeIEcRFG175OVtwhFQ3cpKC7s9rY1",
+"2-11": "MvlMvlMvlMvlMvlMvlMvlaeD0ploXAoXAoXA1oY1oY1oY1oY1oY1oYX7jq-DAmsoDQoDQoDQa5AO0G",
+"2-12": "1i5uY4Ya8qBvBXKHyeuY4_d1nUb_Wi0AXQnOEuk6SRdUk17-",
+"2-13": "NQNBLCrqCNXWBLCNXWBLCP2BxmhMC--rJxmh-rJ6PIsq1FR9"
+},
+"投影 801": {
+"e1-0": "hhVhhVhhVhhVhhVhhVhhVhhVhhVhhVhhVhhVhhVhhVhhVhhV",
+"e1-prep": "2dm2dm2dm2dm2dm2dm2dmbcOJ9O68r68r68r68r68r68rSrstH_xUjimF2NU",
+"e1-warm": "0Ew0Ew0Ew0Ew0Ew0Ew0Ew4TUboubouboubouboubouSYnjc-bnkvmM",
+"e1-what": "uUEuUEuUEuUEuUEuUEuUEdMY2r5n_7n_7n_7n_7n_7n_78z7fOU48lSS65uH",
+"e1-types": "-6Z-6Z-6Z-6Z-6Z-6Z-6ZCS-rvgFJbLYtj24ekgg-PVsVP53dxSX6PX6PX6PX6PX6PX6P2V6k8LVhvvce0OHy6W2D3ZfN1FwyCoKTkl1h4lm",
+"e1-sort": "qJa1UWH2RKFr1UWKFr1UW1h5FdGmd2dfZFdGdfZqesd-WrQj",
+"e1-read": "hb4WvyLJeXaKWvyXaKWvylkX6iBOdkvF_6iBvF_jANJnkTZG",
+"e1-review": "KMKKMKKMKKMKKMKKMKKMKijkxg0R1g4EFPo6pAhpAhpAhpAhpAhpAhDHmoFjzC08WScnyt-UTSE5pE",
+"e1-quiz": "0I10I10I10I10I10I10I1Ie7YWKBCsC9ej5YsCfsCfsCfsCfsCfsCftj5WhYwBFmeZl4vHUBi71Stj",
+"e1-end": "xanxanxanxanxanxanxanf0kHk8Hk8Hk8Hk8Hk8Hk8JYpz_0VRCKiX"
+},
+"投影 802": {
+"e2-0": "1tr1tr1tr1tr1tr1tr1tr1tr1tr1tr1tr1tr1tr1tr1tr1tr",
+"e2-warm": "En5En5En5En5En5En5En5i3CLMu-i2-i2-i2-i2-i2-i2rRAxGbj3QjNGu3p",
+"e2-label": "i_8i_8i_8i_8i_8i_8i_8rzd40z3xH_OcEodmvKNCY_ngrekONF0zj5BKayOLLFZXoAufQKdQKdQKdQKdQKdQKd3dWHE8aa-4Fg_7TH21hUcdRbjjZx6PfOKTw_KNk3SC-icpEZMhu8E9tdo",
+"e2-bill": "TvBpfnQRRdQGpfndQGpfnlWO61LSV2RdB61LRdB8qLn4-Uip",
+"e2-source": "00k00k00k00k00k00k00kmPuyJ1KqmvWmS4f3FN2DWG9r3tpJz9Cz7AYlalPmEcmEcmEcmEcmEcmEcGlsppJ6niw4sEz0K-mU7pz3VJ6Z48tE2nskpwtqQ0rvjVDaM",
+"e2-house": "Qa7vFPUS4hh9vFPhh9vFPoj1C04u9jwxhC04wxhI26C-_UKA",
+"e2-end": "pGIpGIpGIpGIpGIpGIpGIlG7GZTf-sF4bHsmHsmHsmHsmHsmHsmNBI_0l6IvXKXcUlcLbau8"
+},
+"投影 803": {
+"e3-0": "Ft8Ft8Ft8Ft8Ft8Ft8Ft8Ft8Ft8Ft8Ft8Ft8Ft8Ft8Ft8Ft8",
+"e3-warm": "3pt3pt3pt3pt3pt3pt3ptfhhFkBYviTQ1h9QIS7IHjSXHlCFlCFlCFlCFlCFlCF8OJmw2f0oMfsFdlcK1hjaOQFTqsCIHBAi",
+"e3-arcade": "vprcarupwR9wcarR9wcarCrStZzV3s5-ftZz5-fTphk3bLVT",
+"e3-car": "HR3HR3HR3HR3HR3HR3HR3NaIEcembUO4zTSr89T1C6Iu4N7bXb1J92FHHfR4fR4fR4fR4fR4fR4KKpTv_2Jcs_dzvCIR7a3h5Ad1jccvhspahE2ol-80mu-W",
+"e3-gears": "etXetXetXetXetXetXetXrBFvtAo0lQ4_NVqoEk0QMMcpZNE3i262Uw8yL98vlC7U-bNTjKIIj8FvO91jXMx9jw0hu1B9eDrpkYQ6S3Og5-15-15-15-15-15-12-PhSK4ioNORlW_uxttpw57H2uQV2wo_wDG3T8qQ95h_5UQxPgTqVqa9R9lo3qURxpqDB239ahp3zXGO1aXroq5sqf3ol",
+"e3-lab": "k-OjSZt_2M2TjSZM2TjSZACABGrRSAWesBGrWesTbagJVclw",
+"e3-end": "rzrrzrrzrrzrrzrrzrrzry3sj0M7A00dn0ho0ho0ho0ho0ho0howdt8Fnk_3QwNRJjv1VN3G"
+},
+"投影 804": {
+"e4-0": "xOfxOfxOfxOfxOfxOfxOfxOfxOfxOfxOfxOfxOfxOfxOfxOf",
+"e4-talk": "cU5cU5cU5cU5cU5cU5cU5xTfHSYva0FXhLVerwXsWHu9OnrjnrjnrjnrjnrjnrjKVELDHwrEjTnckH2jhd-AM1ke6YFRMkkr",
+"e4-parts": "DZmDZmDZmDZmDZmDZmDZmJL_R3lVd4EzZz1owUGVFpS9f9uv0HYShu0z7sblt-78QV2arbuMm7PYrfv-tv-tv-tv-tv-tv-tXVA6vIRdxgvfhdkOm6MkQeQaJGB98Y-Uk-K8XJU_WFvXFnZlFhjyfiuewIwS06_Jby",
+"e4-build": "cxb7jtRFH_pn7jt_pn7jt6oSvj3cL0QC9vj3QC9di8cSfiaw",
+"e4-end": "TynTynTynTynTynTynTynnFwQIUCQP94FrFTavRavRavRavRavRavRU_EwKzy_9AKpGl_yXcFeBcfK"
+},
+"投影 805": {
+"e5-0": "GaFGaFGaFGaFGaFGaFGaFGaFGaFGaFGaFGaFGaFGaFGaFGaF",
+"e5-warm": "rQnrQnrQnrQnrQnrQnrQnRW9O82O82O82O82O82O82j-fso4ve3gct",
+"e5-rules": "gfAgfAgfAgfAgfAgfAgfAujUPx0Au_GK5njtfAIOEnY131txRCBq4scM-8TB0E2C-D52lNqtLkZuOEtAXxzkql0qa7PCvR2OR2OR2OR2OR2OR2O787SahVxCYNQ9lfE8FbfMePgUYAXm3NkHnlVOXCKUTKbg-J6MZmPl9BnPKc05tI_Ywb9hy5k9V9MpPWZc",
+"e5-fan": "6nGYj1pQhWYcYj1WYcYj1hw7ESZF_0fsoESZfsoRnLNfI9Fw",
+"e5-make": "fYEfYEfYEfYEfYEfYEfYE0kE17BoYQhR2B6pcYbQZdqW11dwq7JPW2bmh4ky4ky4ky4ky4ky4kys7XZF_fIBtidwSF88DzJv7DZwS9jGjikoTKZN5hH-OwJf",
+"e5-end": "ZO3ZO3ZO3ZO3ZO3ZO3ZO3OdKNd1Nd1Nd1Nd1Nd1Nd10qHortYuqBxr"
+},
+"投影 806": {
+"e6-0": "RxKRxKRxKRxKRxKRxKRxKRxKRxKRxKRxKRxKRxKRxKRxKRxK",
+"e6-fix": "Y0yY0yY0yY0yY0yY0yY0y2hUh2Rvc2zlWsfosfosfosfosfosfokH2s1EsOycR6SxiyW588D",
+"e6-race": "RYlRYlRYlRYlRYlRYlRYlthRthRthRthRthRthRkD63k3lKO",
+"e6-show": "-XKxDw5uWpvBxyAtzLxDwJB1ZWHUmZUVLR_wmLrpBZOUkkji",
+"e6-end": "jSPjSPjSPjSPjSPjSPjSP9HdodgodgodgodgodgodgSyRfEnYgeWDi"
+},
+"投影 7011": {
+"r11-0": "1Qv1Qv1Qv1Qv1Qv1Qv1Qv1Qv1Qv1Qv1Qv1Qv1Qv1Qv1Qv1Qv",
+"r11-before": "7VgGsnP910peGsn0peGsnvvmgF1X3Q0uAgF10uAlUxRaPzvx",
+"r11-what": "hbRhbRhbRhbRhbRhbRhbRiYFcDFqOK12tlkLanqMXZj1yOBFVk3DSRDSRDSRDSRDSRDSR60jzAvM9O5paN7XWbIeV1mBhlOpHPBkeRwxyIqt",
+"r11-vote": "UtoBthR8mt1nBtht1nBthsUpuICqA1NFFuICNFFjIh4PphS-",
+"r11-focus": "ORUORUORUORUORUORUORUpJJKtUe0mRRL7lHfLf8DAbi7pLbpLbpLbpLbpLbpLb60mhHTr3mxdyEWzvKhk0f0ulql7eoZ9TW",
+"r11-after": "w3b3DIAXlOiE3DIOiE3DIHJjOrP6pgru3OrPru3rr8leRY_g"
+},
+"投影 7012": {
+"r12-0": "0aP0aP0aP0aP0aP0aP0aP0aP0aP0aP0aP0aP0aP0aP0aP0aP",
+"r12-works": "SNKSNKSNKSNKSNKSNKSNKOp-MNwtdmMQWaoVxRNU6eU6eU6eU6eU6eU6eCojDfYV3yknk2A1vyABNHjZ7i_6",
+"r12-try": "TLNp5pCbsYx2p5pYx2p5po0UBYWULXCLYBYWCLY0h11Gh8Uc",
+"r12-why": "dLzc98P7b8wmc988wmc98MNUmcpvwbwbXmcpwbXvN8dBr45I",
+"r12-talk": "GVSGVSGVSGVSGVSGVSGVSzZEvGd8P7jXf7qm7qm7qm7qm7qm7qmBl3fxp2TkiMPQZ9KasFhE",
+"r12-think": "6OOnrNvbK-V0nrN-V0nrNpIB860yuWcw9860cw9MyrWH9rEp",
+"r12-draw": "OxwWfI_ThYnkWfIiumWfIAls_fT_EcS7f_fTS4X0JMh-yYZ-"
+},
+"投影 7021": {
+"r21-0": "jjbjjbjjbjjbjjbjjbjjbjjbjjbjjbjjbjjbjjbjjbjjbjjb",
+"r21-self": "c4ljCJFpEiOXjCJiOXjCJvZL1SlkYv7i-1Sl7i-wZLxe7VX8",
+"r21-grid": "8MUVyfFxTAG4VyfAG4Vyfd3Vft-BWZuKhft-uKhw8R43oZpI",
+"r21-three": "6iy6iy6iy6iy6iy6iy6iypT75R2F_zukU-2zlOKaWh1SL1SL1SL1SL1SL1SLMnWBnmQWLy3HrCcEA8DyY628xr6XrF",
+"r21-judge": "7e2xHi0BPWpbxHiWpbxHixIaJmATYOEIvJmAEIvc80W7WLfD",
+"r21-fb": "t61QSNsY4GhvQSNGhvQSNnrulyrMO9uW4lyruW4IDhgDSCaR"
+},
+"投影 7022": {
+"r22-0": "nHhnHhnHhnHhnHhnHhnHhnHhnHhnHhnHhnHhnHhnHhnHhnHh",
+"r22-how": "sfrsfrsfrsfrsfrsfrsfrSgWKD52gzf6l-MV-MV-MV-MV-MV-MVhbQgeKf1VKlOxHyZU_JmI",
+"r22-mine": "CLFXZFzxbYgfXZFYgfXZFCHSZERoT02nBZER2nBoUXROyw4u",
+"r22-group": "TV8yC4ibd954yC4954yC4uMafR1pnepyFfR1pyFKC1VKlQ96",
+"r22-peer": "npBjLDlxRBeCjLDBeCjLDzyMNcZkXQA5VNcZA5VJpiWyAz77",
+"r22-talk": "0Uj_MYK0qqCT_MYqCT_MYlOYZmaGG6P_0lQoGG6lQoNFXqEONSKlGl",
+"r22-fb": "afN_mimDIvLy_mivLy_miVeM4Cp1hVLTd4CpLTdPKRDzk1Yp"
+},
+"投影 7031": {
+"r31-0": "CXcCXcCXcCXcCXcCXcCXcCXcCXcCXcCXcCXcCXcCXcCXcCXc",
+"r31-self": "uletsKL2steHtsKteHtsKkGfnMhZHmRSwnMhRSwZUy_bpOk3",
+"r31-arch": "3T13T13T13T13T13T13T1zMTewr88o88o88o88o88o88oJSMXNzf23oTM6Cp",
+"r31-sort": "tGBNRJ_WwYFmNRJYFmNRJSBNCLbUvfvgMCLbvgMyBFIcgH6r",
+"r31-fb": "QIeN963vVVDaN96VDaN960ZryZecxxSaByZeSaB05PMn7sAT"
+},
+"投影 7032": {
+"r32-0": "CekCekCekCekCekCekCekCekCekCekCekCekCekCekCekCek",
+"r32-how": "WF5WF5WF5WF5WF5WF5WF56r_Ge_bL85VrLwbruxruxruxruxruxruxVxUYDwqj0HbEUNS0hl_gvJK6",
+"r32-read": "p8l6cB0ldoyT6cBoyT6cBWQ98U0tWa57Z8U057ZP-kP0Cfw8",
+"r32-vote": "K5vaKTvVbvdcaKTvdcaKTtdmsaDlGjmyvsaDmyvyEXCsacS1",
+"r32-talk": "ub0_Qx8QM6oA_Qx6oA_QxxeUF5KEtnEQONimEtnNimBADN5sjgElfI",
+"r32-fb": "6VUTIIXXjh27TIIh27TIIbrBjTvkNqzIijTvzIifU42fxWFA"
+},
+"投影 7041": {
+"r41-0": "UIiUIiUIiUIiUIiUIiUIiUIiUIiUIiUIiUIiUIiUIiUIiUIi",
+"r41-self": "DOU7bqTKStfa7bqtfa7bqqqN6-OM9M84A6-O84AHnQFt5XHP",
+"r41-demo": "0FC0FC0FC0FC0FC0FC0FCjr1FH2FH2FH2FH2FH2FH2E4bUcPlJxazT",
+"r41-unfair": "0KvqYoNMwjylqYojylqYo3O_1c2L5rdGK1c2dGKw6saL_4jF",
+"r41-var": "cPdcPdcPdcPdcPdcPdcPdIbzIScovrLquzhL1_S7Ue_uWLmNMa8Ku3ndYlThlThlThlThlThlThyru9wDNqMEFpVWzWryWpDIn3isPmtidbFAyvGkswUgz1O",
+"r41-judge": "kxfHJpJwUU3GHJpU3GHJpElH3CFgckL283CFL28ZBRdc0Kl0",
+"r41-fb": "WwFHU63t2XeeHU6XeeHU6ok1LZu2tSX7YLZuX7YM4-cEbjHR"
+},
+"投影 7042": {
+"r42-0": "E_nE_nE_nE_nE_nE_nE_nE_nE_nE_nE_nE_nE_nE_nE_nE_n",
+"r42-topic": "HhQHhQHhQHhQHhQHhQHhQu6AsSA0MxbEgnjl6034T4AC2oJ-R_lFtyx6Ix6Ix6Ix6Ix6Ix6IW3tCtMkMIrvYvgiJR529y0yJnIHJ6VFNBCfV69Nd87",
+"r42-plan": "Xj9e8jax6Gfse8jGfse8j_uBshK8C8MdlshKMdlWtRnCQrNu",
+"r42-peer": "szf00wH1oXGh00wXGh00wYODBhMyp-yLKBhMyLK9dBsqUa1V",
+"r42-talk": "sfxHjNyGLqCkHjNqCkHjN0tNdgF8dui8ZbIZ8dubIZhy5ym8pgA8tv",
+"r42-fb": "bGCa2Mw_gK7ka2MK7ka2M4W0UmVlkFn1vUmVn1v-SvyPRmAL"
+},
+"投影 7051": {
+"r51-0": "Y_GY_GY_GY_GY_GY_GY_GY_GY_GY_GY_GY_GY_GY_GY_GY_G",
+"r51-self": "vOt8c9Pjbr4l8c9r4l8c9QelmynqmN01Wmyn01WKeQe0OP_L",
+"r51-meas": "NALQraWFi6xuQra6xuQra6nbOWKszkwLrOWKwLrAuocodH0o",
+"r51-rule": "axgaxgaxgaxgaxgaxgaxgWxbOqlWplmfK9g7YHacbJcbJcbJcbJcbJcbJSNvOXbjhxV-G9IJaPXEm65p1Exv",
+"r51-five": "w1_miVk11nMmmiVnMmmiVnmf-fDL49WnF-fDWnFWLebME3Fj",
+"r51-why": "U47U47U47U47U47U47U47EBdQ6eArXcEtxLVxLVxLVxLVxLVxLVf1PT0T7ZgaRVQNwawMofF",
+"r51-fb": "ShDb8Z7sKL5Jb8ZL5Jb8ZCikmhonjB__9mho__9RaMB4sOMb"
+},
+"投影 7052": {
+"r52-0": "ma7ma7ma7ma7ma7ma7ma7ma7ma7ma7ma7ma7ma7ma7ma7ma7",
+"r52-bad": "083083083083083083083j2gfBEJaXJtFFLt1ypruwTe-8Rz_LJE87K4nb9VCSpDuCCrUaeMaeMaeMaeMaeMaeMXY0i0aHe2POwiQ_DY6yR1h7KJChmKs1G1mG-3Ev6e_VK9i0gULEz8bAZl",
+"r52-rule": "DraNJ795ZwVLNJ7wVLNJ7VVhj5ZBSvLPrj5ZLPr_vHSUeNwI",
+"r52-try": "eQMbW14b25pHbW15pHbW1RvCjwl85A4YJjwl4YJ5kC43OKeW",
+"r52-talk": "LpjsKwE4YWK6sKwWK6sKwvEOqtrE95iN4ymPE95ymP9oYjswNGOwUy",
+"r52-fb": "s3o-lyKzpRAe-lyRAe-lyhs7kS2kOCX-ckS2X-cjsEOV8WHd"
+},
+"投影 7061": {
+"r61-0": "uHkuHkuHkuHkuHkuHkuHkuHkuHkuHkuHkuHkuHkuHkuHkuHk",
+"r61-self": "gz80brCB22aK0br2aK0brR2Ydc2ZVtS17dc2S17H5xJmE-Ux",
+"r61-rules": "b79b79b79b79b79b79b79wwSUabnOUUYsiWbvn4aDoQKxQKxQKxQKxQKxQKxfvafvIX0B-NuZfEOVmVb9n_HreREoN",
+"r61-check": "FVVwPPi0Jh3AwPPh3AwPPbFk7jDVgw0QL7jD0QLjKOWo1kwL",
+"r61-data": "Ol-yqh3xbuNuyqhuNuyqhN9uwmHetJ1TxwmH1TxHlmili09A"
+},
+"投影 7062": {
+"r62-0": "jJEjJEjJEjJEjJEjJEjJEjJEjJEjJEjJEjJEjJEjJEjJEjJE",
+"r62-data": "h1udN2Xy40p-dN20p-dN29rzimml5OExUimmExUjK8ikcYe9",
+"r62-odd": "jZkDEvmcQibMDEvibMDEvQqAEMnsQKygcEMnygcQru1Qorz7",
+"r62-log": "4pE_D1LwREDM_D1EDM_D1RyguiLDzqy47uiLy47JaxMMEl-B",
+"r62-end": "8Ar8Ar8Ar8Ar8Ar8Ar8Arq3MUUJcGUs7AiceiceiceiceiceicevMkv1fy6h52KtZsu1d4c7"
+},
+"投影 7071": {
+"r71-0": "o5Go5Go5Go5Go5Go5Go5Go5Go5Go5Go5Go5Go5Go5Go5Go5G",
+"r71-self": "8aEsesuNP8-nses8-nsescDA8lJ9ub3Yb8lJ3Yb6J4tMeVdq",
+"r71-trust": "hUmezxUVxzfkezxzfkezx0yxs2olEoIRts2oIRtrmdsD0sG9",
+"r71-odd": "-Cj-Cj-Cj-Cj-Cj-Cj-CjlE9jFNdT2jRBaF9E5R5-oIz8trjdz6dz6dz6dz6dz6dz6fo9fFdiJv227yBOCCNXH8Mn57c6vOkGdfcEp",
+"r71-data": "oi5z4e-_diZ2z4eiZ2z4eiqBpuLhxyg0upuLg0uls6BppC-I",
+"r71-note": "mwrAdQS5X5U3AdQ5U3AdQBNDIUEdhKTQ8IUETQ8Jz6aTzWdk"
+},
+"投影 7072": {
+"r72-0": "_xu_xu_xu_xu_xu_xu_xu_xu_xu_xu_xu_xu_xu_xu_xu_xu",
+"r72-pick": "a5n5uF3ZX8ha5uF8ha5uF077D54ZLht3gD54t3gB0vY9mLhV",
+"r72-bad": "ePQePQePQePQePQePQePQtUoSrkq8XWPFlEI7NqxSevll5w_ecogFMNZzjIJ6zpKHAKHAKHAKHAKHAKHAbCxa4x-wYQFz_eYTJyenW1LITTAup2rq2OrmBWF6E0CEmubaPQ2",
+"r72-chart": "uxMxTC1LFBkkxTCBkkxTCMe2xv5KeipOVxv5pOVefZ5M39K6",
+"r72-walk": "OAjtExF-0rTStExrTStExaAxUYNF80_lLUYN_lLFOx5pcJYz",
+"r72-fb": "unykwKOaqKkxkwKKkxkwKOaSQldtxAj9jQldj9jykFJm2oOm"
+},
+"投影 7081": {
+"r81-0": "muDmuDmuDmuDmuDmuDmuDmuDmuDmuDmuDmuDmuDmuDmuDmuD",
+"r81-self": "aloI-Kghw5JtI-K5JtI-KrsClkDNYakUVlkDkUVKFxBWTvc3",
+"r81-over": "c5mc5mc5mc5mc5mc5mc5mlCFWmkuyYXNi_73-kNjqgNxu8meb8ub8ub8ub8ub8ub8uGlC_9rvweVVotHIeckh-mlj546UIy-XO0vrs",
+"r81-fix": "1gnq-5L_U_ziq-5_ziq-5C735PT1zEAdj5PTAdjnn3kr0Gt5",
+"r81-concl": "l-XyLDVlzFjoyLDFjoyLD93kg_KxpjK0hg_KK0hyY3zKc3ZY",
+"r81-peer": "pZbZXteiV79AZXt79AZXtMiyaGQbTzfjwaGQfjwTZDUNAPVj"
+},
+"投影 7082": {
+"r82-0": "kyikyikyikyikyikyikyikyikyikyikyikyikyikyikyikyi",
+"r82-ready": "GoYeCIljgT41eCIT41eCIbm6-ePXFqy9i-ePy9ituqummuYh",
+"r82-show": "VnKrY0I3dhXqrY0hXqrY0xWRjb9dDt8Gle6vdDte6veVM_a1Aybk82",
+"r82-fb": "BNVJeIYLBwRrJeIwRrJeIBT1PLhxsuNa9PLhNa9xyhED3vzO"
+},
+"投影 8101": {
+"kl1-0": "jxXjxXjxXjxXjxXjxXjxXjxXjxXjxXjxXjxXjxXjxXjxXjxX",
+"kl1-world": "-1I-1I-1I-1I-1I-1I-1I1-AwZ12U0JGqZS2kVZpCgpCgpCgpCgpCgpCgpc_OEYgzfuJatuTQHV1PZ_Tp5Hn",
+"kl1-guess": "q_FstNUqTqKDstNqKDstNc30Dqh6rBvERDqhvERQGr6QG5U4",
+"kl1-moves": "iEriEriEriEriEriEriErsABFBWMccw0zx1FJwrJwrJwrJwrJwrJwrsnqYE7r-g5vOmzwJ6a_WixNQ",
+"kl1-code": "POnPOnPOnPOnPOnPOnPOn6PrZRbjye6Ll24WvyNmiLmiLmiLmiLmiLmiL1bX9x6fXF4fUCblpzrBFA8EivAc",
+"kl1-1": "zOy0qqdppQDL0qqQDL0qq1mW5-HKEyWPo5-HWPomOlNVUQ09",
+"kl1-right": "FD6FD6FD6FD6FD6FD6FD6BI_2BfEFOm3em3em3em3em3em3emf1uTmh-TZG3Uac21k",
+"kl1-check": "elNoonKDwTKEoonTKEoonPNdBiqsmWSNwBiqSNwa5F2Tu6UB",
+"kl1-exit": "24mWxbVmdrRiWxbrRiWxbfRsg5s2Oe1-eg5s1-e0Pl9ohfYn"
+},
+"投影 8102": {
+"kl2-0": "AUZAUZAUZAUZAUZAUZAUZAUZAUZAUZAUZAUZAUZAUZAUZAUZ",
+"kl2-guess": "GtKqVnqOvApZqVnApZqVnFO5b4S-HvVvQb4SVvQXEKwcu3Ga",
+"kl2-split": "nYknYknYknYknYknYknYktiWMmJC8ycBqO7Hk2mMGadc6dc6dc6dc6dc6dc6YmxRN5VvFcg2gezz-k82coNz2-NF7j",
+"kl2-check": "tBa0dcJReFe60dcFe60dcCPZdSJNHe6H7dSJ6H7xku0-jDTX",
+"kl2-1": "eGzbuhMGTYH6buhYH6buhNMU7XAlF47CJ7XA7CJa3M6fo64Q",
+"kl2-loop": "RNWRNWRNWRNWRNWRNWRNWGPHHlCb3Ob3Ob3Ob3Ob3Ob3OSbbr-GOh-W3sWLs",
+"kl2-exit": "budZB4Bkl3aaZB43aaZB46gpVz5krA302Vz5302rc1Zagu6D"
+},
+"投影 8103": {
+"kl3-0": "qkBqkBqkBqkBqkBqkBqkBqkBqkBqkBqkBqkBqkBqkBqkBqkB",
+"kl3-loop": "xDDxDDxDDxDDxDDxDDxDDCgTizJBIUz8fIcMVdp9WNc0Sc0Sc0Sc0Sc0Sc0S7zd9EhKx8a-gqbZxHM-BprJRlFxORU",
+"kl3-guess": "HTWHEVRzloyHHEVoyHHEV3iu3GypZC_ri3Gy_riO0iAEUe_O",
+"kl3-bugs": "-mn-mn-mn-mn-mn-mn-mnC2fcKabdrFHmu_ZKMFQneQneQneQneQneQneeORDjR2KtysuUF5e8BHgvcgfpoD",
+"kl3-if": "keukeukeukeukeukeukeuDi5tz5O-tJZd4WR4hlKfMq1uq1uq1uq1uq1uq1u38sIYHJaWBJOZWGk4MHfbVyVSZlblI",
+"kl3-check": "rGVWHBDyuGldWHBGldWHBXPCnuLB8NZ7inuLZ7i6dikDBGTr",
+"kl3-1": "8p3vdVPJ-RbSvdVRbSvdV3sZjHvwcq1kyjHv1kyvV92rFx20",
+"kl3-wrap": "FiSFiSFiSFiSFiSFiSFiSToSHIU9TI9TI9TI9TI9TI9TIdOujSYPRiH58Scb",
+"kl3-exit": "tD1lSUOA1SILlSUSILlSUbljt0WbIHuOxt0WuOxfXfROHb0C"
+},
+"投影 8104": {
+"kl4-0": "IdNIdNIdNIdNIdNIdNIdNIdNIdNIdNIdNIdNIdNIdNIdNIdN",
+"kl4-map": "vRdvRdvRdvRdvRdvRdvRd7rLKJMaL6aL6aL6aL6aL6aL6mrqbzLIlDU0pKe6",
+"kl4-guess": "a172WQHeI3kS2WQ3kS2WQsGyLAun6vxv7LAuxv72WvRG1x2d",
+"kl4-sense": "-OZ-OZ-OZ-OZ-OZ-OZ-OZ5GvLPEdeMzK4KaDarqarqarqarqarqarq_AY5c6MkP8tkOQZa3166Duwu",
+"kl4-split": "EFBEFBEFBEFBEFBEFBEFBJ-VMNnpsBr7OEw8bgRgO99v7ZOXLMnLMnLMnLMnLMnLMnmY3ID7o94-3TfKl7iWOCsIRD2wsWYbuTB7rI",
+"kl4-check": "qBq29r3Mh0Ot29r0Ot29r4G4a8R7n9ObXa8RObXGvUTHxnMB",
+"kl4-1": "AfRTWwcrtZaFTWwZaFTWwdFg1btWwu4Lo1bt4Lou3z3DHlFt",
+"kl4-wrap": "Q7fQ7fQ7fQ7fQ7fQ7fQ7f8uOr1qhSFnU_1af1af1af1af1af1af2cXU2dOYHljNISNaQJkgj",
+"kl4-exit": "wOZQg-ni9YmVQg-YmVQg-1QQmLx23Q52DmLx52Dhrp3G9-XA"
+},
+"投影 8105": {
+"kl5-0": "c8vc8vc8vc8vc8vc8vc8vc8vc8vc8vc8vc8vc8vc8vc8vc8v",
+"kl5-map": "4Vn4Vn4Vn4Vn4Vn4Vn4VnSFnQWsQNXYGFdtKpK8dYkdYkdYkdYkdYkdYkuHOQ2ABk7aX0beus7E5H9FlaROx",
+"kl5-guess": "f5QOsb5FPet0Osbet0OsbyGulhHlECtIilhHtIiaKradX8s8",
+"kl5-plan": "f-Vf-Vf-Vf-Vf-Vf-Vf-V26NDPkuJDr8eOpl5BVW1TX7H2zksG6l7eOJoOJoOJoOJoOJoOJoHVHux-eJtNWSpjaa-ty_G7nPn0iyareprctqlIKbZ8",
+"kl5-check": "ILPkVQ7UTVGhkVQVGhkVQ5aAQb64VDH-DQb6H-DEoClghwAn",
+"kl5-1": "8OWSFaJ6ZhivSFahivSFaVyO8IXKN5Ymy8IXYmyS9wztgvwm",
+"kl5-wrap": "BV0BV0BV0BV0BV0BV0BV0N0wIPayfASwzimiimiimiimiimiimiwqlmyYP_mEVUHAHw6H38_",
+"kl5-exit": "f6t3IfmazC5g3IfC5g3IfGBmLfrGLj3e1Lfr3e1gxO7yR0Qv"
+},
+"投影 8106": {
+"kl6-0": "SDbSDbSDbSDbSDbSDbSDbSDbSDbSDbSDbSDbSDbSDbSDbSDb",
+"kl6-map": "Q4YQ4YQ4YQ4YQ4YQ4YQ4YN4Og2FHzIbLVisVljCCOqCOqCOqCOqCOqCOqmTRWuHHFriGeG0ynis9lcTYRgxh",
+"kl6-guess": "9jFyKfJiKzQLyKfzQLyKfzod-QhXmIgsF-QhgsF5N03Vw0PM",
+"kl6-plan": "BlxBlxBlxBlxBlxBlxBlxwD7Qla8dc-88b2rO19Qy2wzF-HJp3o2NJ2NJ2NJ2NJ2NJ2NJ6V4HUG-TNiGA0mtenjRz7lDD360l45qdmQ49p5d",
+"kl6-check": "o3Z92ZVBPfio92Zfio92ZsqaztJu_n3uCztJ3uCY3SWysykc",
+"kl6-1": "h5WWJvVStR6AWJvR6AWJvgL7XAxF7a8LsXAx8LsvnMHdO4fN",
+"kl6-wrap": "UweUweUweUweUweUweUweFV1PK7wsZZJ5FtYADuADuADuADuADuADuTr3aP7PDXtcVoQ6d7_rNxEYD",
+"kl6-exit": "KgsIFZla3LrDIFZLrDIFZDiTv4bt-ret9v4bet9SKH_yteUl"
+},
+"投影 8107": {
+"kl7-0": "tiUtiUtiUtiUtiUtiUtiUtiUtiUtiUtiUtiUtiUtiUtiUtiU",
+"kl7-map": "l-Wl-Wl-Wl-Wl-Wl-Wl-WwXdqslMHgMHgMHgMHgMHgMHgwgmzR95mFnUezMO",
+"kl7-guess": "vVy0ceXyCQrY0ceQrY0ce7q1wgsdxSZSGwgsZSGnaouOYo0E",
+"kl7-plan": "Dz5Dz5Dz5Dz5Dz5Dz5Dz5ioWHGZOyelgaHiVhVfXioirAmLRmLRmLRmLRmLRmLRWAuy8vZ-ZkcRm9BnvvHE5NcH_X8OYpb9q",
+"kl7-check": "wXSAKnAUioaKAKnoaKAKn2GUz9GXtK10Nz9G10NrzgpkxwB0",
+"kl7-1": "M-8dWyhAvWeQdWyWeQdWyjdAtSh6DlqzrtShqzrQSlI8cCzj",
+"kl7-wrap": "P7UP7UP7UP7UP7UP7UP7UxYxLpNAJmdXZYImYImYImYImYImYImcWVI47GXACccSeAAOcnci",
+"kl7-exit": "V8czqg_KqrpVzqgrpVzqgjoWTSCCc2qCmTSCqCmknz2KCc-Z"
+},
+"投影 8108": {
+"kl8-0": "XVlXVlXVlXVlXVlXVlXVlXVlXVlXVlXVlXVlXVlXVlXVlXVl",
+"kl8-map": "1bY1bY1bY1bY1bY1bY1bYZ6Q14FLklLklLklLklLklLklYEfb25Oie0FF9bm",
+"kl8-rule": "yZeyZeyZeyZeyZeyZeyZed_UBeGf9e70lmkzU3jJarCoPCoPCoPCoPCoPCoPrUxYo9K1DWFLa1T5Ng5k_3BMscoAXH",
+"kl8-guess": "g4ZfO29Ew9ocfO29ocfO2FTfKZVnSiIRxKZVIRxFjnh87PwY",
+"kl8-plan": "nHAnHAnHAnHAnHAnHAnHAabu0jiSUj9izB47Fynb-eJvjpVK58-jJQM5lM5lM5lM5lM5lM5lgsI6eH3AKkFsarFzuuSMS2WXiegkueLy4w-du5cIqM",
+"kl8-check": "7EbiLFZEosZ3iLFsZ3iLFJcV-phGNPiwq-phiwqXjeSYMo7T",
+"kl8-1": "b7btvOvL0OzFtvOOzFtvOII7FDZvAUdYsFDZdYs67dhpJDlf",
+"kl8-wrap": "piKpiKpiKpiKpiKpiKpiKUnjQTAAGUKfNppkppkppkppkppkppkkc07Z5cxMku2kGnvr_eQq",
+"kl8-exit": "WeSWOIvmGt1lWOIt1lWOIfoP0XXLbHtIq0XXtIqkWn5G62r6"
+},
+"投影 其他": {
+"1-0": "FLwafVHqWCm75XN"
+},
+"臨時畫板": {
+"控制台": "3t3-vYCnnZqmvtq",
+"投影": "aNT8JB_Qhd0y",
+"學生頁": "iZpiZpm6X"
+},
+"備課試上 1": {
+"1-1a": "QYgx981O8kxn"
+},
+"備課試上 2": {
+"2-1": "huiKFCP7loK2"
+},
+"備課試上 11": {
+"1-0r": "kGgb5qbsZjCC"
+},
+"備課試上 12": {
+"2-0r": "bHwLDo3WabDY"
+},
+"備課試上 801": {
+"e1-prep": "hNCx98ZD4DtD"
+},
+"備課試上 802": {
+"e2-warm": "frsN8QS7Vnm_"
+},
+"備課試上 803": {
+"e3-warm": "aJHyH2iD6cDf"
+},
+"備課試上 804": {
+"e4-talk": "UXtZht29I69K"
+},
+"備課試上 805": {
+"e5-warm": "MYSKTYEvSZyF"
+},
+"備課試上 806": {
+"e6-fix": "nLTDgCU9Xz1f"
+},
+"備課試上 7011": {
+"r11-before": "7u1Kh8GvELRc"
+},
+"備課試上 7012": {
+"r12-works": "yKM0OfI99tBR"
+},
+"備課試上 7021": {
+"r21-self": "ibSfjDnBYwVv"
+},
+"備課試上 7022": {
+"r22-how": "WhzoHH25VKr7"
+},
+"備課試上 7031": {
+"r31-self": "RWZpseXSBn87"
+},
+"備課試上 7032": {
+"r32-how": "xv8SB3-nyka8"
+},
+"備課試上 7041": {
+"r41-self": "Xf25Rspzv3jD"
+},
+"備課試上 7042": {
+"r42-topic": "kcJisYoXbSNY"
+},
+"備課試上 7051": {
+"r51-self": "EqmbgLc6oHWP"
+},
+"備課試上 7052": {
+"r52-bad": "-ym8ukqTc1jS"
+},
+"備課試上 7061": {
+"r61-self": "D-Bbu64h6TR6"
+},
+"備課試上 7062": {
+"r62-data": "0bBR_i0d0ill"
+},
+"備課試上 7071": {
+"r71-self": "QexxHbbjqpbO"
+},
+"備課試上 7072": {
+"r72-pick": "vMuFGiKdZDRL"
+},
+"備課試上 7081": {
+"r81-self": "Fo7m0lhRtlbI"
+},
+"備課試上 7082": {
+"r82-ready": "UZPOXtd1Lx7h"
+},
+"備課試上 8101": {
+"kl1-world": "17cx98N_FC-6"
+},
+"備課試上 8102": {
+"kl2-guess": "fcfN8Qkhs3MR"
+},
+"備課試上 8103": {
+"kl3-loop": "y5lyH2LyZ5Bg"
+},
+"備課試上 8104": {
+"kl4-map": "fyRZhtra3xYH"
+},
+"備課試上 8105": {
+"kl5-map": "4TEKTYYz34uD"
+},
+"備課試上 8106": {
+"kl6-map": "Ao1DgChNuwcG"
+},
+"備課試上 8107": {
+"kl7-map": "3LWSJfkVK8xp"
+},
+"備課試上 8108": {
+"kl8-map": "6VlAqO9tM2-e"
+}
+}
+}
