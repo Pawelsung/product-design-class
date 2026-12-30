@@ -165,7 +165,7 @@ function tablet() {
   const run = src => vm.runInContext(src, context);
   for (const f of ["content", "catalog", "common", "tools", "makeup", "focus"]) run(fs.readFileSync(path.join(ROOT, "js", f + ".js"), "utf8"));
   run('registerTool("sketch", { answerable: true, student: p => "[畫板:" + p.id + ":" + p.title + ":" + p.prompt + "]" })');
-  run(fs.readFileSync(path.join(ROOT, "js/student.js"), "utf8"));
+  for (const f of require("./helpers/env.cjs").pageParts("student")) run(fs.readFileSync(path.join(ROOT, f), "utf8"));
   context.rpc = () => replies.shift();
   run('CODE = "1234"');
   return { app, run, poll(r) { replies.push(r); return run("poll()"); }, type(value) { events.input.forEach(cb => cb({ target: { dataset: { bind: "wall" }, value } })); } };

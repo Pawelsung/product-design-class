@@ -4,7 +4,7 @@
    執行：node --test tests/try-entry.test.cjs */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createEnv, classroom, openTeacher, read } = require("./helpers/env.cjs");
+const { createEnv, classroom, openTeacher, pageParts, partsSource, read } = require("./helpers/env.cjs");
 
 // 改寫原始碼：找不到要改的那一段就失敗，不會悄悄變成沒改到
 function swap(src, from, to) {
@@ -16,9 +16,13 @@ const entryOn = (file, src) => file === "js/common.js" ? swap(src, "const TRY_EN
 // 把和試上有關的程式整段拿掉（加入口之前的樣子）
 const without = (file, src) => {
   if (file === "js/common.js") return swap(src, "const TRY_ENTRY = false;", "");
-  if (file !== "js/teacher.js") return src;
-  src = swap(src, "  if (TRY_ENTRY && !window.TRY) h += tryEntry();\n", "");
-  return swap(src, 'window.TRY ? "try-student.html" : "index.html"', '"index.html"');
+  // 這兩處在 teacher.js 或從它拆出來的檔裡，各剛好一處（連同檔案一起數，搬到別的檔也不用改這裡）
+  if (!pageParts("teacher").includes(file)) return src;
+  for (const [from, to] of [["  if (TRY_ENTRY && !window.TRY) h += tryEntry();\n", ""], ['window.TRY ? "try-student.html" : "index.html"', '"index.html"']]) {
+    swap(partsSource("teacher"), from, to);
+    if (src.includes(from)) src = swap(src, from, to);
+  }
+  return src;
 };
 
 const CLASS = { id: "c1", label: "801", grade: 8, class_key: "KEY801", roster: [1, 2, 3, 4, 5, 6], groups: { 1: 1, 2: 1, 3: 1, 4: 2, 5: 2, 6: 2 }, max_seat: 6 };

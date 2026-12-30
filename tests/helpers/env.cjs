@@ -108,6 +108,15 @@ function pageScripts(htmlFile) {
   }
   return out;
 }
+/* 主檔和從它拆出來的檔，照網頁載入的順序：pageParts("teacher") → [..., "js/teacher.js"]。
+   自己組環境的測試用這個，之後再拆檔就不必一個一個改清單。
+   js/student-preview.js 不算：它是投影「學生畫面」用的假連線，不是從 student.js 拆出來的 */
+const PART_OF = { teacher: /^js\/teacher(-[\w-]+)?\.js$/, student: /^js\/student(-(?!preview\.)[\w-]+)?\.js$/ };
+const pageParts = side => pageScripts(side === "teacher" ? "teacher.html" : "index.html").filter(f => PART_OF[side].test(f));
+/* 只要檔名（不含 js/ 和 .js），給自己組路徑的測試用 */
+const partNames = side => pageParts(side).map(f => path.basename(f, ".js"));
+/* 上面那些檔合起來的原始碼文字 */
+const partsSource = side => pageParts(side).map(read).join("\n");
 const htmlOf = page => page === "student" ? "index.html" : page === "teacher" || page === "screen" ? "teacher.html" : page;
 
 class FakeStorage {
@@ -655,4 +664,4 @@ async function openTeacher(o = {}) {
   return env;
 }
 
-module.exports = { createEnv, classroom, openStudent, openTeacher, pageScripts, read, deferred, FakeStorage, NETWORK, ROOT, DEFAULT_NOW };
+module.exports = { createEnv, classroom, openStudent, openTeacher, pageScripts, pageParts, partNames, partsSource, read, deferred, FakeStorage, NETWORK, ROOT, DEFAULT_NOW };

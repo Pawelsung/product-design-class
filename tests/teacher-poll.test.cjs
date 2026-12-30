@@ -37,7 +37,7 @@ function teacher(first, mode = "console") {
     assert.ok(replies.length, "未預期的 RPC " + fn);
     return replies.shift();
   };
-  load("teacher");
+  require("./helpers/env.cjs").partNames("teacher").forEach(load);
   run('Math.random = () => 0.5; toast = () => {}');
   run('T.tab = "login"');
   return {
