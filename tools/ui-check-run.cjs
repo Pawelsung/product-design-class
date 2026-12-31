@@ -6,7 +6,8 @@
      node tools/ui-check-run.cjs --lessons 801,802              只跑某幾堂
      node tools/ui-check-run.cjs --only e1- --sizes 1024x768    只跑某幾頁、某個尺寸
      node tools/ui-check-run.cjs --shot 801:e1-3:公布 --sizes 1366x768 --out 資料夾
-                                                                把某個狀態截圖（課號:頁id:狀態名）
+                                                                把某個狀態截圖（課號:頁id:狀態名；
+                                                                會輪播的頁可以再加「:第幾批」，例如 8103:kl3-check:公布:2）
      node tools/ui-check-run.cjs --known tools/ui-check-known.json
                                                                 對照已知清單：清單上的照印但不算失敗，新出現的才算；
                                                                 清單有、這次沒出現的會提醒「已修好，請從清單刪掉」
@@ -77,13 +78,13 @@ async function open(browser, origin, [kind, w, h], lesson) {
   let ok = 0; const found = [], fontless = [];
   try {
     if (shot) {
-      const [lesson, pg, state] = shot.split(":"), out = arg("out", os.tmpdir());
+      const [lesson, pg, state, batch] = shot.split(":"), out = arg("out", os.tmpdir());
       fs.mkdirSync(out, { recursive: true });
       for (const size of sizes.filter(x => x[0] !== "student")) {
         const { ctx, page, ids } = await open(browser, origin, size, +lesson);
-        const issues = await page.evaluate(([ids, l, p, st]) => UICheck.show(ids, l, p, st), [ids, lesson, pg, state]);
+        const issues = await page.evaluate(([ids, l, p, st, n]) => UICheck.show(ids, l, p, st, n), [ids, lesson, pg, state, +batch || 0]);
         await page.evaluate(() => document.fonts.ready);
-        const file = path.join(out, `${arg("name", pg + (state ? "-" + state.replace(/\s/g, "") : ""))}-${size[1]}x${size[2]}.png`);
+        const file = path.join(out, `${arg("name", pg + (state ? "-" + state.replace(/\s/g, "") : "") + (batch ? "-" + batch : ""))}-${size[1]}x${size[2]}.png`);
         await page.screenshot({ path: file }); console.log(file, JSON.stringify(issues));
         const missing = await page.evaluate(fontTrouble); if (missing.length) console.log("  這張圖的字型沒載到（" + missing.join("、") + "），用的是備用字型");
         await ctx.close();
