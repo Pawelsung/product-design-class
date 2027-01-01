@@ -5,7 +5,7 @@
      重疊   不同元素的文字疊在一起（例如封面「今天要做的事」壓到座號格）
      超出   東西跑出畫面（投影：上下左右；平板／手機：左右，會出現橫向捲軸）
      溢出   內容超出外框，蓋到旁邊的東西（只算有文字的）
-     切字   overflow:hidden 的框把文字切掉，或自動分頁框（data-pager）裡單獨一項就比框大
+     切字   overflow:hidden 的框把文字切掉，或自動分頁框（data-pager）裡單獨一項就比框大（輪播的每一批都量）
      小字   投影：換算成 16:9 簡報低於 18pt；平板低於 13px；手機低於 12px
      點擊   平板／手機的按鈕小於 24px（WCAG 2.2 最小點擊範圍）
 
@@ -19,7 +19,7 @@
         只跑某幾頁：runTeacher("screen", { only: "e1-" })
         全部課一次跑：UICheck.runTeacherAll("screen", ids, { only })、UICheck.runStudentAll(ids)（ids 是 prepare 的回傳）
      4. 回傳 { ok, bad: [{ where, page, state, issues }] }；UICheck.summary(結果, "1920x1080") 合併成一題一行。
-        UICheck.show(ids, 課號, 頁id, 狀態名) 把某個狀態畫出來（截圖對照用），回傳那個畫面的問題清單。
+        UICheck.show(ids, 課號, 頁id, 狀態名, 第幾批) 把某個狀態畫出來（截圖對照用），回傳那個畫面的問題清單。
        最快的跑法（無頭 Chrome，各堂課、各尺寸平行跑，不用自己開分頁）：
         node tools/ui-check-run.cjs            全部；參數見該檔開頭
    判讀：收合的 <details> 裡面、刻意用「…」截斷的字、手機上釘住的按鈕列和捲動內容交疊都不算；
@@ -93,8 +93,24 @@
   // 釘在畫面上的（fixed／sticky）祖先：手機、平板上捲動時內容本來就會從底下經過
   const pinned = el => { for (let a = el; a && a !== document.body; a = a.parentElement) { const p = getComputedStyle(a).position; if (p === "fixed" || p === "sticky") return a; } return null; };
 
+  /* 投影上放不下的清單會自動輪播，畫面上一次只有一批：每一批都翻出來量，問題合在一起，最後翻回原來那一批。
+     PAGER、runPagers 是 js/teacher-screen.js 的全域；t 設成 1000 再用 true 呼叫，就只是照 idx 重畫，不會自己往下翻。 */
+  function flipTo(idx) { const t = PAGER.t; PAGER.idx = idx; PAGER.t = 1000; runPagers(true); PAGER.t = t; }
   function measure(kind) {
     kind = kind || (isScreen() ? "screen" : document.querySelector("#app .t-wrap, #app .t-head") ? "console" : "student");
+    const boxes = kind === "screen" && typeof runPagers === "function" ? [...document.querySelectorAll(".sc [data-pager]")] : [];
+    const batches = Math.max(1, ...boxes.map(b => b.dataset.pager === "tail" ? 1 : +b.dataset.pages || 1));
+    if (batches < 2) return measureNow(kind);
+    const now = PAGER.idx, issues = [];
+    try {
+      for (let n = 0; n < batches; n++) {
+        flipTo(Object.fromEntries(boxes.map((_, i) => [i, n])));
+        measureNow(kind).forEach(x => { if (!issues.some(i => i.type === x.type && i.msg === x.msg)) issues.push(x); });
+      }
+    } finally { flipTo(now); }
+    return issues;
+  }
+  function measureNow(kind) {
     const root = kind === "screen" ? document.querySelector(".sc") || document.body : document.getElementById("app") || document.body;
     ROOT = root;
     const W = innerWidth, H = innerHeight, issues = [];
@@ -360,11 +376,12 @@
     return { ok: res.ok, badStates: res.bad.length, lines };
   }
 
-  /* 把某堂課某一頁的某個狀態畫出來（截圖對照用） */
-  async function show(ids, lesson, pageId, stateName) {
+  /* 把某堂課某一頁的某個狀態畫出來（截圖對照用）；batch 是輪播的第幾批，從 1 算，不寫就是第 1 批 */
+  async function show(ids, lesson, pageId, stateName, batch) {
     if (T.sid !== ids[lesson].id) { T.sid = ids[lesson].id; T.session = null; await refresh(true); }
     const p = pageById(+lesson, pageId), st = states(p).find(x => x[0] === (stateName || "還沒開始")) || states(p)[0];
     await showTeacher(pageId, st[1], "class");
+    if (batch) flipTo(Object.fromEntries([...document.querySelectorAll(".sc [data-pager]")].map((_, i) => [i, batch - 1])));
     return measure();
   }
   window.UICheck = { show, measure, states, prepare, runTeacher, runStudent, runTeacherAll, runStudentAll, report, summary, showTeacher, setState };

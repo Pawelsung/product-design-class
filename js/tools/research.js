@@ -198,6 +198,22 @@
 
   /* ---------- 投影版面：字最小 18pt，放不下的卡片加寬、再拆成幾張，交給 data-pager 輪播 ---------- */
   const ORIG = new WeakMap();
+  /* 一題就比框還高（超過的部分看不到）時才動：先把圖和程式並排，再不行就上下排、把圖縮到剛好放得下。
+     只縮圖，字不縮；圖並排時最小七成、上下排時最小六成，再小就看不清楚，維持原本的排法。 */
+  function fitBar(bar, limit) {
+    const svg = bar.querySelector(".rsl-fig svg"); if (!svg || bar.offsetHeight <= limit) return;
+    const width = () => svg.getBoundingClientRect().width, wide = bar.classList.contains("wide");
+    if (bar.querySelector(".rsl-code")) {
+      bar.classList.remove("wide");
+      const w = width(); bar.classList.add("side");
+      if (bar.offsetHeight <= limit && width() >= w * .7) return;
+      bar.classList.remove("side");
+    }
+    bar.classList.add("wide");
+    const w = width();
+    for (let k = 95; k >= 60; k -= 5) { svg.style.width = w * k / 100 + "px"; if (bar.offsetHeight <= limit) return; }
+    svg.style.width = ""; bar.classList.toggle("wide", wide);
+  }
   function fitScreen() {
     const box = document.querySelector(".rs-sc [data-pager]"); if (!box) return;
     if (ORIG.has(box)) box.innerHTML = ORIG.get(box);
@@ -234,7 +250,8 @@
     // 自學頁／投票頁：一頁放不下、又沒有程式時，看看「兩欄並列」會不會比較短
     if (box.matches(".rs-bars") && !box.querySelector(".rsl-code") && box.scrollHeight > box.clientHeight + 1) {
       const h = box.scrollHeight; box.classList.add("two");
-      if (box.scrollHeight >= h) box.classList.remove("two");
+      // 並列後一題只剩半寬，單獨一題就比框高的話，分頁也救不了：不並列
+      if (box.scrollHeight >= h || [...box.children].some(bar => bar.offsetHeight > box.clientHeight + 1)) box.classList.remove("two");
     }
     // 一題就比框高時，題目和選項改成上下排
     box.querySelectorAll(":scope > .rs-bar").forEach(bar => {
@@ -242,6 +259,7 @@
       const h = bar.offsetHeight; bar.classList.add("wide");
       if (bar.offsetHeight >= h) bar.classList.remove("wide");
     });
+    if (box.matches(".rs-bars")) [...box.children].forEach(bar => fitBar(bar, box.clientHeight + 1));
     box.style.alignItems = "";
     if (typeof runPagers === "function") runPagers();
   }
@@ -344,6 +362,7 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
 .rs-bars.two { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.2em; } body.screen .sc .rs-bars.two .rs-bar { grid-template-columns: minmax(0, 1fr); gap: .25em; align-content: start; } .rs-bars.two .rs-bar:nth-child(2) { border-top: 0; padding-top: 0; }
 .rs-bar .q > span { display: block; font-weight: 700; line-height: 1.35; } .rs-bar .q .rsl-code { font-size: 1em; line-height: 1.3; padding: .2em .6em; margin: .25em 0 0; min-width: 0; }
 .rs-bar .rsl-fig { margin: .25em 0 0; padding: .3em .4em; border-radius: .4em; } .rs-bar .rs-codes { margin: .25em 0 0; gap: .2em .6em; } .rs-bar .rs-codes .rsl-code { margin: 0; }
+body.screen .sc .rs-bar.side .q { display: grid; grid-template-columns: minmax(0, 1fr) max-content; column-gap: .5em; align-items: start; } .rs-bar.side .q > span { grid-column: 1 / -1; } .rs-bar.side .q .rs-codes { flex-direction: column; flex-wrap: nowrap; }
 .rs-bar .tr { display: flex; flex-wrap: wrap; gap: .25em; } .rs-bar .tr i { display: inline-flex; align-items: baseline; gap: .4em; color: #fff; font-style: normal; line-height: 1.35; background: #7A8C99; border-radius: .4em; padding: .1em .55em; } .rs-bar .tr i b { font-weight: 800; white-space: nowrap; border-left: 1px solid currentColor; padding-left: .4em; } .rs-bar .tr i.zero { background: var(--card); color: var(--muted); } .rs-bar .tr i.ok { background: var(--ok); color: #fff; }
 .rs-bar .why { margin: .25em 0 0; line-height: 1.35; color: var(--muted); }
 .rs-quiz .sc-hint, .rs-sc .sc-hint { font-size: 1em; }
