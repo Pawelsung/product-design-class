@@ -46,6 +46,8 @@ body.screen .sc-cover :is(.cv-title, .cv-meta, .cv-date, .cv-agenda b) { color: 
 body.screen .sc-cover .cv-row { border-bottom: .12em solid var(--green); padding-bottom: .4em; }
 body.screen .sc-cover .cv-qr { background: white; border: 1px solid var(--line); box-shadow: none; }
 body.screen .sc-cover .cv-agenda { border-color: #9fae9d; }
+/* 「等老師開課」列出的課堂：換行只在詞和詞之間，不讓「12:35 開的」拆成兩行 */
+body.screen .sc-cover .cv-agenda .btn { word-break: keep-all; overflow-wrap: anywhere; text-wrap: pretty; }
 body.screen .sc-cover :is(.cv-art, .cv-seats) { background: var(--board); border-radius: .45em; padding: .4em; }
 body.screen .sc-cover .cv-seats { color: #fcf7ed; }
 
