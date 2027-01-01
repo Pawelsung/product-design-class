@@ -100,7 +100,7 @@ test("臨時畫板：開關都不動原本那一頁；連開兩次各有編號�
 });
 
 test("控制台接上畫板：載入順序對、入口在底部固定列、四個分頁沒動", () => {
-  const html = fs.readFileSync(path.join(__dirname, "../teacher.html"), "utf8"), js = fs.readFileSync(path.join(__dirname, "../js/teacher.js"), "utf8");
+  const html = fs.readFileSync(path.join(__dirname, "../teacher.html"), "utf8"), js = require("./helpers/env.cjs").partsSource("teacher");
   const at = f => html.indexOf(f);
   for (const f of ["css/sketch-wall.css", "js/sketch-api.js", "js/sketch-rules.js", "js/sketch-wall.js", "js/tools/sketch.js"]) assert.ok(at(f) > 0, f);
   // 預覽用的假資料（js/sketch-demo.js）只在本機示範模式才寫出來，正式網站不下載

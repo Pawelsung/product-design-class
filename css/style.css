@@ -682,7 +682,7 @@ body.screen { --f18: max(calc(2 * var(--u)), 3.36vh); --f24: max(calc(2.65 * var
 .sc-tablewrap { display: block; }
 
 /* ===== 投影動態：換頁滑入、內容逐項進場、新東西彈出、公布答案強調、數字跳動、倒數最後 10 秒 =====
-   .sc-enter：剛換到這一頁；.is-new：同一頁裡新出現的項目（teacher.js 的 screenSwap 加上）；.pg-in：輪播換批。
+   .sc-enter：剛換到這一頁；.is-new：同一頁裡新出現的項目（teacher-screen.js 的 screenSwap 加上）；.pg-in：輪播換批。
    關鍵影格只寫起點、用 scale／translate，終點就是元素原本的樣子（便利貼的歪斜角度不會被蓋掉）。 */
 @keyframes sc-slide { from { opacity: 0; translate: 3% 0; } }
 @keyframes sc-rise { from { opacity: 0; translate: 0 calc(1.6 * var(--u)); } }

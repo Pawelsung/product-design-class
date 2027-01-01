@@ -305,7 +305,8 @@ test('index.html、teacher.html 都載入 error-log.js，排在其他本站程�
 });
 
 test('這一輪不加任何畫面入口：學生頁、控制台的程式沒有用到 ERRLOG', () => {
-  for (const f of ['js/student.js', 'js/teacher.js', 'js/records.js', 'js/class-manager.js']) assert.doesNotMatch(read(f), /ERRLOG/, f);
+  const { pageParts } = require('./helpers/env.cjs');
+  for (const f of [...pageParts('student'), ...pageParts('teacher'), 'js/records.js', 'js/class-manager.js']) assert.doesNotMatch(read(f), /ERRLOG/, f);
 });
 
 test('伺服器訊息與字串型的 Promise 理由：只留第一行，括號、引號、大括號裡的內容遮掉', () => {

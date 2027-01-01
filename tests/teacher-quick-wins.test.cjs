@@ -145,7 +145,7 @@ test("1-1 結束這堂課：重畫後第二下才真的結束", async () => {
 });
 
 test("1-1 程式裡不再把確認狀態記在按鈕上", () => {
-  const src = require("./course-fixture.cjs").read("js/teacher.js");
+  const src = require("./helpers/env.cjs").partsSource("teacher");
   assert.doesNotMatch(src, /dataset\.confirm/);
   assert.equal(src.match(/askTwice\(t\)/g).length, 8, "nextfrom、lateend、rerole、resetpage／resetall／archive、close、notereset、memodel 共用同一個函式");
 });
@@ -332,7 +332,7 @@ test("1-4 換了一堂課馬上重抓，上一堂的回應不套到新課堂", a
 });
 
 test("1-4 主要輪詢不再每次都打離開提醒，也沒有併進別的 RPC", () => {
-  const src = require("./course-fixture.cjs").read("js/teacher.js");
+  const src = require("./helpers/env.cjs").partsSource("teacher");
   const body = src.slice(src.indexOf("async function refresh("), src.indexOf("async function refresh(") + 900);
   assert.match(body, /FocusTeacher\.poll\(token, sid\)/);
   assert.doesNotMatch(body, /rpc\("lesson_teacher_focus"/);

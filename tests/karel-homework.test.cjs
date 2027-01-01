@@ -42,5 +42,5 @@ test("作業的入口跟著 Karel 課：第 1–8 節的控制台都有，別的
   const c = { document: { addEventListener() {} } }; vm.createContext(c); vm.runInContext(read("js/work-desk.js") + "\nthis.W = WorkDesk;", c);
   for (let n = 8101; n <= 8108; n++) assert.match(c.W.entry({ lesson: n, state: { classKey: "AB C" } }), /teacher\.html\?w=AB%20C"/);
   assert.equal(c.W.entry({ lesson: 8201, state: { classKey: "A" } }), ""); assert.equal(c.W.entry({ lesson: 8105, state: {} }), ""); assert.equal(c.W.entry(null), "");
-  assert.match(read("js/teacher.js"), /WorkDesk\.entry\(T\.session\)/); assert.doesNotMatch(read("js/class-manager.js"), /WorkDesk/);
+  assert.match(require("./helpers/env.cjs").partsSource("teacher"), /WorkDesk\.entry\(T\.session\)/); assert.doesNotMatch(read("js/class-manager.js"), /WorkDesk/);
 });

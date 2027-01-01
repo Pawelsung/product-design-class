@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const { createEnv } = require("./helpers/env.cjs");
 
 const plain = v => JSON.parse(JSON.stringify(v));
-const LATER = ["js/demo.js", "js/qr-desk.js", "js/class-manager.js", "js/records.js", "js/scores.js", "js/records-data.js", "js/records-course.js", "js/records-compare.js", "js/teacher.js"];
+const LATER = ["js/demo.js", "js/qr-desk.js", "js/class-manager.js", "js/records.js", "js/scores.js", "js/records-data.js", "js/records-course.js", "js/records-compare.js", ...require("./helpers/env.cjs").pageParts("teacher")];
 
 /* 本機網址的老師頁：示範模式（js/demo.js）由網頁用 document.write 載入，共用環境不會載，所以自己排進去 */
 async function desk(o = {}) {
