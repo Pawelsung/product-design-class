@@ -49,7 +49,7 @@
     const it = p.items[g.order[g.i]], open = api.isOpen(p), dis = !open || g.locked ? "disabled" : "";
     const top = g.duel
       ? `<span>第 ${g.i + 1} / ${g.order.length} 題</span><span id="arc-time" class="arc-time">⏱</span><span>一次就對 ${g.ok}</span>`
-      : `<span class="arc-lives" aria-label="剩 ${g.lives} 條命">${"❤️".repeat(g.lives)}${"🤍".repeat(Math.max(0, (p.lives || 3) - g.lives))}</span><span id="arc-time" class="arc-time">⏱</span><span>${g.score} / ${g.order.length}</span>`;
+      : `<span class="arc-lives" role="img" aria-label="剩 ${g.lives} 條命">${"❤️".repeat(g.lives)}${"🤍".repeat(Math.max(0, (p.lives || 3) - g.lives))}</span><span id="arc-time" class="arc-time">⏱</span><span>${g.score} / ${g.order.length}</span>`;
     const bar = g.duel ? "" : `<div class="arc-tbar"><i id="arc-tbar"></i></div>`;
     const node = (o, cls) => o ? `<div class="arc-node ${cls || ""}">${TT.bi(o.en, o.zh)}</div>` : `<div class="arc-node empty ${cls || ""}">?</div>`;
     const chain = `<div class="arc-chain"><div class="arc-node src"><span class="ic">${it.src.icon}</span>${TT.bi(it.src.en, it.src.zh)}</div><span class="arr">→</span>${node(g.chosen, g.stage === "conv" ? "now" : "")}<span class="arr">→</span>${node(null, g.stage === "out" ? "now" : "")}</div>`;
@@ -234,6 +234,8 @@
       const n = Math.min(p.perRound || p.items.length, p.items.length), score = Math.max(2, n - Math.floor(Math.random() * 5));
       return { best: { score, ms: score >= n ? 25000 + Math.floor(Math.random() * 35000) : 60000 }, tries: 1 + Math.floor(Math.random() * 4) };
     },
+    /* 計分：單人最佳成績／一局的題數。只打過對戰、沒有單人成績的不計分 */
+    score(p, { data }) { return data.best ? { got: data.best.score, max: Math.min(p.perRound || p.items.length, p.items.length) } : null; },
     summary(p, d) {
       const n = Math.min(p.perRound || p.items.length, p.items.length);
       return [d.best ? `最佳 ${d.best.score}/${n}（${(d.best.ms / 1000).toFixed(1)} 秒）・玩了 ${d.tries || 0} 次` : "", d.duel ? `對戰 ${d.duel.done}/${d.duel.n || n}${typeof d.duel.ms === "number" ? `（${(d.duel.ms / 1000).toFixed(1)} 秒）` : ""}` : ""].filter(Boolean).join("・");

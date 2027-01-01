@@ -19,7 +19,7 @@ async function teacherSide() {
     fetch: () => { throw Error('no network in tests'); }, Blob: function () {}, qrcode: () => ({ addData() {}, make() {}, createSvgTag: () => '' })
   });
   ctx.window = ctx;
-  for (const f of ['content', 'catalog', 'art', 'common', 'focus', 'tools', 'demo', 'class-manager', 'qr-desk', 'teacher'])
+  for (const f of ['content', 'catalog', 'art', 'common', 'focus', 'tools', 'makeup', 'demo', 'class-manager', 'qr-desk', 'teacher'])
     vm.runInContext(fs.readFileSync(root + 'js/' + f + '.js', 'utf8').replace(/\nboot\(\);/, ''), ctx);
   ctx.URL.createObjectURL = () => 'blob:x'; ctx.URL.revokeObjectURL = () => {};
 

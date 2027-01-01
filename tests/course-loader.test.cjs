@@ -32,8 +32,10 @@ function classroom(failOnce) {
 
 test("兩個入口都只載入目錄，生成的索引與教材一致", () => {
   assert.equal(read("js/course-index.js"), build());
+  // 畫板工具：老師頁一開始就載；學生頁不放在網頁裡，登入後由 CourseLoader.ensureSketch() 載
+  assert.match(read("teacher.html"), /src="js\/tools\/sketch\.js/);
+  assert.doesNotMatch(read("index.html"), /sketch/);
   for (const file of ["index.html", "teacher.html"]) {
-    assert.match(read(file), /src="js\/tools\/sketch\.js/);
     assert.doesNotMatch(read(file), /src="js\/(tools\/(?!sketch\.)|courses\/[^"]+-[wl]\d+)/);
     assert.match(read(file), /src="js\/course-index\.js.*\n<script src="js\/course-loader\.js/);
   }

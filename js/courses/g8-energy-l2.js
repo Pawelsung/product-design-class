@@ -1,3 +1,6 @@
+/* ↓ 圖片寬高：node tools/build-img-sizes.cjs 依資料夾裡的檔案產生，請勿手改 */
+registerImgSizes({"img/energy/l2/chemical-digestion.webp":[640,640],"img/energy/l2/electrical-light-bulb.webp":[640,640],"img/energy/l2/gravitational-falling-apple.webp":[640,640],"img/energy/l2/mechanical-wrecking-ball.webp":[640,640]});
+/* ↑ 圖片寬高 */
 /* Spin to Win 第 2 節（課程 802）Where Energy Goes? 能源去哪了。共用資料（家電、電費題目…）在 g8-energy.js，這個檔要在它後面載入。
    講解頁是 type: "lesson"（js/tools/lesson.js），內容依簡報 p.37–56 與教案時間軸重寫：
    - 電器標籤、插座、各國電壓（國旗）、電源供應器、電價表都重畫成網頁，投影上字夠大，也能一步一步揭曉。

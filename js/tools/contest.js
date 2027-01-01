@@ -16,9 +16,11 @@
   function speedGrade(p, s) { const v = speedOf(s); if (v == null) return null; const l = R(p).speed.levels.find(l => v >= l[2]); return l ? l[0] : "E"; }
   function grades(p, s) { return { wind: windGrade(p, s), speed: speedGrade(p, s), body: s && s.body || null, fan: s && s.fan || null }; }
   function total(p, s) { const g = grades(p, s); return ITEMS.reduce((t, [k]) => t + (g[k] ? PTS[g[k]] : 0), 0); }
+  /* 有沒有登錄過：清空過的 {}、存成空白的都不算 */
+  const hasScore = s => !!s && Object.keys(s).some(k => s[k] != null && s[k] !== "");
   /* 排名：總分高的在前，同分比速度；完全沒登錄的組排最後、不給名次 */
   function ranking(p, scores, G) {
-    const rows = G.map(g => { const s = scores[g] || null; return { g, s, total: total(p, s), speed: speedOf(s), has: !!s && Object.keys(s).some(k => s[k] != null && s[k] !== "") }; });
+    const rows = G.map(g => { const s = scores[g] || null; return { g, s, total: total(p, s), speed: speedOf(s), has: hasScore(s) }; });
     rows.sort((a, b) => (b.has - a.has) || (b.total - a.total) || ((b.speed || 0) - (a.speed || 0)) || a.g - b.g);
     let rank = 0, prev = null;
     rows.forEach((r, i) => { if (!r.has) { r.rank = null; return; } const key = r.total + "|" + (r.speed || 0); if (key !== prev) rank = i + 1; prev = key; r.rank = rank; });
@@ -84,14 +86,14 @@
       const scores = x.scores || {}, G = api.gids();
       if (sel == null || !G.includes(sel)) sel = G[0];
       const s = scores[sel] || {}, gr = grades(p, s), v = speedOf(s);
-      const btns = (op, list, cur) => list.map(([val, label]) => `<button class="btn ${String(cur) === String(val) ? "primary" : ""}" data-act="tool" data-op="${op}" data-v="${val}">${label}</button>`).join("");
-      const tabs = G.map(g => { const t = total(p, scores[g]); return `<button class="btn sm ${g === sel ? "primary" : ""}" data-act="tool" data-op="sel" data-v="${g}">第 ${g} 組${scores[g] ? `・${t}` : ""}</button>`; }).join("");
+      const btns = (op, list, cur) => list.map(([val, label]) => `<button class="btn ${String(cur) === String(val) ? "primary" : ""}" data-act="tool" data-op="${op}" data-v="${val}" aria-pressed="${String(cur) === String(val)}">${label}</button>`).join("");
+      const tabs = G.map(g => { const t = total(p, scores[g]); return `<button class="btn sm ${g === sel ? "primary" : ""}" data-act="tool" data-op="sel" data-v="${g}" aria-pressed="${g === sel}">第 ${g} 組${scores[g] ? `・${t}` : ""}</button>`; }).join("");
       return `<div class="t-sec ct-ctl"><h3>登錄成績：第 ${sel} 組（總分 ${total(p, s)} / 20）</h3>
-        <div class="row ct-tabs">${tabs}</div>
-        <div class="ct-f"><b>受風距離</b>${gradeChip(gr.wind)}<div class="row">${btns("wind", [[120, "120 cm"], [90, "90 cm"], [60, "60 cm"], [30, "30 cm"], [0, "不轉"]], s.wind)}</div></div>
+        <div class="row ct-tabs" role="group" aria-label="登錄哪一組">${tabs}</div>
+        <div class="ct-f"><b>受風距離</b>${gradeChip(gr.wind)}<div class="row" role="group" aria-label="受風距離">${btns("wind", [[120, "120 cm"], [90, "90 cm"], [60, "60 cm"], [30, "30 cm"], [0, "不轉"]], s.wind)}</div></div>
         <div class="ct-f"><b>行進速度</b>${gradeChip(gr.speed, v != null ? v + " cm/s" : "")}<div class="row"><label>距離 <input id="ct-dist" type="number" min="0" step="1" inputmode="decimal" value="${s.dist != null ? s.dist : ""}" style="width:90px"> cm</label><label>時間 <input id="ct-time" type="number" min="0" step="0.1" inputmode="decimal" value="${s.time != null ? s.time : ""}" style="width:90px"> 秒</label><button class="btn primary" data-act="tool" data-op="run">儲存距離與秒數</button></div></div>
-        <div class="ct-f"><b>車體結構</b>${gradeChip(gr.body)}<div class="row">${btns("body", LETTERS.map(L => [L, L]), s.body)}</div></div>
-        <div class="ct-f"><b>風扇設計</b>${gradeChip(gr.fan)}<div class="row">${btns("fan", LETTERS.map(L => [L, L]), s.fan)}</div></div>
+        <div class="ct-f"><b>車體結構</b>${gradeChip(gr.body)}<div class="row" role="group" aria-label="車體結構等第">${btns("body", LETTERS.map(L => [L, L]), s.body)}</div></div>
+        <div class="ct-f"><b>風扇設計</b>${gradeChip(gr.fan)}<div class="row" role="group" aria-label="風扇設計等第">${btns("fan", LETTERS.map(L => [L, L]), s.fan)}</div></div>
         <div class="row"><button class="btn ghost sm" data-act="tool" data-op="clear">清除第 ${sel} 組成績</button>${typeof window !== "undefined" && window.DEMO_TOOLS ? `<button class="btn gold sm" data-act="tool" data-op="demo">填入示範成績（全部組）</button>` : ""}</div>
         <p class="small muted">速度＝距離 ÷ 秒數，自動換算等第（10 以上 A、8–10 B、6–8 C、4–6 D、4 以下 E）。學生平板看得到自己組的成績，其他組只看到名次。</p></div>`;
     },
@@ -116,6 +118,13 @@
     demo(p, o) {
       if (o && o.state && o.g) { const st = o.state; st.pages = st.pages || {}; const x = st.pages[p.id] = st.pages[p.id] || {}; x.scores = x.scores || {}; if (!x.scores[o.g]) x.scores[o.g] = demoScores([o.g])[o.g]; }
       return null;
+    },
+    /* 計分：老師登錄的四項等第加總／20。成績在課堂狀態裡、算在組上，但頁面沒有寫 scope: "g"，所以要寫 scoreBy */
+    scoreBy: "g",
+    score(p, { x, g }) {
+      const s = (x.scores || {})[g]; if (!hasScore(s)) return null;
+      const gr = grades(p, s), left = ITEMS.filter(([k]) => !gr[k]).length;
+      return { got: total(p, s), max: ITEMS.length * PTS.A, note: left ? `還有 ${left} 項沒登錄` : "", partial: left > 0 };
     },
     summary(p, d) { return ""; },
     css: `

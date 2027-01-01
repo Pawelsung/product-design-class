@@ -1,3 +1,6 @@
+/* ↓ 圖片寬高：node tools/build-img-sizes.cjs 依資料夾裡的檔案產生，請勿手改 */
+registerImgSizes({"img/energy/l5/blade-length.webp":[870,1050],"img/energy/l5/fan-step1-stick.webp":[1050,1400],"img/energy/l5/fan-step2-hub.webp":[1050,1400],"img/energy/l5/knife-big.webp":[1400,990],"img/energy/l5/knife-small.webp":[1400,990]});
+/* ↑ 圖片寬高 */
 /* Spin to Win 第 5 節（課程 805）Fan Blades Design。共用資料（FAN_FACTORS…）在 g8-energy.js，這個檔要在它後面載入。
    講解頁是 type: "lesson"（js/tools/lesson.js），內容依簡報 p.104–115 與教案重寫：
    四個設計原理（p.108–111）畫成 SVG 對照圖，先問再揭曉；美工刀安全、葉片製作、扇葉組裝用老師的照片（img/energy/l5/）。 */
@@ -93,7 +96,7 @@ const E5_KNIFE = [
   { src: E5_IMG + "knife-small.webp", en: "Small things: hold it like a pen, small angle.", zh: "切小東西：拿筆姿勢、傾斜小角度" }
 ];
 function e5Safety(all) {
-  const fig = (k, i) => { const f = `<figure class="e5-kf"><img src="${k.src}" alt="${k.zh}"><figcaption>${e5bi(k.en, k.zh)}${e5spk(k.en)}</figcaption></figure>`; return all ? f : `<div class="ls-r" data-r="${i + 1}">${f}</div>`; };
+  const fig = (k, i) => { const f = `<figure class="e5-kf"><img src="${k.src}"${all ? imgSize(k.src) + ' loading="lazy" decoding="async"' : ""} alt="${k.zh}"><figcaption>${e5bi(k.en, k.zh)}${e5spk(k.en)}</figcaption></figure>`; return all ? f : `<div class="ls-r" data-r="${i + 1}">${f}</div>`; };
   return `<div class="e5-safe"><p class="e5-warn">⚠️ ${e5bi("Safety first: using a utility knife", "安全第一：美工刀的安全使用")}</p><div class="e5-kg">${E5_KNIFE.map(fig).join("")}</div></div>`;
 }
 
@@ -263,7 +266,7 @@ if (typeof document !== "undefined" && document.head && document.createElement) 
 .ls-s .e5-warn { font-size: 1.05rem; border-radius: 12px; padding: 8px 12px; }
 .ls-s .e5-kg { grid-template-columns: 1fr; gap: 10px; }
 .ls-s .e5-kf { border-width: 2px; border-radius: 12px; padding: 8px; }
-.ls-s .e5-kf img { max-height: none; }
+.ls-s .e5-kf img { max-height: none; height: auto; }
 .ls-s .e5-kf figcaption { font-size: .95rem; }
 .ls-s .ls-spk { width: 34px; height: 34px; font-size: 1rem; margin-left: 6px; }`;
   document.head.appendChild(st);

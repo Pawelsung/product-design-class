@@ -282,7 +282,10 @@
       const a = flat(p), n = Math.min(a.length - 1, x.step || 0), [ci, r] = a[n], c = p.cards[ci], more = r < revs(c);
       return { total: a.length - 1, label: more ? "揭曉下一段" : "下一張", hint: `第 ${ci + 1}／${p.cards.length} 張${c.h ? "：" + c.h : ""}。${c.note ? "提示：" + c.note : ""}` };
     },
-    student(p, api) { const [ci, r] = at(p, api.ps(p).step); return `<div class="rsl rsl-s">${cardHTML(p.cards[ci], r)}</div><p class="small muted">跟著投影看，老師會換下一步。</p>`; },
+    student(p, api) {
+      if (api.solo) return `${p.cards.map(c => `<div class="rsl rsl-s">${cardHTML(c, revs(c))}</div>`).join("")}<p class="small muted">這是上課講過的內容。</p>`;
+      const [ci, r] = at(p, api.ps(p).step); return `<div class="rsl rsl-s">${cardHTML(p.cards[ci], r)}</div><p class="small muted">跟著投影看，老師會換下一步。</p>`;
+    },
     screen(p, x) { const [ci, r] = at(p, x.step); return `<div class="rsl rsl-sc">${cardHTML(p.cards[ci], r)}<div class="rsl-dots">${p.cards.map((c, i) => `<i class="${i === ci ? "on" : ""}"></i>`).join("")}</div></div>`; },
     css: `
 .rsl-h { font-size: 1.25rem; margin: 0 0 8px; }
@@ -367,7 +370,7 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
       const shown = (p.instant && sent) || api.ps(p).published;
       let h = p.lead ? `<div class="soft small" style="margin-bottom:10px">${esc(p.lead)}</div>` : "";
       if (p.read) h += `<div class="rs-read">${p.read.map(t => `<p>${esc(t)}</p>`).join("")}</div>`;
-      h += p.items.map((it, i) => `<div class="rs-q"><p style="margin:0 0 6px"><b>${p.items.length > 1 ? i + 1 + ". " : ""}${esc(it.q)}</b></p>${askHTML(it)}<div class="pillset">${it.options.map((o, k) => `<button data-act="tool" data-op="ans" data-i="${i}" data-v="${k}" aria-pressed="${a[i] === k}" class="${shown && it.ans != null ? (k === it.ans ? "right" : a[i] === k ? "wrong" : "") : ""}" ${ed && !(p.instant && sent) ? "" : "disabled"}>${shown && it.ans === k ? "✓ " : ""}${esc(o)}</button>`).join("")}</div>${shown && it.why ? `<p class="small" style="margin:6px 0 0">${esc(it.why)}</p>` : ""}</div>`).join("");
+      h += p.items.map((it, i) => `<div class="rs-q"><p id="${fid(p, "q", i)}" style="margin:0 0 6px"><b>${p.items.length > 1 ? i + 1 + ". " : ""}${esc(it.q)}</b></p>${askHTML(it)}<div class="pillset" role="group" aria-labelledby="${fid(p, "q", i)}">${it.options.map((o, k) => `<button data-act="tool" data-op="ans" data-i="${i}" data-v="${k}" aria-pressed="${a[i] === k}" class="${shown && it.ans != null ? (k === it.ans ? "right" : a[i] === k ? "wrong" : "") : ""}" ${ed && !(p.instant && sent) ? "" : "disabled"}>${shown && it.ans === k ? "✓ " : ""}${esc(o)}</button>`).join("")}</div>${shown && it.why ? `<p class="small" style="margin:6px 0 0">${esc(it.why)}</p>` : ""}</div>`).join("");
       const all = p.items.every((it, i) => a[i] != null);
       if (!(p.instant && sent)) h += `<div class="row"><button class="btn primary" data-act="tool" data-op="send" ${ed && all ? "" : "disabled"}>送出</button>${api.statusBox(p)}</div>`;
       else { const n = p.items.filter(it => it.ans != null).length, ok = p.items.filter((it, i) => it.ans != null && a[i] === it.ans).length; h += `<div class="banner ${ok === n ? "ok" : "info"}">答對 ${ok}／${n} 題。${ok === n ? "" : "看一下錯的那一題下面的說明，等一下老師會講。"}${p.extra ? "　先做完的人：" + esc(p.extra) : ""}</div>`; }
@@ -408,6 +411,12 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
       return `<div class="t-sec"><h3>答案與作答</h3><p class="small muted">只有控制台看得到。已送出 ${rows.length} 人${p.items.some(it => it.ans != null) ? "，打勾的是正確答案" : ""}。</p>${items}</div>` + pdfCtl(p);
     },
     teacherClick(p, el, api) { commonTeacherClick(p, el, api); },
+    /* 計分：答對的題數／有答案的題數。整頁都沒有答案（純投票）就不計分 */
+    score(p, { data }) {
+      const n = p.items.filter(it => it.ans != null).length;
+      return n && data.a ? { got: p.items.filter((it, i) => it.ans != null && data.a[i] === it.ans).length, max: n } : null;
+    },
+    detail: sumHTML,
     summary(p, d) { const a = (d && d.a) || {}; return p.items.map((it, i) => a[i] != null ? it.options[a[i]] : "").join("｜"); },
     demo(p) { const a = {}; p.items.forEach((it, i) => { a[i] = it.ans != null && Math.random() < 0.7 ? it.ans : Math.floor(Math.random() * it.options.length); }); return { a, done: true }; }
   });
@@ -416,13 +425,15 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
   const fid = (p, key, i, j) => `rs-${p.id}-${key}${i != null ? "-" + i : ""}${j != null ? "-" + j : ""}`.replace(/[^\w-]/g, "_");
   function fieldHTML(p, f, key, v, ed) {
     const at = `data-rk="${esc(key)}" ${ed ? "" : "disabled"}`, ph = `placeholder="${esc(f.placeholder || "")}"`;
-    let h = `<div class="rs-f"><label class="lab" for="${fid(p, key)}">${esc(f.label)}${f.opt ? `<span class="small muted">（可不填）</span>` : ""}</label>${f.hint ? `<span class="rs-hint">${esc(f.hint)}</span>` : ""}${askHTML(f)}`;
+    // 只有一個欄位的，標籤用 for 指過去；好幾格、一排按鈕的，標籤當整組的名稱
+    const one = !["list", "table", "choice", "check"].includes(f.kind), lab = fid(p, key) + "-lab", group = `role="group" aria-labelledby="${lab}"`;
+    let h = `<div class="rs-f"><label class="lab" ${one ? `for="${fid(p, key)}"` : `id="${lab}"`}>${esc(f.label)}${f.opt ? `<span class="small muted">（可不填）</span>` : ""}</label>${f.hint ? `<span class="rs-hint">${esc(f.hint)}</span>` : ""}${askHTML(f)}`;
     if (f.kind === "long") h += `<textarea id="${fid(p, key)}" rows="${f.rows || 3}" maxlength="${f.max || 300}" ${ph} ${at}>${esc(v || "")}</textarea>`;
     else if (f.kind === "num") h += `<input id="${fid(p, key)}" type="number" inputmode="decimal" step="any" ${ph} ${at} data-num="1" value="${v != null ? esc(v) : ""}" style="max-width:180px">`;
-    else if (f.kind === "list") h += Array.from({ length: f.n || 3 }, (_, i) => `<input id="${fid(p, key, i)}" type="text" maxlength="${f.max || 80}" placeholder="${esc((f.placeholders || [])[i] || `${i + 1}.`)}" ${at} data-ri="${i}" value="${esc((v || [])[i] || "")}">`).join("");
-    else if (f.kind === "table") h += `<table class="rs-tb"><thead><tr>${f.cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${Array.from({ length: f.rows || 3 }, (_, i) => `<tr>${f.cols.map((c, j) => `<td><input id="${fid(p, key, i, j)}" type="text" maxlength="80" ${at} data-ri="${i}" data-rc="${j}" value="${esc(((v || [])[i] || [])[j] || "")}" aria-label="${esc(c)} 第 ${i + 1} 列"></td>`).join("")}</tr>`).join("")}</tbody></table>`;
-    else if (f.kind === "choice") h += `<div class="pillset">${f.options.map(o => `<button data-act="tool" data-op="pick" data-k="${esc(key)}" data-v="${esc(o)}" aria-pressed="${v === o}" ${ed ? "" : "disabled"}>${esc(o)}</button>`).join("")}</div>`;
-    else if (f.kind === "check") h += `<div class="stack">${f.options.map(o => `<button class="btn ghost" style="text-align:left" data-act="tool" data-op="tick" data-k="${esc(key)}" data-v="${esc(o)}" aria-pressed="${(v || []).includes(o)}" ${ed ? "" : "disabled"}>${(v || []).includes(o) ? "☑" : "☐"} ${esc(o)}</button>`).join("")}</div>`;
+    else if (f.kind === "list") h += Array.from({ length: f.n || 3 }, (_, i) => `<input id="${fid(p, key, i)}" type="text" maxlength="${f.max || 80}" placeholder="${esc((f.placeholders || [])[i] || `${i + 1}.`)}" ${at} data-ri="${i}" value="${esc((v || [])[i] || "")}" aria-label="${esc(f.label)} 第 ${i + 1} 格">`).join("");
+    else if (f.kind === "table") h += `<table class="rs-tb" aria-labelledby="${lab}"><thead><tr>${f.cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${Array.from({ length: f.rows || 3 }, (_, i) => `<tr>${f.cols.map((c, j) => `<td><input id="${fid(p, key, i, j)}" type="text" maxlength="80" ${at} data-ri="${i}" data-rc="${j}" value="${esc(((v || [])[i] || [])[j] || "")}" aria-label="${esc(c)} 第 ${i + 1} 列"></td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    else if (f.kind === "choice") h += `<div class="pillset" ${group}>${f.options.map(o => `<button data-act="tool" data-op="pick" data-k="${esc(key)}" data-v="${esc(o)}" aria-pressed="${v === o}" ${ed ? "" : "disabled"}>${esc(o)}</button>`).join("")}</div>`;
+    else if (f.kind === "check") h += `<div class="stack" ${group}>${f.options.map(o => `<button class="btn ghost" style="text-align:left" data-act="tool" data-op="tick" data-k="${esc(key)}" data-v="${esc(o)}" aria-pressed="${(v || []).includes(o)}" ${ed ? "" : "disabled"}>${(v || []).includes(o) ? "☑" : "☐"} ${esc(o)}</button>`).join("")}</div>`;
     else h += `<input id="${fid(p, key)}" type="${f.kind === "link" ? "url" : "text"}" maxlength="${f.max || (f.kind === "link" ? 300 : 120)}" ${ph} ${at} value="${esc(v || "")}">`;
     return h + `</div>`;
   }
@@ -512,7 +523,7 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
       if (p.peer) h += `<div class="t-sec"><h3>互看</h3><p class="small muted">把各組在「${esc((pageDef(p.peer.from) || {}).title || "")}」的作答發到平板，每${p.scope === "g" ? "組" : "人"}會看到後面 ${p.peer.n || 1} 組的。先按底部的「發下各組作答」，再按「開始作答」。</p></div>`;
       if (p.verdict) {
         const vd = x.verdict || {};
-        h += `<div class="t-sec"><h3>逐組檢核</h3>${api.gids().map(g => { const d = (api.group(p.id, g) || {}).data, v = vd[g]; return `<details class="box" id="d-rsv-${p.id}-${g}"><summary>第 ${g} 組　${v ? (v.ok ? "✓ 通過" : "再檢查") : "還沒看"}</summary><div class="stack" style="margin-top:8px">${sumHTML(p, d) || `<p class="small muted">還沒填。</p>`}<input id="rsv-${p.id}-${g}" type="text" maxlength="120" placeholder="評語（可不寫）" value="${esc((v && v.note) || "")}"><div class="row"><button class="btn go sm" data-act="tool" data-op="ok" data-g="${g}">通過</button><button class="btn gold sm" data-act="tool" data-op="no" data-g="${g}">再檢查</button></div></div></details>`; }).join("")}</div>`;
+        h += `<div class="t-sec"><h3>逐組檢核</h3>${api.gids().map(g => { const d = (api.group(p.id, g) || {}).data, v = vd[g]; return `<details class="box" id="d-rsv-${p.id}-${g}"><summary>第 ${g} 組　${v ? (v.ok ? "✓ 通過" : "再檢查") : "還沒看"}</summary><div class="stack" style="margin-top:8px">${sumHTML(p, d) || `<p class="small muted">還沒填。</p>`}<input id="rsv-${p.id}-${g}" type="text" maxlength="120" placeholder="評語（可不寫）" aria-label="給第 ${g} 組的評語" value="${esc((v && v.note) || "")}"><div class="row"><button class="btn go sm" data-act="tool" data-op="ok" data-g="${g}">通過</button><button class="btn gold sm" data-act="tool" data-op="no" data-g="${g}">再檢查</button></div></div></details>`; }).join("")}</div>`;
       }
       if (p.scope !== "g" && !p.peer && !p.verdict) {
         const rows = api.people(p.id).filter(r => r.sent).sort((m, n) => +m.owner.slice(1) - +n.owner.slice(1));
@@ -526,6 +537,7 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
       if (op === "share") { const sh = {}; api.gids().forEach(g => { sh[g] = grpData(api, p.peer.from, g) || {}; }); await api.patchState(s => { api.pg(s, p.id).share = sh; }); api.toast("已發下各組作答"); }
       else if (op === "ok" || op === "no") { const g = el.dataset.g, inp = document.getElementById(`rsv-${p.id}-${g}`), note = inp ? cut(inp.value, 120) : ""; await api.patchState(s => { const x = api.pg(s, p.id); x.verdict = x.verdict || {}; x.verdict[g] = { ok: op === "ok", note, t: Clock.now() }; }); }
     },
+    detail: sumHTML,
     summary(p, d) { return d ? txt(sumHTML(p, d)) : ""; },
     demo(p, { g, state }) {
       const d = {}, sh = p.peer ? ((state && state.pages && state.pages[p.id]) || {}).share : null;
@@ -550,17 +562,17 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
     student(p, api) {
       const v = dataOf(p, api), ed = edOf(p, api), n = v.trials.length, unit = p.unit || "公分", ui = UI[p.id] || (UI[p.id] = { c: 0 });
       let h = roNote(p, api) + (p.lead ? `<div class="soft small" style="margin-bottom:10px">${esc(p.lead)}</div>` : "");
-      if (!n && !p.readonly) h += `<div class="rs-f"><label class="lab">我們要比較的條件（開始記錄後就不能改）</label>${v.conds.map((c, i) => `<input id="${fid(p, "cond", i)}" type="text" maxlength="20" data-cond="${i}" placeholder="條件 ${i + 1}，例如 ${["0 個迴紋針", "1 個迴紋針", "2 個迴紋針", "3 個迴紋針", ""][i] || ""}" value="${esc(c)}" ${ed ? "" : "disabled"}>`).join("")}<div class="row"><button class="btn ghost sm" data-act="tool" data-op="addc" ${ed && v.conds.length < 5 ? "" : "disabled"}>＋ 多一個條件</button><button class="btn ghost sm" data-act="tool" data-op="delc" ${ed && v.conds.length > 2 ? "" : "disabled"}>－ 少一個條件</button></div></div>`;
+      if (!n && !p.readonly) h += `<div class="rs-f"><label class="lab" id="${fid(p, "cond")}-lab">我們要比較的條件（開始記錄後就不能改）</label>${v.conds.map((c, i) => `<input id="${fid(p, "cond", i)}" type="text" maxlength="20" data-cond="${i}" aria-label="要比較的條件 ${i + 1}" placeholder="條件 ${i + 1}，例如 ${["0 個迴紋針", "1 個迴紋針", "2 個迴紋針", "3 個迴紋針", ""][i] || ""}" value="${esc(c)}" ${ed ? "" : "disabled"}>`).join("")}<div class="row"><button class="btn ghost sm" data-act="tool" data-op="addc" ${ed && v.conds.length < 5 ? "" : "disabled"}>＋ 多一個條件</button><button class="btn ghost sm" data-act="tool" data-op="delc" ${ed && v.conds.length > 2 ? "" : "disabled"}>－ 少一個條件</button></div></div>`;
       const named = v.conds.every(has);
       if (!p.readonly) {
-        h += `<div class="rs-q"><p style="margin:0 0 6px"><b>記一筆</b>　先選條件，量完馬上輸入，再丟下一次。</p><div class="pillset">${v.conds.map((c, i) => `<button data-act="tool" data-op="selc" data-v="${i}" aria-pressed="${ui.c === i}" ${ed && named ? "" : "disabled"}>${esc(c || `條件 ${i + 1}`)}（${v.trials.filter(t => t.c === i).length}／${p.per || 5}）</button>`).join("")}</div>
-          <div class="row" style="margin-top:8px"><input id="${fid(p, "val")}" type="number" inputmode="decimal" step="any" min="0" placeholder="距離" style="max-width:130px" ${ed && named ? "" : "disabled"}> ${esc(unit)}<input id="${fid(p, "note")}" type="text" maxlength="60" placeholder="備註：有怪事寫這裡（撞到牆、手滑…）" style="flex:1;min-width:160px" ${ed && named ? "" : "disabled"}><button class="btn go" data-act="tool" data-op="add" ${ed && named ? "" : "disabled"}>記下這一筆</button></div>
+        h += `<div class="rs-q"><p style="margin:0 0 6px"><b>記一筆</b>　先選條件，量完馬上輸入，再丟下一次。</p><div class="pillset" role="group" aria-label="這一筆的條件">${v.conds.map((c, i) => `<button data-act="tool" data-op="selc" data-v="${i}" aria-pressed="${ui.c === i}" ${ed && named ? "" : "disabled"}>${esc(c || `條件 ${i + 1}`)}（${v.trials.filter(t => t.c === i).length}／${p.per || 5}）</button>`).join("")}</div>
+          <div class="row" style="margin-top:8px"><input id="${fid(p, "val")}" type="number" inputmode="decimal" step="any" min="0" aria-label="距離（${esc(unit)}）" placeholder="距離" style="max-width:130px" ${ed && named ? "" : "disabled"}> ${esc(unit)}<input id="${fid(p, "note")}" type="text" maxlength="60" aria-label="這一筆的備註" placeholder="備註：有怪事寫這裡（撞到牆、手滑…）" style="flex:1;min-width:160px" ${ed && named ? "" : "disabled"}><button class="btn go" data-act="tool" data-op="add" ${ed && named ? "" : "disabled"}>記下這一筆</button></div>
           <p class="small muted" style="margin:6px 0 0">記下去的數字不能刪、不能改。寫錯或有狀況，在下面那一筆加註。</p></div>`;
       }
-      h += v.conds.map((c, i) => { const ts = v.trials.map((t, k) => [t, k]).filter(([t]) => t.c === i); return `<div class="rs-q"><b>${esc(c || `條件 ${i + 1}`)}</b>　${ts.length} 次<div class="stack" style="margin-top:6px">${ts.map(([t, k], q) => `<div class="row"><span class="${t.x ? "rs-x" : ""}" style="min-width:150px">第 ${q + 1} 次　<b>${r1(t.v)}</b> ${esc(unit)}</span><span class="small" style="flex:1">${t.n ? esc(t.n) : ""}${t.x ? `　<b>不採用：</b>${esc(t.x)}` : ""}</span>${ed ? `<input id="${fid(p, "rn", k)}" type="text" maxlength="60" placeholder="${p.exclude ? "加註，或寫不採用的理由" : "加註"}" style="max-width:220px"><button class="btn ghost sm" data-act="tool" data-op="note" data-i="${k}">加註</button>${p.exclude ? `<button class="btn ghost sm" data-act="tool" data-op="${t.x ? "inc" : "exc"}" data-i="${k}">${t.x ? "改回採用" : "不採用"}</button>` : ""}` : ""}</div>`).join("") || `<span class="small muted">還沒有資料</span>`}</div></div>`; }).join("");
+      h += v.conds.map((c, i) => { const ts = v.trials.map((t, k) => [t, k]).filter(([t]) => t.c === i); return `<div class="rs-q"><b>${esc(c || `條件 ${i + 1}`)}</b>　${ts.length} 次<div class="stack" style="margin-top:6px">${ts.map(([t, k], q) => `<div class="row"><span class="${t.x ? "rs-x" : ""}" style="min-width:150px">第 ${q + 1} 次　<b>${r1(t.v)}</b> ${esc(unit)}</span><span class="small" style="flex:1">${t.n ? esc(t.n) : ""}${t.x ? `　<b>不採用：</b>${esc(t.x)}` : ""}</span>${ed ? `<input id="${fid(p, "rn", k)}" type="text" maxlength="60" aria-label="${esc(c || `條件 ${i + 1}`)} 第 ${q + 1} 次的加註" placeholder="${p.exclude ? "加註，或寫不採用的理由" : "加註"}" style="max-width:220px"><button class="btn ghost sm" data-act="tool" data-op="note" data-i="${k}">加註</button>${p.exclude ? `<button class="btn ghost sm" data-act="tool" data-op="${t.x ? "inc" : "exc"}" data-i="${k}">${t.x ? "改回採用" : "不採用"}</button>` : ""}` : ""}</div>`).join("") || `<span class="small muted">還沒有資料</span>`}</div></div>`; }).join("");
       if (p.stats && n) {
         const ex = v.trials.some(t => t.x), st = statsOf(v, ex), s0 = st.find(s => s.n);
-        if (p.calc && s0 && !(v.calc && v.calc.ok)) h += `<div class="rs-q"><b>先自己算：</b>「${esc(s0.name)}」的平均是多少？（把這個條件每一次的數字加起來，除以次數，四捨五入到整數）<div class="row" style="margin-top:6px"><input id="${fid(p, "calc")}" type="number" inputmode="decimal" step="any" style="max-width:130px" ${ed ? "" : "disabled"}> ${esc(unit)}<button class="btn primary" data-act="tool" data-op="calc" ${ed ? "" : "disabled"}>對答案</button></div>${v.calc && !v.calc.ok ? `<p class="small" style="color:var(--red-ink)">你們算的是 ${esc(v.calc.v)}，不太對。檢查有沒有漏加、有沒有除以次數，再算一次。</p>` : ""}</div>`;
+        if (p.calc && s0 && !(v.calc && v.calc.ok)) h += `<div class="rs-q"><b>先自己算：</b>「${esc(s0.name)}」的平均是多少？（把這個條件每一次的數字加起來，除以次數，四捨五入到整數）<div class="row" style="margin-top:6px"><input id="${fid(p, "calc")}" type="number" inputmode="decimal" step="any" aria-label="「${esc(s0.name)}」的平均（${esc(unit)}）" style="max-width:130px" ${ed ? "" : "disabled"}> ${esc(unit)}<button class="btn primary" data-act="tool" data-op="calc" ${ed ? "" : "disabled"}>對答案</button></div>${v.calc && !v.calc.ok ? `<p class="small" style="color:var(--red-ink)">你們算的是 ${esc(v.calc.v)}，不太對。檢查有沒有漏加、有沒有除以次數，再算一次。</p>` : ""}</div>`;
         else h += `<h3 style="margin:10px 0 6px">資料摘要表</h3>${statsTable(v, unit, ex)}${ex ? `<details><summary class="small">看全部資料都採用時的結果</summary>${statsTable(v, unit, false)}</details>` : ""}`;
       }
       if (p.readonly || n) h += `<div class="row">${p.readonly ? `<button class="btn primary" data-act="tool" data-op="send" ${ed ? "" : "disabled"}>送出</button>` : ""}${api.statusBox(p)}</div>`;
@@ -606,6 +618,7 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
     progress(p, api) { const per = p.per || 5; return `<div class="t-list">${api.gids().map(g => { const d = grpData(api, p.id, g) || {}, st = statsOf(d); return `<div class="small">第 ${g} 組　${st.map(s => `${esc(cut(s.name, 6))} ${s.all}/${per}`).join("・") || "還沒開始"}${(d.trials || []).some(t => t.n) ? "　📝 有備註" : ""}</div>`; }).join("")}</div>`; },
     controls(p) { return pdfCtl(p); },
     teacherClick(p, el, api) { commonTeacherClick(p, el, api); },
+    detail: sumHTML,
     summary(p, d) { if (!d || !d.conds) return ""; const ex = (d.trials || []).some(t => t.x); return statsOf(d, ex).map(s => `${s.name}：${(d.trials || []).filter(t => t.c === d.conds.indexOf(s.name)).map(t => t.v + (t.x ? "(不採用)" : "")).join(" ")}／平均 ${r0(s.mean)}`).join("；"); },
     demo(p, { g }) {
       const conds = ["0 個迴紋針", "1 個迴紋針", "2 個迴紋針", "3 個迴紋針"], base = [350, 410, 380, 300], trials = [];
@@ -622,12 +635,12 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
       const snap = src ? snapOf(src, (src.trials || []).some(t => t.x), pd.unit) : v.snap;
       let h = roNote(p, api) + (p.lead ? `<div class="soft small" style="margin-bottom:10px">${esc(p.lead)}</div>` : "");
       if (!snap || !snap.conds.length) return h + `<div class="banner wait">找不到你們的資料表。請老師確認開課時有選「帶入上一堂的作答」。</div>`;
-      h += `<div class="rs-f"><label class="lab">1. 我們要畫哪一種圖？</label><div class="pillset">${[["bar", "長條圖"], ["line", "折線圖"]].map(([k, l]) => `<button data-act="tool" data-op="type" data-v="${k}" aria-pressed="${v.type === k}" ${ed ? "" : "disabled"}>${l}</button>`).join("")}</div></div>`;
+      h += `<div class="rs-f"><label class="lab" id="${fid(p, "type")}-lab">1. 我們要畫哪一種圖？</label><div class="pillset" role="group" aria-labelledby="${fid(p, "type")}-lab">${[["bar", "長條圖"], ["line", "折線圖"]].map(([k, l]) => `<button data-act="tool" data-op="type" data-v="${k}" aria-pressed="${v.type === k}" ${ed ? "" : "disabled"}>${l}</button>`).join("")}</div></div>`;
       h += fieldHTML(p, { kind: "text", label: "為什麼選這一種？", max: 80 }, "why", v.why, ed);
       h += fieldHTML(p, { kind: "text", label: "2. 標題", placeholder: "例如：迴紋針數量對紙飛機飛行距離的影響", max: 40 }, "title", v.title, ed);
       h += `<div class="row">${fieldHTML(p, { kind: "text", label: "橫軸名稱", placeholder: "例如：迴紋針數量（個）", max: 24 }, "x", v.x, ed)}${fieldHTML(p, { kind: "text", label: "縱軸名稱和單位", placeholder: "例如：平均飛行距離（公分）", max: 24 }, "y", v.y, ed)}</div>`;
       h += `<div id="rs-chart-${p.id}">${v.type ? chartSVG(snap, v) : `<div class="soft small">先選圖的種類。</div>`}</div><p class="small muted">改了標題或軸名稱，按「更新圖」就會看到。</p><div class="row"><button class="btn sm" data-act="tool" data-op="redraw">更新圖</button></div>`;
-      h += `<div class="rs-f" style="margin-top:10px"><label class="lab">3. 對照自己的圖，做到的打勾</label><div class="stack">${CHECKS.map((c, i) => `<button class="btn ghost" style="text-align:left" data-act="tool" data-op="chk" data-v="${i}" aria-pressed="${!!v.checks[i]}" ${ed ? "" : "disabled"}>${v.checks[i] ? "☑" : "☐"} ${esc(c)}</button>`).join("")}</div></div>`;
+      h += `<div class="rs-f" style="margin-top:10px"><label class="lab" id="${fid(p, "chk")}-lab">3. 對照自己的圖，做到的打勾</label><div class="stack" role="group" aria-labelledby="${fid(p, "chk")}-lab">${CHECKS.map((c, i) => `<button class="btn ghost" style="text-align:left" data-act="tool" data-op="chk" data-v="${i}" aria-pressed="${!!v.checks[i]}" ${ed ? "" : "disabled"}>${v.checks[i] ? "☑" : "☐"} ${esc(c)}</button>`).join("")}</div></div>`;
       h += `<div class="row"><button class="btn primary" data-act="tool" data-op="send" ${ed ? "" : "disabled"}>送出</button>${api.statusBox(p)}</div>`;
       return h + waitNote(p, api);
     },
@@ -651,6 +664,7 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
     screenMount: fitScreen,
     controls(p) { return pdfCtl(p); },
     teacherClick(p, el, api) { commonTeacherClick(p, el, api); },
+    detail: sumHTML,
     summary(p, d) { return d && d.type ? `${d.type === "line" ? "折線圖" : "長條圖"}｜${d.title || ""}｜橫軸 ${d.x || ""}｜縱軸 ${d.y || ""}｜檢查 ${(d.checks || []).filter(Boolean).length}/5｜理由：${d.why || ""}` : ""; },
     demo(p, { g }) { return { type: "line", why: "迴紋針數量有大小順序", title: "迴紋針數量對紙飛機飛行距離的影響", x: "迴紋針數量（個）", y: "平均飛行距離（公分）", checks: [true, true, true, true, false], snap: { conds: ["0 個", "1 個", "2 個", "3 個"], means: [352 + g * 3, 408, 377, 301], ns: [5, 5, 5, 5], unit: "公分" } }; }
   });
@@ -672,7 +686,7 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
       h += `<p class="rs-now" style="font-size:1.2rem">現在報告：第 ${esc(now)} 組</p>`;
       h += `<div class="rs-f"><label class="lab" for="${fid(p, "good")}">一個具體的優點</label><input id="${fid(p, "good")}" type="text" maxlength="80" data-fb="good" placeholder="寫看得到、聽得到的事，不寫「很好」" value="${esc(o.good || "")}" ${ed ? "" : "disabled"}></div>`;
       h += `<div class="rs-f"><label class="lab" for="${fid(p, "ask")}">一個想問他們的問題</label><input id="${fid(p, "ask")}" type="text" maxlength="80" data-fb="ask" value="${esc(o.ask || "")}" ${ed ? "" : "disabled"}></div>`;
-      if (p.rubric) h += p.rubric.map((r, i) => `<div class="rs-f"><label class="lab">${esc(r)}</label><div class="pillset">${[1, 2, 3, 4].map(n => `<button data-act="tool" data-op="rub" data-i="${i}" data-v="${n}" aria-pressed="${(o.r || [])[i] === n}" ${ed ? "" : "disabled"}>${n}</button>`).join("")}<span class="small muted">1 還沒做到　4 做得很清楚</span></div></div>`).join("");
+      if (p.rubric) h += p.rubric.map((r, i) => `<div class="rs-f"><label class="lab" id="${fid(p, "rub", i)}-lab">${esc(r)}</label><div class="pillset" role="group" aria-labelledby="${fid(p, "rub", i)}-lab">${[1, 2, 3, 4].map(n => `<button data-act="tool" data-op="rub" data-i="${i}" data-v="${n}" aria-pressed="${(o.r || [])[i] === n}" ${ed ? "" : "disabled"}>${n}</button>`).join("")}<span class="small muted">1 還沒做到　4 做得很清楚</span></div></div>`).join("");
       h += `<div class="row"><button class="btn primary" data-act="tool" data-op="send" ${ed ? "" : "disabled"}>送出給第 ${esc(now)} 組的回饋</button>${api.statusBox(p)}</div>`;
       const done = Object.keys(v).filter(g => has((v[g] || {}).good));
       if (done.length) h += `<p class="small muted">已經給過回饋的組：${done.map(esc).join("、")}</p>`;
@@ -705,7 +719,7 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
     progress(p, api) { const now = api.PS(p.id).now; if (!now) return `<p class="small muted">還沒有組上台。</p>`; const n = api.people(p.id).filter(r => has((((r.sent || r.data) || {})[now] || {}).good)).length; return `<p class="small">第 ${esc(now)} 組：已收到 ${n} 則回饋。</p>`; },
     dock(p, x, api) {
       const done = x.done || [];
-      return [`<span>上台</span>` + api.gids().map(g => `<button data-act="tool" data-op="now" data-g="${g}" aria-pressed="${String(x.now) === String(g)}">${g} 組${done.includes(String(g)) ? " ✓" : ""}</button>`).join(""),
+      return [{ name: "哪一組上台", html: `<span>上台</span>` + api.gids().map(g => `<button data-act="tool" data-op="now" data-g="${g}" aria-pressed="${String(x.now) === String(g)}">${g} 組${done.includes(String(g)) ? " ✓" : ""}</button>`).join("") },
         `<button data-act="tool" data-op="fb" ${x.now ? "" : "disabled"}>${x.showFb ? "投影回到這組的作答" : "收回饋並投影"}</button>`];
     },
     controls(p) {
@@ -717,6 +731,7 @@ body.screen .sc .rs-bar.wide { grid-template-columns: minmax(0, 1fr); gap: .3em;
       if (op === "now") { const g = String(el.dataset.g), cur = {}; (p.from || []).forEach(id => { cur[id] = grpData(api, id, g) || null; }); await api.patchState(s => { const x = api.pg(s, p.id); if (x.now && String(x.now) !== g) x.done = [...new Set([...(x.done || []), String(x.now)])]; x.now = g; x.cur = cur; x.showFb = false; }); }
       else if (op === "fb" && x0.now) { if (typeof refresh === "function") await refresh(); /* 先抓最新的回饋 */ const g = String(x0.now), list = api.people(p.id).filter(r => !r.hidden).map(r => ((r.sent || r.data) || {})[g]).filter(o => o && has(o.good)).map(o => ({ good: o.good, ask: o.ask, r: o.r })); await api.patchState(s => { const x = api.pg(s, p.id); x.fbs = x.fbs || {}; x.fbs[g] = list; x.showFb = !x.showFb; }); }
     },
+    detail: sumHTML,
     summary(p, d) { return d ? Object.entries(d).map(([g, o]) => `第${g}組 優:${o.good || ""} 問:${o.ask || ""}${o.r ? " 分:" + o.r.join("/") : ""}`).join("；") : ""; },
     demo(p, { state }) { const now = state && state.pages && state.pages[p.id] && state.pages[p.id].now || 1; return { [now]: { good: "圖的標題很清楚", ask: "第三次為什麼特別低？", r: [3, 4, 3] } }; }
   });

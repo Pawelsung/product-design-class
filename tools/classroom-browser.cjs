@@ -1,9 +1,11 @@
-// 從專案根目錄執行 node tools/classroom-browser.cjs。需本機 Chrome 及可由 Node 載入的 Playwright。
+// 執行 node tools/classroom-browser.cjs（先 npm ci，還要有本機的 Chrome）。
 // 所有網路請求都由測試攔截，使用虛構資料，不連線至實際課堂。
-const { chromium } = require("playwright"),
-  assert = require("node:assert/strict");
+const { launch } = require("./helpers/playwright.cjs"),
+  assert = require("node:assert/strict"),
+  nodePath = require("node:path");
+const ROOT = nodePath.resolve(__dirname, "..");
 (async () => {
-  const browser = await chromium.launch({ channel: "chrome" });
+  const browser = await launch();
   try {
     await Promise.all(
       [
@@ -27,7 +29,8 @@ const { chromium } = require("playwright"),
           cards = false,
           draw = 0,
           sent = null,
-          save = 0;
+          failed = 0,
+          sends = 0;
         let sort = false,
           requests = [];
         const session = () => ({
@@ -58,7 +61,7 @@ const { chromium } = require("playwright"),
         await ctx.route("**/*", async (r) => {
           const u = new URL(r.request().url()),
             path = u.pathname;
-          if (u.host === "class.test") return r.fulfill({ path: "." + path });
+          if (u.host === "class.test") return r.fulfill({ path: nodePath.join(ROOT, path) });
           if (!path.includes("/rpc/")) return r.abort();
           const fn = path.split("/").pop(),
             args = r.request().postDataJSON();
@@ -80,8 +83,12 @@ const { chromium } = require("playwright"),
                     : [],
             };
           if (fn === "lesson_save") {
-            save++;
-            if (!args.p_send) return r.abort();
+            // 草稿一律存不上去（像斷線），只有按「送出」的那一次會成功
+            if (!args.p_send) {
+              failed++;
+              return r.abort();
+            }
+            sends++;
             sent = args.p_value;
           }
           if (fn === "lesson_sort_submit") {
@@ -99,9 +106,12 @@ const { chromium } = require("playwright"),
         await p.locator("#seat-in").press("Enter");
         const box = p.locator("textarea");
         await box.fill("新稿測試");
-        await p.getByText(/網路不穩/).waitFor();
+        // 存不上去的草稿留在這台：題目下面的狀態會說（#netbar 也有類似的字，但平常是藏起來的，所以指定 .dirty）
+        const local = p.locator(".dirty", { hasText: /先存在這台|草稿還沒同步/ });
+        await local.waitFor();
+        assert.ok(failed >= 1);
         await p.reload();
-        await p.getByText(/尚未同步/).waitFor();
+        await local.waitFor();
         assert.equal(await box.inputValue(), "新稿測試");
         await box.focus();
         closed = true;
@@ -112,7 +122,8 @@ const { chromium } = require("playwright"),
         await p.locator("[data-act=send]").click();
         await p.locator(".sent").waitFor();
         assert.equal(sent.text, "新稿測試");
-        assert.equal(save, 2);
+        // 草稿會自動補送，次數不一定；按一次送出只能送一次
+        assert.equal(sends, 1);
         const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
         assert.ok(await fits());
         {
@@ -148,11 +159,14 @@ const { chromium } = require("playwright"),
         assert.ok(await fits());
         assert.equal(draw, 2);
         assert.deepEqual(errors, []);
-        console.log(width, height, "PASS", { save, draw, sortRequests: requests.length });
+        console.log(width, height, "PASS", { failed, sends, draw, sortRequests: requests.length });
         await ctx.close();
       }),
     );
   } finally {
     await browser.close();
   }
-})();
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

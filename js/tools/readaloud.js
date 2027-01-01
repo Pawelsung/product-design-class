@@ -32,7 +32,7 @@
     return `<div class="ra-rec">
       ${on ? `<button class="btn ra-stop" data-act="tool" data-op="recstop" data-k="${esc(key)}">⏹ ${TT.bi("Stop", "停止錄音")}</button><span class="ra-dot">● 錄音中 Recording…</span>`
         : `<button class="btn" data-act="tool" data-op="rec" data-k="${esc(key)}" ${open && !recKey ? "" : "disabled"}>🎤 ${TT.bi(url ? "Record again" : "Record", url ? "再錄一次" : "錄自己念")}</button>`}
-      ${url && !on ? `<audio class="ra-audio" controls src="${esc(url)}"></audio>` : ""}
+      ${url && !on ? `<audio class="ra-audio" controls aria-label="我的錄音" src="${esc(url)}"></audio>` : ""}
     </div>`;
   }
 
@@ -44,7 +44,7 @@
       const sen = list[g.cur]; if (!sen) return "";
       const st = senState(p, sen.id), seat = String(api.S.seat || 0);
       const full = st.used.length >= sen.tiles.length || (done.includes(sen.id) && !st.redo);
-      const tabs = `<div class="ra-tabs">${list.map((s, i) => `<button data-act="tool" data-op="go" data-i="${i}" aria-pressed="${i === g.cur}">${done.includes(s.id) ? "✓" : i + 1}</button>`).join("")}<span class="small muted">完成 ${done.length} / ${list.length} 句</span></div>`;
+      const tabs = `<div class="ra-tabs" role="group" aria-label="選一句">${list.map((s, i) => `<button data-act="tool" data-op="go" data-i="${i}" aria-pressed="${i === g.cur}" aria-label="第 ${i + 1} 句${done.includes(s.id) ? "，已完成" : ""}">${done.includes(s.id) ? "✓" : i + 1}</button>`).join("")}<span class="small muted">完成 ${done.length} / ${list.length} 句</span></div>`;
       const placed = full ? sen.tiles : st.used.map(k => sen.tiles[k]);
       const line = `<div class="ra-line ${full ? "full" : ""}">${placed.map(t => `<span class="ra-tile on">${esc(t)}</span>`).join("")}${full ? "" : sen.tiles.slice(placed.length).map(() => `<span class="ra-slot"></span>`).join("")}</div>`;
       let body;
@@ -145,6 +145,10 @@
       done.forEach(id => { tries[id] = Math.random() < .6 ? 0 : 1 + Math.floor(Math.random() * 3); });
       return { done, tries };
     },
+    /* 排句子沒有對錯分數（點錯不扣分），有沒有完成看「已交」就好 */
+    score() { return null; },
+    /* 老師給的組別朗讀分沒有滿分，不能混進得分率：另外列一欄，不加進合計。這一組還沒有分數就回 null */
+    scoreExtra(p, { x, g }) { const l = (x.scores || {})[g] || []; return l.length ? { label: "口說加分", value: groupTotal(l) } : null; },
     summary(p, d) {
       const done = d.done || [], total = (p.sentences || []).length;
       if (!done.length) return "";

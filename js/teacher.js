@@ -30,7 +30,8 @@ const T = {
 const app = document.getElementById("app");
 if (T.mode === "screen") document.body.classList.add("screen");
 
-const STUDENT_URL = () => new URL("index.html", location.href).href.split("?")[0];
+// 備課試上（try.html，window.TRY 由 js/try.js 設定）的學生頁是另一張網頁，不會連到正式的學生頁
+const STUDENT_URL = () => new URL(window.TRY ? "try-student.html" : "index.html", location.href).href.split("?")[0];
 const L = () => LESSONS[T.session.lesson];
 const st = () => T.session.state || {};
 /* 老師臨時開的畫板（state.sketch，見 js/sketch-wall.js 的 SKWALL.live）：開著的時候「現在這一頁」就是那張畫板，
@@ -59,7 +60,47 @@ async function boot() {
   if (!T.token) { T.phase = "login"; render(); return; }
   loadCourseNames();
   if (T.sid) { T.phase = T.mode; render(true); await refresh(true); return; }
+  if (T.mode === "screen") { await waitForClass(); return; }
   await loadSessions();
+}
+/* 投影網址沒帶課堂編號（教室電腦的書籤）：停在「等老師開課」，每隔幾秒查一次課堂清單。
+   今天開的、還在上的課堂剛好一堂就自己進去；不只一堂就列出來讓人點，不亂選。
+   帶了課堂編號（?s=）不會走到這裡。 */
+const WAIT_MS = 6000;
+let waitT = null;
+const waitingClasses = list => list.filter(s => s && s.id && s.active && CM.sameDay(s)).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+const screenLink = id => "?s=" + encodeURIComponent(id) + "&mode=screen";
+async function waitForClass() {
+  const token = T.token;
+  clearTimeout(waitT); waitT = null;
+  if (!token || T.sid || T.mode !== "screen") return;
+  if (T.phase !== "wait") { T.phase = "wait"; T.waiting = []; T.net = true; render(true); }
+  const r = await rpc("lesson_teacher_sessions", { p_token: token }).catch(() => null);
+  if (token !== T.token || T.phase !== "wait") return;
+  if (r && r.error === "TEACHER_AUTH") { logout(); return; }
+  T.net = Array.isArray(r);
+  if (T.net) {
+    const live = waitingClasses(r);
+    // 用 replace：按瀏覽器「上一頁」不會回到等待畫面又被帶進來
+    if (live.length === 1) { location.replace(screenLink(live[0].id)); return; }
+    T.waiting = live;
+  }
+  render();
+  waitT = setTimeout(waitForClass, document.hidden ? WAIT_MS * 3 : WAIT_MS);
+}
+function waitView() {
+  const live = T.waiting || [];
+  const side = live.length
+    ? `<div class="cv-agenda"><b>點要投影的那一堂</b><div class="t-list" style="display:grid;gap:.5em;margin-top:.5em">${live.map(s => `<a class="btn block" href="${screenLink(s.id)}" style="text-decoration:none">${esc(s.label)}　${esc(lessonFull(s.lesson))}　${fmtClock(Date.parse(s.created_at))} 開的</a>`).join("")}</div></div>`
+    : `<div class="cv-agenda"><b>怎麼開始</b><ol><li>老師在自己的手機或電腦開課</li><li>這裡會自己換成那堂課的投影，不用再點</li></ol></div>`;
+  return `<div class="sc sc-cover">
+    <div class="cv-row"><span class="cv-chip">${SITE_NAME}</span><span class="cv-date">${todayZh()}</span></div>
+    <div class="cv-main">
+      <div class="cv-left"><h1 class="cv-title">等老師開課</h1><div class="cv-meta">${live.length ? `今天有 ${live.length} 堂課還沒結束，請點右邊要投影的那一堂。` : "還沒有今天開的課堂。"}</div></div>
+      <div class="cv-right">${side}<a class="btn ghost" href="${esc(location.pathname)}" style="text-decoration:none">看全部課堂</a></div>
+    </div>
+  </div>
+  <div class="sc-overlay err" id="netbar" ${T.net ? "hidden" : ""}>網路中斷，重新連線中…</div>`;
 }
 async function loadSessions() {
   const token = T.token;
@@ -155,7 +196,8 @@ async function refresh(withPrivate) {
   clearTimeout(pollT); pollT = null;
   const seq = ++pollSeq;
   // 離開提醒（js/focus.js）另外抓，不等它：它慢或失敗都不影響換頁和作答進度
-  rpc("lesson_teacher_focus", { p_token: token, p_id: sid }).then(f => { if (!canPoll(token, sid) || !T.session) return; FocusTeacher.apply(f); render(); });
+  // 不用每次輪詢都抓：控制台約 3 秒一次、投影約 5 秒一次，上一趟還沒回來就不再發（FocusTeacher.poll）
+  FocusTeacher.poll(token, sid);
   // 老師限定的內容每 15 次輪詢重抓一次：在手機改完筆記，教室電腦也會跟上
   const r = await teacherSnapshot({ p_token: token, p_id: sid, p_with_private: !!withPrivate || !T.priv || ++pollN % 15 === 0 }, seq);
   if (seq !== pollSeq || !canPoll(token, sid)) return;
@@ -280,7 +322,18 @@ async function fillMissingReps() {
 /* 這一頁進行到哪個階段：開放、收票、公布、手套第幾輪、重設過幾次 */
 const pageStage = x => JSON.stringify([!!x.open, !!x.ended, !!x.published, x.round, x.phase, x.resetAt]);
 // more(s)：要和狀態一起存的分組、代表、人數（改出缺席用），同一次寫入，不會只存到一半
+/* 上一個動作還在送出時老師又按了：出一行短提示，不要靜靜地沒反應。
+   只在老師剛按過（tapAt）才出，輪詢或自動動作不出；3 秒內不重複，連按也不會洗版。 */
+let tapAt = 0, busyHintAt = 0;
+function busyHint() {
+  const now = Date.now();
+  // 投影畫面不出這種提示：那是對老師說的話，不給全班看
+  if (T.mode === "screen" || now - tapAt > 1500 || now - busyHintAt < 3000) return;
+  busyHintAt = now; toast("上一個動作還在送出，請稍等");
+}
+const WRITE_MS = 7000; // 老師按鈕的寫入等這麼久就算逾時（一般查詢是 12 秒）
 async function patchState(fn, more) {
+  if (T.busy) busyHint();
   if (T.busy || !T.session) return false;
   const { token, sid } = T, page = curP().id, before = pageStage(PS(page));
   T.busy = true; document.body.classList.add("busy");
@@ -292,8 +345,28 @@ async function patchState(fn, more) {
       s.pages = s.pages || {};
       fn(s);
       const extra = more ? more(s) : null;
-      const r = await rpc("lesson_teacher_update", Object.assign({ p_token: token, p_id: sid, p_rev: T.session.rev, p_state: s }, extra));
+      const sentRev = T.session.rev;
+      const args = Object.assign({ p_token: token, p_id: sid, p_rev: sentRev, p_state: s }, extra);
+      let r = await rpc("lesson_teacher_update", args, WRITE_MS);
       if (!canPoll(token, sid) || !T.session) return false;
+      if (r && r.error === "NETWORK") {
+        // 連線斷掉或逾時：不知道有沒有送到。把「一模一樣的那一筆」（同一個版號、同一份內容）再送一次：
+        // 伺服器只收版號對得上的寫入，前一筆若已經送到（或晚一點才到），這一筆會被擋下來，不會做兩次。
+        // 不能重新算一次再送：「加 30 秒」「下一步」重算會變成做兩次。
+        r = await rpc("lesson_teacher_update", args, WRITE_MS);
+        if (!canPoll(token, sid) || !T.session) return false;
+        if (r && !r.ok) {
+          // 被擋下來（多半是前一筆其實送到了）或還是連不上：重抓課堂狀態，內容已經是要寫的那一份就算成功
+          for (let k = 0; k < 2; k++) {
+            await refresh();
+            if (!canPoll(token, sid) || !T.session) return false;
+            if (same(T.session.state, s)) { render(true); return true; }
+            if (T.session.rev !== sentRev) break; // 已經拿到新的狀態，而且不是我們要寫的
+          }
+          toast(r.error === "CONFLICT" ? "課堂狀態已更新，請確認後再操作" : "沒有成功，請再按一次（" + (r.error || "網路") + "）");
+          return false;
+        }
+      }
       if (r && r.ok) {
         if (!(r.rev < T.session.rev)) {
           T.session.state = s; T.session.rev = r.rev;
@@ -328,20 +401,37 @@ function gloveOpShown(x, round, g, seats) {
 }
 /* 收起結果或重新開放作答：公布時寫進課堂狀態的答案也要拿掉，不然學生平板還讀得到 */
 function clearAnswer(x) { delete x.answer; delete x.answers; delete x.why; }
+/* 留著補交的頁（規則在 js/makeup.js）：open 不動，記 late 和老師第一次離開的時間 lateAt，之後才送出的算補交 */
+function keepLate(s, id) { const x = pg(s, id); x.late = true; x.lateAt = x.lateAt || Clock.now(); }
+// 收卷：不再是補交中，但 lateAt 留著，之後公布、下載 CSV 還分得出誰是補交
+function endPage(x) { x.open = false; x.ended = true; delete x.late; }
+/* 換頁要改的狀態，act.go 和 act.goLate 共用 */
+function goState(s, id) {
+  if (s.sketch && sketchOn()) SKWALL.live.adhocClose(s); // 換頁就收掉臨時畫板
+  const from = pageById(T.session.lesson, s.page);
+  if (!s.classStart && from && from.type === "login" && id !== s.page) s.classStart = Clock.now();
+  // 2-8 這種標 linger 的頁離開時不問，本來就留著補交；在這裡記時間，從哪一顆按鈕離開都記得到
+  if (makeupOn("late") && from && from.linger && id !== s.page && pg(s, from.id).open) keepLate(s, from.id);
+  s.page = id;
+  if (s.pages && s.pages[id]) { delete s.pages[id].pager; /* 換到新的一頁，投影回到自動翻頁 */ delete s.pages[id].late; /* 翻回補交中的頁，全班又一起作答了 */ }
+  if (makeupOn("pass")) { const x = pg(s, id); x.at = x.at || Clock.now(); } // 教過哪些頁：課後頁只列教過的
+  // 進到手套挑戰帶入頁（或直接跳到 2-2）就先指定第一輪操作者，學生平板馬上看得到
+  if ((id === "2-2p" || id === "2-2") && pageById(T.session.lesson, "2-2")) { const x = pg(s, "2-2"); if (!x.round || x.round === 1) fillGloveOps(x, 1); }
+}
 const act = {
   // 從「上課前」頁按下一頁時，若還沒開始計時就自動開始
   // endId：先把那一頁收卷再換頁，同一次寫入，學生不會看到兩頁同時開放
-  go: (id, endId) => patchState(s => { if (endId) Object.assign(pg(s, endId), { open: false, ended: true }); if (s.sketch && sketchOn()) SKWALL.live.adhocClose(s); /* 換頁就收掉臨時畫板 */ const from = pageById(T.session.lesson, s.page); if (!s.classStart && from && from.type === "login" && id !== s.page) s.classStart = Clock.now(); s.page = id; if (s.pages && s.pages[id]) delete s.pages[id].pager; /* 換到新的一頁，投影回到自動翻頁 */
-    // 進到手套挑戰帶入頁（或直接跳到 2-2）就先指定第一輪操作者，學生平板馬上看得到
-    if ((id === "2-2p" || id === "2-2") && pageById(T.session.lesson, "2-2")) { const x = pg(s, "2-2"); if (!x.round || x.round === 1) fillGloveOps(x, 1); } }),
+  go: (id, endId) => patchState(s => { if (endId) endPage(pg(s, endId)); goState(s, id); }),
+  // 換頁，但 from 那一頁留著讓沒交的人補交
+  goLate: (id, from) => patchState(s => { keepLate(s, from); goState(s, id); }),
   open: id => patchState(s => { const x = pg(s, id); x.open = true; x.ended = false; x.openedAt = x.openedAt || Clock.now(); }),
-  end: id => patchState(s => { const x = pg(s, id); x.open = false; x.ended = true; }),
-  reopen: id => patchState(s => { const x = pg(s, id), tool = toolOf(curP()); x.open = true; x.ended = false; if (!(tool && tool.reopenKeepsPublished)) { x.published = false; clearAnswer(x); } x.openedAt = x.openedAt || Clock.now(); }),
+  end: id => patchState(s => endPage(pg(s, id))),
+  reopen: id => patchState(s => { const x = pg(s, id), tool = toolOf(curP()); x.open = true; x.ended = false; if (!(tool && tool.reopenKeepsPublished)) { x.published = false; clearAnswer(x); } x.openedAt = x.openedAt || Clock.now(); delete x.late; delete x.lateAt; }),
   publish: id => patchState(s => {
     const x = pg(s, id); if (id === "2-2" && !x.published && !gloveCanPublish(x)) return;
     if (!x.published && (x.open || !x.ended)) return; // 還在作答就不能公布：先按「結束作答」
     if (x.published) clearAnswer(x);
-    x.published = !x.published; if (x.published) { x.open = false; x.ended = true; }
+    x.published = !x.published; if (x.published) endPage(x);
     // 有標準答案的頁（1-6 投票、1-7 判斷）：答案平時放在老師限定資料，按公布才寫進課堂狀態，學生和投影才看得到
     const key = privGet(T.priv, T.session.lesson, id), type = pageById(T.session.lesson, id).type;
     if (x.published && key && key.answer && type === "vote") { x.answer = key.answer; x.why = key.why || ""; }
@@ -384,7 +474,17 @@ const TAPI = {
   get isScreen() { return T.mode === "screen"; }
 };
 /* ---------- 畫面 ---------- */
-function isTyping() { const a = document.activeElement; return a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && /text|number|password/.test(a.type)) || a.tagName === "SELECT"); }
+/* 下拉選單：只有「正在選」的那幾秒才算（重畫會把展開的選單關掉）。選完之後游標還停在上面，不能讓整個控制台一直不更新。 */
+let selectAt = 0;
+const SELECT_MS = 8000;
+["pointerdown", "keydown", "focusin"].forEach(type => document.addEventListener(type, e => { if (e.target && e.target.tagName === "SELECT") selectAt = Date.now(); }, true));
+document.addEventListener("change", e => { if (e.target && e.target.tagName === "SELECT") selectAt = 0; }, true);
+function isTyping() {
+  const a = document.activeElement;
+  if (!a) return false;
+  if (a.tagName === "SELECT") return Date.now() - selectAt < SELECT_MS;
+  return a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && /text|number|password/.test(a.type));
+}
 let lastHTML = "";
 /* 工具自己管的畫面（例如畫板的作品牆，不能每秒整塊重畫）：每次重畫或輪詢之後叫工具的 live()，讓它把那一塊接回去、餵新資料 */
 function toolLive() {
@@ -415,7 +515,7 @@ function renderMain(force) {
   // 正在改提詞或便條時，別的裝置換頁也先不重畫，打到一半的字才不會不見
   if (!force && (isTyping() || T.sheet === "notes" || (changed && (T.noteEdit || T.memoEdit)))) { renderLive(); return; }
   if (changed) Object.assign(T, { viewKey: key, cue: 0, sheet: null, jumpTo: null, noteEdit: null, memoEdit: null });
-  const html = T.phase === "login" ? loginView() : T.phase === "sessions" ? sessionsView() : consoleView();
+  const html = T.phase === "login" ? loginView() : T.phase === "wait" ? waitView() : T.phase === "sessions" ? sessionsView() : consoleView();
   if (html === lastHTML && !force) { renderLive(); return; }
   const a = document.activeElement, id = a && a.id;
   const btnAt = !force && !changed && a && a.tagName === "BUTTON" ? [...app.querySelectorAll("button")].indexOf(a) : -1;
@@ -483,11 +583,43 @@ function renderPace() {
 setInterval(renderLive, 500);
 function toast(msg) { const d = document.createElement("div"); d.className = "toast"; d.setAttribute("role", "status"); d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
 const dis = ok => ok ? "" : "disabled";
+/* ---------- 再按一次確定 ----------
+   待確認的動作記在 T.confirm（{ key, until }），不記在按鈕上：畫面每秒可能整塊重畫，按鈕會被換成新的，
+   記在按鈕上的話學生一交卷、一登入，老師的第一下就白按了。畫按鈕時用 confirmLabel() 決定文字，
+   按下去時用 askTwice() 比對。換了分頁（重設這一頁、提詞、便條還要同一頁）就不算數。 */
+const CONFIRM_MS = 4000;
+const CONFIRM_TEXT = { nextfrom: "再按一次確定", archive: "再按一次確定", resetpage: "再按一次確定", resetall: "再按一次確定",
+  rerole: "再按一次確定重排", close: "再按一次確定結束", notereset: "再按一次確定還原", memodel: "再按一次確定刪除", lateend: "再按一次確定收件" };
+function confirmKey(a, id) {
+  const inClass = T.phase === "console" && !!T.session;
+  return [a, id || "", inClass ? T.sid : "", inClass ? T.tab : "", inClass && ["resetpage", "notereset", "memodel"].includes(a) ? curP().id : ""].join("|");
+}
+const confirmOn = (a, id) => !!T.confirm && T.confirm.key === confirmKey(a, id) && Date.now() < T.confirm.until;
+// normal：平常的按鈕文字（已經 esc 過的）
+const confirmLabel = (a, id, normal) => confirmOn(a, id) ? CONFIRM_TEXT[a] : normal;
+/* 第一下：記下來、按鈕改成「再按一次確定…」，回傳 true（呼叫的地方就先不做）；4 秒內同一顆再按一下回傳 false，可以做了。
+   逾時不靠 clearTimeout：每次第一下都是一個新的 T.confirm 物件，計時器醒來時只認自己那一個。 */
+function askTwice(t) {
+  const a = t.dataset.act, id = t.dataset.id;
+  if (confirmOn(a, id)) { T.confirm = null; return false; }
+  const old = t.textContent, armed = CONFIRM_TEXT[a];
+  const mine = T.confirm = { key: confirmKey(a, id), until: Date.now() + CONFIRM_MS };
+  t.textContent = armed;
+  setTimeout(() => {
+    if (T.confirm !== mine) return; // 已經按了第二下，或改按別顆
+    T.confirm = null;
+    // 這一顆（或重畫後換上來的那一顆）改回原本的字
+    if (t.textContent === armed) t.textContent = old;
+    app.querySelectorAll(`[data-act="${a}"]`).forEach(el => { if ((el.dataset.id || "") === (id || "") && el.textContent === armed) el.textContent = old; });
+    render();
+  }, CONFIRM_MS);
+  return true;
+}
 
 /* 登入與課堂清單 */
 function loginView() {
   return `<div class="t-wrap" style="padding-top:40px"><h1>老師登入</h1><p class="muted">${SITE_NAME}｜${SITE_NAME_EN}</p>
-    <input type="password" inputmode="numeric" id="pin" data-bind="pin" placeholder="老師 PIN" autocomplete="current-password">
+    <input type="password" inputmode="numeric" id="pin" data-bind="pin" aria-label="老師 PIN" placeholder="老師 PIN" autocomplete="current-password">
     <label class="row small"><input type="checkbox" data-bind="sharedpc" ${T.sharedPc ? "checked" : ""}> 這是教室公用電腦（關掉瀏覽器就自動登出）</label>
     ${T.msg ? `<div class="banner bad">${esc(T.msg)}</div>` : ""}
     <button class="btn primary block" data-act="login">登入</button></div>`;
@@ -498,14 +630,18 @@ function sessionsView() {
   if (T.work && WorkDesk.S) return h + WorkDesk.view() + `</div>`;
   if (T.weakPin) h += `<div class="banner wait" style="margin-bottom:12px">目前的 PIN 不到 8 碼，比較好猜。請進任一堂課的「登入」分頁，在「更改老師 PIN」改成 8 碼以上。</div>`;
   h += CM.tiles();
-  h += `<section class="t-sec"><h3>最近的課堂</h3><div class="t-list">${T.sessions.length ? T.sessions.map(s => `<div class="it"><span><b class="mono">${s.code}</b>　${esc(lessonFull(s.lesson))}　${esc(s.label)}<br><span class="small muted">${new Date(s.created_at).toLocaleString("zh-TW")}${s.active ? "" : "・已結束"}</span></span><span class="row">${nextFromList(s)}<a class="btn sm" href="?s=${s.id}">控制台</a><a class="btn sm ghost" href="?s=${s.id}&mode=screen" target="_blank" rel="opener">投影</a><button class="btn sm ghost" data-act="archive" data-id="${s.id}">移除</button></span></div>`).join("") : `<p class="muted small">還沒有課堂。</p>`}</div></section>`;
+  if (TRY_ENTRY && !window.TRY) h += tryEntry();
+  h += `<section class="t-sec"><h3>最近的課堂</h3><div class="t-list">${T.sessions.length ? T.sessions.map(s => `<div class="it"><span><b class="mono">${s.code}</b>　${esc(lessonFull(s.lesson))}　${esc(s.label)}<br><span class="small muted">${new Date(s.created_at).toLocaleString("zh-TW")}${s.active ? "" : "・已結束"}</span></span><span class="row">${nextFromList(s)}<a class="btn sm" href="?s=${s.id}">控制台</a><a class="btn sm ghost" href="?s=${s.id}&mode=screen" target="_blank" rel="opener">投影</a><button class="btn sm ghost" data-act="archive" data-id="${s.id}">${confirmLabel("archive", s.id, "移除")}</button></span></div>`).join("") : `<p class="muted small">還沒有課堂。</p>`}</div></section>`;
   return h + `</div>`;
 }
+/* 「備課試上」入口（開關是 js/common.js 的 TRY_ENTRY）。畫面上排在「我的班級」上面；
+   程式裡放在後面再用 order 提上來，因為大標的樣式只給 .t-wrap 的第一個區塊。 */
+function tryEntry() { return `<a class="btn ghost" href="try.html" style="order:-1;text-decoration:none">備課試上</a>`; }
 /* 最近的課堂：隔週接著上從這裡按。沒有班級代號的舊課、最後一節、同一班已經有更新的下一節，都不出現 */
 function nextFromList(s) {
   const n = nextLessonOf(s.lesson), label = nextPeriodLabel(s.lesson);
   if (!s.classKey || !label || T.sessions.some(o => o.lesson === n && CM.sameClass(o, { id: s.profileId, classKey: s.classKey }) && new Date(o.created_at) > new Date(s.created_at))) return "";
-  return `<button class="btn sm" data-act="nextfrom" data-id="${s.id}" ${dis(!CM.launching)}>${CM.launching && T.nextFrom === s.id ? "準備中…" : `接著上${esc(label)}`}</button>`;
+  return `<button class="btn sm" data-act="nextfrom" data-id="${s.id}" ${dis(!CM.launching)}>${CM.launching && T.nextFrom === s.id ? "準備中…" : confirmLabel("nextfrom", s.id, `接著上${esc(label)}`)}</button>`;
 }
 function parseRoster(text, seats) {
   const allowed = Array.isArray(seats) ? seats : Array.from({length: seats}, (_,i)=>i+1);
@@ -527,7 +663,7 @@ function rosterText(map) { return Object.values(groupSeats(map)).map(a => a.join
 
 /* ---------- 控制台 ---------- */
 function tabs() {
-  return `<div class="t-tabs">${[["class", "上課"], ["groups", "分組"], ["login", "登入"], ["data", "資料"]].map(([k, l]) => `<button data-act="tab" data-v="${k}" aria-pressed="${T.tab === k}">${l}</button>`).join("")}</div>`;
+  return `<div class="t-tabs" role="group" aria-label="控制台分頁">${[["class", "上課"], ["groups", "分組"], ["login", "登入"], ["data", "資料"]].map(([k, l]) => `<button data-act="tab" data-v="${k}" aria-pressed="${T.tab === k}">${l}</button>`).join("")}</div>`;
 }
 function consoleView() {
   if (!T.session) return `<div class="t-wrap"><p class="muted" role="status">${T.net ? "連線中…" : "網路中斷，重新連線中…"}</p></div>`;
@@ -652,7 +788,7 @@ function classTab(p) {
   if (st().classStart || !classEnded()) h += `<details class="nb-extra" id="d-clock"><summary>上課計時${st().classStart ? `（${fmtClock(st().classStart)} 開始）` : "（還沒開始）"}</summary><div class="stack">${st().classStart
     ? `<p class="small">按錯或要重來時可以重新計時。</p><div class="row"><button class="btn" data-act="classstart" data-v="1">從現在重新計時</button><button class="btn ghost" data-act="classstart" data-v="0">停止計時</button></div>`
     : `<button class="btn" data-act="classstart" data-v="1">開始上課計時</button><p class="small">從「上課前」按下一頁也會自動開始。</p>`}</div></details>`;
-  if (answerable(p) && !p.adhoc) h += `<details class="nb-extra" id="d-reset-${p.id}"><summary>重設這一頁</summary><div class="stack"><p class="small">清空這一頁所有作答${p.type === "sort" ? "和搶答次數" : ""}，頁面回到「還沒開始」。學生不用重新登入。</p><button class="btn stop" data-act="resetpage">重設 ${esc(p.id)}</button></div></details>`;
+  if (answerable(p) && !p.adhoc) h += `<details class="nb-extra" id="d-reset-${p.id}"><summary>重設這一頁</summary><div class="stack"><p class="small">清空這一頁所有作答${p.type === "sort" ? "和搶答次數" : ""}，頁面回到「還沒開始」。學生不用重新登入。</p><button class="btn stop" data-act="resetpage">${confirmLabel("resetpage", "", `重設 ${esc(p.id)}`)}</button></div></details>`;
   if (window.DEMO_TOOLS) h += DEMO_TOOLS.panel(p);
   if (p.linger && x.open && nextP) h += `<button class="btn nb-linger" data-act="go" data-v="${nextP.id}">保留補交並前往下一頁</button>`;
 
@@ -721,7 +857,7 @@ function sheetView(p, x, { main, spare, prevP, nextP, stats, vote, publish }) {
     title = "倒數計時";
     const win = /(\d+)\s*[–-]\s*(\d+)\s*分/.exec(p.time || ""), sug = win ? (+win[2] - +win[1]) * 60 : 0;
     body = `<div class="row"><b data-timer></b><button class="btn" data-act="extend" data-v="30">加 30 秒</button><button class="btn" data-act="extend" data-v="60">加 1 分</button></div>
-      <h3>重新設定</h3><div class="pillset">${[...new Set([sug, 30, 45, 60, 120, 180, 300, 360, 480].filter(Boolean))].map(v => `<button data-act="timer" data-v="${v}">${v < 60 ? v + " 秒" : v / 60 + " 分"}${v === sug ? "（本頁預估）" : ""}</button>`).join("")}<button data-act="timer" data-v="0">清除</button></div>`;
+      <h3>重新設定</h3><div class="pillset" role="group" aria-label="重新設定倒數時間">${[...new Set([sug, 30, 45, 60, 120, 180, 300, 360, 480].filter(Boolean))].map(v => `<button data-act="timer" data-v="${v}">${v < 60 ? v + " 秒" : v / 60 + " 分"}${v === sug ? "（本頁預估）" : ""}</button>`).join("")}<button data-act="timer" data-v="0">清除</button></div>`;
   } else if (T.sheet === "progress" || T.sheet === "end") {
     const ending = T.sheet === "end", tool = toolOf(p);
     title = ending ? (vote ? "確定結束投票？" : "確定結束作答？") : "班級進度";
@@ -742,8 +878,9 @@ function sheetView(p, x, { main, spare, prevP, nextP, stats, vote, publish }) {
   else if (T.sheet === "jump") {
     title = vote ? "投票中" : "作答中";
     const dest = L().pages.find(q => q.id === T.jumpTo);
-    body = `<p>請先結束本頁${vote ? "投票" : "作答"}。${stats.summary}，已收到的內容會保留${publish ? "，結果不會自動公布" : ""}。</p>
-      ${dest ? `<p>將前往 ${esc(dest.id)}　${esc(dest.title)}</p><button class="btn" data-act="endgo" data-v="${esc(dest.id)}">${vote ? "收票" : "收卷"}並換頁</button>` : ""}
+    const late = makeupOn("late") && lateAllowed(p, x);
+    body = `<p>${late ? "本頁還在" : "請先結束本頁"}${vote ? "投票" : "作答"}。${stats.summary}，已收到的內容會保留${publish ? "，結果不會自動公布" : ""}。</p>
+      ${dest ? `<p>將前往 ${esc(dest.id)}　${esc(dest.title)}</p><button class="btn" data-act="endgo" data-v="${esc(dest.id)}">${vote ? "收票" : "收卷"}並換頁</button>${late ? `<button class="btn" data-act="golate" data-v="${esc(dest.id)}">留著讓沒交的人補交，換到${dest === nextP ? "下一頁" : " " + esc(dest.id)}</button><p class="small">留著補交的頁，之後在「資料」分頁收件${publish ? "；收件後才能公布結果" : ""}。</p>` : ""}` : ""}
       <button class="btn primary" data-act="dismiss">留在本頁</button>`;
   }
   return `<dialog class="nb-sheet" aria-labelledby="sheet-title"><div class="nb-sheet-head"><h2 id="sheet-title">${title}</h2><button data-act="dismiss" aria-label="關閉">${nbIcon("close")}</button></div><div class="nb-body">${body}</div></dialog>`;
@@ -764,27 +901,28 @@ function gloveOpsTable(x, or) {
     <div class="t-list">${Object.keys(G).map(Number).sort((a, b) => a - b).map(g => { const cur = gloveOpShown(x, or, g, G[g]);
       return `<div class="it"><span><b>第 ${g} 組</b></span><span class="row" style="gap:6px">${on.includes(cur) ? "" : `<span class="chip warn">未登入</span>`}<select data-bind="gloveop" data-g="${g}" data-r="${or}" style="width:auto" aria-label="第 ${g} 組第${or === 1 ? "一" : "二"}輪操作者">${G[g].map(s => `<option value="${s}" ${cur === s ? "selected" : ""}>${s} 號${on.includes(s) ? "" : "（未登入）"}</option>`).join("")}</select></span></div>`; }).join("")}</div></div>`;
 }
-/* 底部主按鈕上面那一列：這一頁上課時會一直按的（揭曉、換圖、分段、放大某一組、上一步） */
+/* 底部主按鈕上面那一列：這一頁上課時會一直按的（揭曉、換圖、分段、放大某一組、上一步）。
+   rows 每一筆是 [這一列的名稱, 按鈕的 HTML]：名稱只給讀螢幕的軟體念，不會出現在畫面上 */
 function dockRow(p, x) {
   const b = (act, v, label, o = {}) => `<button data-act="${act}" data-v="${v}"${o.on === undefined ? "" : ` aria-pressed="${!!o.on}"`}${o.main ? ' class="main"' : ""}${o.off ? " disabled" : ""}${o.aria ? ` aria-label="${o.aria}"` : ""}>${label}</button>`;
-  const rows = [], sp = stepInfo(p, x), tool = toolOf(p);
-  if (p.kinTask) return `<div class="nb-acts">${b("step", (x.step || 0) - 1, "上一步", { off: !(x.step > 0) })}</div>`;
-  if (p.panels) rows.push(p.panels.map((l, i) => b("panel", i, esc(l), { on: (x.panel || 0) === i })).join(""));
-  if (p.revealImg) rows.push(b("reveal2", "", x.reveal2 ? "換回原本的圖" : "顯示" + esc(p.revealCaption)));
+  const rows = [], sp = stepInfo(p, x), tool = toolOf(p), row = ([name, html]) => `<div class="nb-acts" role="group" aria-label="${esc(name)}">${html}</div>`;
+  if (p.kinTask) return row(["案例的步驟", b("step", (x.step || 0) - 1, "上一步", { off: !(x.step > 0) })]);
+  if (p.panels) rows.push(["看圖的哪一格", p.panels.map((l, i) => b("panel", i, esc(l), { on: (x.panel || 0) === i })).join("")]);
+  if (p.revealImg) rows.push(["換圖", b("reveal2", "", x.reveal2 ? "換回原本的圖" : "顯示" + esc(p.revealCaption))]);
   if (sp) {
     let r = "";
     if (answerable(p) && sp.n < sp.total) r += b("step", sp.n + 1, `${sp.label}（${sp.n}/${sp.total}）`, { main: true });
     if (sp.n < sp.total && !p.slides && !(tool && tool.steps)) r += b("step", sp.total, "全部揭曉");
     if (sp.n) r += b("step", 0, tool && tool.steps ? "回到開頭" : "全部收回");
     if (tool && tool.steps) r = b("step", sp.n - 1, "上一步", { off: !sp.n }) + r;
-    if (r) rows.push(r);
+    if (r) rows.push(["投影的步驟", r]);
   }
-  if (p.type === "cards") rows.push(b("seg", 1, "第一段：抽角色卡", { on: (x.seg || 1) === 1 }) + b("seg", 2, "第二段：整理需求", { on: x.seg === 2 }));
-  if (p.type === "pickone" || p.type === "form") rows.push(`<span>放大</span>` + gids().map(g => b("focus", g, g + " 組", { on: x.focus === g, aria: `放大第 ${g} 組到投影，再按一次收回` })).join(""));
-  if (tool && tool.dock) { const r = tool.dock(p, x, TAPI); if (r) rows.push(...[].concat(r)); }
+  if (p.type === "cards") rows.push(["活動進行到第幾段", b("seg", 1, "第一段：抽角色卡", { on: (x.seg || 1) === 1 }) + b("seg", 2, "第二段：整理需求", { on: x.seg === 2 })]);
+  if (p.type === "pickone" || p.type === "form") rows.push(["放大哪一組到投影", `<span>放大</span>` + gids().map(g => b("focus", g, g + " 組", { on: x.focus === g, aria: `放大第 ${g} 組到投影，再按一次收回` })).join("")]);
+  if (tool && tool.dock) { const r = tool.dock(p, x, TAPI); if (r) rows.push(...[].concat(r).map(o => o.html ? [o.name, o.html] : ["這一頁的操作", o])); }
   // 投影有分頁時才出現（投影發現放不下會回報 paged，見 reportPaged）
-  if (x.paged) { const hold = !!(x.pager && x.pager.hold); rows.push(b("pager", -1, "‹ 往前翻", { aria: "投影往前翻一頁" }) + b("pager", hold ? "auto" : "hold", hold ? "繼續自動翻頁" : "暫停翻頁", { on: hold }) + b("pager", 1, "往後翻 ›", { aria: "投影往後翻一頁" })); }
-  return rows.map(r => `<div class="nb-acts">${r}</div>`).join("");
+  if (x.paged) { const hold = !!(x.pager && x.pager.hold); rows.push(["投影翻頁", b("pager", -1, "‹ 往前翻", { aria: "投影往前翻一頁" }) + b("pager", hold ? "auto" : "hold", hold ? "繼續自動翻頁" : "暫停翻頁", { on: hold }) + b("pager", 1, "往後翻 ›", { aria: "投影往後翻一頁" })]); }
+  return rows.map(row).join("");
 }
 function controls(p, x) {
   let h = "";
@@ -834,9 +972,9 @@ function canPick(p) { return p.type !== "login" && !!lessonV2(T.session.lesson);
 function pickBox(p, x) {
   const k = st().pick, on = k && k.page === p.id;
   let h = on ? `<h3>抽到：第 ${k.g} 組 ${k.seat} 號${k.help ? "（求救中）" : ""}</h3>` : "";
-  h += `<div class="pillset">${gids().map(g => `<button data-act="pick" data-g="${g}">第 ${g} 組</button>`).join("")}<button data-act="pick" data-g="0">全班</button></div>`;
-  if (p.type === "tricolor" && x.published) h += `<div class="pillset">${Object.entries(COLORS).map(([c, o]) => `<button class="c-${c}" data-act="pick" data-c="${c}">從選${o.label}的人抽</button>`).join("")}</div>`;
-  if (p.type === "sort" && x.published) h += `<div class="pillset"><button data-act="pick" data-f="wrong">從排錯過的組抽</button><button data-act="pick" data-f="right">從一次就對的組抽</button></div>`;
+  h += `<div class="pillset" role="group" aria-label="從哪一組抽">${gids().map(g => `<button data-act="pick" data-g="${g}">第 ${g} 組</button>`).join("")}<button data-act="pick" data-g="0">全班</button></div>`;
+  if (p.type === "tricolor" && x.published) h += `<div class="pillset" role="group" aria-label="從選哪個顏色的人抽">${Object.entries(COLORS).map(([c, o]) => `<button class="c-${c}" data-act="pick" data-c="${c}">從選${o.label}的人抽</button>`).join("")}</div>`;
+  if (p.type === "sort" && x.published) h += `<div class="pillset" role="group" aria-label="依排序結果抽"><button data-act="pick" data-f="wrong">從排錯過的組抽</button><button data-act="pick" data-f="right">從一次就對的組抽</button></div>`;
   if (on) h += `<div class="row"><button class="btn ${k.help ? "" : "gold"}" data-act="pickhelp" ${dis(!k.help)}>求救：組員補充 30 秒</button><button class="btn ghost" data-act="pickclear">從投影收起</button></div>`;
   h += `<p class="small muted">優先從已登入的座號抽，連續抽不會抽到同一位。組員不能代答，被抽到的人可以喊一次「求救」。</p>`;
   return h;
@@ -881,7 +1019,7 @@ function notesBox(p) {
       <div class="note-tools"><div class="note-colors" role="group" aria-label="第 ${i + 1} 句的顏色">${NOTE_COLORS.map(([c, n]) => `<button class="sw sw-${c}" data-act="notecolor" data-i="${i}" data-v="${c}" aria-pressed="${l.c === c}" aria-label="${n}" title="${n}"></button>`).join("")}</div>
       <button class="btn ghost sm" data-act="notedel" data-i="${i}">刪除這句</button></div></div>`).join("");
   h += `<button class="btn sm" data-act="noteadd" ${dis(ed.lines.length < 40)}>＋ 加一句</button>`;
-  h += `<div class="row"><button class="btn primary" data-act="notesave">儲存</button><button class="btn ghost" data-act="notecancel">取消</button><span class="spacer"></span>${customNotes(p.id) ? `<button class="btn ghost sm" data-act="notereset">還原成原本內容</button>` : ""}</div>`;
+  h += `<div class="row"><button class="btn primary" data-act="notesave">儲存</button><button class="btn ghost" data-act="notecancel">取消</button><span class="spacer"></span>${customNotes(p.id) ? `<button class="btn ghost sm" data-act="notereset">${confirmLabel("notereset", "", "還原成原本內容")}</button>` : ""}</div>`;
   h += `<div class="small muted">只有老師控制台看得到，投影和學生平板不會顯示。</div>`;
   return h + `</div>`;
 }
@@ -895,7 +1033,7 @@ function memoBox(p, x) {
     return `<div class="t-memo editing"><div class="t-notes-head"><b>投影便條・編輯中</b></div>
       <textarea id="memo-text" class="nc-${ed.c}" data-bind="memo" rows="2" maxlength="120" aria-label="投影便條的文字" placeholder="打上要給全班看的一句話">${esc(ed.t)}</textarea>
       <div class="note-colors" role="group" aria-label="便條的顏色">${NOTE_COLORS.map(([c, n]) => `<button class="sw sw-${c}" data-act="memocolor" data-v="${c}" aria-pressed="${ed.c === c}" aria-label="${n}" title="${n}"></button>`).join("")}</div>
-      <div class="row"><button class="btn primary" data-act="memosave" data-v="1">儲存並顯示</button><button class="btn" data-act="memosave" data-v="0">只儲存</button><button class="btn ghost" data-act="memocancel">取消</button><span class="spacer"></span>${m ? `<button class="btn ghost sm" data-act="memodel">刪除便條</button>` : ""}</div>
+      <div class="row"><button class="btn primary" data-act="memosave" data-v="1">儲存並顯示</button><button class="btn" data-act="memosave" data-v="0">只儲存</button><button class="btn ghost" data-act="memocancel">取消</button><span class="spacer"></span>${m ? `<button class="btn ghost sm" data-act="memodel">${confirmLabel("memodel", "", "刪除便條")}</button>` : ""}</div>
       <div class="small muted">最多 120 字。只會疊在這一頁的投影上，學生平板不會顯示；其他班上到這一頁也能用同一張。</div></div>`;
   }
   if (!m) return `<div class="t-memo empty"><button class="btn sm" data-act="memoedit">＋ 寫一張投影便條</button><span class="small muted">打一段字疊在這一頁的投影上，學生平板不會顯示。</span></div>`;
@@ -928,7 +1066,7 @@ function aiControls() {
     const held = st().hold && st().hold[g];
     return `<div class="it" style="flex-flow:column nowrap;align-items:stretch">
       <div class="row"><b>第 ${g} 組</b><span class="small muted">AI 操作員</span><select data-bind="aiop" data-g="${g}" style="width:auto" aria-label="第 ${g} 組 AI 操作員">${(groupSeats(groupsMap())[g] || []).map(s => `<option value="${s}" ${aiOf(g) === s ? "selected" : ""}>${s} 號${on.includes(s) ? "" : "（未登入）"}</option>`).join("")}</select><span class="spacer"></span>${ai.handed ? `<span class="chip ok">已交給全組</span>` : ai.raw || (ai.lines || []).length ? `<span class="chip warn">貼上中</span>` : `<span class="chip">還沒貼</span>`}${r && r.sent ? `<span class="chip ok">已送出判斷</span>` : ""}</div>
-      <div class="row"><select data-bind="bkprod" data-g="${g}" style="flex:1;min-width:0">${Object.keys(bk).map(k => `<option ${k === prod ? "selected" : ""}>${esc(k)}</option>`).join("")}</select><button class="btn sm" data-act="backup" data-g="${g}">貼上備用回答</button></div>
+      <div class="row"><select data-bind="bkprod" data-g="${g}" style="flex:1;min-width:0" aria-label="第 ${g} 組備用回答的產品">${Object.keys(bk).map(k => `<option ${k === prod ? "selected" : ""}>${esc(k)}</option>`).join("")}</select><button class="btn sm" data-act="backup" data-g="${g}">貼上備用回答</button></div>
       <div class="row"><button class="btn sm ghost" data-act="aireopen" data-g="${g}" ${dis(ai.handed)}>重新開放 AI 回答區</button><button class="btn sm ${held ? "gold" : "ghost"}" data-act="hold" data-g="${g}">${held ? "取消暫留" : "讓這組暫留在這一頁"}</button></div></div>`;
   }).join("")}</div></div>`;
 }
@@ -936,7 +1074,7 @@ function repsBox(p) {
   const slots = p.type === "cards" ? [p.slot, p.slot2] : [p.slot];
   return `<details class="box" id="d-reps-${p.id}"><summary>送出代表（可以改）</summary>${slots.map(slot => `<div class="t-list">${slots.length > 1 ? `<div class="small muted" style="padding-top:6px">${slot === p.slot ? "第一段（唸卡、抽卡）" : "第二段（整理需求）"}</div>` : ""}${gids().map(g => {
     const S = groupSeats(groupsMap())[g];
-    return `<div class="it"><span>第 ${g} 組</span><select data-bind="rep" data-slot="${slot}" data-g="${g}" style="width:auto">${repOf(slot, g) ? "" : `<option value="" selected disabled>未指定</option>`}${S.map(s => `<option value="${s}" ${repOf(slot, g) === s ? "selected" : ""}>${s} 號${aiOf(g) === s ? "（AI 操作員）" : ""}</option>`).join("")}</select></div>`;
+    return `<div class="it"><span>第 ${g} 組</span><select data-bind="rep" data-slot="${slot}" data-g="${g}" style="width:auto" aria-label="第 ${g} 組${slots.length < 2 ? "" : slot === p.slot ? "第一段" : "第二段"}送出代表">${repOf(slot, g) ? "" : `<option value="" selected disabled>未指定</option>`}${S.map(s => `<option value="${s}" ${repOf(slot, g) === s ? "selected" : ""}>${s} 號${aiOf(g) === s ? "（AI 操作員）" : ""}</option>`).join("")}</select></div>`;
   }).join("")}</div>`).join("")}</details>`;
 }
 function progress(p) {
@@ -1072,17 +1210,17 @@ function groupsTab() {
   const G = groupSeats(groupsMap());
   // 一、這堂課的分組：名單、AI 操作員、調整
   let h = `<div class="t-sec"><h3>這堂課的分組</h3><div class="t-list">${Object.entries(G).map(([g, S]) => `<div class="it"><span><b>第 ${g} 組</b>　${S.join("、")} 號</span>${L().usesAI ? `<label class="small row" style="gap:4px">AI 操作員<select data-bind="aiop" data-g="${g}" style="width:auto" aria-label="第 ${g} 組 AI 操作員">${aiOf(g) ? "" : `<option value="" selected disabled>未指定</option>`}${S.map(s => `<option value="${s}" ${aiOf(g) === s ? "selected" : ""}>${s} 號</option>`).join("")}</select></label>` : ""}</div>`).join("")}</div>
-    ${CM.sessionEdit ? CM.grouping(CM.sessionEdit, 'session') + `<div class="row"><button class="btn primary" data-cm="sessionsave">儲存這堂課的分組並重新排代表</button><button class="btn ghost" data-cm="sessioncancel">取消</button></div>` : `<div class="row"><button class="btn" data-cm="sessionedit">調整分組</button><button class="btn ghost" data-act="rerole">重新排代表${L().usesAI ? "和 AI 操作員" : ""}</button></div>`}
+    ${CM.sessionEdit ? CM.grouping(CM.sessionEdit, 'session') + `<div class="row"><button class="btn primary" data-cm="sessionsave">儲存這堂課的分組並重新排代表</button><button class="btn ghost" data-cm="sessioncancel">取消</button></div>` : `<div class="row"><button class="btn" data-cm="sessionedit">調整分組</button><button class="btn ghost" data-act="rerole">${confirmLabel("rerole", "", `重新排代表${L().usesAI ? "和 AI 操作員" : ""}`)}</button></div>`}
     <p class="small muted">只改這堂課；固定的班級分組請回「我的班級」設定。</p></div>`;
   // 二、各組產品（第 2 節）
   if (lessonCh(T.session.lesson) === 2) {
-    h += `<div class="t-sec"><h3>各組產品（心聲卡、AI 問法會自動帶入）</h3>${Object.keys(G).map(g => `<div class="row"><span style="width:4.5em">第 ${g} 組</span><input type="text" id="prod-${g}" data-bind="prod" data-g="${g}" value="${esc(productOf(g))}" style="flex:1;min-width:0"></div>`).join("")}<button class="btn primary" data-act="saveprod">儲存產品</button></div>`;
+    h += `<div class="t-sec"><h3>各組產品（心聲卡、AI 問法會自動帶入）</h3>${Object.keys(G).map(g => `<div class="row"><span style="width:4.5em">第 ${g} 組</span><input type="text" id="prod-${g}" data-bind="prod" data-g="${g}" aria-label="第 ${g} 組產品" value="${esc(productOf(g))}" style="flex:1;min-width:0"></div>`).join("")}<button class="btn primary" data-act="saveprod">儲存產品</button></div>`;
   }
   // 三、一學期設定一次的，收起來
   if (L().usesAI) {
     const cur = geminiLink(st());
     let last = ""; try { last = localStorage.getItem("lesson-gemini-url") || ""; } catch (e) {}
-    h += `<details class="box" id="d-gemini"><summary>2-8 的 Gemini 連結（目前：${cur ? "已設定" : "一般 Gemini"}）</summary><div class="stack" style="margin-top:8px"><p class="small muted">貼上 Google Classroom 作業裡的 Gemini（或 Gem）網址，學生按「開啟 Gemini」就會開這個；空白則開一般的 Gemini。</p><input type="url" id="gemini-url" placeholder="https://gemini.google.com/… 或 https://classroom.google.com/…" value="${esc(cur || last)}"><button class="btn primary" data-act="savegemini">儲存連結</button></div></details>`;
+    h += `<details class="box" id="d-gemini"><summary>2-8 的 Gemini 連結（目前：${cur ? "已設定" : "一般 Gemini"}）</summary><div class="stack" style="margin-top:8px"><p class="small muted">貼上 Google Classroom 作業裡的 Gemini（或 Gem）網址，學生按「開啟 Gemini」就會開這個；空白則開一般的 Gemini。</p><input type="url" id="gemini-url" aria-label="2-8 的 Gemini 連結" placeholder="https://gemini.google.com/… 或 https://classroom.google.com/…" value="${esc(cur || last)}"><button class="btn primary" data-act="savegemini">儲存連結</button></div></details>`;
   }
   return h;
 }
@@ -1097,11 +1235,11 @@ function loginTab() {
     <button class="btn block" data-act="classqr">顯示班級 QR Code／下載桌卡 PDF</button><p class="small muted">一張 A4 六張，附裁切線。同一班可重複使用。</p></div>`;
   h += `<div class="t-sec t-lesson"><h3>這堂課</h3><button class="btn block" data-act="sessions">回課堂清單</button>
     <details class="box" id="d-danger"><summary>重來或結束這堂課</summary><div class="stack" style="margin-top:8px">
-      <p class="small">整堂課重來：清空這堂課所有作答，學生要重新輸入座號，頁面回到第一頁。分組、產品、Gemini 連結和課堂代碼保留。</p><button class="btn stop" data-act="resetall">整堂課重來</button>
-      <p class="small">結束這堂課：學生不能再登入，作答資料保留。</p><button class="btn stop" data-act="close">結束這堂課（學生不能再登入）</button></div></details></div>`;
+      <p class="small">整堂課重來：清空這堂課所有作答，學生要重新輸入座號，頁面回到第一頁。分組、產品、Gemini 連結和課堂代碼保留。</p><button class="btn stop" data-act="resetall">${confirmLabel("resetall", "", "整堂課重來")}</button>
+      <p class="small">結束這堂課：學生不能再登入，作答資料保留。</p><button class="btn stop" data-act="close">${confirmLabel("close", "", "結束這堂課（學生不能再登入）")}</button></div></details></div>`;
   h += `<div class="t-sec t-lesson"><h3>老師帳號</h3>
     ${tokensBox()}
-    <details class="box" id="d-pin" ${T.weakPin ? "open" : ""}><summary>更改老師 PIN</summary>${T.weakPin ? `<div class="banner wait" style="margin-top:8px">目前的 PIN 不到 8 碼，比較好猜，請改成 8 碼以上。</div>` : ""}<div class="row" style="margin-top:8px"><input type="password" id="newpin" inputmode="numeric" placeholder="新 PIN（至少 8 碼）" style="flex:1;min-width:0"><button class="btn" data-act="setpin">更改</button></div><p class="small muted">不能是同一個數字或連號（例如 12345678）。改了之後，這台以外的老師裝置都會登出，要用新 PIN 重新登入。</p></details></div>`;
+    <details class="box" id="d-pin" ${T.weakPin ? "open" : ""}><summary>更改老師 PIN</summary>${T.weakPin ? `<div class="banner wait" style="margin-top:8px">目前的 PIN 不到 8 碼，比較好猜，請改成 8 碼以上。</div>` : ""}<div class="row" style="margin-top:8px"><input type="password" id="newpin" inputmode="numeric" aria-label="新 PIN（至少 8 碼）" placeholder="新 PIN（至少 8 碼）" style="flex:1;min-width:0"><button class="btn" data-act="setpin">更改</button></div><p class="small muted">不能是同一個數字或連號（例如 12345678）。改了之後，這台以外的老師裝置都會登出，要用新 PIN 重新登入。</p></details></div>`;
   return h;
 }
 function tokensBox() {
@@ -1117,9 +1255,120 @@ function tokensBox() {
 }
 function dataTab() {
   const p = basePage(); // 臨時畫板開著時，「這一頁」指的還是課程裡原本那一頁
-  return `${typeof WorkDesk !== "undefined" ? WorkDesk.entry(T.session) : ""}<div class="t-sec"><h3>下課後：學習紀錄（第 1、2 節合併）</h3>${recPanel()}</div>
+  // 產品設計（和課程目錄裡沒有的舊課）照舊用 recPanel()；其他課程等開關打開才換成新的（開關在 js/records-data.js）
+  const course = courseOfLesson(T.session.lesson), design = course?.id === "g9-design";
+  const record = course && !design && recOn("course") ? RC.panel() : `<div class="t-sec"><h3>下課後：學習紀錄（第 1、2 節合併）</h3>${recPanel()}</div>`;
+  return `${typeof WorkDesk !== "undefined" ? WorkDesk.entry(T.session) : ""}${makeupOn("pass") ? makeupBox() : ""}${record}${design && recOn("score") ? RC.scorePanel() : ""}
     <div class="t-sec"><h3>下課後：離開紀錄</h3>${FocusTeacher.record()}</div>
-    <div class="t-sec"><h3>下課後：下載作答資料（CSV，可用 Excel 開）</h3><div class="row"><button class="btn" data-act="csv" data-v="${p.id}" ${dis(!REC.exporting)}>這一頁（${p.id}）</button><button class="btn" data-act="csv" data-v="" ${dis(!REC.exporting)}>這一節全部</button></div>${REC.exporting === "csv" ? `<p class="small" role="status">讀取最新作答中…</p>` : ""}${REC.csvError ? `<p class="small" role="alert">${esc(REC.csvError)}</p>` : ""}</div>${sketchOn() ? SKWALL.drive.panel(TAPI) : ""}`;
+    <div class="t-sec"><h3>下課後：下載作答資料（CSV，可用 Excel 開）</h3><div class="row"><button class="btn" data-act="csv" data-v="${p.id}" ${dis(!REC.exporting)}>這一頁（${p.id}）</button><button class="btn" data-act="csv" data-v="" ${dis(!REC.exporting)}>這一節全部</button></div>${REC.exporting === "csv" ? `<p class="small" role="status">讀取最新作答中…</p>` : ""}${REC.csvError ? `<p class="small" role="alert">${esc(REC.csvError)}</p>` : ""}</div>${recOn("compare") ? RCMP.panel() : ""}${makeupOn("late") ? lateBox() : ""}${overviewBox()}${sketchOn() ? SKWALL.drive.panel(TAPI) : ""}`;
+}
+/* ---------- 收票後補交：還留著補交的頁，在這裡一頁一頁收件 ----------
+   老師正在上的那一頁不列，它有底部的「結束作答」。 */
+const lateList = () => latePages(L(), st()).filter(p => p.id !== st().page);
+function lateBox() {
+  const pages = lateList();
+  if (!pages.length) return "";
+  return `<div class="t-sec"><h3>補交中</h3><div class="t-list">${pages.map(p => {
+    const group = p.scope === "g", all = group ? gids() : sessionSeatNumbers(T.session);
+    const left = all.filter(n => !lateDone(p, T.responses.find(r => r.page === p.id && r.owner === (group ? "g" : "p") + n))).length;
+    return `<div class="it"><span><b>${esc(p.id)}</b>　${esc(p.title)}<br><span class="small muted">${left ? `還有 ${left} ${group ? "組" : "人"}沒交` : "全部都交了"}</span></span><span class="row"><button class="btn sm" data-act="lateend" data-id="${esc(p.id)}">${confirmLabel("lateend", p.id, "收件")}</button></span></div>`;
+  }).join("")}</div><p class="small muted">收件之後，學生就不能再補交這一頁。</p></div>`;
+}
+/* ---------- 補課與課後回看 ----------
+   老師按「開放」：先替整份名單（含缺席）拿連結，拿到了才寫進課堂狀態，不會只開一半。
+   state.makeup：at 第一次開放的時間（判斷補交用，關閉再開也不變）、until 補寫截止、pages 可以補寫的頁、
+   review 是 false 代表全部關閉、all 沒教到的頁也給看。
+   連結不進課堂狀態，記在 T.mk；名單或課堂變了就重拿。已結束的課堂也能開放。 */
+const MAKEUP_DAY = 86400000, MAKEUP_DAYS = 7, MAKEUP_BATCH = 60; // 開放幾天；一次最多拿幾個座號
+function makeupKeys() {
+  const seats = makeupRoster(T.session).map(r => r.seat), want = [T.sid, seats].join("|");
+  if (!T.mk || T.mk.want !== want) T.mk = { want, seats, busy: false, keys: null, error: "" };
+  return T.mk;
+}
+async function makeupIssue() {
+  const mk = makeupKeys(), { token, sid } = T, keys = {};
+  if (mk.busy) return false;
+  mk.busy = true; mk.error = "";
+  for (let i = 0; i < mk.seats.length && !mk.error; i += MAKEUP_BATCH) {
+    const r = await rpc("lesson_teacher_pass_issue", { p_token: token, p_id: sid, p_seats: mk.seats.slice(i, i + MAKEUP_BATCH) });
+    if (r && r.ok) (r.list || []).forEach(k => { keys[k.seat] = k; });
+    else mk.error = !r || r.error === "NETWORK" ? "網路連不上，請再試一次。" : r.error === "SERVER" ? "這個功能現在不能用，可能是資料庫還沒裝好。" : `沒有成功，請再試一次（${r.error}）。`;
+  }
+  mk.busy = false;
+  if (!mk.error) mk.keys = keys;
+  if (!canPoll(token, sid) || !T.session) return false;
+  render();
+  return !mk.error;
+}
+async function makeupOpen() {
+  const job = makeupIssue();
+  render(true); // 按鈕換成「準備中…」
+  if (!await job) return;
+  const pages = makeupPages(L());
+  if (await patchState(s => {
+    const now = Clock.now(), old = s.makeup || {};
+    s.makeup = Object.assign({}, old, { at: old.at || now, until: now + MAKEUP_DAYS * MAKEUP_DAY, pages, review: true });
+  })) toast("已開放，學生用自己的 QR code 就能打開");
+}
+// 改已經開放的設定；別台控制台剛好清掉（整堂課重來）就不動
+const makeupSet = fn => patchState(s => { if (s.makeup) fn(s.makeup, Clock.now()); });
+const makeupQRs = new Map(); // 同一個連結只畫一次，不用每次重畫都重算
+function makeupQR(url) {
+  if (!makeupQRs.has(url)) {
+    let svg = "";
+    try { const q = qrcode(0, "M"); q.addData(url); q.make(); svg = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch { /* 畫不出來就只留連結 */ }
+    makeupQRs.set(url, svg);
+  }
+  return makeupQRs.get(url);
+}
+function makeupRow({ seat, g }, m, keys) {
+  const k = keys[seat], pages = m.pages || [];
+  const sent = pages.filter(id => T.responses.some(r => r.page === id && r.owner === "p" + seat && lateDone(pageById(T.session.lesson, id) || {}, r))).length;
+  const url = k && k.key ? STUDENT_URL() + "#p=" + encodeURIComponent(k.key) : "";
+  return `<div class="it mk-row"><span><b>${seat} 號</b>　${g ? `第 ${g} 組` : "沒有組別"}<br><span class="small muted">${pages.length ? `已交 ${sent} / ${pages.length} 頁` : "這一節沒有要補寫的頁"}${k && k.code ? `<br>任務碼 <span class="mono">${esc(k.code)}</span>` : ""}</span></span>${url ? `<a class="mk-qr" href="${esc(url)}" target="_blank" rel="noopener" aria-label="打開 ${seat} 號的補課頁">${makeupQR(url) || "打開連結"}</a>` : ""}</div>`;
+}
+function makeupBox() {
+  const m = st().makeup, mk = makeupKeys(), roster = makeupRoster(T.session), away = roster.filter(r => r.absent), rest = roster.filter(r => !r.absent);
+  const head = `<div class="t-sec"><h3>補課與課後回看</h3>`, error = mk.error ? `<p class="small" role="alert">${esc(mk.error)}</p>` : "";
+  if (!m || m.review === false) {
+    const n = makeupPages(L()).length;
+    return head + `<p class="small">開放之後，每個學生有自己的 QR code，不用登入就能看這一節教過的頁和自己寫的內容${n ? `，還可以補寫 ${n} 頁，${MAKEUP_DAYS} 天後截止` : "。這一節沒有可以自己補寫的頁"}。</p>
+      <p class="small">${away.length ? `缺席：${away.map(r => r.seat + " 號").join("、")}` : "這堂課沒有人缺席。"}</p>
+      ${classEnded() ? "" : `<p class="small muted">建議快下課時再開放：開放之後才交的作答，都會標成補交。</p>`}${error}
+      <button class="btn primary" data-act="mkopen" ${dis(!mk.busy)}>${mk.busy ? "準備中…" : m ? "重新開放補課與課後回看" : "開放補課與課後回看"}</button></div>`;
+  }
+  if (!mk.keys && !mk.busy && !mk.error) makeupIssue(); // 重新整理過，或名單多了人：連結再拿一次
+  const over = !(m.until > Clock.now()), list = who => `<div class="t-list">${who.map(r => makeupRow(r, m, mk.keys || {})).join("")}</div>`, open = ovOpen("d-mk-rest");
+  return head + `<p>${over ? "補寫已經截止，學生只能看。" : `開放中，可以補寫到 <b>${fmtWhen(m.until)}</b>。`}</p>
+    <div class="row"><button class="btn sm" data-act="mkday">${over ? "再開放一天" : "延長一天"}</button>${over ? "" : `<button class="btn sm" data-act="mkend">現在截止</button>`}<button class="btn sm ghost" data-act="mkoff">全部關閉</button></div>
+    <label class="row small"><input type="checkbox" data-bind="mkall" ${m.all ? "checked" : ""}> 整節都給看（沒教到的頁也看得到）</label>
+    ${error ? error + `<button class="btn sm" data-act="mkkeys">再拿一次連結</button>` : mk.keys ? "" : `<p class="small" role="status">正在準備 QR code…</p>`}
+    ${away.length ? `<h4>缺席的學生</h4>${list(away)}` : `<p class="small">這堂課沒有人缺席。</p>`}
+    ${rest.length ? `<details class="box" id="d-mk-rest"${open ? " open" : ""}><summary>其他 ${rest.length} 位學生</summary>${open ? list(rest) : ""}</details>` : ""}
+    <p class="small muted">QR code 是每個人自己的，拿到的人可以替他作答，請只給本人。</p></div>`;
+}
+/* ---------- 各頁作答一覽：不換頁就能看別頁誰交了、寫了什麼 ----------
+   只讀手上已經有的作答（T.responses 是整節每一頁的），不送出任何東西。
+   哪幾塊打開記在 T.ovOpen（換一堂課就不算）；沒打開的那一塊不產生內容。 */
+const ovOpen = id => !!T.ovOpen && T.ovOpen.sid === T.sid && !!T.ovOpen[id];
+function overviewBox() {
+  const pages = L().pages.filter(p => answerable(p));
+  if (!pages.length) return "";
+  const open = ovOpen("d-ov");
+  return `<div class="t-sec"><h3>各頁作答一覽</h3><details class="box" id="d-ov"${open ? " open" : ""}><summary>這一節 ${pages.length} 頁的作答</summary>${open ? `<div class="stack" style="margin-top:8px"><p class="small muted">點一頁看誰交了、寫了什麼。只是看，學生和投影不會換頁。</p>${pages.map(overviewPage).join("")}</div>` : ""}</details></div>`;
+}
+function overviewPage(p) {
+  const id = "d-ov-" + p.id, open = ovOpen(id), n = nbProgress(p, PS(p.id));
+  return `<details class="box" id="${esc(id)}"${open ? " open" : ""}><summary>${esc(p.id)} ${esc(p.title)}　<span class="small muted">已${n.verb} ${n.count} / ${n.total} ${p.scope === "g" ? "組" : "人"}</span></summary>${open ? `<div class="stack" style="margin-top:8px">${progress(p)}${overviewAnswers(p)}</div>` : ""}</details>`;
+}
+function overviewAnswers(p) {
+  const tried = r => !!(r.attempts && r.attempts.length);
+  const rows = T.responses.filter(r => r.page === p.id && (r.sent || hasData(r.data) || tried(r))).sort((a, b) => a.owner.localeCompare(b.owner, "en", { numeric: true }));
+  if (!rows.length) return `<p class="small muted">這一頁還沒有人作答。</p>`;
+  return `<div class="t-list">${rows.map(r => {
+    const text = [summarize(p, r.sent || r.data), p.type === "sort" && tried(r) ? recSort(r) : ""].filter(Boolean).join("｜");
+    return `<div class="it"><span class="small"><b>${r.owner[0] === "g" ? `第 ${esc(r.owner.slice(1))} 組` : `${esc(r.owner.slice(1))} 號`}</b>　${esc(text)}</span><span class="row">${r.sent ? "" : `<span class="chip">還沒送出</span>`}${r.hidden ? `<span class="chip warn">已隱藏</span>` : ""}</span></div>`;
+  }).join("")}</div>`;
 }
 
 /* ---------- CSV ---------- */
@@ -1147,21 +1396,44 @@ function summarize(p, d) {
   const tool = toolOf(p); if (tool && tool.summary) return tool.summary(p, d);
   return JSON.stringify(d);
 }
-function downloadCSV(pageId, { session, responses }) {
+// 作答資料排成一列一列（第一列是欄名）。pageId 空白＝這一節全部
+function csvRows(pageId, { session, responses }) {
   const pages = LESSONS[session.lesson].pages.filter(p => answerable(p) && (!pageId || p.id === pageId));
   const rows = [["頁", "標題", "座號或組別", "狀態", "送出時間", "內容摘要", "原始資料"]];
   pages.forEach(p => {
     responses.filter(r => r.page === p.id).sort((a, b) => a.owner.localeCompare(b.owner, "en", { numeric: true })).forEach(r => {
       const d = r.sent || r.data;
-      rows.push([p.id, p.title, r.owner[0] === "g" ? `第 ${r.owner.slice(1)} 組` : `${r.owner.slice(1)} 號`, r.sent ? "已送出" : "草稿", r.sent_ms ? new Date(r.sent_ms).toLocaleString("zh-TW") : "", summarize(p, d), JSON.stringify(d)]);
+      rows.push([p.id, p.title, r.owner[0] === "g" ? `第 ${r.owner.slice(1)} 組` : `${r.owner.slice(1)} 號`, r.sent ? isLate(session.state, p.id, r) ? "已送出（補交）" : "已送出" : "草稿", r.sent_ms ? new Date(r.sent_ms).toLocaleString("zh-TW") : "", summarize(p, d), JSON.stringify(d)]);
       if (p.type === "sort" && r.attempts && r.attempts.length) r.attempts.forEach((a, i) => rows.push([p.id, "排序第 " + (a.n || i + 1) + " 次", `第 ${r.owner.slice(1)} 組`, a.orderOk && a.descOk ? "答對" : "有錯", fmtSec(a.ms), `順序${a.orderOk ? "對" : "錯"}、說明${a.descOk ? "對" : "錯"}`, JSON.stringify(a)]));
     });
   });
+  return rows;
+}
+function saveCSV(name, rows) {
   const csv = "﻿" + rows.map(r => r.map(csvEscape).join(",")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  a.download = `${lessonName(session.lesson).replace(/\s/g, "")}_${session.code}${pageId ? "_" + pageId : ""}.csv`;
+  a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function downloadCSV(pageId, data) {
+  saveCSV(`${lessonName(data.session.lesson).replace(/\s/g, "")}_${data.session.code}${pageId ? "_" + pageId : ""}.csv`, csvRows(pageId, data));
+}
+/* 重設之前先留一份：把會被清掉的作答下載成 CSV（格式和「資料」分頁下載的一樣）。pageId 空白＝整堂課。
+   計分、名次這類記在課堂狀態裡的東西重設後也會不見，接在最後面一起留。
+   回傳有沒有下載；沒有東西可留就不下載。下載不了會丟錯，由呼叫的地方決定怎麼辦。 */
+function backupBeforeReset(pageId) {
+  const session = T.session, rows = csvRows(pageId, { session, responses: T.responses });
+  const kept = v => !!v && typeof v === "object" && Object.keys(v).length > 0;
+  LESSONS[session.lesson].pages.filter(p => !pageId || p.id === pageId).forEach(p => {
+    const x = ((session.state || {}).pages || {})[p.id];
+    if (x && Object.values(x).some(kept)) rows.push([p.id, p.title, "老師端", "", "", "這一頁的課堂紀錄（計分、名次等）", JSON.stringify(x)]);
+  });
+  if (rows.length < 2) return false;
+  const d = new Date(Clock.now()), two = n => String(n).padStart(2, "0"), safe = v => String(v || "").replace(/[\s\\/:*?"<>|]/g, "");
+  const when = `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}`;
+  saveCSV(`重設前備份_${[safe(session.class_label), safe(lessonName(session.lesson)), session.code, pageId || "整堂課", when].filter(Boolean).join("_")}.csv`, rows);
+  return true;
 }
 
 /* ---------- 投影 ---------- */
@@ -1225,7 +1497,7 @@ function screenBody(p, x) {
         const label = parts.length > 1 ? `<b>${esc(parts.shift()).replace(" 改造", "<br>改造")}</b>` : "";
         const question = esc(p.question).replace(/，/g, "，<br>").replace(/「([^」]+)」/, "「<mark>$1</mark>」");
         const context = `<div class="sc-context">${label}<div>${esc(parts.join("："))}</div></div>`;
-        return `<section class="sc-case${x.published ? " published" : ""}"><img src="${IMAGES[p.img]}" alt="${esc(p.title)}">
+        return `<section class="sc-case${x.published ? " published" : ""}"><img src="${IMAGES[p.img]}" alt="${esc(imageAlt(p.img))}">
           <div><div class="sc-question">${question}</div>${votes}</div>${x.published ? answer : context}</section>`;
       }
       const result = x.published ? votes + answer : `<div class="sc-opts">${p.options.length <= 2 ? p.options.map(o => `<span>${esc(o)}</span>`).join("") : ""}</div>${votes}`;
@@ -1240,13 +1512,13 @@ function screenBody(p, x) {
       }
       const showReveal = p.revealImg && x.reveal2;
       const mainImg = showReveal ? p.revealImg : p.img;
-      return `<div class="sc-imgwrap">${p.panels ? panelImage(p, x) : mainImg ? `<img src="${IMAGES[mainImg]}" alt="">` : ""}<div class="side">${p.caption ? `<div class="sc-big">${esc(showReveal ? p.revealCaption : p.caption)}</div>` : ""}${p.intro && !x.published ? `<div class="sc-hint">${esc(p.intro)}</div>` : ""}${p.question ? `<div class="sc-big">${esc(p.question)}</div>` : ""}${result}</div></div>`;
+      return `<div class="sc-imgwrap">${p.panels ? panelImage(p, x) : mainImg ? `<img src="${IMAGES[mainImg]}" alt="${esc(imageAlt(mainImg))}">` : ""}<div class="side">${p.caption ? `<div class="sc-big">${esc(showReveal ? p.revealCaption : p.caption)}</div>` : ""}${p.intro && !x.published ? `<div class="sc-hint">${esc(p.intro)}</div>` : ""}${p.question ? `<div class="sc-big">${esc(p.question)}</div>` : ""}${result}</div></div>`;
     }
     case "wall": {
       const notes = personResponses(T.responses, p.id).filter(r => r.sent && !r.hidden && (r.sent.text || "").trim()).sort((a, b) => a.sent_ms - b.sent_ms);
       let h = "";
       const revealing = !!(p.lines && x.step);
-      if (p.img && !revealing) h += `<img src="${IMAGES[p.img]}" alt="120 毫升迷你保溫瓶示意圖，非新聞商品照片" style="height:20vh;object-fit:contain">`;
+      if (p.img && !revealing) h += `<img src="${IMAGES[p.img]}" alt="${esc(imageAlt(p.img))}" style="height:20vh;object-fit:contain">`;
       if (p.source && !revealing) h += `<div class="sc-src">出處：${esc(p.source)}</div>`;
       if (p.sub) h += `<div class="sc-hint"><b>${esc(p.sub)}</b>　已貼上 ${notes.length} 張</div>`;
       if (p.lines && x.step) return h + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:calc(2 * var(--u));flex:1;min-height:0"><div class="sc-notes" data-pager>${notes.slice(-12).map(r => `<div class="sc-note">${esc(r.sent.text)}</div>`).join("")}</div><div class="sc-col"><div class="sc-big">${esc(p.revealTitle)}</div><ul class="sc-lines" data-pager="tail" style="padding:0">${p.lines.slice(0, x.step).map((l, i) => `<li>${i + 1}. ${esc(l)}</li>`).join("")}</ul></div></div>`;
@@ -1260,9 +1532,9 @@ function screenBody(p, x) {
       if (p.panels) return `<div class="sc-imgwrap">${panelImage(p, x)}</div>`;
       if (p.lines && !p.img) h += `<ul class="sc-lines" data-pager="tail">${p.lines.slice(0, x.step || 0).map(l => `<li>${esc(l)}</li>`).join("")}</ul>`;
       if (p.defs) h += `<div class="sc-defs">${STAGES.map((s, i) => `<div class="sc-def"><b><i>${i + 1}</i>${s}</b><span>${esc(DESC_CARDS[DESC_ORDER[i]])}</span></div>`).join("")}</div>`;
-      if (p.img && p.lines) return `<div class="sc-imgwrap"><img src="${IMAGES[p.img]}" alt="" style="max-width:45%"><ul class="sc-lines" data-pager="tail" style="flex:1;padding:0">${p.lines.slice(0, x.step || 0).map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>`;
-      if (p.img && p.pair) { const s = x.step || 0, n = p.imgFirst ? s - 1 : s; return `<div class="sc-imgwrap"><img src="${IMAGES[p.imgFirst && !s ? p.imgFirst : p.img]}" alt="" style="max-width:50%"><div class="side" style="flex:1">${p.ask ? `<div class="sc-quote" style="margin-bottom:calc(1 * var(--u))">${esc(p.ask)}</div>` : ""}<div class="sc-pair" style="grid-template-columns:1fr">${p.pair.map(([a, b], i) => i < n ? `<div><b>${esc(a)}</b>${esc(b)}</div>` : `<div class="muted"><b>${esc(a)}</b>？</div>`).join("")}</div></div></div>`; }
-      if (p.img) h += `<div class="sc-imgwrap" style="justify-content:center"><img src="${IMAGES[p.img]}" alt=""></div>`;
+      if (p.img && p.lines) return `<div class="sc-imgwrap"><img src="${IMAGES[p.img]}" alt="${esc(imageAlt(p.img))}" style="max-width:45%"><ul class="sc-lines" data-pager="tail" style="flex:1;padding:0">${p.lines.slice(0, x.step || 0).map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>`;
+      if (p.img && p.pair) { const s = x.step || 0, n = p.imgFirst ? s - 1 : s, pic = p.imgFirst && !s ? p.imgFirst : p.img; return `<div class="sc-imgwrap"><img src="${IMAGES[pic]}" alt="${esc(imageAlt(pic))}" style="max-width:50%"><div class="side" style="flex:1">${p.ask ? `<div class="sc-quote" style="margin-bottom:calc(1 * var(--u))">${esc(p.ask)}</div>` : ""}<div class="sc-pair" style="grid-template-columns:1fr">${p.pair.map(([a, b], i) => i < n ? `<div><b>${esc(a)}</b>${esc(b)}</div>` : `<div class="muted"><b>${esc(a)}</b>？</div>`).join("")}</div></div></div>`; }
+      if (p.img) h += `<div class="sc-imgwrap" style="justify-content:center"><img src="${IMAGES[p.img]}" alt="${esc(imageAlt(p.img))}"></div>`;
       return h;
     }
     case "sort": return sortScreen(x, p);
@@ -1412,7 +1684,7 @@ function gloveScreen(x) {
     // 公布時左欄改放卡住的原因：數字之外，看得出卡套要往哪裡改
     const g = gloveStats(T.responses, groupsMap());
     h += `<div class="sc-big">卡在哪裡？（點這個原因的組數）</div><div class="sc-legend"><span><i style="background:var(--green-2)"></i>第一輪</span><span><i style="background:var(--gold)"></i>第二輪</span></div><div class="glove-why" data-pager>${GLOVE_LABELS.map((l, i) => { const rows = gloveReasonRows(g, i);
-      return `<div class="gw"><b>${i + 1}. ${esc(l)}</b>${rows.length ? rows.map(r => `<span>${esc(r.c)}<em class="r1" aria-label="第一輪 ${r.n1} 組">${r.n1}</em><em class="r2" aria-label="第二輪 ${r.n2} 組">${r.n2}</em></span>`).join("") : `<span class="muted">沒有人選原因</span>`}</div>`; }).join("")}</div>`;
+      return `<div class="gw"><b>${i + 1}. ${esc(l)}</b>${rows.length ? rows.map(r => `<span>${esc(r.c)}<em class="r1" role="img" aria-label="第一輪 ${r.n1} 組">${r.n1}</em><em class="r2" role="img" aria-label="第二輪 ${r.n2} 組">${r.n2}</em></span>`).join("") : `<span class="muted">沒有人選原因</span>`}</div>`; }).join("")}</div>`;
   } else {
     h += `<ul class="sc-lines" data-pager="tail" style="padding:0">${GLOVE_ACTIONS.map((a, i) => `<li>${i + 1}. ${esc(a)}</li>`).join("")}</ul>`;
     if (x.phase === "reset") h += `<div class="sc-hint">${esc(GLOVE_RESET)}。讓兩輪從相同狀態開始。</div>`;
@@ -1557,9 +1829,12 @@ if (T.mode === "screen") {
 document.addEventListener("click", async e => {
   const t = e.target.closest("[data-act]");
   if (!t || t.disabled) return;
+  tapAt = Date.now();
   // 底部主按鈕按完會換成下一個動作：擋掉連按，才不會「開始」馬上變「結束」
   if (!["sheet", "cue"].includes(t.dataset.act) && e.target.closest(".nb-dock")) {
-    if (T.busy || Date.now() < T.actionAfter) return;
+    // 連點的第二下一律安靜（主按鈕按完會換成下一個動作，不能提示老師「再按」）；超過這段時間還在忙才提示
+    if (Date.now() < T.actionAfter) return;
+    if (T.busy) { busyHint(); return; }
     T.actionAfter = Date.now() + 650;
   }
   const settle = async job => { const ok = await job; if (ok) T.actionAfter = Date.now() + 500; return ok; };
@@ -1596,7 +1871,7 @@ document.addEventListener("click", async e => {
     case "dismiss": dismissSheet(); break;
     case "nextperiod": await startNextPeriod(T.sid, t.dataset.v === "plain"); break;
     case "nextfrom":
-      if (t.dataset.confirm !== "1") { const old = t.textContent; t.dataset.confirm = "1"; t.textContent = "再按一次確定"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = old; }, 4000); break; }
+      if (askTwice(t)) break;
       await startNextPeriod(t.dataset.id); break;
     case "go":
       if (p.adhoc && t.dataset.v === st().page) { T.sheet = null; await settle(patchState(s => { SKWALL.live.adhocClose(s); })); } // 從目錄點原本那一頁＝結束臨時畫板
@@ -1609,6 +1884,23 @@ document.addEventListener("click", async e => {
       if (T.jumpTo !== dest || !PS(p.id).open) { dismissSheet(); break; }
       await settle(act.go(dest, p.id)); break;
     }
+    case "golate": {
+      const dest = t.dataset.v, x = PS(p.id);
+      if (T.jumpTo !== dest || !x.open || !makeupOn("late") || !lateAllowed(p, x)) { dismissSheet(); break; }
+      await settle(act.goLate(dest, p.id)); break;
+    }
+    case "lateend": {
+      const id = t.dataset.id;
+      if (!lateList().some(q => q.id === id)) { render(true); break; } // 別台控制台剛收掉，或已經翻回那一頁
+      if (askTwice(t)) break;
+      if (await act.end(id)) toast(`${id} 已收件`);
+      break;
+    }
+    case "mkopen": await makeupOpen(); break;
+    case "mkkeys": { const job = makeupIssue(); render(true); await job; break; }
+    case "mkday": await makeupSet((m, now) => { m.until = Math.max(now, m.until || 0) + MAKEUP_DAY; }); break;
+    case "mkend": await makeupSet((m, now) => { m.until = now; }); break;
+    case "mkoff": if (await makeupSet(m => { m.review = false; })) toast("已全部關閉，QR code 打不開了"); break;
     case "classstart": act.classStart(t.dataset.v === "1"); break;
     case "livehere": liveSync("force"); break;
     case "reopenclass": {
@@ -1704,7 +1996,7 @@ document.addEventListener("click", async e => {
       await refresh(); break;
     }
     case "rerole": {
-      if (t.dataset.confirm !== "1") { const old = t.textContent; t.dataset.confirm = "1"; t.textContent = "再按一次確定重排"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = old; }, 4000); break; }
+      if (askTwice(t)) break;
       const roles = buildRoles(groupsMap(), T.session.lesson);
       const r = await rpc("lesson_teacher_update", { p_token: T.token, p_id: T.sid, p_rev: null, p_state: null, p_reps: roles.reps, p_ai: roles.ai });
       toast(r && r.ok ? "已重新排代表" : "沒有成功"); await refresh(); break;
@@ -1716,19 +2008,32 @@ document.addEventListener("click", async e => {
     case "focuslog": FocusTeacher.loadLog(); break;
     case "focuscsv": FocusTeacher.csv(); break;
     case "resetpage": case "resetall": case "archive": {
-      if (t.dataset.confirm !== "1") { const old = t.textContent; t.dataset.confirm = "1"; t.textContent = "再按一次確定"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = old; }, 4000); break; }
+      // 上一下備份沒成功、按鈕還停在「再按一次確定」：這一下不再備份，直接重設
+      const skipBackup = a !== "archive" && confirmOn(a, t.dataset.id) && !!T.confirm.noBackup;
+      if (askTwice(t)) break;
       t.disabled = true;
       let r;
-      if (a === "archive") { r = await rpc("lesson_teacher_archive", { p_token: T.token, p_id: t.dataset.id }); toast(r && r.ok ? "已從清單移除" : "沒有成功"); await loadSessions(); break; }
+      if (a === "archive") { r = await rpc("lesson_teacher_archive", { p_token: T.token, p_id: t.dataset.id }); if (r && r.ok) CM.forget(t.dataset.id); toast(r && r.ok ? "已從清單移除" : "沒有成功"); await loadSessions(); break; }
+      // 重設之前先下載一份備份。下載不了就先不重設，按鈕留在「再按一次確定」，再按一下才重設
+      let saved = false;
+      if (!skipBackup) {
+        try { saved = backupBeforeReset(a === "resetpage" ? p.id : ""); }
+        catch {
+          const mine = T.confirm = { key: confirmKey(a, t.dataset.id), until: Date.now() + CONFIRM_MS, noBackup: true };
+          setTimeout(() => { if (T.confirm === mine) { T.confirm = null; render(); } }, CONFIRM_MS);
+          toast("沒有備份成功，還沒重設。再按一次就直接重設");
+          render(true); break;
+        }
+      }
       const s2 = JSON.parse(JSON.stringify(T.session.state || {})); s2.pages = s2.pages || {};
-      if (a === "resetpage") { s2.pages[p.id] = { resetAt: Clock.now() }; if (p.id === "2-2" || p.type === "glove") s2.timer = null; }
+      if (a === "resetpage") { const { at } = s2.pages[p.id] || {}; s2.pages[p.id] = Object.assign({ resetAt: Clock.now() }, at && { at }); /* 教過這一頁的紀錄留著，課後頁才看得到 */ if (p.id === "2-2" || p.type === "glove") s2.timer = null; }
       else { const keep = { products: s2.products, classKey: s2.classKey, geminiUrl: s2.geminiUrl, draftId: s2.draftId };   /* Gemini 連結是一學期設定一次的，重來也保留 */ Object.keys(s2).forEach(k => delete s2[k]); Object.assign(s2, keep, { page: L().pages[0].id, pages: {}, resetAt: Clock.now() }); }
       r = await rpc("lesson_teacher_reset", { p_token: T.token, p_id: T.sid, p_page: a === "resetpage" ? p.id : null, p_state: s2, p_logout: a === "resetall" });
-      toast(r && r.ok ? (a === "resetpage" ? `${p.id} 已重設` : "整堂課已重設，請學生重新輸入座號") : "沒有成功，請再按一次");
+      toast(r && r.ok ? (saved ? "已先下載一份備份。" : "") + (a === "resetpage" ? `${p.id} 已重設` : "整堂課已重設，請學生重新輸入座號") : "沒有成功，請再按一次");
       await refresh(); break;
     }
     case "close": {
-      if (t.dataset.confirm !== "1") { t.dataset.confirm = "1"; t.textContent = "再按一次確定結束"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = "結束這堂課（學生不能再登入）"; }, 4000); break; }
+      if (askTwice(t)) break;
       const r = await rpc("lesson_teacher_close", { p_token: T.token, p_id: T.sid, p_active: false });
       if (r && r.ok && T.session) { T.session.active = false; render(true); } // 計時和離開提醒馬上停，不等下一次輪詢
       toast(r && r.ok ? "這堂課已結束" : "沒有成功"); break;
@@ -1749,7 +2054,7 @@ document.addEventListener("click", async e => {
     case "notecolor": if (T.noteEdit && T.noteEdit.lines[+t.dataset.i]) { T.noteEdit.lines[+t.dataset.i].c = noteColor(t.dataset.v); render(true); } break;
     case "notesave": case "notereset": {
       if (!T.noteEdit) break;
-      if (a === "notereset" && t.dataset.confirm !== "1") { const old = t.textContent; t.dataset.confirm = "1"; t.textContent = "再按一次確定還原"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = old; }, 4000); break; }
+      if (a === "notereset" && askTwice(t)) break;
       const page = T.noteEdit.page;
       const lines = a === "notereset" ? null : T.noteEdit.lines.map(l => ({ t: l.t.trim(), c: l.c })).filter(l => l.t);
       t.disabled = true;
@@ -1765,7 +2070,7 @@ document.addEventListener("click", async e => {
     case "memoshow": patchState(s => { pg(s, p.id).memo = t.dataset.v === "1"; }); break;
     case "memosave": case "memodel": {
       if (!T.memoEdit) break;
-      if (a === "memodel" && t.dataset.confirm !== "1") { const old = t.textContent; t.dataset.confirm = "1"; t.textContent = "再按一次確定刪除"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = old; }, 4000); break; }
+      if (a === "memodel" && askTwice(t)) break;
       const page = T.memoEdit.page, text = T.memoEdit.t.trim(), del = a === "memodel" || !text, show = !del && t.dataset.v === "1";
       t.disabled = true;
       const r = await rpc("lesson_teacher_set_notes", { p_token: T.token, p_page: privKey(T.session.lesson, "memo-" + page), p_lines: del ? null : [{ t: text, c: T.memoEdit.c }] });
@@ -1804,6 +2109,13 @@ document.addEventListener("toggle", e => {
   T.allNotes = e.target.open; LS.set("lesson-all-notes", T.allNotes);
 }, true);
 document.addEventListener("toggle", e => { if (e.target.id === "d-devices" && e.target.open) loadTokens(); }, true);
+// 「各頁作答一覽」和補課的「其他學生」：打開哪一塊才產生那一塊的內容
+document.addEventListener("toggle", e => {
+  const id = e.target.id || "";
+  if (!/^d-(ov(-|$)|mk-rest$)/.test(id) || !e.target.isConnected || ovOpen(id) === e.target.open) return;
+  if (!T.ovOpen || T.ovOpen.sid !== T.sid) T.ovOpen = { sid: T.sid };
+  T.ovOpen[id] = e.target.open; render();
+}, true);
 document.addEventListener("input", e => {
   const t = e.target, b = t.dataset.bind;
   if (b === "pin") T.pin = t.value;
@@ -1815,7 +2127,9 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("change", async e => {
   const t = e.target;
+  tapAt = Date.now();
   if (t.dataset.bind === "sharedpc") { T.sharedPc = t.checked; LS.set("lesson-shared-pc", T.sharedPc); return; }
+  if (t.dataset.bind === "mkall") { const on = t.checked; await makeupSet(m => { if (on) m.all = true; else delete m.all; }); render(true); return; }
   if (t.dataset.bind === "recsel") { if (!REC.exporting) { REC.sel[t.dataset.v] = t.value; REC.error = ""; } render(true); return; }
   if (t.dataset.bind === "rep") {
     const reps = JSON.parse(JSON.stringify(T.session.reps || {})); reps[t.dataset.slot] = reps[t.dataset.slot] || {}; reps[t.dataset.slot][t.dataset.g] = +t.value;
@@ -1837,17 +2151,35 @@ document.addEventListener("change", async e => {
   }
   if (t.dataset.bind === "form" && t.tagName === "SELECT") render(true);
 });
+let stepHintAt = 0;
+function stepDoneHint() {
+  const now = Date.now();
+  if (T.mode === "screen" || now - stepHintAt < 3000) return;
+  stepHintAt = now; toast("這一頁已經全部揭曉了。要換頁請在控制台按「下一頁」");
+}
 document.addEventListener("keydown", e => {
   if (e.key === "Enter" && e.target.id === "pin") document.querySelector('[data-act="login"]')?.click();
   // 講解頁：投影上可以用鍵盤或簡報筆翻頁（→／PageDown 下一步，←／PageUp 上一步）
   if (!T.session || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.altKey || e.ctrlKey || e.metaKey) return;
-  const p = curP(), tool = toolOf(p); if (!p || !tool || !tool.steps) return;
-  const sp = stepInfo(p, PS(p.id)); if (!sp) return;
   const fwd = ["ArrowRight", "PageDown", " "].includes(e.key), back = ["ArrowLeft", "PageUp"].includes(e.key);
   if (!fwd && !back) return;
-  e.preventDefault();
+  // 焦點在按鈕或連結上時，空白鍵是「按下那一顆」，不拿來翻頁
+  if (e.key === " " && /^(BUTTON|A|SUMMARY)$/.test(e.target.tagName)) return;
+  // 所有一行一行揭曉的頁都能用（stepInfo 有回傳就算，不再只限工具自己有步驟的頁）
+  const p = curP(); if (!p) return;
+  const sp = stepInfo(p, PS(p.id)); if (!sp) return;
+  // 控制台上空白鍵是用來往下捲的：只有原本就能用鍵盤翻的講解頁（工具自己有步驟）才收空白鍵；
+  // 其他逐行揭曉的頁，控制台只收方向鍵與 PageDown／PageUp（簡報筆送的鍵），投影視窗則全部都收
+  const tool = toolOf(p), old = !!(tool && tool.steps);
+  if (e.key === " " && !old && T.mode !== "screen") return;
   const n = Math.max(0, Math.min(sp.total, sp.n + (fwd ? 1 : -1)));
-  if (n !== sp.n) act.step(p.id, n);
+  // 已經到頭（或到底）：這些頁不攔按鍵，控制台才能照常用鍵盤捲動
+  if (n === sp.n && !old) { if (fwd && !e.repeat) { tapAt = Date.now(); stepDoneHint(); } return; }
+  e.preventDefault();
+  tapAt = Date.now();
+  if (n !== sp.n) { act.step(p.id, n); return; }
+  // 已經全部揭曉還往下按：不換頁（簡報筆多按一下不會把全班帶走），只提醒一次
+  if (fwd && !e.repeat) stepDoneHint();
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { responseCache = null; refresh(); } });
 window.addEventListener("online", () => { responseCache = null; pollFails = 0; return refresh(); });

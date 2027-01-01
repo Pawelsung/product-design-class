@@ -24,7 +24,7 @@ function build() {
   }
   const plugins = {};
   for (const file of fs.readdirSync(path.join(root, "tools")).sort()) {
-    // 臨時畫板適用所有課堂，由兩個入口直接載入。
+    // 臨時畫板適用所有課堂，不跟著課程走：老師頁直接載入，學生頁由 CourseLoader.ensureSketch() 在登入後載入。
     if (!file.endsWith(".js") || file === "sketch.js") continue;
     const src = "tools/" + file;
     for (const [, type] of read(src).matchAll(/registerTool\(\s*["'](\w+)["']/g)) plugins[type] = src;

@@ -134,11 +134,20 @@ test("草稿鍵：換座號、換課堂、換題、重設、另一次臨時活�
   assert.equal(SKT.draftArgs(Object.assign({}, base, { sessionId: undefined })), null, "課堂沒有編號不存草稿");
 });
 
-test("學生頁有載入畫板；樣式不另外指定字體", () => {
-  const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-  const at = f => html.indexOf(f);
-  for (const f of ["css/sketch.css?v=", "js/sketch.js?v=", "js/sketch-api.js?v=", "js/tools/sketch.js?v="]) assert.ok(at(f) > 0, f);
-  assert.ok(at("js/tools.js?v=") < at("js/sketch.js?v=") && at("js/sketch-api.js?v=") < at("js/tools/sketch.js?v=") && at("js/tools/sketch.js?v=") < at("js/student.js?v="));
+test("交過的那一張拿不回來：說明不用重交、可以重新整理再看，不再借用「沒有交出去」的送出錯誤", () => {
+  assert.equal(SKT.FETCH_FAIL, "這一張現在載不出來。它已經交給老師了，不用重交；等一下重新整理這一頁再看，還是不行就舉手找老師。");
+  const src = fs.readFileSync(path.join(ROOT, "js/tools/sketch.js"), "utf8");
+  const body = src.slice(src.indexOf("function fetchMine("), src.indexOf("function view("));
+  assert.match(body, /m\.remoteErr = FETCH_FAIL;/);
+  assert.doesNotMatch(body, /errText/, "送出用的錯誤說明（…再按一次送出）不適用在取回");
+});
+
+test("學生頁的畫板登入後才載（清單在 js/course-loader.js）；樣式不另外指定字體", () => {
+  const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), loader = fs.readFileSync(path.join(ROOT, "js/course-loader.js"), "utf8");
+  assert.doesNotMatch(html, /sketch/, "畫板的程式和樣式不放在一開頁就載的清單裡");
+  // 順序：畫板本體 → 收發 → 工具（工具登記時要用到前兩支）
+  assert.match(loader, /const SKETCH = \{ styles: \["\.\.\/css\/sketch\.css"\], scripts: \["sketch\.js", "sketch-api\.js"\], tool: "tools\/sketch\.js" \};/);
+  for (const f of ["css/sketch.css", "js/sketch.js", "js/sketch-api.js", "js/tools/sketch.js"]) assert.ok(fs.existsSync(path.join(ROOT, f)), f);
   assert.doesNotMatch(fs.readFileSync(path.join(ROOT, "js/tools/sketch.js"), "utf8"), /font-family/);
   // 作品圖不進公用快取：離線快取只收 http(s) 的 GET
   assert.match(fs.readFileSync(path.join(ROOT, "sw.js"), "utf8"), /const isAsset = u => \/\^https\?:\$\/\.test\(u\.protocol\)/);
@@ -154,7 +163,7 @@ function tablet() {
     localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) },
     setInterval() {}, clearTimeout: id => timers.delete(id), setTimeout: (cb, ms) => { timers.set(cb, ms); return cb; } });
   const run = src => vm.runInContext(src, context);
-  for (const f of ["content", "catalog", "common", "tools", "focus"]) run(fs.readFileSync(path.join(ROOT, "js", f + ".js"), "utf8"));
+  for (const f of ["content", "catalog", "common", "tools", "makeup", "focus"]) run(fs.readFileSync(path.join(ROOT, "js", f + ".js"), "utf8"));
   run('registerTool("sketch", { answerable: true, student: p => "[畫板:" + p.id + ":" + p.title + ":" + p.prompt + "]" })');
   run(fs.readFileSync(path.join(ROOT, "js/student.js"), "utf8"));
   context.rpc = () => replies.shift();

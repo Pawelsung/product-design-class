@@ -68,18 +68,26 @@
   LS.get = (k, d) => mem.has(k) ? clone(mem.get(k)) : d;
   LS.set = (k, v) => { mem.set(k, clone(v)); };
   LS.del = k => { mem.delete(k); };
-  if (typeof SK !== "undefined" && SK.drafts) Object.assign(SK.drafts, { save: async () => {}, load: async () => null, remove: async () => {} });
-  if (typeof SKAPI !== "undefined") {
-    const pics = new Map();
-    SKAPI.upload = async a => { const v = pics.size + 1; pics.set(a.page + "|" + v, a.images); return { ok: true, v }; };
-    const asks = new Map(); let n = 0;
-    addEventListener("message", e => {
-      if (e.source !== window.parent || e.origin !== location.origin || e.data?.type !== "pdc-student-view-image" || !asks.has(e.data.id)) return;
-      const [ok, no] = asks.get(e.data.id); asks.delete(e.data.id);
-      e.data.url ? ok(e.data.url) : no(new Error(e.data.error));
-    });
-    SKAPI.image = async q => { if (watch) return new Promise((ok, no) => { asks.set(++n, [ok, no]); window.parent.postMessage({ type: "pdc-student-view-image", id: n, page: q.page, kind: q.kind, v: q.v }, location.origin); }); const p = pics.get(q.page + "|" + q.v); if (!p) throw new Error("NOT_FOUND"); return URL.createObjectURL(p[q.size] || p.mid); };
-    SKAPI.history = async () => ({ ok: true, versions: [] });
+  /* 畫板程式登入後才在背景載入（js/course-loader.js 的 ensureSketch）：一載好就換掉，趕在學生頁開始用它之前 */
+  const fakeSketch = () => {
+    if (typeof SK !== "undefined" && SK.drafts) Object.assign(SK.drafts, { save: async () => {}, load: async () => null, remove: async () => {} });
+    if (typeof SKAPI !== "undefined") {
+      const pics = new Map();
+      SKAPI.upload = async a => { const v = pics.size + 1; pics.set(a.page + "|" + v, a.images); return { ok: true, v }; };
+      const asks = new Map(); let n = 0;
+      addEventListener("message", e => {
+        if (e.source !== window.parent || e.origin !== location.origin || e.data?.type !== "pdc-student-view-image" || !asks.has(e.data.id)) return;
+        const [ok, no] = asks.get(e.data.id); asks.delete(e.data.id);
+        e.data.url ? ok(e.data.url) : no(new Error(e.data.error));
+      });
+      SKAPI.image = async q => { if (watch) return new Promise((ok, no) => { asks.set(++n, [ok, no]); window.parent.postMessage({ type: "pdc-student-view-image", id: n, page: q.page, kind: q.kind, v: q.v }, location.origin); }); const p = pics.get(q.page + "|" + q.v); if (!p) throw new Error("NOT_FOUND"); return URL.createObjectURL(p[q.size] || p.mid); };
+      SKAPI.history = async () => ({ ok: true, versions: [] });
+    }
+  };
+  if (typeof SKAPI !== "undefined") fakeSketch();
+  else if (typeof CourseLoader !== "undefined" && CourseLoader.ensureSketch) {
+    const load = CourseLoader.ensureSketch; let done = false;
+    CourseLoader.ensureSketch = async () => { const ok = await load(); if (ok && !done) { done = true; fakeSketch(); } return ok; };
   }
   // 老師點到示範以外的地方不算離開
   FocusStudent.leave = () => {};

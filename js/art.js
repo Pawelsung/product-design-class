@@ -367,7 +367,8 @@ ${body}</svg>`;
        maps: [{…}, {…}] 幾張並排；road、gap、trees 是種樹題的路。圖只畫題目給的條件，不畫答案。
      字高 16 單位＝1em，所以圖裡的字和旁邊的內文一樣大（投影不低於 18pt）。 */
   const DIR = { E: "東", N: "北", W: "西", S: "南" };
-  let mapNo = 0;
+  // 同一張圖每次畫出來的編號要一樣：學生頁、投影都是「畫面沒變就不重畫」，編號會變的話每次更新都會整頁重畫
+  const mapId = spec => { let n = 0; for (const ch of JSON.stringify(spec)) n = (n * 31 + ch.codePointAt(0)) >>> 0; return "kq" + n.toString(36); };
   const say = m => m.maps ? m.maps.map(say).join("；") : [m.t ? m.t + "：" : "", `${m.w} 欄 ${m.h} 列的格子`, m.open ? "，外圍沒有牆" : "",
     m.k ? `，Karel 在 (${m.k[0]}, ${m.k[1]}) 面向${DIR[m.k[2]]}` : "", m.g ? `，要到 (${m.g[0]}, ${m.g[1]}) 面向${DIR[m.g[2]]}` : "",
     (m.b || []).length ? `，Beeper 在 ${m.b.map(([x, y]) => `(${x}, ${y})`).join("、")}` : "",
@@ -408,7 +409,7 @@ ${body}</svg>`;
   }
   globalThis.karelMap = spec => {
     if (spec.road) return roadSVG(spec);
-    const id = "kq" + (++mapNo), list = spec.maps || [spec], parts = [];
+    const id = mapId(spec), list = spec.maps || [spec], parts = [];
     let x = 0, bottom = 0;
     list.forEach((m, i) => { const p = panel(m, id, x, 0); parts.push(p.body); x = p.right + (i < list.length - 1 ? 26 : 0); bottom = Math.max(bottom, p.bottom); });
     // 東西南北：上北下南、左西右東

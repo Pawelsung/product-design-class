@@ -16,7 +16,8 @@
   // 編輯中的程式（傳進來的是草稿那一包）
   const draftOf=(v,id)=>{const s=slot(v,id);return typeof s?.draft==="string"?s.draft:typeof s?.code==="string"?s.code:undefined};
   // 結果是「通過數 / 地圖數 通過」；兩個數字一樣才算全部通過
-  const passed=result=>{const m=/^(\d+) \/ (\d+) 通過/.exec(String(result||""));return !!m&&m[1]===m[2]&&+m[2]>0};
+  const counts=result=>/^(\d+) \/ (\d+) 通過/.exec(String(result||""));
+  const passed=result=>{const m=counts(result);return !!m&&m[1]===m[2]&&+m[2]>0};
   // 前一題已繳交而且全部通過，這一題才開
   const unlocked=(p,sent,id)=>{const list=ids(p),i=list.indexOf(id);return i===0||(i>0&&passed(sentOf(sent,list[i-1])?.result))};
   // 重新組一包：row 是平台上的那一列（已繳交的看 row.sent），cur 是目前的草稿，change 是這次動到的那一題。
@@ -60,17 +61,59 @@
     try{const v=demoAll();v[p.id+":"+id]=code;localStorage.setItem(DEMO_KEY,JSON.stringify(v));return true}catch{return false}
   }
   // 平板會先用存在本機的舊版 Lab，背景才換新；進到有 Karel 的課堂就先問一次，學生按「開啟」時多半已經是新版。
-  if(typeof fetch==="function"&&typeof location!=="undefined"&&/^https?:$/.test(location.protocol||""))
-    fetch("karel/index.html").then(r=>r.text()).then(t=>{
-      // Lab 的檔案都帶版本號（?v=），從它自己的網頁讀，新舊檔案不會混在一起
-      const v=(t.match(/app\.js(\?v=[\d-]+)/)||[])[1]||"";
-      for(const f of ["app.js","course.js","class.css","style.css","worker.js","engine.py","worlds.json"])fetch("karel/"+f+v).catch(()=>{});
-    }).catch(()=>{});
-  function closeLab() {
+  const WEB=typeof fetch==="function"&&typeof location!=="undefined"&&/^https?:$/.test(location.protocol||"");
+  if(WEB)fetch("karel/index.html").then(r=>r.text()).then(t=>{
+    // Lab 的檔案都帶版本號（?v=），從它自己的網頁讀，新舊檔案不會混在一起
+    const v=(t.match(/app\.js(\?v=[\d-]+)/)||[])[1]||"";
+    for(const f of ["app.js","course.js","class.css","style.css","worker.js","engine.py","worlds.json"])fetch("karel/"+f+v).catch(()=>{});
+  }).catch(()=>{});
+  /* Lab 要用的大檔（Python 執行環境約 14 MB、程式編輯器）：學生還在登入、等開課、聽講解時先在背景抓進離線快取（sw.js），
+     按「開啟 Karel Lab」時就不用全班同時現場下載。小的排前面，最大的排最後。
+     - 等頁面閒下來才開始，一次只抓一個，不搶課堂自己的連線
+     - 這台裝置的快取裡已經有的就跳過（sw.js 把 karel/pyodide、karel/codemirror 當成固定內容，存過不會再抓）
+     - 沒有離線快取（本機預覽、sw.js 還沒接手）或開了省流量就不抓；抓不到就停，等學生真的開 Lab 時再照原本的方式載入
+     - 只在課堂頁做。作業頁（hw.html）常是在家用手機開，可能只是看截止時間，不要先用掉他 14 MB 的行動網路 */
+  const WARM=["codemirror/lib/codemirror.css","codemirror/mode/python/python.js","codemirror/lib/codemirror.js",
+    "pyodide/pyodide.js","pyodide/pyodide-lock.json","pyodide/pyodide.asm.js","pyodide/python_stdlib.zip","pyodide/pyodide.asm.wasm"];
+  async function warm(){
+    for(const f of WARM){
+      if(active&&!active.notes)return; // Lab 已經開了，它自己會抓，不要兩邊同時下載同一個檔
+      try{
+        const url=new URL("karel/"+f,location.href).href;
+        if(await caches.match(url,{ignoreVary:true}))continue;
+        const r=await fetch(url);
+        if(!r.ok)return;
+        await r.arrayBuffer(); // 等這一個抓完才抓下一個
+      }catch{return}
+    }
+  }
+  if(WEB&&!/\/hw(\.html)?$/.test(location.pathname||"")&&typeof caches!=="undefined"&&typeof navigator!=="undefined"&&navigator.serviceWorker&&!navigator.connection?.saveData){
+    const sw=navigator.serviceWorker;
+    const later=()=>typeof requestIdleCallback==="function"?requestIdleCallback(()=>{warm()},{timeout:10000}):setTimeout(warm,3000);
+    if(sw.controller)later();else sw.addEventListener("controllerchange",later,{once:true});
+  }
+  // why==="auto"：不是學生自己關的（老師收件、換頁、重設），要說明原因。按「返回課堂」、按 Esc、換人登入都不提示。
+  function closeLab(why) {
     if (!active) return;
-    active.observer.disconnect();
-    active.box.remove();
+    const a=active;
+    a.observer.disconnect();
+    a.box.remove();
     active = null;
+    if(why==="auto")explain(a);
+  }
+  // Lab 寫的程式每改一次就交給課堂存草稿（停手約一秒後送出）。老師收件的那一刻還沒送出的最後幾個字不會再送，
+  // 所以先比對平台上那一份和 Lab 最後交來的是不是一樣，一樣才說「已經存起來了」。
+  function explain(a){
+    const {p,api}=a;
+    if(a.demo||typeof api.toast!=="function"||api.S?.phase!=="active"||api.S.seat!==a.seat)return;
+    const here=!!document.querySelector('[data-kl-page="'+p.id+'"]');
+    if(a.notes){if(!here)api.toast("老師換頁了，互動講義先關起來。");return}
+    if(a.identity!==a.studentId())return api.toast("老師重設了作答，Karel Lab 先關起來。");
+    const why=!here?"老師換頁了":!api.isOpen(p)?"老師已經收件":"";
+    if(!why)return;
+    const data=api.server(p)?.data;
+    api.toast(why+(!a.last?"，Karel Lab 先關起來。":
+      ids(p).every(id=>draftOf(a.last,id)===draftOf(data,id))?"。你寫的程式已經存起來了。":"。最後改的地方可能還沒存到，之前存好的還在。"));
   }
   toolLocal(closeLab);
   function launch(p,api,demo,notes=false) {
@@ -83,11 +126,11 @@
       (demo ? api.T.session?.id===identity : api.S.phase==="active"&&(notes||api.isOpen(p))&&identity===studentId());
     const studentId=()=>JSON.stringify([api.S.seat,api.S.session?.state?.draftId,api.S.session?.state?.resetAt,api.ps(p).resetAt]);
     const identity=demo?api.T.session?.id:studentId();
-    const observer=new MutationObserver(()=>{if(!valid())closeLab()});
-    active={p,api,frame,status,box,demo,notes,observer,valid};
+    const observer=new MutationObserver(()=>{if(!valid())closeLab("auto")});
+    active={p,api,frame,status,box,demo,notes,observer,valid,identity,studentId,seat:demo?null:api.S.seat};
     observer.observe(document.getElementById("app"),{childList:true,subtree:true});
-    box.querySelector("button").onclick=closeLab;
-    box.oncancel=closeLab;
+    box.querySelector("button").onclick=()=>closeLab();
+    box.oncancel=()=>closeLab();
     if(notes)frame.title="Karel 互動講義";
     frame.src=notes?"karel/notes.html?task="+p.task:"karel/index.html";
     document.body.appendChild(box);
@@ -133,6 +176,7 @@
     };
     if(got.error)return ack(false,got.error);
     api.setVal(p,null,value);
+    a.last=value;
     if(!sent){api.queueDraft(p,null);a.status.textContent="草稿編輯中";return}
     a.sending=true;
     a.frame.contentWindow.postMessage({kind:"busy"},location.origin);
@@ -278,6 +322,11 @@
     summary(p,data){
       const base=String(data?.result||"未測試"), list=ids(p);
       return list.length<2?base:list.map(id=>NAME[id]+" "+(id==="base"?base:sentOf(data,id)?.result||"未繳交")).join("｜");
+    },
+    // 計分：基本題通過的地圖數（學生自測）。挑戰題只寫進備註；認不得的結果不計分。
+    score(p,{data}){
+      const m=counts(sentOf(data,"base")?.result), more=ids(p).slice(1);
+      return m&&{got:+m[1],max:+m[2],note:more.length?"挑戰通過 "+more.filter(id=>passed(sentOf(data,id)?.result)).length+"/"+more.length:""};
     },
     // 模擬全班作答。有挑戰題的頁面讓每個座號做到不同的地方，控制台的通過名單才看得出樣子。
     demo(p,o){

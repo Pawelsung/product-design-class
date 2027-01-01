@@ -82,3 +82,31 @@ test("看某一位學生：送出、登入、點按都不收；課堂關閉後�
   on.keydown(e("keydown", "PageDown")); assert.equal(hit.length, 4);
   send({ ok: false, error: "NO_SESSION" }); assert.equal((await c.rpc("lesson_find")).code, null);
 });
+test("畫板程式是登入後才載的：載好以後，示範畫的圖還是不上傳、不留草稿；一般的學生頁照常連線", async () => {
+  const { createEnv } = require("./helpers/env.cjs");
+  const open = async (search, embedded) => {
+    const env = createEnv({ page: "student", search, before(e) {
+      if (embedded) Object.defineProperty(e.window, "parent", { value: { postMessage() {} } });
+      e.rpc.fallback({ ok: false, error: "NO_SESSION" });
+    } });
+    assert.equal(env.run("typeof SKAPI"), "undefined", "一開頁還沒有畫板程式");
+    const done = env.run("CourseLoader.ensureSketch()"); await env.flush(); assert.equal(await done, true);
+    return env;
+  };
+  const up = env => env.run("SKAPI.upload")({ code: "1234", device: "d", page: "a", images: { full: "x" } });
+  const demo = await open("?preview=1", true), before = demo.fetch.calls.length;
+  assert.equal((await up(demo)).ok, true);
+  await demo.run("SK.drafts.save")("k", { strokes: [1] }); assert.equal(await demo.run("SK.drafts.load")("k"), null);
+  assert.equal(demo.fetch.calls.length, before, "示範的圖不能送出去");
+  assert.deepEqual(demo.rpc.names(), []);
+  // 不是嵌進投影的就是真的學生頁，上傳要是原本那一支
+  const kid = await open("?preview=1", false), code = env => String(env.run("SKAPI.upload"));
+  assert.match(code(kid), /"\/upload"/); assert.doesNotMatch(code(demo), /"\/upload"/);
+});
+test("Karel 的格子圖每次畫出來都一樣：學生頁和投影靠「HTML 沒變」決定不重畫，編號會變的話每次更新都會整頁閃一下", () => {
+  const { createEnv } = require("./helpers/env.cjs"), env = createEnv({ page: "teacher" }), map = env.run("karelMap");
+  const a = { w: 4, h: 3, k: [1, 1, "E"], b: [[2, 2]] }, b = { ...a, b: [[3, 2]] };
+  assert.equal(map(a), map(a)); assert.equal(map({ maps: [a, b] }), map({ maps: [a, b] }));
+  const id = html => /<filter id="(\w+)"/.exec(html)[1];
+  assert.notEqual(id(map(a)), id(map(b)), "不同的圖編號不同，同一頁放兩張才不會互相影響");
+});

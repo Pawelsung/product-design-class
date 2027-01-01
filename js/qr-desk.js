@@ -54,7 +54,7 @@ const QRDesk = {
     if(QRDesk.busy)return;QRDesk.busy=true;QRDesk.status('正在準備列印…');
     try {const cards=await QRDesk.canvases(QRDesk.profile);document.getElementById('qr-print-frame')?.remove();const frame=document.createElement('iframe');frame.id='qr-print-frame';frame.style.cssText='position:fixed;width:0;height:0;border:0';document.body.appendChild(frame);
       const d=frame.contentDocument;d.open();d.write('<!doctype html><meta charset="utf-8"><title>QR 桌卡</title><style>@page{size:A4;margin:10mm}*{box-sizing:border-box}body{margin:0}.sheet{width:190mm;height:277mm;display:grid;grid-template-columns:95mm 95mm;grid-template-rows:repeat(3,92.333mm);break-after:page}.sheet:last-child{break-after:auto}img{width:95mm;height:92.333mm;border:.2mm dashed #aaa;object-fit:contain;display:block}</style>');
-      for(let i=0;i<cards.length;i+=6)d.write('<section class="sheet">'+cards.slice(i,i+6).map(c=>'<img src="'+c.toDataURL('image/png')+'">').join('')+'</section>');d.close();await Promise.all([...d.images].map(img=>img.decode()));frame.contentWindow.focus();frame.contentWindow.print();QRDesk.status('已開啟列印視窗。');
+      for(let i=0;i<cards.length;i+=6)d.write('<section class="sheet">'+cards.slice(i,i+6).map(c=>'<img alt="'+esc(QRDesk.profile.label)+'班級 QR Code 桌卡" src="'+c.toDataURL('image/png')+'">').join('')+'</section>');d.close();await Promise.all([...d.images].map(img=>img.decode()));frame.contentWindow.focus();frame.contentWindow.print();QRDesk.status('已開啟列印視窗。');
     }catch(e){QRDesk.status('列印準備失敗，可改下載 PDF 後列印。');}finally{QRDesk.busy=false;}
   },
   status(text) {const el=document.getElementById('qr-status');if(el)el.textContent=text;}

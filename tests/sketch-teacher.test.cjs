@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+globalThis.SKRULES = require("../js/sketch-rules.js");
 globalThis.SKDEMO = require("../js/sketch-demo.js");
 const { live, tool } = require("../js/sketch-wall.js");
 
@@ -101,8 +102,11 @@ test("臨時畫板：開關都不動原本那一頁；連開兩次各有編號�
 test("控制台接上畫板：載入順序對、入口在底部固定列、四個分頁沒動", () => {
   const html = fs.readFileSync(path.join(__dirname, "../teacher.html"), "utf8"), js = fs.readFileSync(path.join(__dirname, "../js/teacher.js"), "utf8");
   const at = f => html.indexOf(f);
-  for (const f of ["css/sketch-wall.css", "js/sketch-api.js", "js/sketch-demo.js", "js/sketch-wall.js", "js/tools/sketch.js"]) assert.ok(at(f) > 0, f);
-  assert.ok(at("js/sketch-demo.js") < at("js/sketch-wall.js") && at("js/sketch-wall.js") < at("js/tools/sketch.js") && at("js/tools.js") < at("js/tools/sketch.js") && at("js/tools/sketch.js") < at("js/teacher.js"));
+  for (const f of ["css/sketch-wall.css", "js/sketch-api.js", "js/sketch-rules.js", "js/sketch-wall.js", "js/tools/sketch.js"]) assert.ok(at(f) > 0, f);
+  // 預覽用的假資料（js/sketch-demo.js）只在本機示範模式才寫出來，正式網站不下載
+  assert.doesNotMatch(html, /^<script src="js\/sketch-demo\.js/m);
+  assert.match(html, /document\.write\('<script src="js\/sketch-demo\.js/);
+  assert.ok(at("js/sketch-rules.js") < at("js/sketch-wall.js") && at("js/sketch-wall.js") < at("js/tools/sketch.js") && at("js/tools.js") < at("js/tools/sketch.js") && at("js/tools/sketch.js") < at("js/teacher.js"));
   assert.match(js, /\[\["class", "上課"\], \["group", "分組"\], \["login", "登入"\], \["data", "資料"\]\]|上課[\s\S]{0,80}分組[\s\S]{0,80}登入[\s\S]{0,80}資料/);
   const status = js.slice(js.indexOf('<div class="nb-status">'), js.indexOf('<div class="nb-go">'));
   assert.match(status, /data-act="sheet" data-v="sketch"/, "「畫板」入口在底部固定列的狀態那一行");

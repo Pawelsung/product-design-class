@@ -12,7 +12,7 @@ const ctx = vm.createContext({
   addEventListener: () => {}, setTimeout, clearTimeout, setInterval: () => 0, fetch: () => { throw Error('no network in tests'); },
   qrcode: () => ({ addData(u) { ctx.lastQR = u; }, make() {}, createSvgTag: () => '<svg></svg>' })
 });
-for (const f of ['content', 'art', 'common', 'demo', 'class-manager', 'qr-desk', 'teacher'])
+for (const f of ['content', 'art', 'common', 'makeup', 'demo', 'class-manager', 'qr-desk', 'teacher'])
   vm.runInContext(fs.readFileSync(root + 'js/' + f + '.js', 'utf8').replace(/\nboot\(\);/, ''), ctx);
 
 vm.runInContext(`(async () => {

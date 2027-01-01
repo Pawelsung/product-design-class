@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="img/icon-teacher.png?v=3">
 <link rel="icon" type="image/png" href="img/icon-teacher.png?v=3">
 <meta name="apple-mobile-web-app-title" content="控制台">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=JetBrains+Mono:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=JetBrains+Mono:wght@700&display=swap" crossorigin="anonymous">
 <style>
   :root { color-scheme: light; --green: #2C4A3C; --ink: #18261F; --muted: #5D6D65; --line: #D4DDD7; --gold: #E3B544; }
   * { box-sizing: border-box; }
@@ -36,7 +36,7 @@
 <body>
 <div class="bar"><button onclick="window.print()">列印</button><p>一張 A4 有 6 張，沿虛線剪開放在各組桌上。同一個班每節都用同一張，不用重印。</p></div>
 <div class="sheet" id="sheet"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="js/vendor/qrcode-1.4.4.min.js"></script>
 <script>
   const q = new URLSearchParams(location.search);
   const key = (q.get("k") || "").trim();

@@ -19,3 +19,15 @@ jobs:
           fi
       - name: 自動測試
         run: node --test tests/*.cjs
+  # 另開一個工作，不影響上面的版本號檢查與測試（它們不需要安裝任何東西）
+  lint:
+    name: lint（只抓錯，不管排版）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint

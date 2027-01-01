@@ -12,11 +12,17 @@
 |---|---|---|---|
 | 產品設計的流程（九上第二章） | 翰林 | 九 | 舊版第 1、2 節，四學新版第 1、2 節 |
 | Spin to Win: The Energy Challenge（雙語・能源與齒輪・逆風車） | 翰林 | 八 | 第 1–6 節（課程編號 801–806） |
+| 獨立研究（七上）（認識研究與實驗基本功） | 自編 | 七 | 第 1–8 週，每週兩堂，共 16 堂（課程編號 7011–7082） |
+| 資訊科技｜Karel Lab（Python 程式設計） | 自編 | 八 | 第 1–8 節（課程編號 8101–8108） |
 
-- 目錄寫在 `js/catalog.js`：每門課一筆，記錄版本、年級、是否雙語、包含哪幾節（`LESSONS` 的編號）。
+- 每門課一筆，記錄版本、年級、是否雙語、包含哪幾節（`LESSONS` 的編號）。「產品設計的流程」寫在 `js/catalog.js` 的 `COURSES`；其他三門各自在 `js/courses/` 的課程目錄檔（`g8-energy.js`、`g7-research.js`、`g8-karel.js`）裡用 `COURSES.push(...)` 登記。
 - 雙語課加 `bilingual: true`，課程卡上會顯示「雙語」標籤。
 - **課程名稱可以在網站上改**：在開課畫面的課程卡上按「改名稱」。改過的名稱存在資料庫的 `lesson_private` 的 `course_names`（資料庫函式 `lesson_course_names`，來源 `db/course_names.sql`），所有裝置共用；按「還原原名」就回到 `catalog.js` 的名稱。
-- 新增一門課：在 `COURSES` 加一筆，課程內容放在 `js/courses/` 下的檔案，並在 `index.html`、`teacher.html` 載入。
+- 新增一門課：
+  1. 在 `js/courses/` 加一個課程目錄檔（例如 `g8-xxx.js`），裡面 `COURSES.push({...})` 登記課程和節次；整門課共用的資料也放這裡。
+  2. 每一節（或每一週）的頁面各寫一個檔，檔名結尾是 `-l1.js`、`-l2.js`…或 `-w1.js`…。這些檔不寫進網頁，進到那一堂課才由 `js/course-loader.js` 下載。
+  3. 課程目錄檔要在 `index.html`、`teacher.html` 和試上的 `try-student.html`、`try.html` 載入（順序一樣），也要加進 `tools/build-course-index.cjs` 開頭那一行的檔案清單。
+  4. 執行 `node tools/build-course-index.cjs`，重新產生 `js/course-index.js`（每一節要下載哪些教材檔和工具檔）。忘了跑，`tests/course-loader.test.cjs` 會擋下。
 
 ### 雙語小工具（工具外掛）
 
@@ -35,8 +41,8 @@ Spin to Win 的互動頁是「工具外掛」：每個新頁面類型一個檔�
 | 6 | 競賽計分板 Contest Board | `contest` | 老師登錄成績 |
 | 6 | Show Time 提詞卡 | `showtime` | 小組 |
 
-- 講解頁（`slides`）直接放原簡報的圖：`img/energy/s001.webp`～`s121.webp`（由簡報 PDF 轉出，寬 1280）。老師按「下一張投影片」換頁，學生平板同步顯示，頁面上的英文句子可以點來聽。
-- 題目資料（能源卡、家電、組裝步驟、扇葉因素、評分標準、課室英語）都在 `js/courses/g8-energy.js`，改內容只要改這個檔。
+- 講解頁（`lesson`，工具在 `js/tools/lesson.js`）是網頁做的講解卡，不再用簡報截圖（原本的 `img/energy/s001.webp`～`s121.webp` 已在 2026-12-12 刪除）。老師按「下一步」一段一段揭曉，學生平板同步顯示，卡片上的英文句子可以點 🔊 聽。重寫的經過和還沒確認的事項在 `docs/spin-to-win-rewrite-plan.md`。
+- 整門課共用的資料（能源卡、家電、組裝步驟、扇葉因素、評分標準、課室英語）在 `js/courses/g8-energy.js`；每一節的頁面在 `js/courses/g8-energy-l1.js`～`l6.js`；講解卡用的照片在 `img/energy/l2`～`l5`。
 - 念英文用瀏覽器內建語音；錄音只存在那台平板，不上傳。
 - 第 6 節開課時可以選「帶入第 5 節的扇葉設計」，競賽計分板和 Show Time 會自動帶入各組的設計。
 - 雙語課的老師控制台多一個「課室英語」抽屜，可以點來聽。
@@ -50,6 +56,19 @@ Spin to Win 的互動頁是「工具外掛」：每個新頁面類型一個檔�
 | 學生 | `index.html?c=課堂代碼` | 投影第一頁有 QR code，學生掃了只要輸入座號 |
 | 老師手機 | `teacher.html` | 用老師 PIN 登入，開課、換頁、開始／結束作答、公布 |
 | 投影 | `teacher.html?s=課堂編號&mode=screen` | 在教室電腦打開老師網址，登入後到「登入」分頁按「在這台開投影畫面」 |
+| 備課試上（老師） | `try.html` | 先在 `teacher.html` 登入過，再用同一個瀏覽器打開。見下面「備課試上」 |
+| 備課試上（學生） | `try-student.html?c=代碼&seat=座號` | 從試上控制台點座號打開，不用自己打網址 |
+
+### 備課試上
+
+在正式網站上把整節課走一遍：控制台、投影、學生平板都看得到，學生進不來，也不列入學習紀錄。
+
+- 資料只存在這台電腦的這個瀏覽器，所以控制台、投影、學生畫面要開在**同一台電腦、同一個瀏覽器**的不同分頁。手機遙控教室投影不行。
+- 班級名單從正式名單複製（只有座號與分組，名稱後面加「（試上）」），課堂代碼是 `0` 開頭。提詞與答案要老師登入有效才讀得到。
+- 不寫正式資料庫：老師頁只讀課堂清單、班級名單、老師限定資料三樣，學生頁一次都不連。試上改的提詞、便條不會存回去。
+- 用完按「結束試上」（在「上課」分頁最下面的「試上工具」）。按過「公布」或「模擬全班作答」的頁，部分答案會存在這台電腦，**公用電腦一定要按**；忘了按，7 天後下次有人打開試上時才會清掉。
+- 程式是 `js/try.js` 加 `js/demo.js`。`index.html`、`teacher.html` 多載一支程式時，`try-student.html`、`try.html` 要一起加（`tests/try-pages.test.cjs` 會擋）。
+- 老師頁「我的班級」上面的「備課試上」按鈕由 `js/common.js` 的 `TRY_ENTRY` 控制，老師看過畫面同意後才打開。
 
 ## 檔案
 
@@ -120,7 +139,7 @@ Spin to Win 的互動頁是「工具外掛」：每個新頁面類型一個檔�
 
 「我的班級」每張班級卡都有「班級 QR Code／桌卡 PDF」；班級設定也能「儲存並產生 QR 桌卡 PDF」，不必手打網址。控制台的「登入」分頁也有同一個入口。
 
-PDF 在瀏覽器本機產生：A4 直式、每頁 2×3 張、有組別標籤與裁切虛線；超過六組自動增加頁數，每組可選 1～4 份。QR Code 含四格留白並連到固定班級網址，組別標籤只供擺放參考，學生仍以自己的座號取得正確組別。可下載真正的 `.pdf`，或直接開列印視窗。舊 `qr.html` 列印網址仍可使用。
+PDF 在瀏覽器本機產生：A4 直式、每頁 2×3 張、有組別標籤與裁切虛線；超過六組自動增加頁數，每組可選 1～4 份。QR Code 含四格留白並連到固定班級網址，組別標籤只供擺放參考，學生仍以自己的座號取得正確組別。可下載真正的 `.pdf`，或直接開列印視窗。舊 `qr.html` 列印網址仍可使用；它用的也是本站 `js/vendor/` 的 QR 程式，不連其他網站，開過一次之後離線也印得出來。
 
 `js/vendor/` 固定版本：pdf-lib 1.17.1、qrcode-generator 1.4.4；中文文字以高解析度畫布嵌入 PDF，不需連到額外產檔服務。
 
@@ -130,8 +149,17 @@ PDF 在瀏覽器本機產生：A4 直式、每頁 2×3 張、有組別標籤與�
 - `node tests/class-live.test.cjs`：固定學生網址接到哪一堂（自動接、有人在用不搶、強制改接、結束後退回），以及控制台提醒和投影 QR code。
 - `node tests/focus.test.cjs`：離開提醒的資料庫規則（不到 5 秒不算、登出的平板不算）、老師紅框／標頭／斷線、投影三種顯示、每頁開關、課後紀錄與 CSV，以及學生端什麼時候算離開（切分頁、側邊欄、嵌入影片、確認視窗、Gemini、可以離開的頁、整堂關閉）。
 - 資料庫：`db/class_profiles.sql` 為此次已套用的變更來源。資料表不直接開放讀寫，RPC 使用既有老師 token 與版本號避免覆蓋。
-- 全課程畫面檢查：`node tools/ui-check-run.cjs`（只在本機示範模式用，需要 Playwright 和本機 Chrome，不碰正式資料庫）。每一堂課、每一頁、每個狀態都用 30 人 8 組的示範資料畫一次，檢查文字重疊、超出畫面、被切字、投影字小於 18pt、按鈕太小。投影量 1920×1080、1366×768、1024×768，老師手機量 390×844，學生平板量 1366×768。改了版面或加新課之後跑一次；用法和參數寫在 `tools/ui-check-run.cjs`、`tools/ui-check.js` 開頭。
-- 修改 JS／CSS 後執行 `bash tools/bump-version.sh`，一次更新 `index.html`、`teacher.html` 的資源版本，並確認 GitHub Pages 實際部署完成。
+- 需要瀏覽器的檢查先跑一次 `npm ci`（裝 `playwright-core`，不會另外下載瀏覽器，用本機的 Chrome），都只用示範資料，不碰正式資料庫。
+- 全課程畫面檢查：`npm run ui-check`（等同 `node tools/ui-check-run.cjs --known tools/ui-check-known.json`）。每一堂課、每一頁、每個狀態都用 30 人 8 組的示範資料畫一次，檢查文字重疊、超出畫面、被切字、投影字小於 18pt、按鈕太小。投影量 1920×1080、1366×768、1024×768，老師手機量 390×844，學生平板量 1366×768。改了版面或加新課之後跑一次；用法和參數寫在 `tools/ui-check-run.cjs`、`tools/ui-check.js` 開頭。
+  - `tools/ui-check-known.json` 是已經知道、還沒修的問題（目前都是 Karel 投影上的小按鈕，放大會動到投影外觀，要先問老師）。清單上的照印但不算失敗，新出現的才算。修好之後會提醒從清單刪掉；`--update-known` 印出建議的新清單，不會自己寫檔。程式錯誤、跑不完、缺樣式、畫不出來這四種不能列進去。「小字」要寫 `min`（現在的大小），之後變得更小就算新出現。
+  - 網路字型載不到時，用備用字型量出來的版面不準：那一堂會重跑一次，還是沒有就另外列出來、結束碼 2，最後一行寫「字型的網站連不上，不是畫面改壞了」。晚一點重跑就好。
+- 真瀏覽器走一遍流程：`npm run browser`，依序跑 `tools/course-browser.cjs`（斷線也開得起來、匯出 CSV）、`tools/classroom-browser.cjs`（作答、斷線留草稿、排序、抽卡，三種尺寸）、`tools/karel-challenge-browser.cjs`（Karel 挑戰題）。
+- GitHub 上（`.github/workflows/browser-check.yml`）：PR 跑上面三支流程，加上每種課程抽一節的畫面檢查；合併到 main 之後才跑全部課程，也可以在 Actions 頁手動執行。結果檔留 14 天。GitHub 機器的字型和老師電腦不同，題目可能有出入。
+- 學生頁載的樣式 `css/style-student.css` 是從 `css/style.css` 產生的（少了投影與老師控制台專用的規則，檔案約四成大）：改了 `css/style.css` 之後執行 `node tools/build-student-css.cjs`。老師頁照舊載整份 `css/style.css`。哪些 class 算「投影、控制台專用」寫在那支工具開頭；學生頁如果用到被拿掉的 class，畫面檢查會回報「缺樣式」。
+- 能源課的照片換了或加了之後執行 `node tools/build-img-sizes.cjs`，把寬高寫進各節教材檔最前面（學生平板的 `<img>` 會帶寬高，圖載進來時下面的內容不會被擠開）。
+- 以上兩支和 `node tools/build-course-index.cjs` 一樣，忘了跑測試會擋下（`tests/loading.test.cjs`）。
+- 學生頁的手寫畫板（`js/sketch.js`、`js/sketch-api.js`、`js/tools/sketch.js`、`css/sketch.css`）不寫在 `index.html` 裡，登入上課後才由 `js/course-loader.js` 的 `CourseLoader.ensureSketch()` 載入；老師頁照舊一開始就載畫板工具。
+- 修改 JS／CSS 後執行 `bash tools/bump-version.sh`，一次更新 `index.html`、`teacher.html`、`try.html`、`try-student.html`、`karel/notes.html` 的資源版本（要管哪幾張網頁寫在 `tools/pages.sh`），並確認 GitHub Pages 實際部署完成。
 - `node --test tests/*.cjs`：一次跑完全部測試（GitHub 上也是跑這一行）。另外還有：
   - `student-drafts`：學生平板換座號、換組、換課堂、老師重設後，看不到上一個人的草稿、成績和錄音；斷線不清掉作答。
   - `classroom-concurrency`：30 台平板同時送出，斷線重試不會重複或漏掉。
@@ -140,7 +168,14 @@ PDF 在瀏覽器本機產生：A4 直式、每頁 2×3 張、有組別標籤與�
   - `teacher-poll`：控制台斷線重連、登出後清掉畫面、作答中不能公布。
   - `teacher-console`：提詞本走過所有課程的每一頁；底部只有一個主動作、結束前列出沒交的人、換頁先收卷、連按只算一次。
   - `click-actions`：每個按鈕的動作名稱不重複，而且都有人處理。
-- 忘了更新版本號的防呆：`bash tools/check-version.sh` 會在「改了 `css/`、`js/` 卻沒換 `?v=`」時擋下。每份 clone 執行一次 `git config core.hooksPath .githooks`，之後每次 commit 都會自動檢查；GitHub 上的 PR 與 push 到 main 也會跑同樣的檢查和全部測試（`.github/workflows/check-version.yml`）。
+  - `sw`：離線快取（`sw.js`）的每一條規則。改 `sw.js` 之前先跑，規則要改就連測試一起改。
+  - `sw-register`：收到「有新版本」時，投影、學生頁、老師控制台各自怎麼反應。
+  - `karel-lab`：Karel Lab 被老師收件或換頁關掉時的說明、背景預先下載 Python 環境。
+  - `course-loader`：`js/course-index.js` 和教材檔對得上。
+  - `makeup-rules`、`makeup-pass`、`makeup-student`、`makeup-teacher`、`makeup-demo`：補課與課後回看（開關在 `js/makeup.js`，正式網站預設關，本機示範模式自動開）。開關關著時畫面和請求都和原本一樣；同一個連結開在兩個地方時不互相蓋掉；老師開放、截止、每人的 QR code。
+  - `try-core`、`try-pages`、`try-entry`：備課試上不寫正式資料庫、不動到正式頁存的東西、結束後清乾淨；少載到程式就停住；入口開關。
+- 程式檢查（lint）：第一次先 `npm ci`（只裝檢查用的套件，裝在 `node_modules/`，不會上傳；網站本身不需要安裝任何東西），之後 `npm run lint`。只抓真的錯誤：用到沒宣告的名稱、重複的物件欄位、永遠跑不到的程式、`typeof` 打錯字等等，不管排版。`error` 要修到 0 才能合併（GitHub 上也會跑）；`warning` 只是提醒有變數沒用到。規則和「別支檔案的全域變數怎麼認」寫在 `eslint.config.js` 開頭。`npm test` 等同 `node --test tests/*.cjs`。
+- 忘了更新版本號的防呆：`bash tools/check-version.sh` 會在「改了 `css/`、`js/` 卻沒換 `?v=`」時擋下。清單外的網頁寫了日期版本號也會擋下。每份 clone 執行一次 `git config core.hooksPath .githooks`，之後每次 commit 都會自動檢查；GitHub 上的 PR 與 push 到 main 也會跑同樣的檢查和全部測試（`.github/workflows/check-version.yml`）。
 
 ## 老師登入與公用電腦
 
@@ -165,7 +200,23 @@ PDF 在瀏覽器本機產生：A4 直式、每頁 2×3 張、有組別標籤與�
 
 ## 離線快取
 
-`sw.js` 把網頁、程式、樣式、圖片、字型存在裝置上：打開時先用本機的版本，所以不必每次等 GitHub Pages；同時在背景抓最新的網頁，內容不同就在畫面下方顯示「有新版本，點這裡更新」（投影畫面沒有人會去點，所以直接自動重新整理換成新版，一分鐘內最多一次）。資料庫的請求不經過快取。帶版本號（`?v=`）的檔案快取後不再重抓，所以改了 JS／CSS 一定要更新版本號，裝置才會拿到新檔。pdf-lib 改成打開「班級 QR Code」視窗時才下載。
+`sw.js` 把網頁、程式、樣式、圖片、字型存在裝置上：打開時先用本機的版本，所以不必每次等 GitHub Pages；同時在背景抓最新的網頁，內容不同就通知開著的畫面有新版本。資料庫的請求不經過快取。pdf-lib 改成打開「班級 QR Code」視窗時才下載。
+
+收到「有新版本」之後（`js/sw-register.js`）：
+
+- **投影畫面**：沒有人會去點，直接自動重新整理，一分鐘內最多一次。
+- **學生頁**：還在輸入課堂代碼、連線中、等老師開課、選座號，而且沒有打到一半的字，就直接自動重新整理（同一個版本只自動一次，避免一直重來）。已經在上課、等老師確認登入、或有還沒送出的內容時，只在畫面下方顯示「有新版本，點這裡更新」，由學生自己按。
+- **老師控制台**：只顯示「有新版本，點這裡更新」，不自動重新整理。
+
+哪些檔案快取後就不再重抓：
+
+- 帶版本號（`?v=`）的本站檔案。所以改了 JS／CSS 一定要更新版本號，裝置才會拿到新檔。
+- 字型檔，以及固定在 jsDelivr 0.0.8 版的宙黑體樣式。
+- `karel/pyodide/`、`karel/codemirror/`（放在本站的固定版本第三方檔，共約 14 MB，檔名不帶 `?v=`）。**這兩個資料夾換版本時，要把 `sw.js` 最上面的 `CACHE` 名稱號碼加一**，裝置才會清掉舊的重新抓。
+
+其他沒帶版本號的本站檔案（圖片、`karel/` 自己的程式）先用快取，每次在背景重抓換新。
+
+只有確定成功的回應才會存進快取。網頁裡跨網域的字體樣式 `<link>` 都要寫 `crossorigin="anonymous"`，`sw.js` 才看得到是不是錯誤回應；少了它就完全不存（`tests/sw.test.cjs` 會檢查）。
 
 ## 備用頁與 AI 操作員
 
@@ -217,9 +268,25 @@ PDF 在瀏覽器本機產生：A4 直式、每頁 2×3 張、有組別標籤與�
 
 用 Karel 機器人學 Python。一節一個任務，共 8 節（課程編號 8101–8108）：登上階梯、修補坑洞、沿路補點、跨欄挑戰、取回報紙、修復石柱、棋盤鋪點、尋找中點。
 
-- 課程內容：`js/courses/g8-karel.js`。頁面工具：`js/tools/karel.js`（頁型 `karel`）。
-- `karel/` 是編輯器與模擬器（CodeMirror、Pyodide），只在學生按「開啟 Karel Lab」時才下載，第一次約 14 MB。Python 在學生的瀏覽器裡執行，不經過伺服器。
+- 課程內容：`js/courses/g8-karel.js` 登記課程，每一節的頁面在 `g8-karel-l1.js`～`l8.js`。頁面工具：`js/tools/karel.js`（頁型 `karel`）。
+- `karel/` 是編輯器與模擬器（CodeMirror、Pyodide），第一次約 14 MB。學生進到 Karel 課、還沒開 Lab 時（登入、等開課、聽講解），網頁閒下來就在背景一個一個先抓進離線快取，按「開啟 Karel Lab」時多半已經抓好；同一台裝置抓過就不再抓。沒抓完或沒有離線快取時，照原本的方式在開 Lab 時下載。別的課不會抓這些檔。老師控制台與投影開到 Karel 課時也會各抓一次（用手機行動網路開控制台會用到這些流量）。換 `karel/pyodide`、`karel/codemirror` 的檔案時，要同一次把 `sw.js` 的 `CACHE` 名稱加一，`tests/pinned-assets.test.cjs` 會檢查。Python 在學生的瀏覽器裡執行，不經過伺服器。
+- 老師收件、換頁或重設作答時，學生開著的 Karel Lab 會關掉，並跳出一句說明原因；程式確定已經存到才會說「已經存起來了」。
 - 學生按「開啟 Karel Lab」寫程式、單步、換地圖、全部測試、繳交；草稿和繳交走課堂原有的個人作答流程。老師在控制台檢閱每個座號的程式，可以匿名投影其中一份。
 - 成績是學生瀏覽器自測的結果，請搭配人工檢閱。
 - `karel/` 由 `tools/build-karel.cjs` 從老師電腦上的 Karel-Lab 專案產生（`karel/class.css`、`karel/notes.*` 是平台專用，需保留）。教師解答與備課資料不在這個 repo。
-- 瀏覽器測試：`node tools/karel-browser.cjs`（需要 Karel-Lab 專案裡的 Playwright 和本機 Chrome，只讀本機檔案，不碰正式資料庫）。
+- 瀏覽器測試（先 `npm ci`，用本機的 Chrome，只讀本機檔案，不碰正式資料庫）：`node tools/karel-challenge-browser.cjs` 測挑戰題，GitHub 上也會跑。`node tools/karel-browser.cjs` 測寫程式、繳交到老師投影的整段流程，要讀第 3 節的解答檔（只放老師電腦，預設找專案旁邊的 `Karel-Planning/solutions/沿路補點.py`，或用 `KAREL_L3_SOLUTION` 指定）；沒有那個檔就略過，不算通過。
+
+## 規劃書與完成狀態
+
+最後核對：2026-12-24（對照程式現況；標「待確認」的是從程式看不出來、要老師或實機確認的）。
+
+| 規劃書 | 狀態 |
+|---|---|
+| `docs/platform-plan.md` 平台化＋Spin to Win | 已做完：課程目錄、依年級與雙語篩選、課程改名、Spin to Win 六節與十個工具都在。講解頁後來照 `spin-to-win-rewrite-plan.md` 重寫 |
+| `docs/spin-to-win-tools.md` 雙語工具 | 已做完：十個工具都在 `js/tools/` |
+| `docs/spin-to-win-rewrite-plan.md` 講解頁重寫 | M0–M3 已做完。還沒做：正式網址的 YouTube 嵌入與 Chromebook 實測；文件最前面有一張「待老師確認」清單 |
+| `docs/v2-simplify-plan.md` 四學新版簡化 | 已定案、已做完 |
+| `docs/focus-alert-plan.md` 離開提醒 | 第 1 階段已做完。第 2 階段（推播到老師手機）、第 3 階段（Chrome 擴充功能）還沒做 |
+| `docs/next-period-plan.md` 接著上下一節 | 第 1 階段已做完。還沒做：實機測試、第 2 階段（學生不用重新點座號） |
+| `docs/sketch-board-plan.md` 手寫畫板 | M1–M5 的網頁程式已在這個 repo（畫板、作品牆、臨時畫板、連結雲端硬碟）。M6（全班實測、作品歷程回查與整班下載）還沒做；正式環境實際交圖的整段測試：待確認。老師要做的開通步驟在 `docs/sketch-setup.md` |
+| `docs/efficiency-features-plan.md` 效率與功能提升 | 進行中，進度寫在那份文件裡。教室實機量測表在 `docs/device-benchmark.md` |

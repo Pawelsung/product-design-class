@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const scripts = ["content", "catalog", "common", "tools", "focus", "student"].map(name => {
+const scripts = ["content", "catalog", "common", "tools", "makeup", "focus", "student"].map(name => {
   const filename = path.join(__dirname, "../../js", name + ".js");
   return new vm.Script(fs.readFileSync(filename, "utf8"), { filename });
 });

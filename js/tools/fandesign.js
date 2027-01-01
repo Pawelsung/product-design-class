@@ -73,7 +73,7 @@
       if (tab < F.length) {
         const f = F[tab];
         panel = `<h3 class="fd-h">${TT.bi(`${tab + 1}. ${f.en}`, f.zh)}</h3>
-          <div class="fd-opts">${f.options.map(o => `<button data-act="tool" data-op="opt" data-k="${f.key}" data-v="${esc(String(o.v))}" aria-pressed="${String(d[f.key]) === String(o.v)}" ${dis}>${TT.bi(o.en, o.zh)}</button>`).join("")}</div>
+          <div class="fd-opts" role="group" aria-label="${esc(f.zh)}">${f.options.map(o => `<button data-act="tool" data-op="opt" data-k="${f.key}" data-v="${esc(String(o.v))}" aria-pressed="${String(d[f.key]) === String(o.v)}" ${dis}>${TT.bi(o.en, o.zh)}</button>`).join("")}</div>
           <div class="fd-rule">${TT.speakBtn(f.ruleEn, "")}<span>${TT.bi(f.ruleEn, f.rule)}</span></div>
           <button class="btn primary block" data-act="tool" data-op="tab" data-v="${tab + 1}">${TT.bi(tab + 1 < F.length ? "Next factor →" : "Next: Predict →", tab + 1 < F.length ? "下一個因素" : "下一步：預測")}</button>`;
       } else {
@@ -83,7 +83,7 @@
           <input id="fd-mat" class="fd-in" type="text" maxlength="30" placeholder="例如 PP board" value="${esc(d.material || "")}" ${dis}>
           <div class="fd-chips">${MATERIALS.map(([en, zh]) => `<button class="btn sm" data-act="tool" data-op="mat" data-v="${esc(en)}" ${dis}>${esc(en)}・${esc(zh)}</button>`).join("")}</div>
           <div class="fd-lab">${TT.bi("Our car will spin in the wind at…", "預測：在幾 cm 處受風就會轉？")}</div>
-          <div class="fd-opts four">${DISTS.map(v => `<button data-act="tool" data-op="dist" data-v="${v}" aria-pressed="${+d.predictDist === v}" ${dis}><b>${v} cm</b></button>`).join("")}</div>
+          <div class="fd-opts four" role="group" aria-label="預測在幾公分處受風就會轉">${DISTS.map(v => `<button data-act="tool" data-op="dist" data-v="${v}" aria-pressed="${+d.predictDist === v}" ${dis}><b>${v} cm</b></button>`).join("")}</div>
           <label class="fd-lab" for="fd-spd">${TT.bi("Speed (cm/s)", "預測行進速度（每秒幾公分）")}</label>
           <div class="fd-spd"><input id="fd-spd" class="fd-in" type="number" min="0" max="99" step="0.5" inputmode="decimal" placeholder="8" value="${d.predictSpeed != null ? esc(String(d.predictSpeed)) : ""}" ${dis}><span>cm/s</span><span class="small muted">A 等：10 以上・B：8–10・C：6–8</span></div>
           <button class="btn primary block" data-act="tool" data-op="send" ${ed && !miss.length ? "" : "disabled"}>${TT.bi("Send design", "送出設計")}</button>
@@ -92,7 +92,7 @@
       const [tl, rl] = [level(m.torque), level(m.rpm / 3)];
       const sum = KEYS.map(k => { const f = F.find(f => f.key === k); return `<span class="${d[k] != null ? "" : "unset"}">${esc(f.zh)} <b>${d[k] != null ? esc(optZh(k, d[k])) : "？"}</b></span>`; }).join("");
       return `<div class="fd">
-        <div class="fd-tabs">${tabs}</div>
+        <div class="fd-tabs" role="group" aria-label="設計步驟">${tabs}</div>
         <div class="fd-main">
           <div class="fd-viz">
             <div class="fd-stage"><div class="fd-wind" aria-hidden="true"><i></i><i></i><i></i></div>${fanSVG(d)}${pitchSVG(d.pitch)}</div>

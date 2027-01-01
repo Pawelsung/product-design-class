@@ -21,7 +21,7 @@
     student(p, api) {
       const v = api.val(p) || {}, done = doneOf(v), n = p.steps.length, k = Math.min(done.length, n);
       const ed = api.isOpen(p) && api.iAmRep(p.slot), rep = api.repSeat(p.slot);
-      const dots = `<div class="as-dots" aria-label="進度 ${k} / ${n}">${p.steps.map((s, i) => `<i class="${i < k ? "on" : i === k ? "now" : ""}"></i>`).join("")}</div>`;
+      const dots = `<div class="as-dots" role="img" aria-label="進度 ${k} / ${n}">${p.steps.map((s, i) => `<i class="${i < k ? "on" : i === k ? "now" : ""}"></i>`).join("")}</div>`;
       const ro = ed ? "" : `<p class="small muted as-ro">${api.isOpen(p) ? `由 ${rep || "代表"} 號按完成，畫面會自動跟著換。` : ""}</p>`;
       if (k >= n) {
         const ex = fillSay(p.say);
@@ -34,7 +34,7 @@
       }
       const s = p.steps[k];
       return `${dots}<div class="as-head"><span class="as-no">Step ${k + 1} / ${n}</span><span class="as-part">${esc(s.part)}</span></div>
-        <div class="as-split"><img class="as-img" src="${esc(stepImg(s))}" alt="步驟 ${k + 1} 照片：${esc(s.zh)}"><div>
+        <div class="as-split"><img class="as-img" src="${esc(stepImg(s))}"${imgSize(stepImg(s))} decoding="async" alt="步驟 ${k + 1} 照片：${esc(s.zh)}"><div>
         <div class="as-text"><div class="row">${TT.speakBtn(s.en, "")}<span class="as-en">${esc(s.en)}</span></div><div class="as-zh">${esc(s.zh)}</div></div>
         <div class="as-btns"><button class="btn ghost" data-act="tool" data-op="back" ${ed && k > 0 ? "" : "disabled"}>← 上一步 Back</button><button class="btn go" data-act="tool" data-op="done" ${ed ? "" : "disabled"}>✓ Done 完成這一步</button></div>${ro}${api.statusBox(p)}</div></div>`;
     },
@@ -84,6 +84,8 @@
       done.forEach((id, i) => { at[id] = t0 + (i + 1) * (90000 + Math.floor(Math.random() * 60000)); });
       return { done, at };
     },
+    /* 計分：完成的步數／教材的步數（全組同分） */
+    score(p, { data }) { return Array.isArray(data.done) ? { got: p.steps.filter(s => data.done.includes(s.id)).length, max: p.steps.length } : null; },
     summary(p, d) {
       const done = doneOf(d), n = p.steps.length;
       if (!done.length) return "";
@@ -98,7 +100,7 @@
 .as-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
 .as-no { font-family: var(--mono); font-weight: 800; font-size: 1.2rem; color: var(--green); }
 .as-part { color: var(--muted); }
-.as-img { width: 100%; border-radius: 12px; border: 1px solid var(--line); background: #fff; display: block; }
+.as-img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: #fff; display: block; }
 .as-text { background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
 @media (min-width: 760px) { .as-split { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; align-items: start; } .as-split .as-text { margin-top: 0; } .as-split .as-btns { grid-template-columns: 1fr; } .as-split .as-btns .btn.go { order: -1; } }
 .as-en { font-weight: 700; font-size: 1.08rem; }

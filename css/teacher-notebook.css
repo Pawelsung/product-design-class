@@ -263,3 +263,10 @@ html:has(.t-console){scroll-padding-top:120px}
  .notebook{padding-bottom:calc(200px + var(--nb-safe))}
 }
 .nb-next i:first-child{margin-left:0}
+
+/* 「資料」分頁的補課與課後回看：每個學生自己的 QR code（白底才掃得到） */
+/* 手機上 QR code 也排在右邊，不要掉到下一行 */
+.t-console .t-list .mk-row{flex-wrap:nowrap}
+.t-list .mk-row>:first-child:not(:last-child){flex-basis:0}
+.mk-qr{flex:none;width:136px;padding:8px;border-radius:8px;background:#fff;text-align:center}
+.mk-qr svg{display:block;width:100%;height:auto}

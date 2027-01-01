@@ -14,7 +14,7 @@
   /* 活動說明：課程給 rulesHTML（網頁版四格圖＋規則）就用它；否則退回原簡報圖 */
   const rulesBox = (p, big) => p.rulesHTML
     ? `<div class="es-rules es-rules-html${big ? " big" : ""}">${p.rulesHTML}</div>`
-    : `<img class="es-rules" src="${TT.slide(p.rulesSlide)}" alt="分類表">`;
+    : `<img class="es-rules" src="${TT.slide(p.rulesSlide)}" alt="能源分類的活動說明與分類表">`;
 
   function board(p, g) {
     const chips = k => g.placed.filter(id => cell(card(p, id)) === k).map(id => { const c = card(p, id); return `<span class="es-chip">${c.icon} ${esc(c.en)}</span>`; }).join("");
@@ -27,6 +27,12 @@
 
   registerTool("energysort", {
     answerable: true,
+    /* 計分：主關最佳成績／主關張數。張數從教材算，挑戰關只寫進備註 */
+    score(p, { data }) {
+      if (!data.best) return null;
+      const extra = p.cards.filter(c => c.challenge).length;
+      return { got: data.best.score, max: p.cards.length - extra, note: extra && data.challenge?.score != null ? `挑戰關 ${data.challenge.score}/${extra}` : "" };
+    },
     student(p, api) {
       const mine = api.val(p) || {}, open = api.isOpen(p);
       let g = G[p.id];

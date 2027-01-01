@@ -1,7 +1,7 @@
 const vm=require('vm'),fs=require('fs'),assert=require('assert');
 const root=require('path').join(__dirname,'../');
 const ctx=vm.createContext({URLSearchParams,URL,location:{search:'',href:'https://pawelsung.github.io/product-design-class/teacher.html'},localStorage:{getItem:()=>null},document:{getElementById:()=>null,addEventListener:()=>{},body:{classList:{add:()=>{}}}},window:{addEventListener:()=>{}},setTimeout,clearTimeout,setInterval:()=>{},console});
-for(const f of ['content','catalog','courses/g8-energy','courses/g8-energy-l1','courses/g8-energy-l2','courses/g8-energy-l3','courses/g8-energy-l4','courses/g8-energy-l5','courses/g8-energy-l6','common','tools','class-manager','qr-desk','teacher'])vm.runInContext(fs.readFileSync(root+'js/'+f+'.js','utf8').replace(/\nboot\(\);/,''),ctx);
+for(const f of ['content','catalog','courses/g8-energy','courses/g8-energy-l1','courses/g8-energy-l2','courses/g8-energy-l3','courses/g8-energy-l4','courses/g8-energy-l5','courses/g8-energy-l6','common','tools','makeup','class-manager','qr-desk','teacher'])vm.runInContext(fs.readFileSync(root+'js/'+f+'.js','utf8').replace(/\nboot\(\);/,''),ctx);
 for(const f of fs.readdirSync(root+'js/tools'))vm.runInContext(fs.readFileSync(root+'js/tools/'+f,'utf8'),ctx);
 vm.runInContext(`
 const f=CM.form(); f.roster=f.roster.filter(n=>![4,6].includes(n)); f.absent=[8]; f.groupValue=6;CM.auto(f);

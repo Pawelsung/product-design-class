@@ -3,11 +3,28 @@ const SB_URL = "https://zpvaccvsrjzoxaiehxiw.supabase.co";
 const SB_KEY = "sb_publishable_SZQdb13HRuZPYzBvQTN1ow_YWJtfgUN";
 
 // 部署時才填入受信任的 HTTPS 換頁端點。不可從網址參數讀入裝置憑證的目的地。
-const CLASSROOM_SYNC = { stream: "", direct: false, compact: false };
+// lean：學生輪詢「沒變就不傳」（要先在資料庫裝好 lesson_poll_v2，並對那堂課開啟才有作用；沒裝會自動退回原本的做法）。
+// idleMs：學生停在沒有開放作答、沒有倒數的頁時，輪詢間隔拉長成這個毫秒數；0 表示一律 1.5 秒。拉長會讓換頁晚一點到，預設不開。
+const CLASSROOM_SYNC = { stream: "", direct: false, compact: false, lean: false, idleMs: 0 };
 
-async function rpc(fn, args) {
+// 老師頁「我的班級」上面的「備課試上」按鈕（連到 try.html）。這是新畫面，老師看過、同意之後才改成 true；關著時老師頁和原本完全一樣。
+const TRY_ENTRY = false;
+
+/* 備課試上的兩張網頁（<html data-try>）少載到 js/try.js 或 js/demo.js 時（網路瞬斷、主機出錯），會變成連正式資料庫的真控制台，
+   老師以為在試上，一按開課就動到真的班級。所以缺一支就完全不准連資料庫：rpc、離開提醒（rpcKeep）、畫板都用 fetch，一起在這裡擋。
+   兩支都在時由 js/try.js 把關；正式的兩頁沒有 data-try，這一段不會執行。 */
+if (typeof document !== "undefined" && document.documentElement?.dataset?.try) {
+  const send = window.fetch;
+  window.fetch = function (input, init) {
+    if (!(window.TRY && window.DEMO) && String(input && input.url || input).startsWith(SB_URL)) return Promise.reject(new TypeError("試上沒有載好，不連正式資料庫"));
+    return send.call(window, input, init);
+  };
+}
+
+// ms：等多久算逾時（預設 12 秒）。老師按鈕的寫入用短一點的，逾時後會先確認有沒有送到再決定要不要重送。
+async function rpc(fn, args, ms) {
   const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), 12000);
+  const t = setTimeout(() => ctrl.abort(), ms > 0 ? ms : 12000);
   try {
     const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
       method: "POST",
@@ -19,7 +36,10 @@ async function rpc(fn, args) {
     let body; try { body = JSON.parse(txt); } catch (e) { body = txt; }
     if (!r.ok) {
       const msg = (body && body.message) || String(body);
-      return { ok: false, error: /TEACHER_AUTH/.test(msg) ? "TEACHER_AUTH" : /NOT_ACTIVE/.test(msg) ? "NOT_ACTIVE" : /NO_SESSION/.test(msg) ? "NO_SESSION" : "SERVER", detail: msg };
+      const res = { ok: false, error: /TEACHER_AUTH/.test(msg) ? "TEACHER_AUTH" : /NOT_ACTIVE/.test(msg) ? "NOT_ACTIVE" : /NO_SESSION/.test(msg) ? "NO_SESSION" : "SERVER", detail: msg };
+      // 伺服器錯誤的細節記在這台裝置（js/error-log.js），只記函式名稱與訊息，不記送出的內容
+      if (res.error === "SERVER") try { if (typeof ERRLOG !== "undefined") ERRLOG.add("server", { fn, message: msg }); } catch (e) {}
+      return res;
     }
     return body;
   } catch (e) {
@@ -34,8 +54,29 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
-  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+  keys() { try { return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(k => k !== null); } catch (e) { return []; } }
 };
+/* 清掉這台裝置上放太久的草稿。草稿的鍵含課堂編號，下課後就再也讀不到，只會一直留著。
+   新的草稿自己帶時間（at）；舊格式沒有時間，第一次看到時記下來，從那時起算。 */
+const DRAFT_KEEP_MS = 14 * 86400000;
+const DRAFT_EPOCH = Date.UTC(2025, 0, 1); // 比這更早的時間當成平板時鐘沒對好
+function sweepDrafts(now) {
+  now = now || Date.now();
+  const seen = LS.get("draft-seen", {}) || {}, next = {};
+  let removed = 0;
+  LS.keys().forEach(k => {
+    if (!/^(pending|draft):/.test(k)) return;
+    const v = LS.get(k, null);
+    // 草稿自己帶的時間只在看起來可信時才用（新格式、而且不是時鐘沒對好的年代）；否則從第一次看到起算
+    const own = v && typeof v === "object" && "value" in v && Number.isFinite(v.at) && v.at > DRAFT_EPOCH && v.at <= now + 86400000;
+    const at = own ? v.at : (Number.isFinite(seen[k]) ? seen[k] : now);
+    if (now - at > DRAFT_KEEP_MS) { LS.del(k); removed++; return; }
+    if (!own) next[k] = at;
+  });
+  if (Object.keys(next).length) LS.set("draft-seen", next); else LS.del("draft-seen");
+  return removed;
+}
 function uid() {
   if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
   return "x" + Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
@@ -305,10 +346,15 @@ function fillProduct(text, product) { return String(text).replace(/〔產品〕/
 // 學生打的字若以 = + - @ 開頭，Excel 會當成公式執行，前面加 ' 讓它保持文字
 function csvEscape(v) { let s = v === null || v === undefined ? "" : typeof v === "string" ? v : JSON.stringify(v); if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
 
+// 圖片代號的替代文字（js/content.js 的 IMAGE_ALTS）。分格圖要給 side（0 左、1 右），只回那一格的；沒給就是整張都看得到。
+function imageAlt(name, side) {
+  const a = IMAGE_ALTS[name];
+  return (Array.isArray(a) ? (side === undefined ? a.join("") : a[side]) : a) || "";
+}
 // 只在視窗內呈現迷因的其中一欄，同時提供該欄的替代文字。
 function panelImage(p, state) {
   const side = state.panel === 1 ? 1 : 0;
-  return `<figure class="meme-panel"><div class="meme-crop side-${side}"><img src="${IMAGES[p.img]}" alt="${esc(p.panels[side])}"></div><figcaption>${esc(p.panels[side])}（${side + 1}/2）</figcaption></figure>`;
+  return `<figure class="meme-panel"><div class="meme-crop side-${side}"><img src="${IMAGES[p.img]}" alt="${esc(imageAlt(p.img, side) || p.panels[side])}"></div><figcaption>${esc(p.panels[side])}（${side + 1}/2）</figcaption></figure>`;
 }
 function gloveCanPublish(x) { return x.round === 2 && x.phase === "r2" && x.ended && !x.open; }
 

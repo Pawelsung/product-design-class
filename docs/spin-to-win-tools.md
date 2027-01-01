@@ -1,6 +1,7 @@
 # Spin to Win 雙語工具：盤點與新版設計
 
 - 盤點日期：2026-12-12
+- 狀態（2026-12-24 對照程式核對）：**已做完**。第 3 節列的工具都在 `js/tools/`（energysort、readaloud、elecbill、household、arcade、gearlab、assembly、fandesign、contest、showtime）。教室 Chromebook 上的實測：待確認。
 - 來源：
   - Google 協作平台「114雙語」：`sites.google.com/krjh.tc.edu.tw/energy`。投影片上的 reurl 短網址都連到這裡。
   - Energy Arcade：Gemini Canvas 分享連結 `gemini.google.com/share/470165d13804`。
