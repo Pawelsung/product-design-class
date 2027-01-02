@@ -33,7 +33,8 @@
      api.S（座號 S.seat、組別 S.group、課堂 S.session）、api.val(p, part)、api.setVal(p, part, v)、
      api.save(p, part, send)、api.queueDraft(p, part)、api.render(force)、api.isOpen(p)、api.ps(p)＝這頁狀態、
      api.solo（課後頁：學生自己看，沒有老師在換頁；講解頁要整頁給看）、
-     api.statusBox(p, part)、api.iAmRep(slot)、api.repSeat(slot)、api.mySeats()、api.toast(msg)、api.server(p)
+     api.statusBox(p, part)、api.iAmRep(slot)、api.repSeat(slot)、api.repName(seat)＝句子裡的「 3 號」，沒代表時是「代表」、
+     api.mySeats()、api.toast(msg)、api.server(p)
      個人作答 p.scope 不設；小組作答 p.scope = "g"、p.slot = 頁面代號（只有代表能送出）。
    老師端 api（TAPI，teacher.js 建立）：
      api.T、api.PS(id)、api.st()、api.patchState(fn)、api.pg(s, id)、api.act（open/end/publish/step/timer…）、
@@ -65,7 +66,8 @@ const TT = {
   /* 英文在上、中文在下的雙語字卡 */
   bi(en, zh, cls) { return `<span class="bi ${cls || ""}"><span class="en">${esc(en)}</span>${zh ? `<span class="zh">${esc(zh)}</span>` : ""}</span>`; },
   /* 挑最自然的語音：Chrome／Chromebook 的「Google US English」等 Google 語音最優先，
-     其次是 Natural／Enhanced 等高品質語音；Albert、Bad News 這類玩具聲音永遠不選。 */
+     其次是 Natural／Enhanced 等高品質語音；Albert、Bad News 這類玩具聲音排最後，
+     整台只剩玩具聲音時才會用到（有聲音總比沒聲音好）。 */
   pickVoice(lang) {
     try {
       const L = (lang || "en-US").replace("_", "-");

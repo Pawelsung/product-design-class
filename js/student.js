@@ -722,8 +722,15 @@ function statusHTML(p, part) {
   }
   if (st === "draft") return `<span>草稿尚未同步</span>`;
   if (st === "saving") return `<span>儲存草稿…</span>`;
-  if (hasContent(local)) return `<span>草稿（已自動儲存）</span>`;
+  if (hasContent(local) && !onlyDefaults(p, part, local)) return `<span>草稿（已自動儲存）</span>`;
   return "";
+}
+/* 只有畫面自己先擺好的空格子（排序的六格、判斷表的空列、星等的 0…），學生一個字都還沒動：不算草稿。 */
+function onlyDefaults(p, part, v) {
+  if (part || !v || typeof v !== "object") return false;
+  const blank = {};
+  fillDefaults(p, blank);
+  return hasContent(blank) && same(v, blank);
 }
 
 /* ---------- 畫面 ---------- */
@@ -935,12 +942,15 @@ function gate(p) {
   return `<div class="banner wait"><b>等老師按「開始」</b>　現在只能看，還不能作答。</div>`;
 }
 function statusBox(p, part) { return `<div class="status-line" role="status" data-status data-page="${p.id}" ${part ? `data-part="${part}"` : ""}>${statusHTML(p, part)}</div>`; }
+/* 句子裡的「3 號」；還沒指定代表時寫「代表」，不寫成「代表 號」 */
+function repName(seat) { return seat ? ` ${seat} 號` : "代表"; }
 function memberNote(p, slot) {
   if (p.scope !== "g") return "";
   const rs = repSeat(slot || p.slot);
   const others = (groupSeats(S.session.groups || {})[S.group] || []).filter(n => n !== S.seat);
   if (rs === S.seat) return `<div class="banner rep"><b>這一題由你操作、送出</b>　你的畫面會同步到組員的裝置。先問問${others.length ? " " + others.join("、") + " 號" : "組員"}的想法，大家同意再按送出。</div>`;
-  return `<div class="banner info"><b>你是組員：</b>畫面同步顯示 ${rs || "代表"} 號的作答，選項都看得到。把你的想法說給 ${rs || "代表"} 號聽，幫忙一起完成，由 ${rs || "代表"} 號送出。</div>`;
+  const who = repName(rs);
+  return `<div class="banner info"><b>你是組員：</b>畫面同步顯示${who}的作答，選項都看得到。把你的想法說給${who}聽，幫忙一起完成，由${who}送出。</div>`;
 }
 const dis = ok => ok ? "" : "disabled";
 /* 組員看不到下拉選單裡的選項：不能編輯時改成顯示已選的完整文字 */
@@ -983,7 +993,7 @@ function body(p) {
 }
 /* 工具外掛（js/tools.js）用的介面 */
 const SAPI = {
-  get S() { return S; }, solo: !!AFTER, val, setVal, save, queueDraft, render, isOpen, ps, statusBox, iAmRep, repSeat, mySeats, toast, server
+  get S() { return S; }, solo: !!AFTER, val, setVal, save, queueDraft, render, isOpen, ps, statusBox, iAmRep, repSeat, repName, mySeats, toast, server
 };
 
 /* ---------- 登入畫面 ---------- */

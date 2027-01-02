@@ -222,7 +222,7 @@
     student(p, api) {
       const o = view(p, api), grp = p.scope === "g", rep = grp && api.repSeat(p.slot), max = p.max || 300;
       const note = !grp ? "" : api.iAmRep(p.slot) ? `<div class="banner rep"><b>這一題由你操作、送出</b>　先問問組員的想法，大家同意再按送出。</div>`
-        : `<div class="banner info"><b>你是組員：</b>這一題由 ${rep || "送出代表"} 號操作、送出，畫面顯示的是他寫的內容。</div>`;
+        : `<div class="banner info"><b>你是組員：</b>這一題由${api.repName(rep)}操作、送出，畫面顯示的是他寫的內容。</div>`;
       const lost = !api.isOpen(p) && (api.ps(p).ended || api.ps(p).published) && o.dirty && (!grp || api.iAmRep(p.slot))
         ? `<div class="banner bad skt-lost">老師已經收件，你後來改的手寫沒有交出去。畫的內容還留在這台裝置上。</div>` : "";
       return `${p.prompt ? `<p class="skt-prompt">${esc(p.prompt)}</p>` : ""}${note}${lost}

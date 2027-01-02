@@ -710,6 +710,59 @@ test("挑語音：Google 語音優先，其次是比較自然的系統語音；�
   assert.equal(pick([albert, uk, google]), "Google US English"); // 同樣是 Google，語言完全相同的優先
   assert.equal(pick([albert, sam, zh]), "Samantha");
   assert.equal(pick([zh]), undefined);
-  // 目前的行為：整台只有玩具聲音時還是會用它（註解寫「永遠不選」，實際上只是排最後）
+  // 玩具聲音只是排最後：整台只有玩具聲音時還是會用它（有聲音總比沒聲音好）
   assert.equal(pick([albert, zh]), "Albert");
+});
+
+/* ---------- 里程碑 6 補測試時找到、後來修掉的三個文字問題 ---------- */
+
+test("小組題：還沒指定代表時，組員的提示寫「代表」，不會出現「代表 號」", async () => {
+  const room = classroom({ lesson: 1, page: "1-8", pageState: { open: true }, seats: 6, reps: {} });
+  const member = await openStudent({ room, seat: 3 });
+  assert.match(member.text(), /你是組員：畫面同步顯示代表的作答，選項都看得到。把你的想法說給代表聽，幫忙一起完成，由代表送出。/);
+  assert.doesNotMatch(member.text(), /代表 號/);
+  // 有代表時照舊寫座號
+  const named = await openStudent({ room: classroom({ lesson: 1, page: "1-8", pageState: { open: true }, seats: 6, reps: { "1-8": { 1: 2 } } }), seat: 3 });
+  assert.match(named.text(), /你是組員：畫面同步顯示 2 號的作答，選項都看得到。把你的想法說給 2 號聽，幫忙一起完成，由 2 號送出。/);
+});
+
+test("還沒指定代表：抽角色卡、組裝闖關、獨立研究的小組頁也寫「代表」，不會出現「代表 號」或「undefined 號」", async () => {
+  const see = async (lesson, page, reps = {}) => (await openStudent({ room: classroom({ lesson, page, pageState: { open: true }, seats: 6, reps }), seat: 3 })).text();
+  const cards = await see(12, "2-7");
+  assert.match(cards, /由代表唸卡，唸完按「抽卡」/);
+  assert.match(cards, /等老師進到第二段，由代表整理需求。/);
+  const build = await see(804, "e4-build"), research = await see(7012, "r12-try");
+  assert.match(build, /由代表按完成，畫面會自動跟著換。/);
+  assert.match(research, /這一頁由代表填寫和送出，你的畫面會跟著更新。/);
+  for (const text of [cards, build, research]) assert.doesNotMatch(text, /代表 號|undefined/);
+  // 有代表時照舊寫座號
+  assert.match(await see(12, "2-7", { "2-7a": { 1: 1 }, "2-7b": { 1: 2 } }), /由 1 號唸卡[\s\S]*由 2 號整理需求/);
+  assert.match(await see(804, "e4-build", { "e4-build": { 1: 1 } }), /由 1 號按完成/);
+  assert.match(await see(7012, "r12-try", { "r12-try": { 1: 1 } }), /這一頁由 1 號填寫和送出/);
+});
+
+test("判斷 AI 計畫：代表剛打開、一格都還沒選時，狀態列不寫「草稿（已自動儲存）」", async () => {
+  const room = classroom({ lesson: 1, page: "1-7", pageState: { open: true }, seats: 6, reps: { "1-7": { 1: 1 } } });
+  const rep = await openStudent({ room, seat: 1 });
+  assert.equal(rep.text("[data-status]"), "");
+  assert.doesNotMatch(rep.text(), /草稿/);
+  // 選了一格就是草稿
+  await rep.click({ text: "放對" });
+  await rep.tick(3000);
+  assert.match(rep.text("[data-status]"), /草稿（已自動儲存）/);
+});
+
+test("Q 牆：寫了但沒送出的提問另外列，並說明不會出現在 Q 牆上；送出的才算「送出的提問」", async () => {
+  const room = classroom({ lesson: 11, page: "1-6q", pageState: {}, seats: 6 });
+  room.answer("p1", "1-3w", { w3: "先小量試", q1: "只寫了草稿的問題" }, { sent: false });
+  const draft = await openStudent({ room, seat: 1 });
+  assert.match(draft.text(), /你在 1-3w 沒有送出提問。/);
+  assert.doesNotMatch(draft.text(), /你在 1-3w 送出的提問/);
+  assert.match(draft.text(), /你在 1-3w 寫了但沒送出的提問 沒送出的不會出現在 Q 牆上。/);
+  assert.deepEqual(draft.$$(".card .soft").map(el => el.textContent), ["只寫了草稿的問題"]);
+  // 送出過、後來又改：送出的和改了還沒送的分開列
+  room.answer("p2", "1-3w", { w3: "先小量試", q1: "送出的問題" });
+  room.answer("p2", "1-3w", { w3: "先小量試", q1: "後來改的問題" }, { sent: false });
+  const both = await openStudent({ room, seat: 2 });
+  assert.deepEqual(both.$$(".card.stack").map(el => [el.querySelector("b").textContent, el.querySelector(".soft").textContent]), [["你在 1-3w 送出的提問", "送出的問題"], ["你在 1-3w 寫了但沒送出的提問", "後來改的問題"]]);
 });
