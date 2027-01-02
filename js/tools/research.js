@@ -27,7 +27,7 @@
     return PD[id] || null;
   }
   const edOf = (p, api) => api.isOpen(p) && (p.scope !== "g" || api.iAmRep(p.slot));
-  const roNote = (p, api) => p.scope === "g" && api.isOpen(p) && !api.iAmRep(p.slot) ? `<div class="banner info">這一頁由 ${api.repSeat(p.slot) || "代表"} 號填寫和送出，你的畫面會跟著更新。把想法說給他聽。</div>` : p.scope === "g" && api.isOpen(p) ? `<div class="banner rep"><b>這一頁由你填寫、送出。</b>先問組員的想法，大家同意再送出。</div>` : "";
+  const roNote = (p, api) => p.scope === "g" && api.isOpen(p) && !api.iAmRep(p.slot) ? `<div class="banner info">這一頁由${api.repName(api.repSeat(p.slot))}填寫和送出，你的畫面會跟著更新。把想法說給他聽。</div>` : p.scope === "g" && api.isOpen(p) ? `<div class="banner rep"><b>這一頁由你填寫、送出。</b>先問組員的想法，大家同意再送出。</div>` : "";
   const waitNote = (p, api) => api.isOpen(p) ? "" : `<div class="banner wait">${api.ps(p).ended ? "作答已結束。" : "等老師開始作答。"}</div>`;
   /* 學生端：本組（或自己）在另一頁的作答；這堂沒有就找前幾堂帶入的 */
   function myData(api, id) {

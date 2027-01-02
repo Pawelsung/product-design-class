@@ -69,6 +69,8 @@
       if (op === "go") { g.cur = +el.dataset.i || 0; api.render(true); return; }
       const sen = list[g.cur]; if (!sen) return;
       const st = senState(p, sen.id);
+      // 老師收件後，畫面還沒換成鎖住的樣子前點到詞塊或「再排一次」：不算
+      if ((op === "tile" || op === "redo") && !api.isOpen(p)) { api.render(true); return; }
       if (op === "redo") { g.s[sen.id] = { used: [], miss: 0, redo: true }; api.render(true); return; }
       if (op === "tile") {
         const k = +el.dataset.k, need = sen.tiles[st.used.length];

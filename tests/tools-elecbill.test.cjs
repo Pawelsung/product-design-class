@@ -81,22 +81,21 @@ test("電費猜猜看：跳著猜也記在對的題號；回頭看猜過的題�
   assert.match(s.text(), /微波爐[\s\S]*你選的 Your pick/);
 });
 
-/* 目前的行為（疑似錯誤，見回報）：還有題目沒猜就按 ★（或在最後一題按「看結果」），畫面會跳到第一題沒猜的題目，
-   但工具記的題號還停在「結果頁」，所以畫面上兩個電器點了都沒反應，要先點上面的圓點才能猜。 */
-test("電費猜猜看：還沒猜完就按 ★ 會跳到沒猜的那一題，但這時點電器沒有反應（目前行為）", async () => {
+/* 還有題目沒猜就按 ★（或在最後一題按「看結果」），畫面會跳到第一題沒猜的題目，這時直接點電器就能猜。
+   （以前工具記的題號停在「結果頁」，兩個電器點了都沒反應。） */
+test("電費猜猜看：還沒猜完就按 ★ 會跳到沒猜的那一題，直接點電器就能猜", async () => {
   const s = await openStudent({ room: open(), seat: 3 });
   await pick(s, "a");
   await s.click('[data-op="q"][data-i="3"]');
   assert.match(s.text(), /冷氣[\s\S]*VS[\s\S]*電鍋/, "畫面是第 2 題");
-  assert.equal(s.$$('[data-op="pick"]').filter(b => !b.disabled).length, 2, "兩個電器看起來可以點");
-  await pick(s, "a");
-  assert.equal(s.$$('[data-op="pick"]').length, 2, "點了沒有揭曉");
-  await s.tick(900);
-  assert.deepEqual(s.rpc.last("lesson_save").p_value.guesses, [{ i: 0, pick: "a", ok: true }]);
-  // 點一下第 2 題的圓點之後就能猜
-  await s.click('[data-op="q"][data-i="1"]');
+  assert.equal(s.$$('[data-op="pick"]').filter(b => !b.disabled).length, 2, "兩個電器可以點");
   await pick(s, "a");
   assert.match(s.text(), /✓ 猜對了！Right! 冷氣比較貴。/);
+  await s.tick(900);
+  assert.deepEqual(s.rpc.last("lesson_save").p_value.guesses, [{ i: 0, pick: "a", ok: true }, { i: 1, pick: "a", ok: true }]);
+  // 猜完第 2 題再按「下一題」是第 3 題，不會被拉回結果頁
+  await s.click('.btn.primary[data-op="q"]');
+  assert.equal(s.$$('[data-op="pick"]').filter(b => !b.disabled).length, 2, "第 3 題可以猜");
 });
 
 test("電費猜猜看：老師還沒開始或已收件，兩個電器都不能點", async () => {
@@ -199,15 +198,14 @@ test("算我家：收件後欄位和送出都鎖起來", async () => {
   assert.deepEqual(["#eb-name", "#eb-w", "#eb-h"].map(q => s.$(q).disabled), [true, true, true]);
 });
 
-/* 目前的行為（疑似小錯，見回報）：畫面上的電費用沒四捨五入的度數算（0.025 度 × 2 = 0.05 元），
-   存進資料的 cost 卻是先把度數四捨五入成 0.03 再乘（0.06 元），兩邊差一分錢。 */
-test("算我家：很小的度數——畫面顯示 0.05 元，但存起來的 cost 是 0.06（目前行為）", async () => {
+/* 很小的度數：畫面和存起來的電費是同一個數字（都用沒四捨五入的度數算：0.025 度 × 2 = 0.05 元）。 */
+test("算我家：很小的度數——畫面顯示 0.05 元，存起來的 cost 也是 0.05", async () => {
   const s = await openStudent({ room: open(), seat: 3 });
   await fillMine(s, "小夜燈", "5", "5"); // 5 × 5 ÷ 1000 = 0.025 度
   assert.match(s.text("#eb-res"), /5 W × 5 h ÷ 1000 = 0\.03 度 kWh/);
   assert.match(s.text("#eb-res"), /0\.03 度 × 2 元 = 0\.05 元/);
   await s.click(sendBtn(s));
-  assert.deepEqual(s.rpc.last("lesson_save").p_value.mine, { name: "小夜燈", w: 5, h: 5, kwh: 0.03, cost: 0.06 });
+  assert.deepEqual(s.rpc.last("lesson_save").p_value.mine, { name: "小夜燈", w: 5, h: 5, kwh: 0.03, cost: 0.05 });
 });
 
 const mine = (name, w, h) => ({ name, w, h, kwh: w * h / 1000, cost: w * h / 500 });

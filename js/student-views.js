@@ -242,7 +242,7 @@ function cardsView(p) {
     : `<p class="muted small">還沒有心聲卡。</p>`;
   h += `</div>`;
   const repA = repSeat(p.slot), canA = isOpen(p) && iAmRep(p.slot) && seg === 1;
-  h += `<div class="card stack"><h2 style="font-size:1.1rem">角色卡</h2><p class="small muted">由 ${repA} 號唸卡，唸完按「抽卡」，抽兩張角色卡。</p>`;
+  h += `<div class="card stack"><h2 style="font-size:1.1rem">角色卡</h2><p class="small muted">由${repName(repA)}唸卡，唸完按「抽卡」，抽兩張角色卡。</p>`;
   if (!cards.length) h += seg === 1 ? `<button class="btn gold" data-act="draw" ${dis(canA)}>抽卡</button>` : `<p class="muted small">這組沒有抽角色卡。</p>`;
   else {
     h += `<div class="rolecards">${cards.map(c => { const rc = roleCard(c); return `<div class="rolecard"><h3>${esc(rc.name)}</h3><div>${esc(rc.say)}</div><div class="small"><b>想一想：</b>${esc(rc.think)}</div>${rc.img ? img(rc.img) : ""}<div class="note">${ROLE_NOTE}</div></div>`; }).join("")}</div>`;
@@ -261,7 +261,7 @@ function cardsView(p) {
   // 第二段：整理需求
   const repB = repSeat(p.slot2);
   h += `<div class="card stack"><h2 style="font-size:1.1rem">需求清單（至少 1 條）</h2>`;
-  if (seg < 2) { h += `<p class="muted small">等老師進到第二段，由 ${repB} 號整理需求。</p></div>`; return h; }
+  if (seg < 2) { h += `<p class="muted small">等老師進到第二段，由${repName(repB)}整理需求。</p></div>`; return h; }
   const ed = isEditor(p, "needs");
   if (p.claim) { const labels = [...S.voices.map((_, i) => `心聲卡 ${i + 1}`), ...cards.map(c => roleCard(c).name.split(" ")[0] + " 角色卡")]; if (labels.length) h += claimNote(labels.length, "", "每人至少把一張卡轉寫成一條需求：誰、在什麼情況下、需要什麼，標出來源。輪流念出來，大家一起問「這條是哪張卡說的？還是我們猜的？」送出代表打進清單。", labels); }
   h += memberNote(p, p.slot2);
@@ -422,10 +422,13 @@ function wsqView(p) {
 
 /* Q 牆：學生看投影；自己的提問列在這裡 */
 function qwallView(p) {
-  const src = pageById(lessonNo(), p.from), row = S.mine.find(r => r.page === p.from), d = (row && (row.sent || row.data)) || {};
-  const mine = src ? src.sections.flatMap(s => s.items.filter(i => i.qwall)).map(i => String(d[i.key] || "").trim()).filter(Boolean) : [];
+  const src = pageById(lessonNo(), p.from), row = S.mine.find(r => r.page === p.from);
+  // 投影的 Q 牆只收送出的；寫了沒送出的另外列，不說成「送出的提問」
+  const asked = d => src && d ? src.sections.flatMap(s => s.items.filter(i => i.qwall)).map(i => String(d[i.key] || "").trim()).filter(Boolean) : [];
+  const mine = asked(row && row.sent), unsent = asked(row && row.data).filter(t => !mine.includes(t));
   let h = `<div class="banner info"><b>看投影</b>　老師正在回答 Q 牆上的提問。聽到跟你有關的，記下來。</div>`;
   h += mine.length ? `<div class="card stack"><b>你在 ${esc(p.from)} 送出的提問</b>${mine.map(t => `<div class="soft">${esc(t)}</div>`).join("")}</div>` : `<p class="small muted">你在 ${esc(p.from)} 沒有送出提問。</p>`;
+  if (unsent.length) h += `<div class="card stack"><b>你在 ${esc(p.from)} 寫了但沒送出的提問</b><p class="small muted">沒送出的不會出現在 Q 牆上。</p>${unsent.map(t => `<div class="soft">${esc(t)}</div>`).join("")}</div>`;
   return h;
 }
 

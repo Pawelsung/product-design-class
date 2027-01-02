@@ -29,6 +29,7 @@
 | Karel 作業（平板上的作業卡） | 登入頁和實作頁有「Karel 作業一・N 號」：開放幾題、還有幾題沒通過、最近的截止時間；按了才顯示自己的 QR Code 和任務碼。老師一題都還沒開放時不出現（2026-12-30 老師同意） | `js/tools/karel.js` 的 `homework()`、`js/student.js` 的 `loginTool()` |
 | Karel 作業（老師） | 從 Karel 課的控制台進去：第 1–8 節任何一堂的「資料」分頁最上面有「Karel 作業一」，另開分頁；「我的班級」不放按鈕，沒上 Karel 的班看不到。一題一個開關、各自截止，列出誰通過、誰還沒，可以看程式、印作業卡（一張 A4 十張），下課後也能進去（2026-12-30 老師同意） | `js/work-desk.js` 的 `entry()`、`js/teacher-tabs.js` 的 `dataTab()`、`css/teacher-notebook-pages.css` 的 `.wd-*` |
 | Karel Lab 的作業題 | 第 5–8 節標「作業一第 N 題」，題目下面有會自己打勾的小步驟；第 5–7 節各一個挑戰題、第 8 節四個，基本題通過才打開；手機上的按鈕至少 44px 高（2026-12-30 老師同意） | `karel/course.js` 的 `steps`、`extra`，`karel/app.js`、`karel/class.css` |
+| 學生頁的提示文字 | 還沒指定代表時寫「代表」，有代表時寫「3 號」；排序、判斷表、星等這類畫面先擺好空格的題目，學生還沒動之前不寫「草稿（已自動儲存）」；Q 牆把「送出的提問」和「寫了但沒送出的提問」分開列，沒送出的註明不會出現在 Q 牆上（2027-01-02 老師同意） | `js/student.js` 的 `repName()`、`memberNote()`、`statusHTML()`，`js/student-views.js` 的 `qwallView()` |
 | 座號顏色 | 綠＝已登入、灰＝待登入、虛線透明＝缺席 | `css/teacher-notebook.css` 的 `.att` |
 
 - **不能少功能**：重新排版可以討論，但原有功能一個都不能不見。

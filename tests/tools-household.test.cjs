@@ -129,6 +129,23 @@ test("家電能量轉換：老師結束作答後選項都不能按；活動說�
   assert.ok(s.$$('[data-op="in"]').every(b => b.disabled));
 });
 
+test("家電能量轉換：收件後畫面還沒鎖住就點到選項——不算，不記錯、不進下一步、不存", async () => {
+  const room = room2();
+  const s = await openStudent({ room, seat: 2 });
+  room.setPage(PAGE, { open: false, ended: true });
+  await s.tick(1500);
+  // 模擬「狀態已經收件、畫面上的按鈕還是亮的」那一瞬間
+  const enable = () => s.$$('[data-op="in"]').forEach(b => { b.disabled = false; });
+  enable();
+  await pickIn(s, "Chemical energy");                 // 吹風機的錯答案
+  assert.equal(s.$(".hh-msg"), null, "沒有出現「再想想」");
+  enable();
+  await pickIn(s, "Electricity");                     // 對的答案
+  assert.equal(s.$$('[data-op="out"]').length, 0, "沒有進到第二步");
+  await s.tick(900);
+  assert.equal(s.rpc.of("lesson_save").length, 0);
+});
+
 test("家電能量轉換：投影算一次就對的比率，標出比率最低的一台；全對的不標", async () => {
   const room = room2();
   const a = (ok, output = "x") => ({ input: "Electricity", output, ok, tries: ok ? 0 : 1 });
